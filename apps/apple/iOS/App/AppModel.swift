@@ -255,6 +255,12 @@ final class AppModel {
         await act("name") { try await self.service.setPetName(name) }
     }
 
+    /// Wear a badge as a title, or take it off (tap the worn one again).
+    func setTitle(_ id: String?) async {
+        if demo { view?.title = id; return }
+        await act("title") { try await self.service.setTitle(id) }
+    }
+
     // MARK: Second companion
 
     /// Hatches the second companion, with the hatching played full screen.

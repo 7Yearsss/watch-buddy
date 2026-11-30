@@ -273,7 +273,17 @@ private struct FriendCard: View {
                     }
                 }
             VStack(alignment: .leading, spacing: 5) {
-                Text(friend.name).font(.headline)
+                HStack(spacing: 6) {
+                    Text(friend.name).font(.headline)
+                    if let title = friend.title {
+                        Label(title, systemImage: "crown.fill")
+                            .font(.caption2.weight(.bold))
+                            .padding(.horizontal, 6).padding(.vertical, 2)
+                            .background(Color.yellow.opacity(0.22), in: .capsule)
+                            .foregroundStyle(Color.orange)
+                            .lineLimit(1)
+                    }
+                }
                 HStack(spacing: 8) {
                     Text("\(friend.wins)–\(friend.losses)").font(.subheadline.weight(.bold).monospacedDigit())
                     if friend.streak >= 2 {

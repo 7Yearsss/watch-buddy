@@ -107,6 +107,7 @@ struct PetScreen: View {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 84), spacing: 12)], spacing: 16) {
                 ForEach(view.badges, id: \.id) { b in
                     let earned = b.progress >= 1
+                    let worn = view.title == b.id
                     VStack(spacing: 6) {
                         ZStack {
                             Circle().stroke(Palette.faint.opacity(0.35), lineWidth: 4)
@@ -122,13 +123,29 @@ struct PetScreen: View {
                         }
                         .frame(width: 62, height: 62)
                         .animation(.smooth(duration: 0.9), value: statsShown)
+                        // Worn as a title: a little crown on top.
+                        .overlay(alignment: .top) {
+                            if worn {
+                                Image(systemName: "crown.fill").font(.caption.weight(.bold)).foregroundStyle(.yellow)
+                                    .offset(y: -10)
+                                    .transition(.scale.combined(with: .opacity))
+                            }
+                        }
                         Text(b.name).font(.caption2.weight(.semibold)).foregroundStyle(earned ? Palette.ink : Palette.muted).lineLimit(1).minimumScaleFactor(0.8)
                         if !earned { Text("\(b.have)/\(b.need)").font(.caption2.monospacedDigit()).foregroundStyle(Palette.faint) }
                     }
                     .accessibilityElement(children: .combine)
+                    .contentShape(.rect)
+                    .onTapGesture {
+                        guard earned else { return }
+                        Task { await model.setTitle(worn ? nil : b.id) }
+                    }
+                    .accessibilityAddTraits(earned ? .isButton : [])
+                    .animation(Motion.pop, value: worn)
                 }
             }
             .surface()
+            .sensoryFeedback(.selection, trigger: view.title)
         }
     }
 

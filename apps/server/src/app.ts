@@ -18,6 +18,7 @@ import {
   snapshotOf,
   claimRaid,
   adoptPartner,
+  setTitle,
   partnerChoices,
   swapPartner,
   startTrial,
@@ -39,7 +40,7 @@ import { hashToken, newToken } from "./auth";
 import { Account, ApiError, ConfigBody, PublicConfig, Charge, ChatBody, DayResponse, DayUpload, EvolveBody, LoadoutBody, NewGame, PetView, TargetBody, AddFriendBody, DefenceBody, FriendsView, NameBody, ReactBody, SparBody, SparOutcome } from "./schema";
 import { friendsView, nameOf, record, sparSummary, type StoredSpar } from "./friends";
 import { squadView, SQUAD_MAX } from "./squads";
-import { PartnerBody, SquadInviteBody, SquadJoinBody, SquadView } from "./schema";
+import { PartnerBody, SquadInviteBody, SquadJoinBody, SquadView, TitleBody } from "./schema";
 import type { DayRow, Store } from "./store";
 import { petView } from "./view";
 
@@ -371,6 +372,14 @@ export function createApp(deps: Deps) {
       const token = c.req.header("authorization")?.match(/^Bearer (.+)$/)?.[1];
       const userId = token ? await store.userIdForToken(await hashToken(token)) : null;
       return c.json({ version: conf.version, events, ...(userId ? { experiments: assignments(userId, conf) } : {}) }, 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({ method: "put", path: "/v1/title", operationId: "setTitle", summary: "Wear an earned badge as a title (null: none)", ...authed, request: body(TitleBody), responses: { 200: json(PetView, "Saved"), 401: errors[401], 404: errors[404] } }),
+    async (c) => {
+      const { id } = c.req.valid("json");
+      return c.json(await viewAfter(c.get("locale"), c.get("userId"), (s) => setTitle(s, id)), 200);
     },
   );
 

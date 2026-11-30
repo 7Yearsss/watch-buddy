@@ -170,6 +170,7 @@ export function petView(s: GameState, locale: Locale = "zh") {
     partnerChoices: partnerChoices(s) as string[],
     partnerDaysNeeded: PARTNER_ACTIVE_DAYS,
     badges: badges(s).map((b) => ({ ...b, name: T(msg(`badge.${b.id}`)) })),
+    title: s.title,
     petName: s.petName,
     defence: s.defence,
     chatsLeft: chatsLeft(s),

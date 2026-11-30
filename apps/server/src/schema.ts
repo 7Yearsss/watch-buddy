@@ -206,6 +206,7 @@ export const PetView = z
     badges: z
       .array(z.object({ id: z.string(), name: z.string(), have: z.number().int(), need: z.number().int(), progress: z.number() }))
       .openapi({ description: "Milestones with progress (earned at progress 1)" }),
+    title: z.string().nullable().openapi({ description: "The badge worn as a title (id)" }),
     petName: z.string().nullable().openapi({ description: "What its owner calls it (friends see this); null until named" }),
     defence: SparTactic.openapi({ description: "The standing tactic friends meet when they spar with this pet" }),
     chatsLeft: z.number().int(),
@@ -253,6 +254,7 @@ export const Friend = z
   .object({
     id: z.string(),
     name: z.string().openapi({ description: "The pet's name, or its stage name if not named" }),
+    title: z.string().nullable().openapi({ description: "Their title (a badge's name), if they wear one" }),
     starter: z.string(),
     stage: z.string(),
     variant: z.string().nullable(),
@@ -325,6 +327,7 @@ export const SquadView = z
   })
   .openapi("SquadView");
 
+export const TitleBody = z.object({ id: z.string().nullable() }).openapi("Title");
 export const PartnerBody = z.object({ starter: z.enum(["grass", "water", "fire"]) }).openapi("Partner");
 export const SquadInviteBody = z.object({ friendId: z.string() }).openapi("SquadInvite");
 export const SquadJoinBody = z.object({ squadId: z.string() }).openapi("SquadJoin");

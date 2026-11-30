@@ -49,6 +49,7 @@ import { speciesMsg, typeMsg } from "./text";
 import { itemIdFromName, itemMsg, pickSurprise, TREASURE_ITEMS, type IdleMove, type Surprise } from "./surprise";
 import { expeditionFor, PLACE_ITEMS, type Expedition } from "./expedition";
 import { CHALLENGE_GROWTH, CHALLENGE_ITEMS, stepChallenge, type Challenge } from "./challenge";
+import { badges } from "./badges";
 import { firstWish, pickWish, wishKept, wishResultLine, wishReward, WISH_GROWTH, type Wish } from "./wish";
 import { CHATS_PER_DAY, promiseKept, promiseLine, replyLabel, replyLine, weeklyLetter, type PromiseKind, type ReplyId } from "./talk";
 import { asMsg, asMsgOrNull, msg, raw, type Msg } from "./i18n";
@@ -145,6 +146,8 @@ export interface GameState {
   raidClaims: string[];
   /** The second companion (docs/design/02, 第二只伙伴): grows on the same days; `pet` is whichever is out front. */
   partner: PetState | null;
+  /** An earned badge worn as a title (friends see it). */
+  title: string | null;
   /** The standing tactic friends meet when they spar with this pet (set on the phone; stays until changed). */
   defence: SparTactic;
   /** What its owner calls it; friends see this. Null until named (then the stage name stands in). */
@@ -208,6 +211,7 @@ export function createGame(input: { userId: string; starter: Starter; installDat
     challenge: null,
     raidClaims: [],
     partner: null,
+    title: null,
     bossPending: null,
     wishes: [firstWish(installDate)],
     tomorrow: null,
@@ -631,6 +635,12 @@ export function sparFriend(
 
 export const setDefence = (prev: GameState, defence: SparTactic): GameState => ({ ...prev, defence });
 
+/** Wear an earned badge as a title, or null to take it off. Unearned badges are ignored. */
+export function setTitle(prev: GameState, id: string | null): GameState {
+  if (id !== null && !badges(prev).some((b) => b.id === id && b.progress >= 1)) return prev;
+  return { ...prev, title: id };
+}
+
 /** Active days (in total, never reset) before a second companion can be adopted. */
 export const PARTNER_ACTIVE_DAYS = 30;
 
@@ -699,6 +709,7 @@ export function migrate(s: GameState): GameState {
   s.challenge ??= null;
   s.raidClaims ??= [];
   s.partner ??= null;
+  s.title ??= null;
   s.petName ??= null;
   s.bossPending ??= null;
   s.wishes ??= [];

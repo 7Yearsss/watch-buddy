@@ -132,6 +132,7 @@ export async function friendsView(store: Store, userId: string, me: GameState, l
     friends.push({
       id,
       name,
+      title: s.title ? t(msg(`badge.${s.title}`), locale) : null,
       starter: s.pet.starter as string,
       stage: s.pet.stage as string,
       variant: s.pet.adultVariant ?? null,

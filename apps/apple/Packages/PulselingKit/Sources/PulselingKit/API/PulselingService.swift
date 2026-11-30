@@ -242,6 +242,17 @@ public struct PulselingService: Sendable {
         }
     }
 
+    /// Wear an earned badge as a title (nil: none).
+    public func setTitle(_ id: String?) async throws -> PetView {
+        let json = id.map { #"{"id":"\#($0)"}"# } ?? #"{"id":null}"#
+        let body: Components.Schemas.Title = try Self.decode(Data(json.utf8))
+        switch try await client.setTitle(body: .json(body)) {
+        case .ok(let r): return try r.body.json
+        case .undocumented(let status, _): throw PulselingError.server(status: status)
+        case let other: throw PulselingError.rejected("\(other)")
+        }
+    }
+
     // MARK: Second companion
 
     public func adoptPartner(_ starter: String) async throws -> PetView {

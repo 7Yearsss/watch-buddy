@@ -575,6 +575,13 @@
             },
             "description": "Milestones with progress (earned at progress 1)"
           },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The badge worn as a title (id)"
+          },
           "petName": {
             "type": [
               "string",
@@ -646,6 +653,7 @@
           "partnerChoices",
           "partnerDaysNeeded",
           "badges",
+          "title",
           "petName",
           "defence",
           "chatsLeft",
@@ -1480,6 +1488,20 @@
           "events"
         ]
       },
+      "Title": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
       "Partner": {
         "type": "object",
         "properties": {
@@ -1562,6 +1584,13 @@
             "type": "string",
             "description": "The pet's name, or its stage name if not named"
           },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Their title (a badge's name), if they wear one"
+          },
           "starter": {
             "type": "string"
           },
@@ -1616,6 +1645,7 @@
         "required": [
           "id",
           "name",
+          "title",
           "starter",
           "stage",
           "variant",
@@ -2632,6 +2662,59 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Config"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/title": {
+      "put": {
+        "operationId": "setTitle",
+        "summary": "Wear an earned badge as a title (null: none)",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Title"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PetView"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or unknown token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No pet yet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
