@@ -3,7 +3,7 @@
 # apps/apple/build/screenshots/<phase>. CI runs one phase per step and uploads after each, so a slow or failed phase
 # never loses what the others made. Needs Xcode. Run from anywhere:
 #   apps/apple/scripts/screenshots.sh build|phone|watch|clips      (no argument: all of them in order)
-set -euo pipefail
+set -Eeuo pipefail
 
 here="$(cd "$(dirname "$0")/.." && pwd)"
 derived="$here/build/DerivedData"
@@ -12,6 +12,8 @@ phase="${1:-all}"
 cd "$here"
 
 note() { echo "::notice::$(date +%H:%M:%S) $*"; }
+# Whatever stops a phase says where, in the log and in the phase's own folder (which is uploaded even on failure).
+trap 'echo "::error::screenshots.sh line $LINENO: $BASH_COMMAND (exit $?)"; [ -n "${out:-}" ] && echo "line $LINENO: $BASH_COMMAND" >> "$out/FAILED.txt"' ERR
 # A stuck simulator call must not hang the job: every simctl call that can block gets a time limit (perl's alarm,
 # since macOS has no `timeout`).
 limit() { local secs=$1; shift; perl -e 'alarm shift; exec @ARGV' "$secs" "$@"; }
@@ -72,8 +74,9 @@ shot() { # out lang appearance screen [extra args...]
 }
 
 do_phone() {
-  local out="$here/build/screenshots/phone"
+  out="$here/build/screenshots/phone"
   rm -rf "$out" && mkdir -p "$out"
+  exec > >(tee -a "$out/log.txt") 2>&1
   note "phone screenshots"
   only "$udid"
   limit 60 xcrun simctl status_bar "$udid" override --time "9:41" --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3 || true
@@ -111,8 +114,9 @@ do_phone() {
 
 do_watch() {
   has_watch || { echo "No watch simulator found"; return; }
-  local out="$here/build/screenshots/watch"
+  out="$here/build/screenshots/watch"
   rm -rf "$out" && mkdir -p "$out"
+  exec > >(tee -a "$out/log.txt") 2>&1
   note "watch screenshots"
   only "$wudid"
   limit 120 xcrun simctl install "$wudid" "$watchapp"
@@ -147,8 +151,9 @@ clip() { # out device bundle name seconds [args...]
 }
 
 do_clips() {
-  local out="$here/build/screenshots/clips"
+  out="$here/build/screenshots/clips"
   rm -rf "$out" && mkdir -p "$out"
+  exec > >(tee -a "$out/log.txt") 2>&1
   note "phone clips"
   only "$udid"
   limit 120 xcrun simctl install "$udid" "$app"
