@@ -69,7 +69,7 @@ struct EvolutionCeremony: View {
         .sensoryFeedback(.impact(weight: .medium, intensity: 0.6), trigger: step == .silhouette)
         .sensoryFeedback(.success, trigger: step == .reveal)
         .task { await play() }
-        .statusBarHidden()
+        .hidingStatusBar()
     }
 
     @ViewBuilder
@@ -216,5 +216,17 @@ struct CheerBurst: View {
             burst += 1
         }
         .sensoryFeedback(.success, trigger: burst)
+    }
+}
+
+extension View {
+    /// Full-screen moments hide the status bar on the phone; the watch has none to hide.
+    @ViewBuilder
+    func hidingStatusBar() -> some View {
+        #if os(iOS)
+        statusBarHidden()
+        #else
+        self
+        #endif
     }
 }
