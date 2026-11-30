@@ -418,6 +418,13 @@
             },
             "description": "Skill id → name, for every known skill"
           },
+          "ownTypeSkills": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Known skills of the pet's own type; a loadout needs at least 2"
+          },
           "tacticNames": {
             "type": "object",
             "additionalProperties": {
@@ -478,6 +485,7 @@
           "tactic",
           "knownSkills",
           "skillNames",
+          "ownTypeSkills",
           "tacticNames",
           "chatsLeft",
           "trial",

@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import PulselingKit
+import WidgetKit
 
 /// What the phone shows and where it comes from. Live: the server (rules only run there, decision 67). Demo: a real
 /// 24-day game exported by apps/server/test/contract.test.ts, for screenshots and trying the app without an account.
@@ -19,7 +20,11 @@ final class AppModel {
             // Every answer from the server goes on to the watch too (its face, and the token so it can fight).
             guard !demo, let view, view != oldValue else { return }
             DaySync.note(view)
-            WatchLink.shared.share(token: service.token, glance: Glance(view))
+            let glance = Glance(view)
+            // The phone's own widgets read the same glance from the App Group.
+            try? GlanceStore(appGroup: AppInfo.appGroup).save(glance)
+            WidgetCenter.shared.reloadAllTimelines()
+            WatchLink.shared.share(token: service.token, glance: glance)
         }
     }
     var tab: Tab = .today
@@ -71,7 +76,7 @@ final class AppModel {
             if fixedScreen == "evolve", let d = view?.display {
                 ceremony = .evolution(from: .init(d), to: .pet(starter: d.starter.rawValue, stage: "adult", variant: "flying", shiny: false), tint: "flying", title: String(localized: "成熟体 · 飞行"))
             }
-            if fixedScreen == "battle-prep", let v = view, v.bossPending == nil, let bossType = v.battle?.opponentType {
+            if fixedScreen == "battle-prep" || fixedScreen == "battle-skills", let v = view, v.bossPending == nil, let bossType = v.battle?.opponentType {
                 // Demo: put this week's boss back so the screen before the fight can be shown.
                 view = Self.withBossPending(v, type: bossType)
             }
@@ -165,6 +170,12 @@ final class AppModel {
             if self.demo { return self.view! }
             return try await self.service.fightBoss(charge: 0)
         }
+    }
+
+    func setLoadout(_ skills: [String]) async {
+        guard let v = view, v.loadout != skills else { return }
+        if demo { view?.loadout = skills; return }
+        await act("loadout") { try await self.service.setLoadout(skills: skills, tactic: v.tactic) }
     }
 
     func setTactic(_ tactic: String) async {

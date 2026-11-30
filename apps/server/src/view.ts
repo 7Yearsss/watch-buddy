@@ -16,7 +16,7 @@ import {
   type Locale,
   type ReplyId,
 } from "@pulseling/game";
-import { knownSkills, petStats, petTypes, RARITIES, WILD_ROSTER } from "@pulseling/engine";
+import { getSkill, knownSkills, petStats, petTypes, RARITIES, WILD_ROSTER } from "@pulseling/engine";
 
 const REPLY_IDS: ReplyId[] = ["pet", "cheer", "sleep-early", "move", "tired"];
 const STAT_IDS = ["hp", "recovery", "attack", "speed", "defense"] as const;
@@ -129,6 +129,7 @@ export function petView(s: GameState, locale: Locale = "zh") {
     tactic: s.tactic as string,
     knownSkills: knownSkills(s.pet, s.learned) as string[],
     skillNames: Object.fromEntries(knownSkills(s.pet, s.learned).map((id) => [id, T(skillMsg(id))])),
+    ownTypeSkills: knownSkills(s.pet, s.learned).filter((id) => { const t = getSkill(id).type; return t !== null && (petTypes(s.pet) as string[]).includes(t); }) as string[],
     tacticNames: Object.fromEntries(TACTICS.map((x) => [x, T(msg(`tactic.${x}`))])),
     chatsLeft: chatsLeft(s),
     trial: s.trial,

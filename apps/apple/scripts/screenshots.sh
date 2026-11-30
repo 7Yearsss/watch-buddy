@@ -74,7 +74,7 @@ done
 for screen in today pet; do shot en light "$screen"; done
 
 # The boss fight: before, mid-fight (a frozen beat), and the result.
-for screen in battle-prep battle battle-result; do shot zh-Hans light "$screen"; done
+for screen in battle-prep battle-skills battle battle-result; do shot zh-Hans light "$screen"; done
 
 # Larger text (Dynamic Type) on the busiest screen.
 xcrun simctl ui "$udid" content_size accessibility-large

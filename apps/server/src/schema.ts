@@ -171,6 +171,7 @@ export const PetView = z
     tactic: z.string(),
     knownSkills: z.array(z.string()).openapi({ description: "Skills it can take into a fight (PUT /v1/loadout)" }),
     skillNames: z.record(z.string(), z.string()).openapi({ description: "Skill id → name, for every known skill" }),
+    ownTypeSkills: z.array(z.string()).openapi({ description: "Known skills of the pet's own type; a loadout needs at least 2" }),
     tacticNames: z.record(z.string(), z.string()).openapi({ description: "aggressive / balanced / cautious → name" }),
     chatsLeft: z.number().int(),
     trial: z.enum(["none", "active"]),

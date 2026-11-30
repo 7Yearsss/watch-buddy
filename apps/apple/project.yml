@@ -48,6 +48,7 @@ targets:
       - package: Pow
       - package: Inferno
       - target: PulselingWatch
+      - target: PulselingPhoneWidgets
     info:
       path: iOS/Info.plist
       properties:
@@ -112,6 +113,7 @@ targets:
     platform: watchOS
     sources:
       - WatchWidgets
+      - WidgetKitShared
       - Shared
     dependencies:
       - package: PulselingKit
@@ -133,4 +135,34 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(BUNDLE_PREFIX).watchkitapp.widgets
         TARGETED_DEVICE_FAMILY: "4"
+        SKIP_INSTALL: YES
+
+  # Home Screen and Lock Screen widgets on the phone (same timeline as the watch face, WidgetKitShared).
+  PulselingPhoneWidgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - PhoneWidgets
+      - WidgetKitShared
+      - Shared
+    dependencies:
+      - package: PulselingKit
+      - package: Vortex
+      - sdk: WidgetKit.framework
+      - sdk: SwiftUI.framework
+    info:
+      path: PhoneWidgets/Info.plist
+      properties:
+        CFBundleDisplayName: Pulseling
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+        PulselingAppGroup: group.$(BUNDLE_PREFIX).shared
+    entitlements:
+      path: PhoneWidgets/PulselingPhoneWidgets.entitlements
+      properties:
+        com.apple.security.application-groups: [group.$(BUNDLE_PREFIX).shared]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(BUNDLE_PREFIX).widgets
+        TARGETED_DEVICE_FAMILY: "1"
         SKIP_INSTALL: YES

@@ -80,6 +80,7 @@ private struct BattlePrep: View {
     let boss: (id: String, type: String)
     let close: () -> Void
     let start: () -> Void
+    @State private var picking = UserDefaults.standard.string(forKey: "screen") == "battle-skills"
 
     var body: some View {
         VStack(spacing: 0) {
@@ -120,15 +121,29 @@ private struct BattlePrep: View {
             Spacer(minLength: 12)
 
             VStack(spacing: 10) {
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 8) {
-                    ForEach(view.loadout, id: \.self) { skill in
-                        Text(view.skillNames.additionalProperties[skill] ?? skill)
-                            .font(.subheadline.weight(.heavy))
-                            .lineLimit(1).minimumScaleFactor(0.7)
-                            .frame(maxWidth: .infinity, minHeight: 40)
-                            .glassCapsule()
+                // The four skills it brings; tap to change them (only worth it once it knows more than four).
+                Button { picking = true } label: {
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 8) {
+                        ForEach(view.loadout, id: \.self) { skill in
+                            Text(view.skillNames.additionalProperties[skill] ?? skill)
+                                .font(.subheadline.weight(.heavy))
+                                .lineLimit(1).minimumScaleFactor(0.7)
+                                .frame(maxWidth: .infinity, minHeight: 40)
+                                .glassCapsule()
+                                .overlay(alignment: .topTrailing) {
+                                    if view.ownTypeSkills.contains(skill) {
+                                        Circle().fill(Palette.type(view.display.starter.rawValue)).frame(width: 7, height: 7).offset(x: -6, y: 6)
+                                    }
+                                }
+                                .transition(.scale(scale: 0.8).combined(with: .opacity))
+                        }
                     }
+                    .animation(Motion.pop, value: view.loadout)
                 }
+                .buttonStyle(.plain)
+                .disabled(view.knownSkills.count <= 4)
+                .accessibilityLabel(Text("招式：\(view.loadout.map { view.skillNames.additionalProperties[$0] ?? $0 }.joined(separator: "、"))"))
+                .accessibilityHint(Text("换招式"))
                 TacticPicker(model: model, view: view)
             }
             .padding(.horizontal, 16)
@@ -147,6 +162,13 @@ private struct BattlePrep: View {
             .padding(.bottom, 12)
         }
         .foregroundStyle(.white)
+        .sheet(isPresented: $picking) {
+            SkillPicker(view: view) { skills in
+                Task { await model.setLoadout(skills) }
+            }
+            .presentationDetents([.medium, .large])
+            .presentationDragIndicator(.visible)
+        }
     }
 
     private var bossName: String {
@@ -172,6 +194,98 @@ private struct BattlePrep: View {
             await model.fightBoss()
             if model.error == nil { start() }
         }
+    }
+}
+
+/// Pick the four skills to bring. Tap to add or take one out; a full hand swaps out the oldest pick. The server's rule
+/// (four different skills, at least two of the pet's own type) is shown, not enforced by an error after the fact.
+private struct SkillPicker: View {
+    let view: PetView
+    let save: ([String]) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var chosen: [String]
+
+    init(view: PetView, save: @escaping ([String]) -> Void) {
+        self.view = view
+        self.save = save
+        _chosen = State(initialValue: view.loadout)
+    }
+
+    private var own: Int { chosen.filter { view.ownTypeSkills.contains($0) }.count }
+    private var valid: Bool { chosen.count == 4 && own >= 2 }
+    private var tint: Color { Palette.type(view.display.starter.rawValue) }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    rule
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 96), spacing: 10)], spacing: 10) {
+                        ForEach(view.knownSkills, id: \.self) { skill in
+                            chip(skill)
+                        }
+                    }
+                }
+                .padding(20)
+            }
+            .navigationTitle("换招式")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("取消") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("好") {
+                        if chosen != view.loadout { save(chosen) }
+                        dismiss()
+                    }
+                    .disabled(!valid)
+                }
+            }
+        }
+        .sensoryFeedback(.selection, trigger: chosen)
+    }
+
+    /// What's needed, ticking off as it's met.
+    private var rule: some View {
+        HStack(spacing: 14) {
+            Label("\(chosen.count)/4 个招式", systemImage: chosen.count == 4 ? "checkmark.circle.fill" : "circle")
+                .foregroundStyle(chosen.count == 4 ? Palette.good : .secondary)
+            Label("本属性 \(min(own, 2))/2", systemImage: own >= 2 ? "checkmark.circle.fill" : "circle")
+                .foregroundStyle(own >= 2 ? Palette.good : .secondary)
+        }
+        .font(.subheadline.weight(.semibold))
+        .contentTransition(.symbolEffect(.replace))
+        .animation(Motion.pop, value: chosen)
+    }
+
+    private func chip(_ skill: String) -> some View {
+        let on = chosen.contains(skill)
+        let mine = view.ownTypeSkills.contains(skill)
+        return Button {
+            withAnimation(Motion.pop) {
+                if let i = chosen.firstIndex(of: skill) {
+                    chosen.remove(at: i)
+                } else {
+                    if chosen.count == 4 { chosen.removeFirst() }
+                    chosen.append(skill)
+                }
+            }
+        } label: {
+            HStack(spacing: 6) {
+                if mine { Circle().fill(tint).frame(width: 8, height: 8) }
+                Text(view.skillNames.additionalProperties[skill] ?? skill)
+                    .font(.subheadline.weight(.heavy))
+                    .lineLimit(1).minimumScaleFactor(0.7)
+            }
+            .frame(maxWidth: .infinity, minHeight: 44)
+            .foregroundStyle(on ? Color.white : Color.primary)
+            .background(on ? AnyShapeStyle(tint.gradient) : AnyShapeStyle(.quaternary), in: .capsule)
+            .scaleEffect(on ? 1 : 0.97)
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(on ? .isSelected : [])
+        .accessibilityHint(mine ? Text("本属性") : Text(""))
     }
 }
 

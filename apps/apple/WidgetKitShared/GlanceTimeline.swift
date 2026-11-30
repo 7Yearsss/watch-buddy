@@ -2,12 +2,8 @@ import PulselingKit
 import SwiftUI
 import WidgetKit
 
-@main
-struct PulselingWidgets: WidgetBundle {
-    var body: some Widget {
-        PetWidget()
-    }
-}
+// Shared by the watch's complications and the phone's widgets: the timeline and the accessory (watch face / Lock
+// Screen) layouts. Each extension has its own @main bundle and adds what only it has (the phone's Home Screen sizes).
 
 struct GlanceEntry: TimelineEntry {
     let date: Date
@@ -17,14 +13,16 @@ struct GlanceEntry: TimelineEntry {
     var relevance: TimelineEntryRelevance?
 }
 
-/// What the face shows comes from the glance the watch app saves (from the server, or from the phone over
+/// What the face shows comes from the glance the app saves (from the server, or on the watch from the phone over
 /// WatchConnectivity) — the app reloads the timelines whenever it changes. The timeline itself only adds the pet's
 /// day: one entry now, then one at the next bedtime and wake-up, so the face sleeps and wakes on time without the app.
 struct GlanceProvider: TimelineProvider {
     func placeholder(in context: Context) -> GlanceEntry { GlanceEntry(date: .now, glance: .placeholder) }
 
     func getSnapshot(in context: Context, completion: @escaping (GlanceEntry) -> Void) {
-        completion(entry(at: .now, glance: load()))
+        let glance = load()
+        // The widget gallery: show a real-looking pet even before the first launch.
+        completion(entry(at: .now, glance: glance.updatedAt == .distantPast && context.isPreview ? .preview : glance))
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<GlanceEntry>) -> Void) {
@@ -58,58 +56,49 @@ struct GlanceProvider: TimelineProvider {
     }
 }
 
-struct PetWidget: Widget {
-    var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "pet", provider: GlanceProvider()) { entry in
-            PetWidgetView(entry: entry)
-                .containerBackground(.clear, for: .widget)
-        }
-        .configurationDisplayName("Pulseling")
-        .description("你的宠物今天怎么样")
-        .supportedFamilies([.accessoryCircular, .accessoryRectangular, .accessoryInline, .accessoryCorner])
-    }
+extension Glance {
+    /// For the widget gallery before there's a pet.
+    static let preview = Glance(dayNumber: 12, short: String(localized: "今天想多走走"), progress: 0.62, starter: "water", stage: "child", updatedAt: .now)
 }
 
-struct PetWidgetView: View {
+extension GlanceEntry {
+    var look: PetFigure.Look { .pet(starter: glance.starter, stage: glance.stage, variant: glance.variant, shiny: false) }
+    var action: PetFigure.Action { asleep ? .sleep : .idle }
+    /// The line under the pet: what it says, or that it's asleep.
+    var line: String { asleep ? String(localized: "睡着了") : glance.short ?? "Pulseling" }
+}
+
+/// Watch faces and the Lock Screen: circular (pet in its evolution ring), rectangular, inline, corner.
+struct AccessoryGlanceView: View {
     @Environment(\.widgetFamily) private var family
     let entry: GlanceEntry
-
-    private var look: PetFigure.Look {
-        let g = entry.glance
-        return .pet(starter: g.starter, stage: g.stage, variant: g.variant, shiny: false)
-    }
-
-    private var action: PetFigure.Action { entry.asleep ? .sleep : .idle }
-
-    /// The line under the pet: what it says, or that it's asleep.
-    private var line: String {
-        entry.asleep ? String(localized: "睡着了") : entry.glance.short ?? "Pulseling"
-    }
 
     var body: some View {
         let g = entry.glance
         switch family {
         case .accessoryRectangular:
             HStack(spacing: 6) {
-                PetFigure(look: look, size: 40, action: action)
+                PetFigure(look: entry.look, size: 40, action: entry.action)
                 VStack(alignment: .leading, spacing: 1) {
                     Text("第 \(g.dayNumber) 天").font(.headline).widgetAccentable()
-                    Text(line).font(.caption).lineLimit(2)
+                    Text(entry.line).font(.caption).lineLimit(2)
                     ProgressView(value: g.progress).tint(Palette.good).widgetAccentable()
                 }
             }
         case .accessoryInline:
-            Text(line)
+            Text(entry.line)
+        #if os(watchOS)
         case .accessoryCorner:
-            PetFigure(look: look, size: 34, action: action)
+            PetFigure(look: entry.look, size: 34, action: entry.action)
                 .widgetLabel {
                     Gauge(value: g.progress) { Text(verbatim: "Pulseling") }
                 }
+        #endif
         default:
             Gauge(value: g.progress) {
                 EmptyView()
             } currentValueLabel: {
-                PetFigure(look: look, size: 34, action: action)
+                PetFigure(look: entry.look, size: 34, action: entry.action)
             }
             .gaugeStyle(.accessoryCircularCapacity)
         }
