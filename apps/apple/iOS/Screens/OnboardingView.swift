@@ -73,17 +73,11 @@ struct OnboardingView: View {
     private var eggStep: some View {
         VStack(spacing: 20) {
             Spacer(minLength: 8)
-            VStack(spacing: 8) {
-                Text("选一颗蛋").font(.largeTitle.weight(.bold))
-                Text("它会读你过去一个月的健康数据，当场孵化。以后你怎么生活，它就怎么长大。")
-                    .multilineTextAlignment(.center).foregroundStyle(Palette.muted)
-            }
-            .padding(.horizontal, 24)
+            Text("选一颗蛋").font(.largeTitle.weight(.bold))
             HStack(spacing: 12) {
                 ForEach(Starter.allCases, id: \.self) { s in eggChoice(s) }
             }
             .padding(.horizontal, 16)
-            Text("三种蛋最终都能进化成任何形态，只是起点不同。").font(.footnote).foregroundStyle(Palette.muted)
             Spacer()
             Button { step = .health } label: { Text("下一步").frame(maxWidth: .infinity) }
                 .primaryButton()
@@ -98,13 +92,15 @@ struct OnboardingView: View {
             withAnimation(Motion.pop) { starter = s }
         } label: {
             VStack(spacing: 8) {
-                PetFigure(look: .egg(s.rawValue), size: 84)
+                PetFigure(look: .egg(s.rawValue), size: 100)
                     .scaleEffect(on ? 1.1 : 1)
                     .phaseAnimator([0.0, -5.0]) { [reduceMotion] content, y in
                         content.offset(y: on && !reduceMotion ? y : 0)
                     } animation: { _ in .easeInOut(duration: 0.9) }
                 Text(Self.typeName(s)).font(.headline)
-                Text(Self.typeHint(s)).font(.caption).foregroundStyle(Palette.muted).multilineTextAlignment(.center)
+                Image(systemName: Self.typeIcon(s)).font(.subheadline.weight(.semibold))
+                    .foregroundStyle(on ? Palette.type(s.rawValue) : Palette.muted)
+                    .accessibilityLabel(Text(Self.typeHint(s)))
             }
             .padding(.vertical, 14)
             .padding(.horizontal, 6)
@@ -135,6 +131,15 @@ struct OnboardingView: View {
         }
     }
 
+    /// What makes this egg grow faster, as one symbol: walking, sleep, workouts.
+    static func typeIcon(_ s: Starter) -> String {
+        switch s {
+        case .grass: "figure.walk"
+        case .water: "moon.zzz.fill"
+        case .fire: "flame.fill"
+        }
+    }
+
     static func typeHint(_ s: Starter) -> String {
         switch s {
         case .grass: String(localized: "爱走路的会更快长大")
@@ -151,18 +156,14 @@ struct OnboardingView: View {
                 VStack(alignment: .leading, spacing: 18) {
                     Text("它靠你的健康数据长大").font(.largeTitle.weight(.bold))
                     VStack(alignment: .leading, spacing: 14) {
-                        why("figure.walk", "活动", "步数、站立、运动时长 → 决定它的体力、攻击、速度")
-                        why("moon.stars", "睡眠", "睡多久、几点睡、深睡 → 决定它的恢复力和心情")
-                        why("heart", "心脏", "静息心率、心率变异性 → 只用来判断你的状态")
+                        why("figure.walk", "活动", "体力 · 攻击 · 速度")
+                        why("moon.stars", "睡眠", "恢复 · 心情")
+                        why("heart", "心脏", "状态")
                     }
                     .card()
-                    VStack(alignment: .leading, spacing: 8) {
-                        Label("只读取，不写入你的健康数据", systemImage: "checkmark")
-                        Label("每天只上传一行算好的汇总，原始记录留在手机上，不上传位置", systemImage: "checkmark")
-                        Label("永远跟你自己比，不跟别人比", systemImage: "checkmark")
-                    }
-                    .font(.subheadline)
-                    .foregroundStyle(Palette.muted)
+                    Label("只读不写，原始记录不离开手机", systemImage: "lock.fill")
+                        .font(.subheadline)
+                        .foregroundStyle(Palette.muted)
                 }
                 .padding(24)
             }

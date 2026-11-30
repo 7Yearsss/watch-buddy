@@ -2,52 +2,74 @@ import Pow
 import PulselingKit
 import SwiftUI
 
-/// 今天: the pet's world first. A full-bleed sky with the pet standing on a hill, its line in glass, and a glass HUD
-/// (day, evolution, wish). Pull down and the scene stretches; scroll up and it drifts away behind the content.
+/// 今天: the pet is the page. A full-screen scene with the pet standing on its hill, showing how it feels (its mood
+/// follows your day: rested, restless, proud, asleep), a thin line for today's steps, and one button that is always
+/// the most useful thing to do right now. Everything else (morning, letters, chat, feed) sits in small buttons below.
 struct TodayScreen: View {
     @Bindable var model: AppModel
     let view: PetView
-    @State private var offset: CGFloat = 0
     @State private var openLetter: String?
     @State private var showStory = false
+    @State private var showChat = false
+    @State private var showMail = false
+    @State private var welcomeBack = false
     @AppStorage("storySeen") private var storySeen = ""
-
-    private let sceneHeight: CGFloat = 470
+    @AppStorage("lastOpened") private var lastOpened = 0.0
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 0) {
-                scene
-                VStack(alignment: .leading, spacing: 28) {
-                    if let card = view.card {
-                        MorningSummary(card: card) { showStory = true }
-                    }
-                    if let line = view.line {
-                        Text(line).font(.body.weight(.medium)).surface().overlay(alignment: .topLeading) {
-                            Capsule().fill(Palette.highlightLine).frame(width: 4, height: 22).padding(.leading, 0).offset(x: -2, y: 18)
-                        }
-                    }
-                    if let wish = view.wish, wish.kept == nil {
-                        WishSection(label: wish.label, text: wish.text, kind: wish.kind, target: wish.target, soFar: model.stepsSoFar)
-                    }
-                    if !view.letters.isEmpty {
-                        LettersSection(letters: view.letters.map { .init(date: $0.date, read: $0.read) }) { openLetter = $0 }
-                    }
-                    ChatSection(model: model, view: view)
-                    FeedSection(feed: view.feed.map { .init(date: $0.date, text: $0.text) })
+        GeometryReader { geo in
+            let hill = geo.size.height * 0.42
+            ZStack(alignment: .bottom) {
+                SkyMesh(type: starter).ignoresSafeArea()
+                if isNight {
+                    Stars().ignoresSafeArea()
+                    Fireflies().opacity(0.6).ignoresSafeArea()
                 }
-                .padding(.horizontal, 16)
-                .padding(.top, 8)
-                .padding(.bottom, 32)
-                .background(Palette.bg)
+                Particles(style: .ambient(Palette.type(starter).mix(with: .white, by: 0.5))).ignoresSafeArea()
+                Hill()
+                    .fill(LinearGradient(colors: [ground.mix(with: .white, by: scheme == .dark ? 0.06 : 0.35), ground], startPoint: .top, endPoint: .bottom))
+                    .frame(height: hill)
+                    .ignoresSafeArea(edges: .bottom)
+
+                VStack(spacing: 14) {
+                    if let line = bubble {
+                        Button { showChat = true } label: {
+                            Text(line).font(.subheadline.weight(.semibold)).multilineTextAlignment(.center)
+                                .padding(.horizontal, 16).padding(.vertical, 9)
+                        }
+                        .buttonStyle(.plain)
+                        .glassCapsule(interactive: true)
+                        .id(line)
+                        .transition(AnyTransition(.blurReplace).combined(with: .scale(scale: 0.9, anchor: .bottom)))
+                    }
+                    LivePet(look: .init(view.display), size: min(240, geo.size.width * 0.6), mood: mood.action, greet: true)
+                }
+                .padding(.horizontal, 24)
+                .padding(.bottom, hill * 0.8)
+                .animation(Motion.base, value: bubble)
+
+                VStack(spacing: 14) {
+                    if let steps = model.stepsSoFar {
+                        StepLine(steps: steps, target: walkTarget)
+                    }
+                    if let p = primary {
+                        Button { act(p) } label: {
+                            Label(p.title, systemImage: p.icon)
+                                .font(.headline)
+                                .frame(maxWidth: 280)
+                        }
+                        .primaryButton()
+                        .id(p.title)
+                        .transition(AnyTransition(.blurReplace))
+                    }
+                    shortcuts
+                }
+                .padding(.horizontal, 24)
+                .padding(.bottom, 16)
+                .animation(Motion.base, value: primary?.title)
             }
-        }
-        .background(Palette.bg)
-        .ignoresSafeArea(.container, edges: .top)
-        .onScrollGeometryChange(for: CGFloat.self) { geo in
-            geo.contentOffset.y + geo.contentInsets.top
-        } action: { _, y in
-            offset = y
+            .overlay(alignment: .top) { hud }
         }
         .toolbar(.hidden, for: .navigationBar)
         .sheet(item: $openLetter) { date in
@@ -56,9 +78,43 @@ struct TodayScreen: View {
                     .task { await model.readLetter(date) }
             }
         }
+        .sheet(isPresented: $showChat) {
+            ScrollView { ChatSection(model: model, view: view).padding(16) }
+                .presentationDetents([.medium, .large])
+                .presentationBackground(.regularMaterial)
+        }
+        .sheet(isPresented: $showMail) {
+            NavigationStack {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 28) {
+                        if !view.letters.isEmpty {
+                            LettersSection(letters: view.letters.map { .init(date: $0.date, read: $0.read) }) { date in
+                                showMail = false
+                                openLetter = date
+                            }
+                        }
+                        FeedSection(feed: view.feed.map { .init(date: $0.date, text: $0.text) })
+                    }
+                    .padding(16)
+                }
+                .navigationTitle("信箱")
+                .navigationBarTitleDisplayMode(.inline)
+            }
+            .presentationDetents([.medium, .large])
+        }
         .fullScreenCover(isPresented: $showStory) {
             if let card = view.card {
                 MorningStory(card: card, display: view.display, startPage: model.storyPage, autoplay: model.fixedScreen == nil) { showStory = false }
+            }
+        }
+        .task {
+            // Away for more than a day and a half: it missed you, and says so.
+            let now = Date.now.timeIntervalSince1970
+            welcomeBack = lastOpened > 0 && now - lastOpened > 36 * 3600
+            lastOpened = now
+            if welcomeBack {
+                try? await Task.sleep(for: .seconds(5))
+                welcomeBack = false
             }
         }
         .task {
@@ -72,61 +128,128 @@ struct TodayScreen: View {
         }
     }
 
-    // MARK: Scene
-
-    private var scene: some View {
-        let pull = max(0, -offset)
-        let lift = max(0, offset)
-        return ZStack(alignment: .bottom) {
-            SkyMesh(type: view.display.starter.rawValue)
-            if isNight {
-                Stars()
-                Fireflies().opacity(0.6)
-            }
-            Particles(style: .ambient(Palette.type(view.display.starter.rawValue).mix(with: .white, by: 0.5)))
-            Hill().fill(Palette.bg).frame(height: 120)
-            VStack(spacing: 14) {
-                if let short = view.short ?? view.wish?.short {
-                    Text(short)
-                        .font(.subheadline.weight(.semibold))
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 9)
-                        .glassCapsule()
-                        .transition(.blurReplace)
-                }
-                LivePet(look: .init(view.display), size: 190)
-                    .scaleEffect(1 + pull / 700, anchor: .bottom)
-            }
-            .padding(.bottom, 58)
-            .offset(y: lift * 0.35)
-            .opacity(1 - Double(min(1, lift / 340)))
-        }
-        .frame(height: sceneHeight + pull)
-        .offset(y: -pull)
-        .overlay(alignment: .top) { hud.padding(.top, 58).offset(y: -pull).opacity(1 - Double(min(1, lift / 160))) }
-        .clipped()
-    }
+    private var starter: String { view.display.starter.rawValue }
 
     private var isNight: Bool {
         let h = Calendar.current.component(.hour, from: .now)
         return h < 6 || h >= 20
     }
 
-    /// Day, evolution and wish chips in one glass group, and settings.
-    private var hud: some View {
-        HStack(spacing: 8) {
-            GlassGroup {
-                HStack(spacing: 8) {
-                    chip { Text("第 \(view.dayNumber) 天").font(.subheadline.weight(.bold)).contentTransition(.numericText()) }
-                    if view.display.evolution.nextStage != nil {
-                        chip {
-                            MiniRing(value: view.display.evolution.progress)
-                            Text(view.display.evolution.progress, format: .percent.precision(.fractionLength(0)))
-                                .font(.subheadline.weight(.semibold).monospacedDigit())
-                        }
+    /// The ground under the pet: the page colour leaning toward its type; deep and tinted at night, never black.
+    private var ground: Color {
+        let tint = Palette.type(starter)
+        return scheme == .dark || isNight
+            ? tint.mix(with: Color(red: 0.07, green: 0.08, blue: 0.16), by: 0.72)
+            : tint.mix(with: Palette.bg, by: 0.8)
+    }
+
+    private var walkTarget: Double? {
+        view.wish.flatMap { $0.kind == "walk" ? $0.target : nil }
+    }
+
+    // MARK: Mood
+
+    /// How it feels right now, from what the server already decided (condition, evolution) and today's steps.
+    private var mood: (action: PetFigure.Action, line: String?) {
+        let hour = Calendar.current.component(.hour, from: .now)
+        if hour < 6 || hour >= 23 { return (.sleep, nil) }
+        if view.display.evolution.ready { return (.happy, String(localized: "我感觉身体在发光！")) }
+        if let target = walkTarget, let steps = model.stepsSoFar {
+            if steps >= target { return (.happy, String(localized: "今天走够啦，好开心！")) }
+            if hour >= 15 && steps < target * 0.3 { return (.bored, String(localized: "想出去走走……")) }
+        }
+        if view.condition < 0.95 { return (.sleepy, String(localized: "有点累，今晚早点睡吧")) }
+        return (.idle, view.short ?? view.card?.surprise.short)
+    }
+
+    private var bubble: String? {
+        welcomeBack ? String(localized: "你回来啦！好想你") : mood.line
+    }
+
+    // MARK: The one button
+
+    private enum Primary: Equatable {
+        case evolve, boss, morning(Int), letter(String), chat
+
+        var title: String {
+            switch self {
+            case .evolve: String(localized: "可以进化了")
+            case .boss: String(localized: "去打 Boss")
+            case .morning(let gain): String(localized: "看今天早上 +\(gain)")
+            case .letter: String(localized: "读来信")
+            case .chat: String(localized: "跟它说句话")
+            }
+        }
+
+        var icon: String {
+            switch self {
+            case .evolve: "sparkles"
+            case .boss: "bolt.shield.fill"
+            case .morning: "sun.horizon.fill"
+            case .letter: "envelope.fill"
+            case .chat: "bubble.left.fill"
+            }
+        }
+    }
+
+    /// The most useful thing to do now, in order: evolve, fight, this morning, an unread letter, a word with it.
+    private var primary: Primary? {
+        if view.display.evolution.ready { return .evolve }
+        if view.bossPending != nil { return .boss }
+        if let card = view.card, storySeen != card.date { return .morning(Int(card.gain)) }
+        if let letter = view.letters.first(where: { !$0.read }) { return .letter(letter.date) }
+        if view.chatsLeft > 0 { return .chat }
+        return nil
+    }
+
+    private func act(_ p: Primary) {
+        switch p {
+        case .evolve, .boss: model.tab = .pet
+        case .morning:
+            if let card = view.card { storySeen = card.date }
+            showStory = true
+        case .letter(let date): openLetter = date
+        case .chat: showChat = true
+        }
+    }
+
+    /// The rest of today, one tap away.
+    private var shortcuts: some View {
+        GlassGroup {
+            HStack(spacing: 14) {
+                if view.card != nil {
+                    shortcut("sun.horizon", Text("今天早上")) {
+                        if let card = view.card { storySeen = card.date }
+                        showStory = true
                     }
                 }
+                shortcut("envelope", Text("信箱"), dot: view.letters.contains { !$0.read }) { showMail = true }
+                shortcut("bubble.left", Text("聊天"), dot: view.chatsLeft > 0) { showChat = true }
             }
+        }
+    }
+
+    private func shortcut(_ icon: String, _ label: Text, dot: Bool = false, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: icon).font(.body.weight(.semibold)).frame(width: 48, height: 48)
+                .overlay(alignment: .topTrailing) {
+                    if dot { Circle().fill(Palette.bad).frame(width: 9, height: 9).offset(x: -9, y: 9) }
+                }
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(onSky)
+        .glassCircle()
+        .accessibilityLabel(label)
+    }
+
+    private var onSky: Color { isNight || scheme == .dark ? .white : Palette.ink }
+
+    /// The day count and settings. Evolution progress lives on the pet page, where you act on it.
+    private var hud: some View {
+        HStack {
+            Text("第 \(view.dayNumber) 天").font(.subheadline.weight(.bold))
+                .padding(.horizontal, 14).frame(height: 40)
+                .glassCapsule()
             Spacer()
             Button { model.showSettings = true } label: {
                 Image(systemName: "gearshape.fill").font(.body.weight(.semibold)).frame(width: 40, height: 40)
@@ -136,86 +259,54 @@ struct TodayScreen: View {
             .accessibilityLabel(Text("设置"))
         }
         .padding(.horizontal, 16)
-        .foregroundStyle(isNight ? .white : Palette.ink)
+        .padding(.top, 4)
+        .foregroundStyle(onSky)
     }
+}
 
-    private func chip<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
-        HStack(spacing: 6) { content() }
-            .padding(.horizontal, 12)
-            .frame(height: 40)
-            .glassCapsule()
+/// Today's steps as one thin line under the pet, against the wish's target when there is one.
+struct StepLine: View {
+    let steps: Double
+    let target: Double?
+    @State private var shown = false
+
+    var body: some View {
+        let done = target.map { steps >= $0 } ?? false
+        HStack(spacing: 10) {
+            Image(systemName: done ? "checkmark.circle.fill" : "figure.walk")
+                .foregroundStyle(done ? Palette.good : Palette.accent)
+                .contentTransition(.symbolEffect(.replace))
+            if let target {
+                GeometryReader { g in
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(Palette.ink.opacity(0.1))
+                        Capsule().fill(done ? Palette.good : Palette.accent)
+                            .frame(width: max(6, g.size.width * min(1, shown ? steps / target : 0)))
+                    }
+                }
+                .frame(height: 6)
+            }
+            Group {
+                if let target {
+                    Text("\(Int(steps).formatted()) / \(Int(target).formatted()) 步")
+                } else {
+                    Text("今天 \(Int(steps).formatted()) 步")
+                }
+            }
+            .font(.footnote.weight(.semibold).monospacedDigit())
+            .contentTransition(.numericText(value: steps))
+        }
+        .padding(.horizontal, 16)
+        .frame(height: 40)
+        .frame(maxWidth: 320)
+        .glassCapsule()
+        .onAppear { withAnimation(.smooth(duration: 1.0).delay(0.3)) { shown = true } }
+        .accessibilityElement(children: .combine)
     }
 }
 
 extension String: @retroactive Identifiable {
     public var id: String { self }
-}
-
-/// This morning in one row; tap to replay the story.
-struct MorningSummary: View {
-    let card: MorningCard
-    let open: () -> Void
-    @State private var appeared = false
-
-    var body: some View {
-        Button(action: open) {
-            HStack(spacing: 14) {
-                ZStack {
-                    Circle().fill(Palette.good.opacity(0.15))
-                    Text("+\(Int(card.gain))").font(.headline.monospacedDigit()).foregroundStyle(Palette.good)
-                }
-                .frame(width: 52, height: 52)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("今天早上").font(.caption.weight(.semibold)).foregroundStyle(Palette.muted)
-                    Text(card.headline).font(.subheadline.weight(.semibold)).lineLimit(2).multilineTextAlignment(.leading)
-                    Text(card.surprise.short).font(.caption).foregroundStyle(Palette.muted).lineLimit(1)
-                }
-                Spacer(minLength: 0)
-                Image(systemName: "play.circle.fill").font(.title2).foregroundStyle(Palette.accent)
-                    .symbolEffect(.breathe)
-            }
-            .surface(padding: 14)
-        }
-        .buttonStyle(PressScale())
-        .changeEffect(.shine(angle: .degrees(60), duration: 1.1).delay(0.5), value: appeared)
-        .onAppear { appeared = true }
-        .accessibilityHint(Text("重看今天早上"))
-    }
-}
-
-/// Today's optional wish, with how far the day has got (read on this phone, never uploaded).
-struct WishSection: View {
-    let label: String
-    let text: String
-    let kind: String
-    let target: Double
-    let soFar: Double?
-    @State private var shown = false
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            SectionHeader(title: "今天的小心愿", trailing: label)
-            HStack(spacing: 16) {
-                if kind == "walk", let soFar {
-                    ZStack {
-                        MiniRing(value: shown ? soFar / target : 0, color: Palette.accent, size: 64)
-                        Image(systemName: "figure.walk").font(.title3).foregroundStyle(Palette.accent)
-                    }
-                }
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(text).font(.body)
-                    if kind == "walk", let soFar {
-                        let left = max(0, Int(target - soFar))
-                        (left > 0 ? Text("还差 \(left) 步") : Text("做到了！明早见分晓"))
-                            .font(.subheadline.weight(.semibold)).foregroundStyle(left > 0 ? Palette.accent : Palette.good)
-                            .contentTransition(.numericText())
-                    }
-                }
-            }
-            .surface()
-        }
-        .onAppear { withAnimation(.smooth(duration: 1.1).delay(0.2)) { shown = true } }
-    }
 }
 
 struct LettersSection: View {

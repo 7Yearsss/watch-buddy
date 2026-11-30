@@ -21,16 +21,6 @@ struct DataScreen: View {
                 }
 
                 VStack(alignment: .leading, spacing: 12) {
-                    SectionHeader(title: "三个承诺")
-                    VStack(alignment: .leading, spacing: 12) {
-                        promise("eye", "只读取，不写入你的健康数据")
-                        promise("arrow.up.doc", "每天只上传一行算好的汇总，原始记录留在手机上，不上传位置")
-                        promise("person", "永远跟你自己比，不跟别人比")
-                    }
-                    .surface()
-                }
-
-                VStack(alignment: .leading, spacing: 12) {
                     SectionHeader(title: "昨天上传的一行", trailing: day?.date)
                     VStack(alignment: .leading, spacing: 12) {
                     if let day {
@@ -58,10 +48,6 @@ struct DataScreen: View {
         .background(Palette.bg)
         .navigationTitle("数据")
         .task { await load() }
-    }
-
-    private func promise(_ icon: String, _ text: LocalizedStringKey) -> some View {
-        Label { Text(text).font(.subheadline) } icon: { Image(systemName: icon).foregroundStyle(Palette.accent) }
     }
 
     private func load() async {

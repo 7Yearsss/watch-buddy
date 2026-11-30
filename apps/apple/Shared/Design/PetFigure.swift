@@ -145,6 +145,10 @@ enum SpriteSheets {
 struct LivePet: View {
     let look: PetFigure.Look
     var size: CGFloat = 150
+    /// What it's doing when you're not touching it (its mood: idle, sleepy, bored, asleep, happy).
+    var mood: PetFigure.Action = .idle
+    /// Jumps up to greet you when it appears.
+    var greet = false
     @State private var happy = false
     @State private var stroking = false
     @State private var hearts = 0
@@ -153,7 +157,7 @@ struct LivePet: View {
 
     var body: some View {
         ZStack {
-            PetFigure(look: look, size: size, action: happy || stroking ? .happy : .idle)
+            PetFigure(look: look, size: size, action: happy || stroking ? .happy : mood)
                 .scaleEffect(stroking ? 1.04 : 1, anchor: .bottom)
                 .offset(y: hop ? -size * 0.08 : 0)
                 .background(alignment: .bottom) {
@@ -185,6 +189,14 @@ struct LivePet: View {
         .accessibilityLabel(Text("摸摸它"))
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { tap() }
+        .task {
+            guard greet else { return }
+            try? await Task.sleep(for: .milliseconds(350))
+            tap()
+            withAnimation(.spring(duration: 0.28, bounce: 0.5)) { hop = true }
+            try? await Task.sleep(for: .milliseconds(260))
+            withAnimation(.spring(duration: 0.4, bounce: 0.4)) { hop = false }
+        }
         .task {
             // Demo recordings: pet it every few seconds so the reaction shows up on video.
             guard UserDefaults.standard.bool(forKey: "autoTap") else { return }

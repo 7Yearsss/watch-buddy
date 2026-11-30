@@ -23,8 +23,6 @@ struct SettingsScreen: View {
                     Toggle("好友切磋", isOn: $friends)
                 } header: {
                     Text("通知")
-                } footer: {
-                    Text("每天最多一条早上的通知，挑最重要的一件事。")
                 }
 
                 Section("健康数据") {
@@ -33,9 +31,13 @@ struct SettingsScreen: View {
                     }
                 }
 
-                Section("开发") {
-                    NavigationLink("S2 检查（HealthKit、唤醒、推送）") { CheckView(model: check) }
+                #if DEBUG
+                if !model.demo {
+                    Section("开发") {
+                        NavigationLink("S2 检查（HealthKit、唤醒、推送）") { CheckView(model: check) }
+                    }
                 }
+                #endif
 
                 Section {
                     Button("删除全部数据", role: .destructive) { confirmDelete = true }
