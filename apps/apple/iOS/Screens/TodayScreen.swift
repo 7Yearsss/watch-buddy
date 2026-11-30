@@ -26,7 +26,7 @@ struct TodayScreen: View {
                     Stars().ignoresSafeArea()
                     // Fireflies in the sky only, fading out before they reach the pet.
                     Fireflies().opacity(0.6).ignoresSafeArea()
-                        .mask(LinearGradient(colors: [.white, .white, .clear], startPoint: .top, endPoint: .center))
+                        .mask(LinearGradient(stops: [.init(color: .white, location: 0), .init(color: .white, location: 0.2), .init(color: .clear, location: 0.35)], startPoint: .top, endPoint: .bottom))
                 }
                 Particles(style: .ambient(Palette.type(starter).mix(with: .white, by: 0.5))).ignoresSafeArea()
                 // The hill sits inside the safe area (so the pet stands on its top); its colour carries on under the tab bar.

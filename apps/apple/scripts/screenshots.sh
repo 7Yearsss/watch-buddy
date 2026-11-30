@@ -79,11 +79,12 @@ do_phone() {
   exec > >(tee -a "$out/log.txt") 2>&1
   note "phone screenshots"
   only "$udid"
-  limit 60 xcrun simctl status_bar "$udid" override --time "9:41" --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3 || true
   limit 120 xcrun simctl install "$udid" "$app"
   # Warm-up: the first launch after install compiles shaders and would be captured half-drawn.
   limit 60 xcrun simctl launch "$udid" "$bundle" -demo YES -screen pet >/dev/null || true
   sleep 12
+  # After the warm-up: set too early (right after boot) it doesn't stick.
+  limit 60 xcrun simctl status_bar "$udid" override --time "9:41" --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3 || true
 
   # Launch time: from launch to the first fully drawn frame, warm, 3 times.
   for n in 1 2 3; do
