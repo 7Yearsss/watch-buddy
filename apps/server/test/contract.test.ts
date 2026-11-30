@@ -4,7 +4,7 @@ import { addDays } from "@pulseling/engine";
 import { createGame, liveDay } from "@pulseling/game";
 import { makeDays, makeUser } from "@pulseling/sim/personas";
 import { createApp } from "../src/app";
-import { DatedHealth, PetView } from "../src/schema";
+import { DatedHealth, FriendsView, PetView } from "../src/schema";
 import { memoryStore } from "../src/store";
 
 // The Swift package builds its client from this file (swift-openapi-generator), so it must match the server.
@@ -72,6 +72,64 @@ describe("contract with the Apple apps", () => {
       const { date, ...day } = parsed.data!;
       const s = createGame({ userId: "fixture", starter: "grass", installDate: date, history: [] });
       expect(() => liveDay(s, day), f.name).not.toThrow();
+    }
+  });
+  // The friends page with `-demo`: four players live 24 days side by side, name their pets, add each other and spar on
+  // the last days (both directions, so the list has a record, a grudge and spars against "me").
+  it("apps/apple has current demo friends views", async () => {
+    for (const lang of ["zh", "en"]) {
+      const store = memoryStore();
+      let clock = "2026-03-01";
+      const app = createApp({ store, now: () => new Date(`${clock}T12:00:00Z`) });
+      const call = async (token: string, method: string, path: string, body?: unknown) => {
+        const res = await app.request(`${path}?lang=${lang}`, {
+          method,
+          headers: { "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}) },
+          body: body === undefined ? undefined : JSON.stringify(body),
+        });
+        return res.json() as Promise<any>;
+      };
+      const cast = [
+        { starter: "water", persona: 2, name: null as string | null, defence: "guard" },
+        { starter: "grass", persona: 0, name: lang === "zh" ? "阿跑" : "Dash", defence: "ambush" },
+        { starter: "fire", persona: 4, name: lang === "zh" ? "团子" : "Mochi", defence: "assault" },
+        { starter: "grass", persona: 1, name: lang === "zh" ? "小眠" : "Snooze", defence: "guard" },
+      ];
+      const players = [];
+      for (const [i, c] of cast.entries()) {
+        const { token, userId } = await call("", "POST", "/v1/accounts");
+        const user = makeUser(c.persona, `demo-${i}`);
+        await call(token, "POST", "/v1/game", { starter: c.starter, installDate: clock, history: makeDays(user, addDays(clock, -28), 28, `demo-${i}`) });
+        if (c.name) await call(token, "PUT", "/v1/name", { name: c.name });
+        await call(token, "PUT", "/v1/defence", { tactic: c.defence });
+        players.push({ token, userId, days: makeDays(user, clock, 24, `demo-${i}`) });
+      }
+      const me = players[0];
+      for (const p of players.slice(1)) {
+        const { code } = await call(p.token, "GET", "/v1/friends");
+        await call(me.token, "POST", "/v1/friends", { code });
+      }
+      const attacks = ["assault", "ambush", "guard"];
+      for (let d = 0; d < 24; d++) {
+        for (const p of players) {
+          const { date: _d, ...health } = p.days[d];
+          const r = await call(p.token, "POST", "/v1/days", { date: p.days[d].date, health });
+          if (r.view?.bossPending) await call(p.token, "POST", "/v1/boss/fight", { charge: 0.5 });
+        }
+        clock = addDays(clock, 1);
+        if (d >= 16) {
+          // The last week: "me" spars one friend a day, and one friend spars "me".
+          const friend = players[1 + (d % 3)];
+          await call(me.token, "POST", `/v1/friends/${friend.userId}/spar`, { attack: attacks[d % 3], charge: 0.6 });
+          const back = players[1 + ((d + 1) % 3)];
+          await call(back.token, "POST", `/v1/friends/${me.userId}/spar`, { attack: attacks[(d + 1) % 3], charge: 0.4 });
+        }
+      }
+      const view = await call(me.token, "GET", "/v1/friends");
+      const file = new URL(`../../apple/Shared/Demo/friends-${lang}.json`, import.meta.url);
+      if (process.env.UPDATE_OPENAPI) writeFileSync(file, JSON.stringify(view, null, 2) + "\n");
+      const saved = FriendsView.safeParse(JSON.parse(readFileSync(file, "utf8")));
+      expect(saved.success, saved.error?.message).toBe(true);
     }
   });
 });
