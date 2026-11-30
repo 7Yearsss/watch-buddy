@@ -59,7 +59,7 @@ do_build() {
 # One screenshot of the phone app on `screen`; retried while the frame hasn't drawn (a near-empty PNG).
 shot() { # out lang appearance screen [extra args...]
   local out=$1 lang=$2 look=$3 screen=$4; shift 4
-  limit 20 xcrun simctl ui "$udid" appearance "$look"
+  limit 60 xcrun simctl ui "$udid" appearance "$look" || true
   limit 20 xcrun simctl terminate "$udid" "$bundle" 2>/dev/null || true
   limit 60 xcrun simctl launch "$udid" "$bundle" -demo YES -screen "$screen" -AppleLanguages "($lang)" -AppleLocale "$lang" "$@" >/dev/null || true
   local file="$out/$lang-$look-$screen${suffix:-}.png" try
@@ -76,7 +76,7 @@ do_phone() {
   rm -rf "$out" && mkdir -p "$out"
   note "phone screenshots"
   only "$udid"
-  limit 20 xcrun simctl status_bar "$udid" override --time "9:41" --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3
+  limit 60 xcrun simctl status_bar "$udid" override --time "9:41" --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3 || true
   limit 120 xcrun simctl install "$udid" "$app"
   # Warm-up: the first launch after install compiles shaders and would be captured half-drawn.
   limit 60 xcrun simctl launch "$udid" "$bundle" -demo YES -screen pet >/dev/null || true
@@ -103,9 +103,9 @@ do_phone() {
   for screen in today pet dex friends; do shot "$out" zh-Hans dark "$screen"; done
   suffix="-2" shot "$out" zh-Hans dark story -storyPage 2
   for screen in today friends; do shot "$out" en light "$screen"; done
-  limit 20 xcrun simctl ui "$udid" content_size accessibility-large
+  limit 60 xcrun simctl ui "$udid" content_size accessibility-large || true
   suffix="-largetext" shot "$out" zh-Hans light today
-  limit 20 xcrun simctl ui "$udid" content_size large
+  limit 60 xcrun simctl ui "$udid" content_size large || true
   echo "Saved $(ls "$out" | wc -l | tr -d ' ') phone screenshots"
 }
 
@@ -152,7 +152,7 @@ do_clips() {
   note "phone clips"
   only "$udid"
   limit 120 xcrun simctl install "$udid" "$app"
-  limit 20 xcrun simctl ui "$udid" appearance light
+  limit 60 xcrun simctl ui "$udid" appearance light || true
   clip "$out" "$udid" "$bundle" evolve 9 -screen evolve
   clip "$out" "$udid" "$bundle" pet 9 -screen pet -autoTap YES
   clip "$out" "$udid" "$bundle" battle 24 -screen battle-play
