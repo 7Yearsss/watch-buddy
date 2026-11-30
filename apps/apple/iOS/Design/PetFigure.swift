@@ -1,3 +1,4 @@
+import PulselingKit
 import SwiftUI
 
 /// Stand-in for the pet's sprite until the art is done (docs/design/09): a soft blob in its type's colour that breathes
