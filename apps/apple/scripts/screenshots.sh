@@ -37,9 +37,14 @@ shot() { # lang appearance screen [extra args...]
   xcrun simctl ui "$udid" appearance "$look"
   xcrun simctl terminate "$udid" "$bundle" 2>/dev/null || true
   xcrun simctl launch "$udid" "$bundle" -demo YES -screen "$screen" -AppleLanguages "($lang)" -AppleLocale "$lang" "$@" >/dev/null
-  sleep 3
-  xcrun simctl io "$udid" screenshot --type=png "$out/$lang-$look-$screen${suffix:-}.png" >/dev/null
-  echo "  $lang $look $screen${suffix:-}"
+  # A frame that hasn't drawn yet is a near-empty PNG (~75 KB); real screens are well over 300 KB. Retry those.
+  local file="$out/$lang-$look-$screen${suffix:-}.png" try
+  for try in 1 2 3 4; do
+    sleep 4
+    xcrun simctl io "$udid" screenshot --type=png "$file" >/dev/null
+    [ "$(stat -f %z "$file")" -gt 150000 ] && break
+  done
+  echo "  $lang $look $screen${suffix:-} ($(( $(stat -f %z "$file") / 1024 )) KB, try $try)"
 }
 
 # Warm-up: the first launch after install is slow (shaders, caches) and would be captured half-drawn.
