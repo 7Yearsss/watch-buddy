@@ -12,7 +12,7 @@ import WidgetKit
 @Observable
 final class AppModel {
     enum Phase: Equatable { case loading, onboarding, ready, failed(String) }
-    enum Tab: String, CaseIterable { case today, pet, dex, data }
+    enum Tab: String, CaseIterable { case today, pet, dex, friends, data }
 
     var phase: Phase = .loading
     var view: PetView? {
@@ -31,6 +31,10 @@ final class AppModel {
     var showSettings = false
     /// The boss fight, full screen (before, replay, result).
     var showBattle = false
+    /// Friends, codes and spars (GET /v1/friends); loaded when the tab first shows.
+    var friends: FriendsView?
+    /// A spar playing full screen (just fought, or one picked from the list).
+    var sparShown: SparSummary?
     /// Work in progress for one control at a time, so the right button shows a spinner.
     var busy: String?
     var error: String?
@@ -60,6 +64,7 @@ final class AppModel {
         storyPage = arguments.integer(forKey: "storyPage")
         service = PulselingService(tokens: demo ? MemoryTokenStore() : KeychainTokenStore())
         if let screen = fixedScreen, let tab = Tab(rawValue: screen) { self.tab = tab }
+        if fixedScreen?.hasPrefix("friends") == true { tab = .friends }
         showSettings = fixedScreen == "settings"
         showBattle = fixedScreen?.hasPrefix("battle") == true
         if !demo { WatchLink.shared.activate() }
@@ -182,6 +187,69 @@ final class AppModel {
         guard let v = view, v.tactic != tactic else { return }
         if demo { view?.tactic = tactic; return }
         await act("tactic") { try await self.service.setLoadout(skills: v.loadout, tactic: tactic) }
+    }
+
+    // MARK: Friends
+
+    func loadFriends() async {
+        if demo {
+            friends = friends ?? Self.demoFriends(language)
+            return
+        }
+        if let next = try? await service.friends() { friends = next }
+    }
+
+    /// False if no one has that code; the add sheet shakes.
+    func addFriend(_ code: String) async -> Bool {
+        if demo { return code.count == 6 }
+        busy = "add-friend"
+        defer { busy = nil }
+        guard let next = try? await service.addFriend(code: code) else { return false }
+        friends = next
+        return true
+    }
+
+    func removeFriend(_ id: String) async {
+        if demo { return }
+        if let next = try? await service.removeFriend(id) { friends = next }
+    }
+
+    func setDefence(_ tactic: String) async {
+        guard friends?.defence.rawValue != tactic else { return }
+        if demo, let t = SparTactic(rawValue: tactic) { friends?.defence = t; return }
+        if let next = try? await service.setDefence(tactic) { friends = next }
+    }
+
+    /// Fights and returns the spar to play; nil if it didn't go through.
+    func spar(_ friendID: String, attack: String, charge: Double) async -> SparSummary? {
+        if demo { return friends?.recent.first { $0.friendId == friendID && $0.challenged } ?? friends?.recent.first }
+        busy = "spar"
+        defer { busy = nil }
+        do {
+            let out = try await service.spar(friend: friendID, attack: attack, charge: charge)
+            friends = out.friends
+            if let v = try? await service.pet() { view = v }
+            return out.spar
+        } catch {
+            self.error = Self.describe(error)
+            return nil
+        }
+    }
+
+    func react(_ sparID: String, emoji: String) async {
+        if demo { return }
+        if let next = try? await service.react(spar: sparID, emoji: emoji) { friends = next }
+    }
+
+    func setPetName(_ name: String) async {
+        if demo { return }
+        await act("name") { try await self.service.setPetName(name) }
+    }
+
+    static func demoFriends(_ language: String) -> FriendsView? {
+        guard let url = Bundle.main.url(forResource: "friends-\(language)", withExtension: "json"),
+              let data = try? Data(contentsOf: url) else { return nil }
+        return try? JSONDecoder().decode(FriendsView.self, from: data)
     }
 
     func deleteEverything() async {

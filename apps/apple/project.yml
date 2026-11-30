@@ -148,6 +148,9 @@ targets:
     dependencies:
       - package: PulselingKit
       - package: Vortex
+      # Shared/ uses these when they're importable (canImport), and in the phone's build they are, so link them too.
+      - package: Pow
+      - package: Inferno
       - sdk: WidgetKit.framework
       - sdk: SwiftUI.framework
     info:

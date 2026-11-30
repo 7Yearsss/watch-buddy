@@ -9,6 +9,11 @@ public typealias DayResponse = Components.Schemas.DayResponse
 public typealias PetDisplay = Components.Schemas.PetDisplay
 public typealias MorningCard = Components.Schemas.MorningCard
 public typealias BattleReplay = Components.Schemas.BattleReplay
+public typealias FriendsView = Components.Schemas.FriendsView
+public typealias Friend = Components.Schemas.Friend
+public typealias SparSummary = Components.Schemas.SparSummary
+public typealias SparOutcome = Components.Schemas.SparOutcome
+public typealias SparTactic = Components.Schemas.SparTactic
 
 public enum PulselingServer {
     public static let production = URL(string: "https://api.pulseling.workers.dev")!
@@ -140,6 +145,74 @@ public struct PulselingService: Sendable {
         struct Body: Encodable { let skills: [String]; let tactic: String }
         let body: Components.Schemas.Loadout = try Self.decode(JSONEncoder().encode(Body(skills: skills, tactic: tactic)))
         switch try await client.setLoadout(body: .json(body)) {
+        case .ok(let r): return try r.body.json
+        case .undocumented(let status, _): throw PulselingError.server(status: status)
+        case let other: throw PulselingError.rejected("\(other)")
+        }
+    }
+
+    // MARK: Friends
+
+    public func setPetName(_ name: String) async throws -> PetView {
+        let body: Components.Schemas.PetName = try Self.decode(JSONEncoder().encode(["name": name]))
+        switch try await client.setPetName(body: .json(body)) {
+        case .ok(let r): return try r.body.json
+        case .undocumented(let status, _): throw PulselingError.server(status: status)
+        case let other: throw PulselingError.rejected("\(other)")
+        }
+    }
+
+    public func friends() async throws -> FriendsView {
+        switch try await client.getFriends() {
+        case .ok(let r): return try r.body.json
+        case .undocumented(let status, _): throw PulselingError.server(status: status)
+        case let other: throw PulselingError.rejected("\(other)")
+        }
+    }
+
+    /// Adds a friend by their code. `nil` if no one has that code (or it's your own).
+    public func addFriend(code: String) async throws -> FriendsView? {
+        let body: Components.Schemas.AddFriend = try Self.decode(JSONEncoder().encode(["code": code]))
+        switch try await client.addFriend(body: .json(body)) {
+        case .ok(let r): return try r.body.json
+        case .notFound, .conflict: return nil
+        case .undocumented(let status, _): throw PulselingError.server(status: status)
+        case let other: throw PulselingError.rejected("\(other)")
+        }
+    }
+
+    public func removeFriend(_ id: String) async throws -> FriendsView {
+        switch try await client.removeFriend(path: .init(id: id)) {
+        case .ok(let r): return try r.body.json
+        case .undocumented(let status, _): throw PulselingError.server(status: status)
+        case let other: throw PulselingError.rejected("\(other)")
+        }
+    }
+
+    /// assault, ambush or guard.
+    public func setDefence(_ tactic: String) async throws -> FriendsView {
+        let body: Components.Schemas.Defence = try Self.decode(JSONEncoder().encode(["tactic": tactic]))
+        switch try await client.setDefence(body: .json(body)) {
+        case .ok(let r): return try r.body.json
+        case .undocumented(let status, _): throw PulselingError.server(status: status)
+        case let other: throw PulselingError.rejected("\(other)")
+        }
+    }
+
+    public func spar(friend id: String, attack: String, charge: Double) async throws -> SparOutcome {
+        struct Body: Encodable { let attack: String; let charge: Double }
+        let body: Components.Schemas.Spar = try Self.decode(JSONEncoder().encode(Body(attack: attack, charge: max(0, min(1, charge)))))
+        switch try await client.spar(path: .init(id: id), body: .json(body)) {
+        case .ok(let r): return try r.body.json
+        case .undocumented(let status, _): throw PulselingError.server(status: status)
+        case let other: throw PulselingError.rejected("\(other)")
+        }
+    }
+
+    /// grr, respect or lol; once per spar.
+    public func react(spar id: String, emoji: String) async throws -> FriendsView {
+        let body: Components.Schemas.React = try Self.decode(JSONEncoder().encode(["emoji": emoji]))
+        switch try await client.reactToSpar(path: .init(id: id), body: .json(body)) {
         case .ok(let r): return try r.body.json
         case .undocumented(let status, _): throw PulselingError.server(status: status)
         case let other: throw PulselingError.rejected("\(other)")

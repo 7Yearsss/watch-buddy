@@ -67,14 +67,14 @@ for n in 1 2 3; do
 done
 
 for look in light dark; do
-  for screen in today pet dex data settings; do shot zh-Hans "$look" "$screen"; done
+  for screen in today pet dex friends data settings; do shot zh-Hans "$look" "$screen"; done
   for step in egg health reading; do suffix="-$step" shot zh-Hans "$look" onboarding -onboardingStep "$step"; done
   for p in 0 1 2 3; do suffix="-$p" shot zh-Hans "$look" story -storyPage "$p"; done
 done
 for screen in today pet; do shot en light "$screen"; done
 
 # The boss fight: before, mid-fight (a frozen beat), and the result.
-for screen in battle-prep battle-skills battle battle-result; do shot zh-Hans light "$screen"; done
+for screen in battle-prep battle-skills battle battle-result friends-add friends-spar; do shot zh-Hans light "$screen"; done
 
 # Larger text (Dynamic Type) on the busiest screen.
 xcrun simctl ui "$udid" content_size accessibility-large

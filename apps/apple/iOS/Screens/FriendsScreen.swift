@@ -1,0 +1,640 @@
+import Pow
+import PulselingKit
+import SwiftUI
+
+/// 好友 (docs/design/04, 好友玩法 v2): your pet and code, the tactic friends meet when they spar with you, your friends
+/// with the record between you, and the last few spars both ways. Nothing here is explained in words: the tactic
+/// triangle shows what beats what, the record is numbers and icons, a spar is one tap on a sweeping bar.
+struct FriendsScreen: View {
+    @Bindable var model: AppModel
+    let view: PetView
+    @State private var adding = UserDefaults.standard.string(forKey: "screen") == "friends-add"
+    @State private var sparring: Friend?
+    @State private var naming = false
+    @State private var name = ""
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 28) {
+                if let f = model.friends {
+                    me(f)
+                    defence(f)
+                    if f.friends.isEmpty {
+                        empty(f)
+                    } else {
+                        list(f)
+                        if !f.recent.isEmpty { recent(f) }
+                    }
+                } else {
+                    ProgressView().frame(maxWidth: .infinity, minHeight: 300)
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.bottom, 32)
+            .animation(Motion.slow, value: model.friends?.friends.map(\.id))
+        }
+        .navigationTitle("好友")
+        .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                Button { adding = true } label: { Label("加好友", systemImage: "person.badge.plus") }
+            }
+        }
+        .refreshable { await model.loadFriends() }
+        .task {
+            await model.loadFriends()
+            if UserDefaults.standard.string(forKey: "screen") == "friends-spar" { sparring = model.friends?.friends.first }
+        }
+        .sheet(isPresented: $adding) {
+            AddFriendSheet(model: model, code: model.friends?.code ?? "")
+                .presentationDetents([.medium])
+        }
+        .sheet(item: $sparring) { friend in
+            SparSheet(model: model, view: view, friend: friend)
+                .presentationDetents([.large])
+        }
+        .alert("名字", isPresented: $naming) {
+            TextField(view.display.stageName, text: $name)
+            Button("取消", role: .cancel) {}
+            Button("好") { Task { await model.setPetName(name) } }
+        }
+    }
+
+    // MARK: Me
+
+    private func me(_ f: FriendsView) -> some View {
+        HStack(spacing: 14) {
+            PetFigure(look: .init(view.display), size: 72)
+            VStack(alignment: .leading, spacing: 8) {
+                Button {
+                    name = view.petName ?? ""
+                    naming = true
+                } label: {
+                    HStack(spacing: 6) {
+                        Text(view.petName ?? view.display.stageName).font(.title2.weight(.heavy))
+                        Image(systemName: "pencil").font(.footnote.weight(.bold)).foregroundStyle(Palette.muted)
+                    }
+                }
+                .buttonStyle(.plain)
+                CodeTicket(code: f.code)
+            }
+            Spacer(minLength: 0)
+        }
+        .surface()
+    }
+
+    // MARK: Defence
+
+    private func defence(_ f: FriendsView) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            SectionHeader(title: "守擂")
+            TacticTriangle(selected: f.defence.rawValue, names: f.tacticNames.additionalProperties) { t in
+                Task { await model.setDefence(t) }
+            }
+            .frame(maxWidth: .infinity)
+            .surface()
+        }
+    }
+
+    // MARK: Friends
+
+    private func empty(_ f: FriendsView) -> some View {
+        VStack(spacing: 18) {
+            HStack(spacing: -18) {
+                PetFigure(look: .init(view.display), size: 96)
+                PetFigure(look: .pet(starter: "grass", stage: "baby", variant: nil, shiny: false), size: 96, dim: true)
+                    .scaleEffect(x: -1)
+            }
+            Button { adding = true } label: {
+                Label("加好友", systemImage: "person.badge.plus").frame(maxWidth: .infinity)
+            }
+            .primaryButton()
+        }
+        .padding(.vertical, 12)
+        .frame(maxWidth: .infinity)
+    }
+
+    private func list(_ f: FriendsView) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            SectionHeader(title: "好友", trailing: f.sparsLeft < 3 ? "\(f.sparsLeft)/3" : nil)
+            ForEach(f.friends, id: \.id) { friend in
+                FriendCard(friend: friend, names: f.tacticNames.additionalProperties, canSpar: !friend.sparredToday && f.sparsLeft > 0) {
+                    sparring = friend
+                }
+                .transition(.movingParts.pop(Palette.accent))
+                .contextMenu {
+                    Button("删除好友", systemImage: "person.badge.minus", role: .destructive) {
+                        Task { await model.removeFriend(friend.id) }
+                    }
+                }
+            }
+        }
+    }
+
+    private func recent(_ f: FriendsView) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            SectionHeader(title: "最近")
+            VStack(spacing: 0) {
+                ForEach(f.recent, id: \.id) { spar in
+                    SparRow(spar: spar, look: look(spar.friendId, in: f)) {
+                        model.sparShown = spar
+                    } react: { emoji in
+                        Task { await model.react(spar.id, emoji: emoji) }
+                    }
+                    if spar.id != f.recent.last?.id { Divider().padding(.leading, 60) }
+                }
+            }
+            .surface(padding: 8)
+        }
+    }
+
+    private func look(_ id: String, in f: FriendsView) -> PetFigure.Look {
+        f.friends.first { $0.id == id }.map(\.look) ?? .pet(starter: "grass", stage: "baby", variant: nil, shiny: false)
+    }
+}
+
+extension Friend: Identifiable {}
+extension SparSummary: Identifiable {}
+
+extension Friend {
+    var look: PetFigure.Look { .pet(starter: starter, stage: stage, variant: variant, shiny: false) }
+}
+
+// MARK: - Tactics
+
+/// Assault, ambush, guard: one symbol and colour each, everywhere.
+enum TacticLook {
+    static func symbol(_ t: String) -> String {
+        switch t {
+        case "assault": "flame.fill"
+        case "ambush": "wind"
+        default: "shield.fill"
+        }
+    }
+
+    static func color(_ t: String) -> Color {
+        switch t {
+        case "assault": Color(red: 0.93, green: 0.36, blue: 0.29)
+        case "ambush": Color(red: 0.55, green: 0.42, blue: 0.93)
+        default: Color(red: 0.25, green: 0.56, blue: 0.95)
+        }
+    }
+
+    static let all = ["assault", "ambush", "guard"]
+}
+
+/// The three tactics on the corners of a triangle with arrows round it (each beats the next): the rule as a picture.
+struct TacticTriangle: View {
+    let selected: String?
+    let names: [String: String]
+    let pick: (String) -> Void
+    var size: CGFloat = 220
+
+    var body: some View {
+        let corners = [CGPoint(x: 0.5, y: 0.12), CGPoint(x: 0.88, y: 0.8), CGPoint(x: 0.12, y: 0.8)]
+        ZStack {
+            Canvas { ctx, canvas in
+                let pts = corners.map { CGPoint(x: $0.x * canvas.width, y: $0.y * canvas.height) }
+                for i in 0..<3 {
+                    let a = pts[i], b = pts[(i + 1) % 3]
+                    let dx = b.x - a.x, dy = b.y - a.y, len = hypot(dx, dy)
+                    let ux = dx / len, uy = dy / len
+                    let start = CGPoint(x: a.x + ux * 40, y: a.y + uy * 40)
+                    let end = CGPoint(x: b.x - ux * 40, y: b.y - uy * 40)
+                    var line = Path()
+                    line.move(to: start)
+                    line.addLine(to: end)
+                    ctx.stroke(line, with: .color(Palette.faint), style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                    var head = Path()
+                    head.move(to: end)
+                    head.addLine(to: CGPoint(x: end.x - ux * 10 - uy * 6, y: end.y - uy * 10 + ux * 6))
+                    head.move(to: end)
+                    head.addLine(to: CGPoint(x: end.x - ux * 10 + uy * 6, y: end.y - uy * 10 - ux * 6))
+                    ctx.stroke(head, with: .color(Palette.faint), style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                }
+            }
+            ForEach(Array(TacticLook.all.enumerated()), id: \.element) { i, t in
+                let on = selected == t
+                Button { pick(t) } label: {
+                    VStack(spacing: 4) {
+                        Image(systemName: TacticLook.symbol(t))
+                            .font(.system(size: 22, weight: .bold))
+                            .foregroundStyle(on ? .white : TacticLook.color(t))
+                            .frame(width: 56, height: 56)
+                            .background(on ? AnyShapeStyle(TacticLook.color(t).gradient) : AnyShapeStyle(TacticLook.color(t).opacity(0.14)), in: .circle)
+                            .scaleEffect(on ? 1.08 : 1)
+                            .symbolEffect(.bounce, value: on)
+                        Text(names[t] ?? t).font(.caption.weight(.heavy)).foregroundStyle(on ? Palette.ink : Palette.muted)
+                    }
+                }
+                .buttonStyle(.plain)
+                .position(x: corners[i].x * size, y: corners[i].y * size)
+                .accessibilityAddTraits(on ? .isSelected : [])
+            }
+        }
+        .frame(width: size, height: size)
+        .animation(Motion.pop, value: selected)
+        .sensoryFeedback(.selection, trigger: selected)
+    }
+}
+
+// MARK: - Pieces
+
+/// The friend code as a ticket: big spaced letters, copy and share.
+private struct CodeTicket: View {
+    let code: String
+    @State private var copied = false
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Text(code)
+                .font(.system(.title3, design: .monospaced).weight(.bold))
+                .tracking(3)
+                .textSelection(.enabled)
+            Button {
+                UIPasteboard.general.string = code
+                copied.toggle()
+            } label: {
+                Image(systemName: "doc.on.doc").font(.subheadline.weight(.semibold))
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(Palette.accent)
+            .changeEffect(.rise(origin: .top) { Image(systemName: "checkmark").font(.caption.weight(.bold)).foregroundStyle(Palette.good) }, value: copied)
+            .accessibilityLabel(Text("复制"))
+            ShareLink(item: "Pulseling · \(code)") {
+                Image(systemName: "square.and.arrow.up").font(.subheadline.weight(.semibold))
+            }
+            .foregroundStyle(Palette.accent)
+        }
+        .padding(.horizontal, 12).padding(.vertical, 6)
+        .background(Palette.chip, in: .capsule)
+        .sensoryFeedback(.success, trigger: copied)
+    }
+}
+
+private struct FriendCard: View {
+    let friend: Friend
+    let names: [String: String]
+    let canSpar: Bool
+    let spar: () -> Void
+
+    var body: some View {
+        HStack(spacing: 12) {
+            PetFigure(look: friend.look, size: 60)
+                .overlay(alignment: .bottomTrailing) {
+                    if friend.rival {
+                        Image(systemName: "bolt.circle.fill").font(.title3).foregroundStyle(.yellow, .black.opacity(0.7))
+                            .accessibilityLabel(Text("宿敌"))
+                    }
+                }
+            VStack(alignment: .leading, spacing: 5) {
+                Text(friend.name).font(.headline)
+                HStack(spacing: 8) {
+                    Text("\(friend.wins)–\(friend.losses)").font(.subheadline.weight(.bold).monospacedDigit())
+                    if friend.streak >= 2 {
+                        Label("\(friend.streak)", systemImage: "flame.fill").font(.caption.weight(.bold)).foregroundStyle(.orange)
+                    }
+                    if friend.grudge > 0 {
+                        HStack(spacing: 1) {
+                            ForEach(0..<friend.grudge, id: \.self) { _ in Image(systemName: "bolt.fill") }
+                        }
+                        .font(.caption2.weight(.bold)).foregroundStyle(Palette.bad)
+                        .accessibilityLabel(Text("不服气 \(friend.grudge)"))
+                    }
+                }
+                // Their last defences, newest first: the read on what they'll do.
+                HStack(spacing: 4) {
+                    ForEach(Array(friend.defenceHistory.prefix(5).enumerated()), id: \.offset) { i, t in
+                        Image(systemName: TacticLook.symbol(t.rawValue))
+                            .font(.system(size: 11, weight: .bold))
+                            .foregroundStyle(TacticLook.color(t.rawValue))
+                            .opacity(1 - Double(i) * 0.16)
+                    }
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text(friend.defenceHistory.map { names[$0.rawValue] ?? $0.rawValue }.joined(separator: "、")))
+            }
+            Spacer(minLength: 0)
+            Button(action: spar) {
+                Image(systemName: friend.sparredToday ? "checkmark" : "figure.boxing")
+                    .font(.headline.weight(.bold))
+                    .frame(width: 48, height: 48)
+                    .contentTransition(.symbolEffect(.replace))
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(canSpar ? .white : Palette.muted)
+            .background(canSpar ? AnyShapeStyle(Palette.accent.gradient) : AnyShapeStyle(Palette.chip), in: .circle)
+            .disabled(!canSpar)
+            .accessibilityLabel(Text("切磋"))
+        }
+        .surface(padding: 14)
+    }
+}
+
+private struct SparRow: View {
+    let spar: SparSummary
+    let look: PetFigure.Look
+    let open: () -> Void
+    let react: (String) -> Void
+
+    static let emoji = ["grr": "😤", "respect": "🤝", "lol": "😂"]
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Button(action: open) {
+                HStack(spacing: 10) {
+                    PetFigure(look: look, size: 44)
+                    VStack(alignment: .leading, spacing: 3) {
+                        HStack(spacing: 5) {
+                            Image(systemName: spar.challenged ? "arrow.up.right" : "arrow.down.left").font(.caption.weight(.bold)).foregroundStyle(Palette.muted)
+                            Text(spar.friendName).font(.subheadline.weight(.semibold))
+                        }
+                        HStack(spacing: 6) {
+                            Image(systemName: TacticLook.symbol(spar.challenged ? spar.attack.rawValue : spar.defence.rawValue))
+                                .foregroundStyle(TacticLook.color(spar.challenged ? spar.attack.rawValue : spar.defence.rawValue))
+                            if spar.guess == .me { Image(systemName: "scope").foregroundStyle(Palette.good) }
+                            if let theirs = spar.theirReaction { Text(Self.emoji[theirs] ?? "") }
+                        }
+                        .font(.caption.weight(.bold))
+                    }
+                    Spacer(minLength: 0)
+                    Image(systemName: spar.won == true ? "crown.fill" : spar.won == false ? "arrow.counterclockwise" : "equal")
+                        .font(.headline)
+                        .foregroundStyle(spar.won == true ? .yellow : Palette.muted)
+                        .accessibilityLabel(spar.won == true ? Text("赢了") : spar.won == false ? Text("差一点") : Text("平局"))
+                }
+            }
+            .buttonStyle(.plain)
+            if let mine = spar.myReaction {
+                Text(Self.emoji[mine] ?? "").font(.title3).frame(width: 36)
+            } else {
+                Menu {
+                    ForEach(["grr", "respect", "lol"], id: \.self) { e in
+                        Button(Self.emoji[e] ?? e) { react(e) }
+                    }
+                } label: {
+                    Image(systemName: "face.smiling").font(.title3).foregroundStyle(Palette.muted).frame(width: 36, height: 36)
+                }
+            }
+        }
+        .padding(.horizontal, 8).padding(.vertical, 8)
+    }
+}
+
+// MARK: - Adding
+
+/// Six boxes that fill as you type (or paste); a wrong code shakes them.
+private struct AddFriendSheet: View {
+    @Bindable var model: AppModel
+    let code: String
+    @Environment(\.dismiss) private var dismiss
+    @State private var typed = ""
+    @State private var wrong = 0
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        VStack(spacing: 24) {
+            Text("加好友").font(.title2.weight(.bold)).padding(.top, 24)
+            ZStack {
+                TextField("", text: $typed)
+                    .textInputAutocapitalization(.characters)
+                    .autocorrectionDisabled()
+                    .keyboardType(.asciiCapable)
+                    .focused($focused)
+                    .opacity(0.02)
+                    .onChange(of: typed) { _, new in
+                        typed = String(new.uppercased().filter { $0.isLetter || $0.isNumber }.prefix(6))
+                        if typed.count == 6 { submit() }
+                    }
+                HStack(spacing: 8) {
+                    ForEach(0..<6, id: \.self) { i in
+                        let ch = typed.count > i ? String(typed[typed.index(typed.startIndex, offsetBy: i)]) : ""
+                        Text(ch)
+                            .font(.system(.title, design: .monospaced).weight(.bold))
+                            .frame(width: 44, height: 56)
+                            .background(Palette.chip, in: .rect(cornerRadius: 12))
+                            .overlay {
+                                RoundedRectangle(cornerRadius: 12)
+                                    .stroke(i == typed.count && focused ? Palette.accent : .clear, lineWidth: 2)
+                            }
+                            .contentTransition(.numericText())
+                    }
+                }
+                .allowsHitTesting(false)
+                .changeEffect(.shake(rate: .fast), value: wrong)
+            }
+            .onTapGesture { focused = true }
+            HStack(spacing: 12) {
+                PasteButton(payloadType: String.self) { strings in
+                    if let s = strings.first { typed = s }
+                }
+                .labelStyle(.iconOnly)
+                .buttonBorderShape(.capsule)
+                ShareLink(item: "Pulseling · \(code)") {
+                    Label(code, systemImage: "square.and.arrow.up").font(.subheadline.weight(.semibold).monospaced())
+                }
+                .buttonStyle(.bordered)
+                .buttonBorderShape(.capsule)
+            }
+            Spacer()
+        }
+        .padding(.horizontal, 24)
+        .onAppear { focused = true }
+        .sensoryFeedback(.error, trigger: wrong)
+        .animation(Motion.fast, value: typed)
+    }
+
+    private func submit() {
+        Task {
+            if await model.addFriend(typed) {
+                dismiss()
+            } else {
+                wrong += 1
+                try? await Task.sleep(for: .milliseconds(350))
+                typed = ""
+            }
+        }
+    }
+}
+
+// MARK: - A spar
+
+/// Pick an attack on the triangle (their last defences shown above it), then one tap on the sweeping bar: closer to
+/// the middle, harder the opening hit. The two tactics meet, then the fight plays full screen.
+private struct SparSheet: View {
+    @Bindable var model: AppModel
+    let view: PetView
+    let friend: Friend
+    @Environment(\.dismiss) private var dismiss
+    @State private var attack: String?
+    @State private var start = Date.now
+    @State private var stopped: Double?
+    @State private var reveal: SparSummary?
+
+    private let period = 1.3
+
+    var body: some View {
+        VStack(spacing: 20) {
+            HStack(alignment: .bottom) {
+                PetFigure(look: .init(view.display), size: 96)
+                Spacer()
+                Image(systemName: "bolt.fill").font(.title2).foregroundStyle(Palette.faint).padding(.bottom, 30)
+                Spacer()
+                VStack(spacing: 6) {
+                    HStack(spacing: 4) {
+                        ForEach(Array(friend.defenceHistory.prefix(5).enumerated()), id: \.offset) { i, t in
+                            Image(systemName: TacticLook.symbol(t.rawValue))
+                                .font(.system(size: 12, weight: .bold))
+                                .foregroundStyle(TacticLook.color(t.rawValue))
+                                .opacity(1 - Double(i) * 0.16)
+                        }
+                    }
+                    PetFigure(look: friend.look, size: 96).scaleEffect(x: -1)
+                }
+            }
+            .padding(.horizontal, 28)
+            .padding(.top, 24)
+
+            if let reveal {
+                Faceoff(mine: reveal.attack.rawValue, theirs: reveal.defence.rawValue, guess: reveal.guess?.rawValue)
+                    .frame(height: 220)
+                    .transition(.opacity)
+            } else {
+                TacticTriangle(selected: attack, names: model.friends?.tacticNames.additionalProperties ?? [:]) { attack = $0 }
+            }
+
+            Spacer(minLength: 0)
+
+            if reveal == nil {
+                ChargeBar(start: start, period: period, stopped: stopped)
+                    .frame(height: 28)
+                    .padding(.horizontal, 28)
+                    .opacity(attack == nil ? 0.3 : 1)
+                Button(action: go) {
+                    if model.busy == "spar" { ProgressView().tint(.white).frame(maxWidth: .infinity) }
+                    else { Label("开打", systemImage: "bolt.fill").font(.title3.weight(.black)).frame(maxWidth: .infinity) }
+                }
+                .primaryButton()
+                .disabled(attack == nil || stopped != nil)
+                .padding(.horizontal, 24)
+                .padding(.bottom, 16)
+            }
+        }
+        .animation(Motion.slow, value: reveal?.id)
+        .onAppear {
+            if UserDefaults.standard.string(forKey: "screen") == "friends-spar" { attack = "assault" }
+        }
+    }
+
+    /// The tap: freeze the marker, read how close to the middle it was, fight, show the tactics meet, then play.
+    private func go() {
+        guard let attack else { return }
+        let t = Date.now.timeIntervalSince(start).truncatingRemainder(dividingBy: period) / period
+        let pos = t < 0.5 ? t * 2 : 2 - t * 2
+        withAnimation(Motion.fast) { stopped = pos }
+        let charge = max(0, 1 - abs(pos - 0.5) * 2)
+        Task {
+            guard let spar = await model.spar(friend.id, attack: attack, charge: charge) else {
+                stopped = nil
+                return
+            }
+            withAnimation(Motion.slow) { reveal = spar }
+            try? await Task.sleep(for: .seconds(1.6))
+            dismiss()
+            try? await Task.sleep(for: .milliseconds(350))
+            model.sparShown = spar
+        }
+    }
+}
+
+/// A marker sweeping left and right over a bar with a bright middle; frozen where it was tapped.
+private struct ChargeBar: View {
+    let start: Date
+    let period: Double
+    let stopped: Double?
+
+    var body: some View {
+        GeometryReader { g in
+            TimelineView(.animation(paused: stopped != nil)) { ctx in
+                let t = ctx.date.timeIntervalSince(start).truncatingRemainder(dividingBy: period) / period
+                let pos = stopped ?? (t < 0.5 ? t * 2 : 2 - t * 2)
+                ZStack(alignment: .leading) {
+                    Capsule().fill(LinearGradient(colors: [Palette.chip, Color.yellow.opacity(0.85), Palette.chip], startPoint: .leading, endPoint: .trailing))
+                        .frame(height: 12)
+                    Capsule().fill(Palette.ink)
+                        .frame(width: 6, height: 28)
+                        .offset(x: pos * (g.size.width - 6))
+                }
+                .frame(maxHeight: .infinity)
+            }
+        }
+        .overlay(alignment: .top) {
+            if let stopped {
+                Text("+\(Int((max(0, 1 - abs(stopped - 0.5) * 2) * 6).rounded()))%")
+                    .font(.headline.weight(.black).monospacedDigit())
+                    .foregroundStyle(.orange)
+                    .offset(y: -28)
+                    .transition(.movingParts.pop(.orange))
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+/// The two tactics fly in and meet; the one that reads the other grows and glows, the other shrinks.
+private struct Faceoff: View {
+    let mine: String
+    let theirs: String
+    /// "me", "them" or nil.
+    let guess: String?
+    @State private var met = false
+
+    var body: some View {
+        HStack(spacing: met ? -6 : 120) {
+            bubble(mine, wins: guess == "me", side: -1)
+            bubble(theirs, wins: guess == "them", side: 1)
+        }
+        .onAppear { withAnimation(.spring(duration: 0.45, bounce: 0.35).delay(0.1)) { met = true } }
+        .sensoryFeedback(.impact(weight: .heavy), trigger: met)
+    }
+
+    private func bubble(_ t: String, wins: Bool, side: CGFloat) -> some View {
+        Image(systemName: TacticLook.symbol(t))
+            .font(.system(size: 40, weight: .black))
+            .foregroundStyle(.white)
+            .frame(width: 104, height: 104)
+            .background(TacticLook.color(t).gradient, in: .circle)
+            .scaleEffect(met ? (wins ? 1.18 : guess == nil ? 1 : 0.78) : 1)
+            .opacity(met && !wins && guess != nil ? 0.55 : 1)
+            .conditionalEffect(.repeat(.glow(color: TacticLook.color(t), radius: 24), every: 1), condition: met && wins)
+            .zIndex(wins ? 1 : 0)
+    }
+}
+
+// MARK: - Playing a spar
+
+/// A spar full screen: the fight, then the result (the same pieces as the boss fight).
+struct SparPlayback: View {
+    @Bindable var model: AppModel
+    let spar: SparSummary
+    let display: PetDisplay
+    let foe: PetFigure.Look
+    let close: () -> Void
+    @State private var done = false
+
+    var body: some View {
+        ZStack {
+            if done {
+                BattleResult(replay: spar.replay, display: display, foe: foe, replayAgain: {
+                    withAnimation(Motion.base) { done = false }
+                }, close: close)
+                .transition(.opacity)
+            } else {
+                BattleReplayView(replay: spar.replay, display: display, foe: foe, startAt: nil, close: close) {
+                    withAnimation(Motion.base) { done = true }
+                }
+                .transition(.opacity)
+            }
+        }
+        .statusBarHidden()
+    }
+}

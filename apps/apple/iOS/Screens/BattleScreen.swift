@@ -32,14 +32,14 @@ struct BattleScreen: View {
                 .transition(.opacity)
             case .fight:
                 if let replay = view.battle {
-                    BattleReplayView(replay: replay, display: view.display, bossID: boss.id, startAt: model.fixedScreen == "battle" ? 7 : nil, close: close) {
+                    BattleReplayView(replay: replay, display: view.display, foe: .wild(id: boss.id, caught: true), startAt: model.fixedScreen == "battle" ? 7 : nil, close: close) {
                         withAnimation(Motion.base) { stage = .result }
                     }
                     .transition(.opacity)
                 }
             case .result:
                 if let replay = view.battle {
-                    BattleResult(replay: replay, display: view.display, bossID: boss.id, replayAgain: {
+                    BattleResult(replay: replay, display: view.display, foe: .wild(id: boss.id, caught: true), replayAgain: {
                         withAnimation(Motion.base) { stage = .fight }
                     }, close: close)
                     .transition(.opacity)
@@ -342,7 +342,7 @@ private struct TacticPicker: View {
 
 // MARK: - The fight
 
-private struct Beat: Equatable {
+struct Beat: Equatable {
     let pet: Bool
     let skillName: String
     let kind: String
@@ -354,10 +354,11 @@ private struct Beat: Equatable {
     let hp: [Double]
 }
 
-private struct BattleReplayView: View {
+struct BattleReplayView: View {
     let replay: BattleReplay
     let display: PetDisplay
-    let bossID: String
+    /// Who it fights: a wild species (the boss) or a friend's pet.
+    let foe: PetFigure.Look
     /// Screenshots: stop on this beat instead of playing.
     let startAt: Int?
     let close: () -> Void
@@ -429,7 +430,7 @@ private struct BattleReplayView: View {
         let hitCount = boss ? bossHit : petHit
         let floatCount = boss ? bossFloat : petFloat
         let figure = boss
-            ? AnyView(PetFigure(look: .wild(id: bossID, caught: true), size: 170).scaleEffect(x: -1))
+            ? AnyView(PetFigure(look: foe, size: 170).scaleEffect(x: -1))
             : AnyView(PetFigure(look: .init(display), size: 160, action: attacking ? .attack : petWasHit ? .hit : .idle))
         ZStack {
             Ellipse().fill(.black.opacity(0.28)).frame(width: 150, height: 22).offset(y: 80).blur(radius: 2)
@@ -621,10 +622,11 @@ private struct BattleReplayView: View {
 
 // MARK: - Result
 
-private struct BattleResult: View {
+struct BattleResult: View {
     let replay: BattleReplay
     let display: PetDisplay
-    let bossID: String
+    /// Who it fights: a wild species (the boss) or a friend's pet.
+    let foe: PetFigure.Look
     let replayAgain: () -> Void
     let close: () -> Void
     @State private var shown = 0
@@ -690,7 +692,7 @@ private struct BattleResult: View {
         let dealt = 1 - (replay.log.last?.hp.last ?? 0) / max(1, replay.maxHp.last ?? 1)
         return VStack(alignment: .leading, spacing: 10) {
             HStack {
-                PetFigure(look: .wild(id: bossID, caught: true), size: 34).scaleEffect(x: -1)
+                PetFigure(look: foe, size: 34).scaleEffect(x: -1)
                 Spacer()
                 Text(dealt, format: .percent.precision(.fractionLength(0))).font(.body.weight(.black).monospacedDigit())
             }
@@ -709,7 +711,7 @@ private struct BattleResult: View {
 
 // MARK: - Small parts
 
-private struct Tag: View {
+struct Tag: View {
     let text: String
     let color: Color
 
@@ -720,7 +722,7 @@ private struct Tag: View {
     }
 }
 
-private struct CloseButton: View {
+struct CloseButton: View {
     let action: () -> Void
 
     var body: some View {

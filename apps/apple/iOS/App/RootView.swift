@@ -58,6 +58,9 @@ struct MainTabs: View {
             screen { DexScreen(view: view) }
                 .tabItem { Label("图鉴", systemImage: "square.grid.3x3") }
                 .tag(AppModel.Tab.dex)
+            screen { FriendsScreen(model: model, view: view) }
+                .tabItem { Label("好友", systemImage: "person.2") }
+                .tag(AppModel.Tab.friends)
             screen { DataScreen(model: model, view: view) }
                 .tabItem { Label("数据", systemImage: "heart.text.square") }
                 .tag(AppModel.Tab.data)
@@ -71,6 +74,13 @@ struct MainTabs: View {
             // A second full-screen cover can't share the view with the ceremony's, so it hangs off the background.
             Color.clear.fullScreenCover(isPresented: $model.showBattle) {
                 BattleScreen(model: model, view: model.view ?? view) { model.showBattle = false }
+            }
+            .background {
+                Color.clear.fullScreenCover(item: $model.sparShown) { spar in
+                    SparPlayback(model: model, spar: spar, display: (model.view ?? view).display, foe: model.friends?.friends.first { $0.id == spar.friendId }?.look ?? .pet(starter: "grass", stage: "baby", variant: nil, shiny: false)) {
+                        model.sparShown = nil
+                    }
+                }
             }
         }
         .sheet(isPresented: $model.showSettings) {
@@ -90,7 +100,7 @@ struct MainTabs: View {
     private func playTour() async {
         let pause = { (s: Double) in try? await Task.sleep(for: .seconds(s)) }
         await pause(16)  // the morning story plays first (4 beats × 3.4 s)
-        for tab in [AppModel.Tab.pet, .dex, .data, .today] {
+        for tab in [AppModel.Tab.pet, .dex, .friends, .data, .today] {
             model.tab = tab
             await pause(2.8)
         }
