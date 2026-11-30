@@ -51,7 +51,7 @@ struct PetHeader: View {
         VStack(spacing: 10) {
             PetFigure(look: .init(view.display), size: 150)
                 .padding(.top, 18)
-            if let short = view.short ?? view.card?.headline {
+            if let short = view.short ?? view.wish?.short {
                 Text(short)
                     .font(.subheadline.weight(.medium))
                     .padding(.horizontal, 14)
@@ -106,7 +106,7 @@ struct MorningCardView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             if shown >= 1 {
-                step("昨晚") {
+                step(Text("昨晚")) {
                     HStack {
                         Image(systemName: nightIcon).symbolRenderingMode(.multicolor)
                         Text(card.night.text)
@@ -114,23 +114,23 @@ struct MorningCardView: View {
                 }
             }
             if shown >= 2 {
-                step("昨天") {
+                step(Text("昨天")) {
                     ForEach(card.highlights, id: \.self) { Text($0) }
                 }
             }
             if shown >= 3 {
-                step("成长") {
+                step(Text("成长")) {
                     HStack(alignment: .firstTextBaseline) {
                         Text("+\(gain)").font(.title2.weight(.semibold).monospacedDigit())
                             .contentTransition(.numericText(value: Double(gain)))
-                        Text(isAdult ? "已经是成熟体" : "离下一次进化 \(Int((card.to * 100).rounded()))%")
+                        (isAdult ? Text("已经是成熟体") : Text("离下一次进化 \(Int((card.to * 100).rounded()))%"))
                             .font(.subheadline).foregroundStyle(Palette.muted)
                     }
                     ProgressBar(value: bar, color: Palette.good)
                 }
             }
             if shown >= 4 {
-                step(card.surprise.label) {
+                step(Text(card.surprise.label)) {
                     Text(card.surprise.text).foregroundStyle(card.surprise.kind == .capture ? Palette.good : Palette.ink)
                     ForEach(card.extras, id: \.text) { extra in
                         Text(extra.text).font(.subheadline).foregroundStyle(extra.good ? Palette.good : Palette.muted)
@@ -155,9 +155,9 @@ struct MorningCardView: View {
         }
     }
 
-    private func step<Content: View>(_ title: String, @ViewBuilder _ content: () -> Content) -> some View {
+    private func step<Content: View>(_ title: Text, @ViewBuilder _ content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(title).font(.caption.weight(.semibold)).foregroundStyle(Palette.muted)
+            title.font(.caption.weight(.semibold)).foregroundStyle(Palette.muted)
             content()
         }
         .transition(reduceMotion ? AnyTransition.opacity : AnyTransition.opacity.combined(with: .offset(y: 8)))
@@ -215,7 +215,7 @@ struct WishCard: View {
                 let left = max(0, target - soFar)
                 ProgressBar(value: soFar / target, color: Palette.accent)
                     .animation(Motion.base, value: soFar)
-                Text(left > 0 ? "还差 \(Int(left).formatted()) 步" : "做到了！明早见分晓")
+                (left > 0 ? Text("还差 \(Int(left)) 步") : Text("做到了！明早见分晓"))
                     .font(.subheadline).foregroundStyle(left > 0 ? Palette.muted : Palette.good)
                     .contentTransition(.numericText())
             }

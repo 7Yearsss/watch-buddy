@@ -107,10 +107,10 @@ extension View {
 
 /// Section title inside a card.
 struct CardTitle: View {
-    let text: String
+    let text: LocalizedStringKey
     var trailing: String?
 
-    init(_ text: String, trailing: String? = nil) {
+    init(_ text: LocalizedStringKey, trailing: String? = nil) {
         self.text = text
         self.trailing = trailing
     }

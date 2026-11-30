@@ -6,7 +6,7 @@ import PulselingKit
 /// 24-day game exported by apps/server/test/contract.test.ts, for screenshots and trying the app without an account.
 ///
 /// Launch arguments (also used by CI screenshots): `-demo YES`, `-screen today|pet|dex|data|settings|onboarding`,
-/// `-onboardingStep egg|health|reading`.
+/// `-onboardingStep egg|health|reading`, `-tour YES`.
 @MainActor
 @Observable
 final class AppModel {
@@ -25,12 +25,15 @@ final class AppModel {
 
     let demo: Bool
     let fixedScreen: String?
+    /// Demo only: the app plays itself (pick an egg, hatch, the morning card, every tab) for CI's screen recording.
+    let tour: Bool
     private let service: PulselingService
     private let reader = HealthReader()
 
     init(arguments: UserDefaults = .standard) {
         demo = arguments.bool(forKey: "demo")
         fixedScreen = arguments.string(forKey: "screen")
+        tour = demo && arguments.bool(forKey: "tour")
         service = PulselingService(tokens: demo ? MemoryTokenStore() : KeychainTokenStore())
         if let screen = fixedScreen, let tab = Tab(rawValue: screen) { self.tab = tab }
         showSettings = fixedScreen == "settings"
@@ -42,7 +45,7 @@ final class AppModel {
 
     func start() async {
         if demo {
-            if fixedScreen == "onboarding" { phase = .onboarding; return }
+            if fixedScreen == "onboarding" || tour { phase = .onboarding; return }
             view = Self.demoView(language)
             stepsSoFar = view?.wish.map { $0.target * 0.68 }
             phase = .ready

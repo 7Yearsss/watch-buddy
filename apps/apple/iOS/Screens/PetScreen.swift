@@ -137,7 +137,7 @@ private struct OptionRow: View {
             Button {
                 setTarget(!isTarget)
             } label: {
-                Label(isTarget ? "目标" : "设为目标", systemImage: isTarget ? "scope" : "plus")
+                Label(isTarget ? LocalizedStringKey("目标") : LocalizedStringKey("设为目标"), systemImage: isTarget ? "scope" : "plus")
                     .contentTransition(.symbolEffect(.replace))
             }
             .secondaryButtonSmall()

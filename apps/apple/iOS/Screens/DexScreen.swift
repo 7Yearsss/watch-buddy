@@ -50,7 +50,7 @@ struct DexScreen: View {
                     PetFigure(look: sp.captured ? .pet(type: sp.element, accent: nil, stage: "juvenile", shiny: sp.shiny) : .silhouette, size: 120)
                     Text(sp.name ?? "").font(.title2.weight(.semibold))
                     Pill(text: sp.typeName, color: Palette.type(sp.element))
-                    Text(sp.captured ? "已收服" : "见过，还没收服。多做和它同属性的事，它会更常出现。")
+                    (sp.captured ? Text("已收服") : Text("见过，还没收服。多做和它同属性的事，它会更常出现。"))
                         .multilineTextAlignment(.center).foregroundStyle(Palette.muted)
                 }
                 .padding(24)

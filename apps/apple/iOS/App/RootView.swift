@@ -73,6 +73,20 @@ struct MainTabs: View {
             }
         }
         .animation(Motion.base, value: model.error)
+        .task { if model.tour { await playTour() } }
+    }
+
+    /// Demo tour, after hatching: let the morning card play, then visit each tab and settings.
+    private func playTour() async {
+        let pause = { (s: Double) in try? await Task.sleep(for: .seconds(s)) }
+        await pause(6.5)
+        for tab in [AppModel.Tab.pet, .dex, .data, .today] {
+            model.tab = tab
+            await pause(2.8)
+        }
+        model.showSettings = true
+        await pause(2.6)
+        model.showSettings = false
     }
 
     private func screen<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {

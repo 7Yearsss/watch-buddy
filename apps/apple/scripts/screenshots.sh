@@ -10,12 +10,15 @@ derived="$here/build/DerivedData"
 bundle="app.pulseling"
 rm -rf "$out" && mkdir -p "$out"
 
-# The newest iPhone simulator this Xcode has (prefer a Pro model).
+# An iPhone on the newest iOS runtime installed (so Liquid Glass shows), preferring a Pro model.
 udid=$(xcrun simctl list devices available -j | jq -r '
-  [.devices | to_entries[] | select(.key | test("iOS")) | .value[] | select(.name | test("^iPhone"))]
-  | (map(select(.name | test("Pro$"))) + .) | .[0].udid')
+  [.devices | to_entries[] | select(.key | test("iOS"))
+   | {v: (.key | capture("iOS-(?<a>[0-9]+)-(?<b>[0-9]+)") | [(.a|tonumber), (.b|tonumber)]), d: .value[]}
+   | select(.d.name | test("^iPhone"))]
+  | sort_by(.v) | reverse | (map(select(.d.name | test("Pro$"))) + .) | .[0].d.udid')
 name=$(xcrun simctl list devices -j | jq -r --arg u "$udid" '.devices[][] | select(.udid == $u) | .name')
-echo "Simulator: $name ($udid)"
+runtime=$(xcrun simctl list devices -j | jq -r --arg u "$udid" '.devices | to_entries[] | select(.value[].udid == $u) | .key')
+echo "Simulator: $name ($udid) on $runtime"
 
 cd "$here"
 set -o pipefail
@@ -50,4 +53,22 @@ xcrun simctl ui "$udid" content_size accessibility-large
 suffix="-largetext" shot zh-Hans light today
 xcrun simctl ui "$udid" content_size large
 
-echo "Saved $(ls "$out" | wc -l | tr -d ' ') screenshots to $out"
+# A screen recording of the demo tour (the app plays itself: egg, hatch, morning card, every tab, settings).
+record() { # lang appearance
+  local lang=$1 look=$2
+  xcrun simctl ui "$udid" appearance "$look"
+  xcrun simctl terminate "$udid" "$bundle" 2>/dev/null || true
+  xcrun simctl uninstall "$udid" "$bundle" && xcrun simctl install "$udid" "$app"
+  xcrun simctl io "$udid" recordVideo --codec=h264 --force "$out/tour-$lang-$look.mp4" 2>/dev/null &
+  local rec=$!
+  sleep 2
+  xcrun simctl launch "$udid" "$bundle" -demo YES -tour YES -AppleLanguages "($lang)" -AppleLocale "$lang" >/dev/null
+  sleep 34
+  kill -INT "$rec"
+  wait "$rec" || true
+  echo "  tour $lang $look"
+}
+record zh-Hans light
+record zh-Hans dark
+
+echo "Saved $(ls "$out" | wc -l | tr -d ' ') files to $out"

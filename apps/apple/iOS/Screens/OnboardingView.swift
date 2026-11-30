@@ -34,6 +34,21 @@ struct OnboardingView: View {
         }
         .background(Palette.bg)
         .animation(Motion.base, value: step)
+        .task { if model.tour { await playTour() } }
+    }
+
+    /// Demo tour: the same state changes a person's taps would make, on a timer.
+    private func playTour() async {
+        let pause = { (s: Double) in try? await Task.sleep(for: .seconds(s)) }
+        await pause(1.4)
+        for s in [Starter.fire, .grass, .water] {
+            withAnimation(Motion.pop) { starter = s }
+            await pause(0.9)
+        }
+        await pause(0.4)
+        step = .health
+        await pause(2.6)
+        begin(allowed: false)
     }
 
     private var dots: some View {
