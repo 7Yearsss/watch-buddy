@@ -66,11 +66,7 @@ struct PhoneGlanceView: View {
                 Text("第 \(entry.glance.dayNumber) 天").font(.caption.weight(.heavy)).opacity(0.7)
                 Text(entry.line).font(.headline).lineLimit(3).minimumScaleFactor(0.8)
                 Spacer(minLength: 0)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(entry.glance.stage == "adult" ? String(localized: "已经长大") : String(localized: "离进化还差 \(Int(((1 - entry.glance.progress) * 100).rounded()))%"))
-                        .font(.caption2.weight(.semibold)).opacity(0.7)
-                    ProgressView(value: entry.glance.progress).tint(Palette.good)
-                }
+                ProgressView(value: entry.glance.progress).tint(Palette.good)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }

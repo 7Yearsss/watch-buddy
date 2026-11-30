@@ -98,11 +98,12 @@ final class DaySync {
             await post("morning", title: String(localized: "今天早上 +\(Int(card.gain.rounded()))"), body: "\(card.headline) · \(card.surprise.short)")
         }
         if after.bossPending != nil, before.bossPending == nil, Self.on("notify.boss") {
-            await post("boss", title: String(localized: "周 Boss 来了"), body: String(localized: "今天打 Boss，在手表上转表冠蓄力"))
+            await post("boss", title: String(localized: "周 Boss 来了"), body: after.lastBossName ?? "")
         }
-        let unread = { (v: PetView) in v.letters.filter { !$0.read }.count }
-        if unread(after) > unread(before), Self.on("notify.letter") {
-            await post("letter", title: String(localized: "来信"), body: String(localized: "它给你写了一封信"))
+        // A new letter: its first line is the notification (the pet's own words).
+        let old = Set(before.letters.map(\.date))
+        if let letter = after.letters.first(where: { !$0.read && !old.contains($0.date) }), Self.on("notify.letter") {
+            await post("letter", title: String(localized: "来信"), body: String(letter.text.prefix(80)))
         }
     }
 

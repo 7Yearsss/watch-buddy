@@ -48,7 +48,6 @@ struct MorningStory: View {
                     .transition(reduceMotion ? AnyTransition.opacity : AnyTransition(.blurReplace).combined(with: .scale(scale: 0.96)))
                     .padding(.horizontal, 28)
                 Spacer(minLength: 0)
-                Text("轻点继续").font(.footnote).foregroundStyle(.white.opacity(0.6)).padding(.bottom, 24)
             }
             .foregroundStyle(.white)
         }
@@ -107,8 +106,6 @@ struct MorningStory: View {
                 }
                 .frame(width: 220, height: 220)
                 .changeEffect(.spray(origin: .center) { Image(systemName: "star.fill").foregroundStyle(.yellow) }, value: gain == Int(card.gain) && gain > 0)
-                (display.evolution.nextStage == nil ? Text("已经是成熟体") : Text("离下一次进化 \(Int((card.to * 100).rounded()))%"))
-                    .font(.title3.weight(.semibold))
             }
             .onAppear { if autoplay { playGrowth() } }
         default:

@@ -63,16 +63,20 @@ struct PetScreen: View {
     private var evolution: some View {
         let e = d.evolution
         VStack(alignment: .leading, spacing: 14) {
-            SectionHeader(title: "进化", trailing: e.nextStageName.map { String(localized: "下一阶段：\($0.localizedCapitalized)") })
+            SectionHeader(title: "进化", trailing: e.nextStageName.map { "→ \($0.localizedCapitalized)" })
             if e.nextStage != nil {
-                VStack(alignment: .leading, spacing: 8) {
+                // Two things to fill, no words: the bar (growth) and one dot per day it has to spend in this stage.
+                VStack(alignment: .leading, spacing: 10) {
                     ProgressBar(value: statsShown ? e.progress : 0, color: Palette.good, height: 10)
-                    Text(note(ready: e.ready, barFull: e.barFull, days: e.daysInStage, minDays: e.minDays))
-                        .font(.subheadline).foregroundStyle(Palette.muted)
+                        .conditionalEffect(.repeat(.glow(color: Palette.good, radius: 12), every: 1.8), condition: e.ready)
+                    DayDots(days: e.daysInStage, needed: e.minDays, shown: statsShown)
                 }
                 .surface()
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text("\(Int((e.progress * 100).rounded()))%，\(e.daysInStage)/\(e.minDays) 天"))
             } else {
-                Text("已经是最终形态。").foregroundStyle(Palette.muted).surface()
+                ProgressBar(value: statsShown ? 1 : 0, color: .yellow, height: 10)
+                    .surface()
             }
             if d.stage == .juvenile {
                 ScrollView(.horizontal, showsIndicators: false) {
@@ -104,11 +108,6 @@ struct PetScreen: View {
         }
     }
 
-    private func note(ready: Bool, barFull: Bool, days: Int, minDays: Int) -> String {
-        if ready { return String(localized: "可以进化了") }
-        if barFull { return String(localized: "进度满了，再陪它 \(max(0, minDays - days)) 天") }
-        return String(localized: "已经 \(days) 天（最少 \(minDays) 天）")
-    }
 
     // MARK: Stats
 
@@ -126,9 +125,12 @@ struct PetScreen: View {
                             .frame(width: 36, alignment: .trailing)
                     }
                 }
-                Text("状态加成 ×\(view.condition.formatted(.number.precision(.fractionLength(2))))，最近睡得好、动得多会更高，只加不减。")
-                    .font(.caption).foregroundStyle(Palette.muted)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                if view.condition > 1.001 {
+                    Label("×\(view.condition.formatted(.number.precision(.fractionLength(2))))", systemImage: "arrow.up.right")
+                        .font(.caption.weight(.semibold).monospacedDigit())
+                        .foregroundStyle(Palette.good)
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                }
             }
             .surface()
         }
@@ -168,7 +170,7 @@ struct PetScreen: View {
                 }
                 .accessibilityElement()
                 .accessibilityLabel(Text("\(d.rarityStars) 星"))
-                Text("累计活跃 \(d.activeDays) 天。养成好习惯，进化时稀有度会升一档。").font(.caption).foregroundStyle(Palette.muted)
+                Label("\(d.activeDays) 天", systemImage: "flame.fill").font(.caption.weight(.semibold).monospacedDigit()).foregroundStyle(Palette.muted)
             }
             .surface()
         }
@@ -192,9 +194,11 @@ private struct FormCard: View {
             PetFigure(look: .pet(starter: starter, stage: "adult", variant: variant, shiny: false), size: 104, dim: !met)
                 .padding(.top, 8)
             Text(name).font(.headline)
-            Label(met ? LocalizedStringKey("已达标") : LocalizedStringKey("还没达标"), systemImage: met ? "checkmark.circle.fill" : "circle.dotted")
-                .font(.caption.weight(.medium))
+            Image(systemName: met ? "checkmark.circle.fill" : "circle.dotted")
+                .font(.body.weight(.semibold))
                 .foregroundStyle(met ? Palette.good : Palette.muted)
+                .symbolEffect(.bounce, value: met)
+                .accessibilityLabel(met ? Text("已达标") : Text("还没达标"))
             if canEvolve {
                 Button("现在进化", action: evolve).primaryButtonSmall().disabled(busy)
                     .changeEffect(.shine(duration: 1.2).delay(0.4), value: canEvolve)
@@ -234,6 +238,24 @@ extension View {
             buttonStyle(.glassProminent).controlSize(.regular)
         } else {
             buttonStyle(.borderedProminent).controlSize(.regular)
+        }
+    }
+}
+
+/// One dot per day the stage needs; the days already spent fill in, one after another.
+private struct DayDots: View {
+    let days: Int
+    let needed: Int
+    let shown: Bool
+
+    var body: some View {
+        HStack(spacing: 5) {
+            ForEach(0..<max(1, needed), id: \.self) { i in
+                Circle()
+                    .fill(shown && i < days ? Palette.good : Palette.faint.opacity(0.5))
+                    .frame(width: 7, height: 7)
+                    .animation(.smooth(duration: 0.3).delay(Double(i) * 0.04), value: shown)
+            }
         }
     }
 }

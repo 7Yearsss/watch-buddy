@@ -28,6 +28,7 @@ struct WatchBossPage: View {
     @State private var after: PetView?
     @State private var waiting = false
     @State private var failed = false
+    @State private var failures = 0
 
     private var shown: PetView { after ?? view }
 
@@ -69,12 +70,17 @@ struct WatchBossPage: View {
                         .font(.title3.weight(.black).monospacedDigit())
                         .foregroundStyle(Color(red: 1, green: 0.84, blue: 0.42))
                         .contentTransition(.numericText(value: charge))
-                    if failed {
-                        Text("没连上，再试一次").font(.caption2).foregroundStyle(.secondary).transition(.opacity)
-                    }
+                    // Didn't go through: the button shakes and shows no-signal for a moment, then it's 开打 again.
                     Button { Task { await start() } } label: {
-                        if waiting { ProgressView() } else { Text("开打") }
+                        if waiting {
+                            ProgressView()
+                        } else if failed {
+                            Image(systemName: "wifi.exclamationmark").transition(.scale.combined(with: .opacity))
+                        } else {
+                            Text("开打")
+                        }
                     }
+                    .modifier(Recoil(trigger: failures))
                     .font(.headline.weight(.black))
                     .tint(Color(red: 0.96, green: 0.72, blue: 0.25))
                     .disabled(waiting)
@@ -109,6 +115,7 @@ struct WatchBossPage: View {
         .sensoryFeedback(.success, trigger: charge >= 1) { _, full in full }
         .sensoryFeedback(.impact(weight: .heavy), trigger: bossHit)
         .sensoryFeedback(.impact(weight: .light), trigger: petHit)
+        .sensoryFeedback(.error, trigger: failures)
     }
 
     private func bar(_ value: Double, _ color: Color) -> some View {
@@ -178,7 +185,10 @@ struct WatchBossPage: View {
             let next = await fight(charge)
             waiting = false
             guard let next, next.battle != nil else {
+                failures += 1
                 withAnimation(.smooth) { failed = true }
+                try? await Task.sleep(for: .seconds(1.6))
+                withAnimation(.smooth) { failed = false }
                 return
             }
             failed = false
@@ -255,8 +265,4 @@ private struct Recoil: ViewModifier {
             }
         }
     }
-}
-
-extension Array {
-    subscript(safe i: Int) -> Element? { indices.contains(i) ? self[i] : nil }
 }

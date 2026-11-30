@@ -85,14 +85,16 @@ struct DexDetail: View {
                     PetFigure(look: .wild(id: id, caught: caught), size: 190).padding(.bottom, 30)
                 }
                 .frame(height: 360)
-                Text(caught ? (name ?? "") : String(localized: "剪影")).font(.largeTitle.weight(.bold))
+                Text(caught ? (name ?? "") : "？？？").font(.largeTitle.weight(.bold))
                 HStack(spacing: 8) {
                     Pill(text: typeName, color: Palette.type(element))
                     Text(String(repeating: "★", count: stars)).foregroundStyle(.yellow)
                 }
-                (caught ? Text("已收服") : Text("见过，还没收服。多做和它同属性的事，它会更常出现。"))
-                    .multilineTextAlignment(.center).foregroundStyle(Palette.muted)
-                    .padding(.horizontal, 32)
+                if caught {
+                    Image(systemName: "checkmark.seal.fill").font(.title).foregroundStyle(Palette.good)
+                        .symbolEffect(.bounce, options: .nonRepeating, value: caught)
+                        .accessibilityLabel(Text("已收服"))
+                }
             }
             .padding(.bottom, 32)
         }

@@ -198,7 +198,8 @@ private struct BattlePrep: View {
 }
 
 /// Pick the four skills to bring. Tap to add or take one out; a full hand swaps out the oldest pick. The server's rule
-/// (four different skills, at least two of the pet's own type) is shown, not enforced by an error after the fact.
+/// (four different skills, at least two of the pet's own type) is shown by the UI, no words: four slots fill up, and
+/// while fewer than two own-type skills are in, those chips glow in the pet's colour and 好 stays off.
 private struct SkillPicker: View {
     let view: PetView
     let save: ([String]) -> Void
@@ -218,8 +219,8 @@ private struct SkillPicker: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
-                    rule
+                VStack(alignment: .leading, spacing: 18) {
+                    slots
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 96), spacing: 10)], spacing: 10) {
                         ForEach(view.knownSkills, id: \.self) { skill in
                             chip(skill)
@@ -246,22 +247,40 @@ private struct SkillPicker: View {
         .sensoryFeedback(.selection, trigger: chosen)
     }
 
-    /// What's needed, ticking off as it's met.
-    private var rule: some View {
-        HStack(spacing: 14) {
-            Label("\(chosen.count)/4 个招式", systemImage: chosen.count == 4 ? "checkmark.circle.fill" : "circle")
-                .foregroundStyle(chosen.count == 4 ? Palette.good : .secondary)
-            Label("本属性 \(min(own, 2))/2", systemImage: own >= 2 ? "checkmark.circle.fill" : "circle")
-                .foregroundStyle(own >= 2 ? Palette.good : .secondary)
+    /// The hand: four slots, filled in the order picked; an empty one is a dashed outline.
+    private var slots: some View {
+        HStack(spacing: 8) {
+            ForEach(0..<4, id: \.self) { i in
+                ZStack {
+                    if let skill = chosen[safe: i] {
+                        HStack(spacing: 5) {
+                            if view.ownTypeSkills.contains(skill) { Circle().fill(.white).frame(width: 6, height: 6) }
+                            Text(view.skillNames.additionalProperties[skill] ?? skill)
+                                .font(.subheadline.weight(.heavy))
+                                .lineLimit(1).minimumScaleFactor(0.6)
+                        }
+                        .foregroundStyle(.white)
+                        .frame(maxWidth: .infinity, minHeight: 48)
+                        .background(tint.gradient, in: .rect(cornerRadius: 14))
+                        .id(skill)
+                        .transition(.movingParts.pop(tint))
+                    } else {
+                        RoundedRectangle(cornerRadius: 14)
+                            .strokeBorder(style: StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
+                            .foregroundStyle(.tertiary)
+                            .frame(maxWidth: .infinity, minHeight: 48)
+                    }
+                }
+            }
         }
-        .font(.subheadline.weight(.semibold))
-        .contentTransition(.symbolEffect(.replace))
         .animation(Motion.pop, value: chosen)
     }
 
     private func chip(_ skill: String) -> some View {
         let on = chosen.contains(skill)
         let mine = view.ownTypeSkills.contains(skill)
+        // Still short of two own-type skills: the ones that would help glow.
+        let wanted = mine && !on && own < 2
         return Button {
             withAnimation(Motion.pop) {
                 if let i = chosen.firstIndex(of: skill) {
@@ -282,6 +301,7 @@ private struct SkillPicker: View {
             .foregroundStyle(on ? Color.white : Color.primary)
             .background(on ? AnyShapeStyle(tint.gradient) : AnyShapeStyle(.quaternary), in: .capsule)
             .scaleEffect(on ? 1 : 0.97)
+            .conditionalEffect(.repeat(.glow(color: tint, radius: 14), every: 1.6), condition: wanted)
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(on ? .isSelected : [])
@@ -631,11 +651,10 @@ private struct BattleResult: View {
                 Spacer(minLength: 8)
                 VStack(spacing: 10) {
                     if replay.won {
-                        if shown > 1 { row(Text("\(Int(replay.turns)) 回合打倒了\(replay.opponentName)")) }
-                        if shown > 2, let best = bestHit { row(Text("最狠的一下：\(best.name) −\(best.damage)")) }
+                        if shown > 1 { row(Label("\(Int(replay.turns)) 回合", systemImage: "timer")) }
+                        if shown > 2, let best = bestHit { row(Label("\(best.name) −\(best.damage)", systemImage: "burst.fill")) }
                     } else {
                         if shown > 1 { damageRow }
-                        if shown > 2 { row(Text(advice)) }
                     }
                 }
                 .padding(.horizontal, 20)
@@ -659,8 +678,8 @@ private struct BattleResult: View {
         }
     }
 
-    private func row(_ text: Text) -> some View {
-        text.font(.body.weight(.heavy))
+    private func row(_ text: some View) -> some View {
+        text.font(.body.weight(.heavy).monospacedDigit())
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(16)
             .background(.white.opacity(replay.won ? 0.5 : 0.1), in: .rect(cornerRadius: 20, style: .continuous))
@@ -671,7 +690,7 @@ private struct BattleResult: View {
         let dealt = 1 - (replay.log.last?.hp.last ?? 0) / max(1, replay.maxHp.last ?? 1)
         return VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text("打掉了 Boss 的").font(.body.weight(.heavy))
+                PetFigure(look: .wild(id: bossID, caught: true), size: 34).scaleEffect(x: -1)
                 Spacer()
                 Text(dealt, format: .percent.precision(.fractionLength(0))).font(.body.weight(.black).monospacedDigit())
             }
@@ -686,11 +705,6 @@ private struct BattleResult: View {
         replay.log.filter { $0.side.rawValue == "pet" }.max { $0.damage < $1.damage }.map { ($0.skillName, Int($0.damage.rounded())) }
     }
 
-    private var advice: String {
-        replay.matchup.rawValue == "bossAdvantage"
-            ? String(localized: "属性被克制了，换个打法试试")
-            : String(localized: "这周多睡一点，恢复会更高")
-    }
 }
 
 // MARK: - Small parts
