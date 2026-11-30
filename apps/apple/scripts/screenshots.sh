@@ -88,7 +88,13 @@ fi
 # Short recordings of the big moments and effects (evolution, capture, petting, the watch cheer).
 clip() { # device bundle name seconds [args...]
   local dev=$1 bid=$2 name=$3 secs=$4; shift 4
+  # Warm-up run first: the effects compile their Metal shaders and particle textures on first use, and a cold first
+  # launch would be recorded as a white screen.
   xcrun simctl terminate "$dev" "$bid" 2>/dev/null || true
+  xcrun simctl launch "$dev" "$bid" -demo YES -AppleLanguages "(zh-Hans)" -AppleLocale zh-Hans "$@" >/dev/null
+  sleep 10
+  xcrun simctl terminate "$dev" "$bid" 2>/dev/null || true
+  sleep 1
   xcrun simctl io "$dev" recordVideo --codec=h264 --force "$out/fx-$name.mp4" 2>/dev/null &
   local rec=$!
   sleep 2
