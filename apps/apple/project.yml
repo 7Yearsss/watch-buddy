@@ -28,8 +28,7 @@ packages:
     url: https://github.com/twostraws/Vortex
     from: 1.0.6
   Pow:
-    url: https://github.com/EmergeTools/Pow
-    from: 1.0.6
+    path: Packages/Pow  # vendored, see Packages/Pow/Package.swift
   Inferno:
     url: https://github.com/twostraws/Inferno
     from: 1.1.0
