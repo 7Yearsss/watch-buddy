@@ -110,6 +110,9 @@ struct MorningStory: View {
             }
             .onAppear { if autoplay { playGrowth() } }
         default:
+            if card.surprise.kind == .capture, let species = card.surprise.species {
+                CaptureMoment(wildID: species, name: card.surprise.text, badge: card.surprise.label, tint: .white)
+            } else {
             VStack(spacing: 18) {
                 LivePet(look: .init(display), size: 170)
                     .keyframeAnimator(initialValue: 0.0, trigger: page) { content, v in
@@ -125,6 +128,7 @@ struct MorningStory: View {
                 ForEach(card.extras, id: \.text) { extra in
                     Text(extra.text).font(.subheadline).opacity(0.85).multilineTextAlignment(.center)
                 }
+            }
             }
         }
     }

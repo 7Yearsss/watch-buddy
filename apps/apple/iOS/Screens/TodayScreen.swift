@@ -79,6 +79,7 @@ struct TodayScreen: View {
         return ZStack(alignment: .bottom) {
             SkyMesh(type: view.display.starter.rawValue)
             if isNight { Stars() }
+            Particles(style: .ambient(Palette.type(view.display.starter.rawValue).mix(with: .white, by: 0.5)))
             Hill().fill(Palette.bg).frame(height: 120)
             VStack(spacing: 14) {
                 if let short = view.short ?? view.wish?.short {

@@ -64,6 +64,9 @@ struct MainTabs: View {
         }
         .tint(Palette.accent)
         .modifier(MinimizeTabBarOnScroll())
+        .fullScreenCover(isPresented: Binding(get: { model.ceremony != nil }, set: { if !$0 { model.ceremony = nil } })) {
+            CeremonyView(ceremony: model.ceremony) { model.ceremony = nil }
+        }
         .sheet(isPresented: $model.showSettings) {
             SettingsScreen(model: model, check: check)
         }
@@ -133,6 +136,33 @@ struct ErrorBanner: View {
         .task {
             try? await Task.sleep(for: .seconds(5))
             dismiss()
+        }
+    }
+}
+
+/// Full-screen big moments, shared by real events and the demo screens.
+struct CeremonyView: View {
+    let ceremony: AppModel.Ceremony?
+    let done: () -> Void
+
+    var body: some View {
+        switch ceremony {
+        case .evolution(let from, let to, let tint, let title):
+            EvolutionCeremony(
+                from: from, to: to, tint: Palette.type(tint),
+                headline: String(localized: "进化了！"), title: title,
+                reason: String(localized: "这几周的你，让它长成了这样。"), done: done
+            )
+        case .capture(let id, let name, let tint):
+            ZStack {
+                LinearGradient(colors: [Palette.type(tint), Palette.type(tint).mix(with: .black, by: 0.6)], startPoint: .top, endPoint: .bottom)
+                    .ignoresSafeArea()
+                CaptureMoment(wildID: id, name: name, badge: String(localized: "新！收进图鉴"), tint: Palette.type(tint))
+            }
+            .contentShape(.rect)
+            .onTapGesture(perform: done)
+        case nil:
+            Color.clear
         }
     }
 }

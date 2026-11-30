@@ -85,6 +85,28 @@ else
   echo "No watch simulator found; skipping watch screenshots"
 fi
 
+# Short recordings of the big moments and effects (evolution, capture, petting, the watch cheer).
+clip() { # device bundle name seconds [args...]
+  local dev=$1 bid=$2 name=$3 secs=$4; shift 4
+  xcrun simctl terminate "$dev" "$bid" 2>/dev/null || true
+  xcrun simctl io "$dev" recordVideo --codec=h264 --force "$out/fx-$name.mp4" 2>/dev/null &
+  local rec=$!
+  sleep 2
+  xcrun simctl launch "$dev" "$bid" -demo YES -AppleLanguages "(zh-Hans)" -AppleLocale zh-Hans "$@" >/dev/null
+  sleep "$secs"
+  kill -INT "$rec"; wait "$rec" || true
+  echo "  clip $name"
+}
+xcrun simctl ui "$udid" appearance light
+clip "$udid" "$bundle" evolve 9 -screen evolve
+clip "$udid" "$bundle" capture 6 -screen capture
+clip "$udid" "$bundle" pet 9 -screen pet -autoTap YES
+if [ -n "${wudid:-}" ] && [ "$wudid" != "null" ]; then
+  clip "$wudid" "$bundle.watchkitapp" watch-cheer 6 -screen cheer
+  xcrun simctl launch "$wudid" "$bundle.watchkitapp" -demo YES -screen cheer >/dev/null; sleep 3
+  xcrun simctl io "$wudid" screenshot --type=png "$out/watch-cheer.png" >/dev/null
+fi
+
 # A screen recording of the demo tour (the app plays itself: egg, hatch, morning card, every tab, settings).
 record() { # lang appearance
   local lang=$1 look=$2

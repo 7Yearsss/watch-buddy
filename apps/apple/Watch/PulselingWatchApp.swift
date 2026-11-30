@@ -10,6 +10,12 @@ struct PulselingWatchApp: App {
         WindowGroup {
             if model.screen == "faces" {
                 FacesPreview(glance: model.glance)
+            } else if model.screen == "cheer" {
+                ZStack {
+                    RadialGradient(colors: [Palette.type("fire"), .black], center: .center, startRadius: 10, endRadius: 200).ignoresSafeArea()
+                    CheerBurst(look: .pet(starter: model.glance.starter, stage: model.glance.stage, variant: model.glance.variant, shiny: false))
+                    VStack { Spacer(); Text("跑完啦！").font(.headline.weight(.heavy)) }.padding(.bottom, 6)
+                }
             } else {
                 WatchHome(model: model)
             }

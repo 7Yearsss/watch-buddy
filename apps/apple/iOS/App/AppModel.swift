@@ -20,6 +20,13 @@ final class AppModel {
     /// Work in progress for one control at a time, so the right button shows a spinner.
     var busy: String?
     var error: String?
+    /// A big moment playing full screen (evolution, capture).
+    var ceremony: Ceremony?
+
+    enum Ceremony: Equatable {
+        case evolution(from: PetFigure.Look, to: PetFigure.Look, tint: String, title: String)
+        case capture(id: String, name: String, tint: String)
+    }
     /// Today so far, read on the phone (docs/design/11, "白天这层"); never uploaded.
     var stepsSoFar: Double?
 
@@ -50,6 +57,10 @@ final class AppModel {
         if demo {
             if fixedScreen == "onboarding" || tour { phase = .onboarding; return }
             view = Self.demoView(language)
+            if fixedScreen == "evolve", let d = view?.display {
+                ceremony = .evolution(from: .init(d), to: .pet(starter: d.starter.rawValue, stage: "adult", variant: "flying", shiny: false), tint: "flying", title: String(localized: "成熟体 · 飞行"))
+            }
+            if fixedScreen == "capture" { ceremony = .capture(id: "knuckle", name: String(localized: "拳拳"), tint: "fighting") }
             stepsSoFar = view?.wish.map { $0.target * 0.68 }
             phase = .ready
             return
@@ -112,7 +123,12 @@ final class AppModel {
     }
 
     func evolve(_ variant: String) async {
+        let before = view?.display
         await act("evolve-\(variant)") { try await self.service.evolve(variant) }
+        if error == nil, let before, let after = view?.display, after.stage != before.stage || after.adultVariant != before.adultVariant {
+            let title = [after.stageName, after.variantName].compactMap { $0?.localizedCapitalized }.joined(separator: " · ")
+            ceremony = .evolution(from: .init(before), to: .init(after), tint: after.types.last ?? after.starter.rawValue, title: title)
+        }
     }
 
     func deleteEverything() async {

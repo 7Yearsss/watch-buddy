@@ -17,7 +17,8 @@ export interface MorningCard {
   /** Evolution bar before/after, 0–1. */
   from: number;
   to: number;
-  surprise: { kind: "capture" | "seen" | "escaped" | "small"; label: string; text: string; short: string };
+  /** `species`: the wild monster's id when there was an encounter (for its sprite). */
+  surprise: { kind: "capture" | "seen" | "escaped" | "small"; label: string; text: string; short: string; species?: string };
   /** Extra news lines: yesterday's wish, an opened treasure chest, why the encounter was different. */
   extras: { text: string; good: boolean }[];
   /** Today's optional wish. */
@@ -74,10 +75,10 @@ export function morningCard(s: GameState, progress: number, threshold: number, l
       ? { kind: "small", label: `${SURPRISE_ICON[sp.kind]} ${T(msg(`surprise.${sp.kind}`))}`, text: T(sp.text), short: T(sp.short) }
       : { kind: "small", label: T(msg("card.quiet.label")), text: T(msg("card.quiet")), short: T(msg("card.quiet")) }
     : m.newSpecies
-      ? { kind: "capture", label: wild, text: T(msg("card.captured", { name })), short: T(msg("card.captured", { name })) }
+      ? { kind: "capture", label: wild, text: T(msg("card.captured", { name })), short: T(msg("card.captured", { name })), species: m.trial.opponentName }
       : m.captured
-        ? { kind: "seen", label: wild, text: T(msg("card.seen", { name })), short: T(msg("card.seen.short", { name })) }
-        : { kind: "escaped", label: wild, text: T(msg("card.escaped", { name })), short: T(msg("card.escaped.short", { name })) };
+        ? { kind: "seen", label: wild, text: T(msg("card.seen", { name })), short: T(msg("card.seen.short", { name })), species: m.trial.opponentName }
+        : { kind: "escaped", label: wild, text: T(msg("card.escaped", { name })), short: T(msg("card.escaped.short", { name })), species: m.trial.opponentName };
 
   const extras: MorningCard["extras"] = [];
   if (m.wishResult) extras.push({ text: T(wishResultLine(m.wishResult).text), good: !!m.wishResult.kept });

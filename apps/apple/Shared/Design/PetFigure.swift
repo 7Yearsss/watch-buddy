@@ -13,7 +13,25 @@ struct PetFigure: View {
         case wild(id: String, caught: Bool)
     }
 
-    enum Action: String { case idle, happy, sleep }
+    /// Frame counts come from the art spec (apps/web/src/sprites.ts ACTION_FRAMES).
+    enum Action: String {
+        case idle, happy, sleep, talk, attack, hit, bored, sleepy
+        var frames: Int {
+            switch self {
+            case .idle, .happy: 4
+            case .attack: 3
+            case .sleep, .talk, .hit, .bored, .sleepy: 2
+            }
+        }
+        var fps: Double {
+            switch self {
+            case .sleep: 1.5
+            case .sleepy, .bored: 2
+            case .attack, .hit: 8
+            default: 4
+            }
+        }
+    }
 
     let look: Look
     var size: CGFloat = 120
@@ -22,7 +40,7 @@ struct PetFigure: View {
     var dim = false
 
     var body: some View {
-        SpriteAnimation(sheet: sheet, frames: frames, fps: action == .sleep ? 1.5 : 4, size: size)
+        SpriteAnimation(sheet: sheet, frames: frames, fps: isPet ? action.fps : 4, size: size)
             .modifier(Silhouette(on: dim || look == .wild(id: wildID, caught: false)))
             .overlay(alignment: .topTrailing) {
                 if case .pet(_, _, _, true) = look {
@@ -46,10 +64,12 @@ struct PetFigure: View {
         }
     }
 
-    private var frames: Int {
-        if case .pet = look, action == .sleep { return 2 }
-        return 4
+    private var isPet: Bool {
+        if case .pet = look { return true }
+        return false
     }
+
+    private var frames: Int { isPet ? action.frames : 4 }
 }
 
 extension PetFigure.Look {
@@ -119,33 +139,85 @@ enum SpriteSheets {
     }
 }
 
-/// The pet as something you can touch: a soft shadow under its feet, and a tap makes it happy for two seconds.
+/// The pet as something you can touch (design board "交互反馈"): a soft shadow under its feet; a tap makes it happy
+/// with a little burst of hearts; press and hold to stroke it — it stays happy, hearts keep rising and the phone
+/// purrs with light taps — and when you let go it gives a little jump.
 struct LivePet: View {
     let look: PetFigure.Look
     var size: CGFloat = 150
     @State private var happy = false
+    @State private var stroking = false
+    @State private var hearts = 0
+    @State private var purr = 0
+    @State private var hop = false
 
     var body: some View {
-        PetFigure(look: look, size: size, action: happy ? .happy : .idle)
-            .background(alignment: .bottom) {
-                Ellipse()
-                    .fill(.black.opacity(0.14))
-                    .frame(width: size * 0.5, height: size * 0.07)
-                    .blur(radius: 2)
-                    .offset(y: -size * 0.06)
-            }
-            .contentShape(.rect)
-            .onTapGesture {
-                happy = true
-                Task {
-                    try? await Task.sleep(for: .seconds(2))
-                    happy = false
+        ZStack {
+            PetFigure(look: look, size: size, action: happy || stroking ? .happy : .idle)
+                .scaleEffect(stroking ? 1.04 : 1, anchor: .bottom)
+                .offset(y: hop ? -size * 0.08 : 0)
+                .background(alignment: .bottom) {
+                    Ellipse()
+                        .fill(.black.opacity(0.14))
+                        .frame(width: size * 0.5, height: size * 0.07)
+                        .blur(radius: 2)
+                        .offset(y: -size * 0.06)
                 }
+            Particles(style: .hearts(), trigger: hearts)
+                .frame(width: size * 1.4, height: size * 1.4)
+            if stroking {
+                Particles(style: { var s = Particles.Style.hearts(); s.stream = true; s.count = 6; return s }())
+                    .frame(width: size * 1.4, height: size * 1.4)
+                    .transition(.opacity)
             }
-            .sensoryFeedback(.impact(weight: .light), trigger: happy) { _, new in new }
-            .accessibilityElement()
-            .accessibilityLabel(Text("摸摸它"))
-            .accessibilityAddTraits(.isButton)
-            .accessibilityAction { happy = true }
+        }
+        .contentShape(.rect)
+        .onTapGesture { tap() }
+        .onLongPressGesture(minimumDuration: 0.35, maximumDistance: 60) {
+            withAnimation(.spring(duration: 0.3, bounce: 0.3)) { stroking = true }
+            Task { await purring() }
+        } onPressingChanged: { pressing in
+            if !pressing && stroking { release() }
+        }
+        .sensoryFeedback(.impact(weight: .light), trigger: hearts)
+        .sensoryFeedback(.impact(weight: .light, intensity: 0.45), trigger: purr)
+        .accessibilityElement()
+        .accessibilityLabel(Text("摸摸它"))
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction { tap() }
+        .task {
+            // Demo recordings: pet it every few seconds so the reaction shows up on video.
+            guard UserDefaults.standard.bool(forKey: "autoTap") else { return }
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(3))
+                tap()
+            }
+        }
+    }
+
+    private func tap() {
+        happy = true
+        hearts += 1
+        Task {
+            try? await Task.sleep(for: .seconds(2))
+            happy = false
+        }
+    }
+
+    private func purring() async {
+        while stroking && !Task.isCancelled {
+            purr += 1
+            try? await Task.sleep(for: .milliseconds(380))
+        }
+    }
+
+    private func release() {
+        withAnimation(.smooth(duration: 0.25)) { stroking = false }
+        hearts += 1
+        withAnimation(.spring(duration: 0.28, bounce: 0.5)) { hop = true }
+        Task {
+            try? await Task.sleep(for: .milliseconds(260))
+            withAnimation(.spring(duration: 0.4, bounce: 0.4)) { hop = false }
+        }
     }
 }
