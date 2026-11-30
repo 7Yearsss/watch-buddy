@@ -78,11 +78,11 @@ export const SPAR_GUESS_BONUS = 0.1;
 /** The friend-battle type chart (1.6× → ~1.18×). */
 export const SPAR_TYPE_SCALE = 0.35;
 /**
- * How much of each pet's stat spread a spar keeps. Equal totals alone aren't enough: in the battle sim an attack- and
- * defence-heavy spread beats an HP- and speed-heavy one ~85% of the time by day 90. Keeping half the spread (each stat
- * pulled halfway to the pet's own mean) keeps the style visible without deciding the result (sim: apps/sim friends.ts).
+ * How much of each pet's stat spread a spar keeps (1 = all of it). Tried 0.5 (2026-12-01 sim, 150 players): the
+ * lifter-vs-walker skew moved elsewhere (walker 30–36% against most) rather than closing, since by day 90 forms and
+ * skills matter more than the spread; so it stays at 1, and grudge stacks narrow a lopsided pairing over time.
  */
-export const SPAR_STYLE_KEPT = 0.5;
+export const SPAR_STYLE_KEPT = 1;
 
 /** Pull each stat toward the combatant's own mean, keeping `kept` of its distance (total unchanged). */
 export function softenStyle(c: Combatant, kept: number): Combatant {
