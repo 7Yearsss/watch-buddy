@@ -80,11 +80,11 @@ struct MorningStory: View {
     private var content: some View {
         switch page {
         case 0:
-            beatView(symbol: nightSymbol, title: "昨晚") {
+            beatView(symbol: nightSymbol, action: nightAction, title: "昨晚") {
                 Text(card.night.text).font(.title.weight(.bold)).multilineTextAlignment(.center)
             }
         case 1:
-            beatView(symbol: "figure.walk.motion", title: "昨天") {
+            beatView(symbol: "figure.walk.motion", action: .happy, title: "昨天") {
                 VStack(spacing: 14) {
                     ForEach(Array(card.highlights.enumerated()), id: \.offset) { i, line in
                         Text(line).font(i == 0 ? .title.weight(.bold) : .title3.weight(.semibold))
@@ -135,14 +135,29 @@ struct MorningStory: View {
         }
     }
 
-    private func beatView<Content: View>(symbol: String, title: LocalizedStringKey, @ViewBuilder _ body: () -> Content) -> some View {
+    /// A beat: the pet acting it out (asleep for the night, happy for a good day), with a small badge saying what.
+    private func beatView<Content: View>(symbol: String, action: PetFigure.Action, title: LocalizedStringKey, @ViewBuilder _ body: () -> Content) -> some View {
         VStack(spacing: 22) {
-            Image(systemName: symbol)
-                .font(.system(size: 72, weight: .semibold))
-                .symbolRenderingMode(.hierarchical)
-                .symbolEffect(.bounce, options: .nonRepeating, value: page)
+            PetFigure(look: .init(display), size: 150, action: action)
+                .overlay(alignment: .bottomTrailing) {
+                    Image(systemName: symbol)
+                        .font(.title2.weight(.semibold))
+                        .symbolRenderingMode(.hierarchical)
+                        .symbolEffect(.bounce, options: .nonRepeating, value: page)
+                        .frame(width: 52, height: 52)
+                        .glassCircle()
+                        .offset(x: 12, y: -6)
+                }
             Text(title).font(.headline).opacity(0.8)
             body()
+        }
+    }
+
+    private var nightAction: PetFigure.Action {
+        switch card.night.icon {
+        case .good, .ok: .sleep
+        case .short: .sleepy
+        case .none: .idle
         }
     }
 

@@ -50,6 +50,19 @@ shot() { # lang appearance screen [extra args...]
 # Warm-up: the first launch after install is slow (shaders, caches) and would be captured half-drawn.
 xcrun simctl launch "$udid" "$bundle" -demo YES -screen pet >/dev/null; sleep 12
 
+# Launch time: from launch to the first fully drawn frame (a real screen is well over 150 KB as PNG), warm, 3 times.
+for n in 1 2 3; do
+  xcrun simctl terminate "$udid" "$bundle" 2>/dev/null || true
+  sleep 1
+  start=$(python3 -c 'import time; print(time.time())')
+  xcrun simctl launch "$udid" "$bundle" -demo YES -screen today >/dev/null
+  for i in $(seq 1 40); do
+    xcrun simctl io "$udid" screenshot --type=png "$here/build/launch.png" >/dev/null 2>&1
+    [ "$(stat -f %z "$here/build/launch.png")" -gt 150000 ] && break
+  done
+  echo "  launch to first frame: $(python3 -c "import time; print(round(time.time() - $start, 1))") s"
+done
+
 for look in light dark; do
   for screen in today pet dex data settings; do shot zh-Hans "$look" "$screen"; done
   for step in egg health reading; do suffix="-$step" shot zh-Hans "$look" onboarding -onboardingStep "$step"; done

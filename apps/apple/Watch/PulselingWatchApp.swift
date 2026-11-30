@@ -108,32 +108,29 @@ struct PetPage: View {
     }
 }
 
-/// This morning in three lines (the phone has the full card).
+/// This morning, one thing: how much it grew, as a ring filling toward the next evolution, and the surprise in a
+/// line. The phone has the whole story.
 struct MorningPage: View {
     let card: MorningCard
+    @State private var shown = false
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 10) {
-                row("moon.zzz.fill", card.night.text)
-                row("figure.walk", card.headline)
-                HStack {
-                    Image(systemName: "arrow.up.circle.fill").foregroundStyle(Palette.good)
-                    Text("+\(Int(card.gain))").font(.title3.weight(.semibold).monospacedDigit())
-                    Spacer()
-                    Gauge(value: card.to) { EmptyView() }
-                        .gaugeStyle(.accessoryCircularCapacity)
-                        .tint(Palette.good)
-                        .scaleEffect(0.7)
-                }
-                Text(card.surprise.short).font(.footnote).foregroundStyle(.secondary)
+        VStack(spacing: 8) {
+            ZStack {
+                Circle().stroke(Palette.good.opacity(0.25), lineWidth: 7)
+                Circle().trim(from: 0, to: shown ? card.to : card.from)
+                    .stroke(Palette.good, style: StrokeStyle(lineWidth: 7, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                Text("+\(shown ? Int(card.gain) : 0)")
+                    .font(.system(size: 34, weight: .heavy, design: .rounded).monospacedDigit())
+                    .contentTransition(.numericText(value: shown ? card.gain : 0))
             }
+            .frame(width: 104, height: 104)
+            Text(card.surprise.short).font(.footnote.weight(.semibold)).multilineTextAlignment(.center).lineLimit(2)
         }
         .navigationTitle("今天早上")
-    }
-
-    private func row(_ icon: String, _ text: String) -> some View {
-        Label { Text(text).font(.footnote) } icon: { Image(systemName: icon).foregroundStyle(Palette.accent) }
+        .onAppear { withAnimation(.smooth(duration: 1.0).delay(0.2)) { shown = true } }
+        .sensoryFeedback(.success, trigger: shown)
     }
 }
 

@@ -43,7 +43,7 @@ struct Fireworks: View {
         #if canImport(Vortex)
         if !reduceMotion {
             VortexView(.fireworks.makeUniqueCopy()) {
-                Circle().fill(.white).frame(width: 32).blur(radius: 5).blendMode(.plusLighter).tag("circle")
+                Circle().fill(.white).frame(width: 64).blur(radius: 8).blendMode(.plusLighter).tag("circle")
             }
             .allowsHitTesting(false)
             .accessibilityHidden(true)
@@ -118,7 +118,7 @@ private struct ShimmerFX: ViewModifier {
                 content.visualEffect { [time, period] view, proxy in
                     view.colorEffect(
                         InfernoShaderLibrary.shimmer(
-                            .float2(proxy.size), .float(time), .float(period), .float(0.3), .float(1.6)
+                            .float2(proxy.size), .float(time), .float(period), .float(0.16), .float(1.3)
                         )
                     )
                 }

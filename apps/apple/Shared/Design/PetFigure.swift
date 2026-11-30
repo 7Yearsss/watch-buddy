@@ -2,6 +2,9 @@ import Foundation
 import ImageIO
 import PulselingKit
 import SwiftUI
+#if canImport(Pow)
+import Pow
+#endif
 
 /// The pet and the wild monsters in the prototype's own pixel art (apps/web/src/sprites.ts), exported as sprite
 /// sheets into Shared/Sprites: one PNG per look and action, 48×48 frames side by side. Played frame by frame like the
@@ -154,6 +157,7 @@ struct LivePet: View {
     @State private var hearts = 0
     @State private var purr = 0
     @State private var hop = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         ZStack {
@@ -167,13 +171,7 @@ struct LivePet: View {
                         .blur(radius: 2)
                         .offset(y: -size * 0.06)
                 }
-            Particles(style: .hearts(), trigger: hearts)
-                .frame(width: size * 1.4, height: size * 1.4)
-            if stroking {
-                Particles(style: { var s = Particles.Style.hearts(); s.stream = true; s.count = 6; return s }())
-                    .frame(width: size * 1.4, height: size * 1.4)
-                    .transition(.opacity)
-            }
+            heartEffects(on: Color.clear.frame(width: size, height: size * 0.6).offset(y: -size * 0.15))
         }
         .contentShape(.rect)
         .onTapGesture { tap() }
@@ -205,6 +203,29 @@ struct LivePet: View {
                 tap()
             }
         }
+    }
+
+    /// A tap sprays a handful of hearts; stroking sends one up with every purr (Pow's spray and rise on the phone,
+    /// our own particles on the watch).
+    @ViewBuilder
+    private func heartEffects(on anchor: some View) -> some View {
+        #if canImport(Pow)
+        anchor
+            .changeEffect(.spray(origin: .top) { Image(systemName: "heart.fill").foregroundStyle(.pink) }, value: hearts, isEnabled: !reduceMotion)
+            .changeEffect(.rise(origin: .top) { Image(systemName: "heart.fill").font(.caption).foregroundStyle(.pink.opacity(0.85)) }, value: purr, isEnabled: !reduceMotion && stroking)
+            .allowsHitTesting(false)
+        #else
+        ZStack {
+            Particles(style: .hearts(), trigger: hearts)
+                .frame(width: size * 1.4, height: size * 1.4)
+            if stroking {
+                Particles(style: { var s = Particles.Style.hearts(); s.stream = true; s.count = 6; return s }())
+                    .frame(width: size * 1.4, height: size * 1.4)
+                    .transition(.opacity)
+            }
+        }
+        .allowsHitTesting(false)
+        #endif
     }
 
     private func tap() {

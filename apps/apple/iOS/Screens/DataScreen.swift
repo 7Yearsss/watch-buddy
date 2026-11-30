@@ -106,14 +106,28 @@ struct GrowthChart: View {
     @State private var selected: String?
 
     var body: some View {
+        let best = days.max { $0.gain < $1.gain }?.date
+        let latest = days.last?.date
         Chart(days, id: \.date) { day in
+            // The latest day stands out, the best day wears a star, a day without the watch is a flat ghost bar.
             BarMark(
                 x: .value("日期", String(day.date.suffix(2))),
                 y: .value("成长", shown ? max(day.gain, day.worn ? 0 : 1) : 0)
             )
             .cornerRadius(6)
-            .foregroundStyle(day.worn ? AnyShapeStyle(Palette.good.gradient) : AnyShapeStyle(Palette.faint.opacity(0.5)))
+            .foregroundStyle(
+                !day.worn ? AnyShapeStyle(Palette.faint.opacity(0.35))
+                : day.date == latest ? AnyShapeStyle(Palette.accent.gradient)
+                : AnyShapeStyle(Palette.good.opacity(0.55).gradient)
+            )
             .opacity(selected == nil || selected == String(day.date.suffix(2)) ? 1 : 0.4)
+            .annotation(position: .top, spacing: 4) {
+                if !day.worn {
+                    Image(systemName: "applewatch.slash").font(.caption2).foregroundStyle(Palette.faint)
+                } else if day.date == best, selected == nil {
+                    Image(systemName: "star.fill").font(.caption2).foregroundStyle(.yellow).opacity(shown ? 1 : 0)
+                }
+            }
             if selected == String(day.date.suffix(2)) {
                 RuleMark(x: .value("日期", String(day.date.suffix(2))))
                     .foregroundStyle(Palette.muted.opacity(0.3))
