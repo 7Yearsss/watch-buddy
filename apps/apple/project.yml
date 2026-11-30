@@ -54,7 +54,8 @@ targets:
         CFBundleDisplayName: Pulseling
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
-        UIBackgroundModes: [remote-notification]
+        UIBackgroundModes: [remote-notification, fetch]
+        BGTaskSchedulerPermittedIdentifiers: [$(PRODUCT_BUNDLE_IDENTIFIER).sync]
         NSHealthShareUsageDescription: "Pulseling 只读取步数、睡眠、心率和运动记录，用来养你的宠物。不会写入，也不会上传原始记录。"
         NSHealthUpdateUsageDescription: "Pulseling 不会写入健康数据。"
         PulselingAppGroup: group.$(BUNDLE_PREFIX).shared
@@ -91,7 +92,7 @@ targets:
         CFBundleDisplayName: Pulseling
         WKApplication: true
         WKCompanionAppBundleIdentifier: $(BUNDLE_PREFIX)
-        NSHealthShareUsageDescription: "手表只读取最新的运动记录，用来在你运动完时让宠物欢呼。"
+        NSHealthShareUsageDescription: "手表只读取今天的步数和最新的运动记录：显示心愿进度，运动完让宠物欢呼。"
         PulselingAppGroup: group.$(BUNDLE_PREFIX).shared
     entitlements:
       path: Watch/PulselingWatch.entitlements

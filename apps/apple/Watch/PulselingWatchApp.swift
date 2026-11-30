@@ -62,6 +62,9 @@ final class WatchModel {
     var page: Int
     /// A workout just ended: the pet cheers once.
     var cheer: WorkoutCheer.Info?
+    /// Steps since midnight, read on the watch (the wish's progress; never uploaded).
+    var stepsSoFar: Double?
+    private let reader = HealthReader()
     private let service = PulselingService(tokens: KeychainTokenStore())
     private let store = GlanceStore(appGroup: AppInfo.appGroup)
 
@@ -76,6 +79,7 @@ final class WatchModel {
            let saved = try? JSONDecoder().decode(PetView.self, from: data) {
             view = saved
             glance = Glance(saved)
+            stepsSoFar = saved.wish.map { $0.target * 0.68 }
         } else {
             glance = GlanceStore(appGroup: AppInfo.appGroup).load() ?? .placeholder
         }
@@ -101,12 +105,18 @@ final class WatchModel {
     func refresh() async {
         guard !demo else { return }
         if let saved = store.load(), saved.updatedAt > glance.updatedAt { glance = saved }
+        await refreshSteps()
         if service.hasAccount, let fresh = try? await service.pet() {
             apply(fresh)
         }
         if cheer == nil, let info = await WorkoutWatcher.shared.recentlyFinished() {
             withAnimation(.smooth) { cheer = info }
         }
+    }
+
+    func refreshSteps() async {
+        guard !demo, HealthReader.isAvailable, let steps = try? await reader.stepsToday() else { return }
+        stepsSoFar = steps
     }
 
     /// Fights today's boss on the server with the crown's charge; nil if it didn't go through (the page says so).
@@ -143,7 +153,9 @@ struct WatchHome: View {
                 MorningPage(card: card).tag(1)
             }
             if let wish = model.view?.wish {
-                WishPage(label: wish.label, short: wish.short, target: wish.target, soFar: wish.target * 0.68).tag(2)
+                WishPage(label: wish.label, short: wish.short, target: wish.target, soFar: model.stepsSoFar ?? 0)
+                    .task { await model.refreshSteps() }
+                    .tag(2)
             }
             if let view = model.view, view.bossPending != nil || view.battle != nil {
                 WatchBossPage(

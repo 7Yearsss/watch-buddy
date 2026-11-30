@@ -6,11 +6,20 @@ struct PulselingApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @State private var model = AppModel()
     @State private var check = CheckModel()
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some Scene {
         WindowGroup {
             RootView(model: model, check: check)
                 .onAppear { delegate.onToken = { check.pushToken = $0 } }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { Task { await model.becameActive() } }
+            if phase == .background { DaySync.shared.scheduleRefresh() }
+        }
+        // The morning refresh: send yesterday if HealthKit hasn't woken us for it already.
+        .backgroundTask(.appRefresh(DaySync.taskID)) {
+            await DaySync.shared.run()
         }
     }
 }
@@ -23,6 +32,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         // HealthKit observer queries must be set up again at every launch, including background launches.
         CheckModel.resumeObservingIfEnabled()
+        if !UserDefaults.standard.bool(forKey: "demo") { DaySync.startObserving() }
         return true
     }
 

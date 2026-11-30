@@ -1,0 +1,144 @@
+import BackgroundTasks
+import Foundation
+import PulselingKit
+import UIKit
+import UserNotifications
+
+/// The daily loop (docs/design/11, 数据流): every finished day goes up to the server once, the server settles it, and
+/// the morning card is waiting when you wake. Nobody has to press anything — it runs when the app opens, when
+/// HealthKit wakes us with new sleep or workouts, and from a background refresh in the morning. Yesterday counts as
+/// finished once last night's sleep has ended (or by 10:00 at the latest), because a day's row carries that night's
+/// sleep too.
+@MainActor
+final class DaySync {
+    static let shared = DaySync()
+
+    /// Background refresh id: `<bundle id>.sync`, also listed in Info.plist (BGTaskSchedulerPermittedIdentifiers).
+    static var taskID: String { (Bundle.main.bundleIdentifier ?? "app.pulseling") + ".sync" }
+
+    /// The app is open: hand it the newest game.
+    var onUpdate: ((PetView) -> Void)?
+
+    private let service = PulselingService(tokens: KeychainTokenStore())
+    private let reader = HealthReader()
+    private var running = false
+    /// The next day the server expects (PetView.today), remembered so most wake-ups know there's nothing to do
+    /// without asking the network.
+    private static let nextKey = "sync.next"
+
+    /// Remember the server's next expected day from any view.
+    static func note(_ view: PetView) {
+        UserDefaults.standard.set(view.today, forKey: nextKey)
+    }
+
+    /// Uploads every finished day the server hasn't had. Returns the game after the last upload, or nil if nothing
+    /// was due (or it didn't go through; it simply tries again at the next wake-up).
+    @discardableResult
+    func run() async -> PetView? {
+        guard !running, HealthReader.isAvailable, service.hasAccount else { return nil }
+        let today = AppModel.dayString(.now)
+        if let next = UserDefaults.standard.string(forKey: Self.nextKey), next >= today { return nil }
+        running = true
+        defer {
+            running = false
+            scheduleRefresh()
+        }
+
+        guard let before = try? await service.pet() else { return nil }
+        Self.note(before)
+        var next = before.today
+        var last: DayResponse?
+        while next < today, await isFinished(next, today: today) {
+            guard let day = try? await reader.day(next), let response = try? await service.upload(day) else { break }
+            last = response
+            Self.note(response.view)
+            guard response.view.today > next else { break }
+            next = response.view.today
+        }
+        guard let last else { return nil }
+
+        let after = last.view
+        WatchLink.shared.activate()
+        WatchLink.shared.share(token: service.token, glance: Glance(after))
+        if UIApplication.shared.applicationState == .active, let onUpdate {
+            onUpdate(after)
+        } else {
+            await announce(card: last.card, before: before, after: after)
+        }
+        return after
+    }
+
+    /// A day is finished once it's over; yesterday only once last night's sleep has ended (20 minutes ago, so a
+    /// half-synced night isn't cut short), or from 10:00 whatever the watch says.
+    private func isFinished(_ date: String, today: String) async -> Bool {
+        let cal = Calendar.current
+        guard let yesterday = cal.date(byAdding: .day, value: -1, to: .now).map(AppModel.dayString), date == yesterday else {
+            return date < today
+        }
+        let hour = cal.component(.hour, from: .now)
+        if hour >= 10 { return true }
+        if hour < 4 { return false }
+        let start = cal.startOfDay(for: .now)
+        guard let eveningBefore = cal.date(byAdding: .hour, value: -6, to: start),
+              let threeAM = cal.date(byAdding: .hour, value: 3, to: start),
+              let end = try? await reader.lastSleepEnd(since: eveningBefore) else { return false }
+        return end >= threeAM && end <= .now.addingTimeInterval(-20 * 60)
+    }
+
+    // MARK: Notifications (the switches in 设置)
+
+    func requestNotifications() async {
+        let center = UNUserNotificationCenter.current()
+        guard await center.notificationSettings().authorizationStatus == .notDetermined else { return }
+        _ = try? await center.requestAuthorization(options: [.alert, .sound, .badge])
+    }
+
+    private func announce(card: MorningCard?, before: PetView, after: PetView) async {
+        if let card, Self.on("notify.morning") {
+            await post("morning", title: String(localized: "今天早上 +\(Int(card.gain.rounded()))"), body: "\(card.headline) · \(card.surprise.short)")
+        }
+        if after.bossPending != nil, before.bossPending == nil, Self.on("notify.boss") {
+            await post("boss", title: String(localized: "周 Boss 来了"), body: String(localized: "今天打 Boss，在手表上转表冠蓄力"))
+        }
+        let unread = { (v: PetView) in v.letters.filter { !$0.read }.count }
+        if unread(after) > unread(before), Self.on("notify.letter") {
+            await post("letter", title: String(localized: "来信"), body: String(localized: "它给你写了一封信"))
+        }
+    }
+
+    private static func on(_ key: String) -> Bool {
+        UserDefaults.standard.object(forKey: key) as? Bool ?? true
+    }
+
+    private func post(_ id: String, title: String, body: String) async {
+        let content = UNMutableNotificationContent()
+        content.title = title
+        content.body = body
+        content.sound = .default
+        try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: id, content: content, trigger: nil))
+    }
+
+    // MARK: Waking up
+
+    /// Mornings: try again every ~45 minutes until yesterday is in; otherwise next at 7:00. iOS decides the exact time.
+    func scheduleRefresh() {
+        let cal = Calendar.current
+        let hour = cal.component(.hour, from: .now)
+        let pending = (UserDefaults.standard.string(forKey: Self.nextKey) ?? "") < AppModel.dayString(.now)
+        let request = BGAppRefreshTaskRequest(identifier: Self.taskID)
+        request.earliestBeginDate = pending && (4..<14).contains(hour)
+            ? .now.addingTimeInterval(45 * 60)
+            : cal.nextDate(after: .now, matching: DateComponents(hour: 7), matchingPolicy: .nextTime)
+        try? BGTaskScheduler.shared.submit(request)
+    }
+
+    /// HealthKit wakes the app (in the background too) when new sleep, workouts or steps arrive. Set up at every launch.
+    nonisolated static func startObserving() {
+        guard HealthReader.isAvailable else { return }
+        Task {
+            try? await HealthReader().observe { _ in
+                Task { @MainActor in await DaySync.shared.run() }
+            }
+        }
+    }
+}

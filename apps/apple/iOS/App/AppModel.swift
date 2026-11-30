@@ -18,6 +18,7 @@ final class AppModel {
         didSet {
             // Every answer from the server goes on to the watch too (its face, and the token so it can fight).
             guard !demo, let view, view != oldValue else { return }
+            DaySync.note(view)
             WatchLink.shared.share(token: service.token, glance: Glance(view))
         }
     }
@@ -84,7 +85,11 @@ final class AppModel {
             if let v = try await service.pet() {
                 view = v
                 phase = .ready
+                DaySync.shared.onUpdate = { [weak self] in self?.view = $0 }
+                // Yesterday's data goes up now if it hasn't yet; the morning card comes back with it.
+                if let synced = await DaySync.shared.run() { view = synced }
                 await refreshToday()
+                await DaySync.shared.requestNotifications()
             } else {
                 phase = .onboarding
             }
@@ -112,6 +117,16 @@ final class AppModel {
             }
         }
         view = try await service.hatch(starter: starter, installDate: Self.dayString(.now), history: history)
+        DaySync.shared.onUpdate = { [weak self] in self?.view = $0 }
+        // Asked right after hatching, when it's clear what for: tomorrow morning's reveal.
+        await DaySync.shared.requestNotifications()
+    }
+
+    /// Back to the app: send any finished day, and today's steps so far.
+    func becameActive() async {
+        guard !demo, phase == .ready else { return }
+        if let synced = await DaySync.shared.run() { view = synced }
+        await refreshToday()
     }
 
     // MARK: Actions (each replaces the whole view with the server's answer)

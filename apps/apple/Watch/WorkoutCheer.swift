@@ -21,7 +21,7 @@ final class WorkoutWatcher {
 
     func requestAccess() async {
         guard HKHealthStore.isHealthDataAvailable() else { return }
-        try? await store.requestAuthorization(toShare: [], read: [workouts])
+        try? await store.requestAuthorization(toShare: [], read: [workouts, HKQuantityType(.stepCount)])
         _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])
     }
 

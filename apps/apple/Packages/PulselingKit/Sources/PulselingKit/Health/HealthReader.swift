@@ -79,6 +79,21 @@ public final class HealthReader: @unchecked Sendable { // HKHealthStore is docum
         DayRules.day(try await dayInput(for: date))
     }
 
+    /// Steps from midnight until now (the wish's progress during the day; never uploaded).
+    public func stepsToday() async throws -> Double {
+        let midnight = calendar.startOfDay(for: .now)
+        let p = HKQuery.predicateForSamples(withStart: midnight, end: .now, options: .strictStartDate)
+        return try await sum(.stepCount, .count(), p) ?? 0
+    }
+
+    /// When the last stretch of sleep since `since` ended, if any: the night is over once this is a little while ago.
+    public func lastSleepEnd(since: Date) async throws -> Date? {
+        let p = HKQuery.predicateForSamples(withStart: since, end: .now)
+        return try await categorySamples(.sleepAnalysis, p)
+            .filter { $0.value != HKCategoryValueSleepAnalysis.inBed.rawValue && $0.value != HKCategoryValueSleepAnalysis.awake.rawValue }
+            .map(\.endDate).max()
+    }
+
     // MARK: Background delivery (S2 check: how late does iOS wake us after a night or a workout?)
 
     /// Registers wake-ups for new sleep, workouts and steps. `onWake` runs on a HealthKit queue each time.
