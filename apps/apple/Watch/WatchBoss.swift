@@ -66,10 +66,6 @@ struct WatchBossPage: View {
                 if stage == .fight { bar(bossHP, Color(red: 1, green: 0.48, blue: 0.42)).padding(.top, 3) }
                 Spacer(minLength: 0)
                 if stage == .charge {
-                    Text("+\(Int((charge * 6).rounded()))%")
-                        .font(.title3.weight(.black).monospacedDigit())
-                        .foregroundStyle(Color(red: 1, green: 0.84, blue: 0.42))
-                        .contentTransition(.numericText(value: charge))
                     // Didn't go through: the button shakes and shows no-signal for a moment, then it's 开打 again.
                     Button { Task { await start() } } label: {
                         if waiting {
@@ -77,7 +73,16 @@ struct WatchBossPage: View {
                         } else if failed {
                             Image(systemName: "wifi.exclamationmark").transition(.scale.combined(with: .opacity))
                         } else {
-                            Text("开打")
+                            // The wind-up rides on the button: what you tap is what you've charged.
+                            HStack(spacing: 6) {
+                                Text("开打")
+                                if charge > 0 {
+                                    Text("+\(Int((charge * 6).rounded()))%")
+                                        .monospacedDigit()
+                                        .foregroundStyle(Color(red: 1, green: 0.84, blue: 0.42))
+                                        .contentTransition(.numericText(value: charge))
+                                }
+                            }
                         }
                     }
                     .modifier(Recoil(trigger: failures))

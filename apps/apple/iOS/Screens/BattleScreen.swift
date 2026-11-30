@@ -502,7 +502,8 @@ struct BattleReplayView: View {
                 if b.crit { Tag(text: String(localized: "暴击"), color: Color(red: 1, green: 0.85, blue: 0.35)) }
             }
             .id(index)
-            .transition(.asymmetric(insertion: .movingParts.pop(b.pet ? Palette.accent : Palette.bad), removal: .opacity))
+            // A quick scale-in, not Pow's pop: its burst is sized to the banner and filled the stage with a disc.
+            .transition(.asymmetric(insertion: .scale(scale: 0.7).combined(with: .opacity), removal: .opacity))
             .changeEffect(.shine(duration: 0.9), value: index, isEnabled: b.kind == "ultimate")
         }
     }
