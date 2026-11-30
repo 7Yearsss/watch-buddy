@@ -5,12 +5,14 @@ import SwiftUI
 /// The Health sheet is the system's own; this page is what makes "Allow" an informed tap.
 struct OnboardingView: View {
     @Bindable var model: AppModel
-    enum Step: String { case egg, health, reading }
+    enum Step: String { case egg, health, reading, name }
 
     @State private var step: Step
     @State private var starter: Starter = .water
     @State private var lines = 0
     @State private var failed: String?
+    @State private var name = ""
+    @FocusState private var naming: Bool
     @Namespace private var eggSpace
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -27,6 +29,7 @@ struct OnboardingView: View {
                 case .egg: eggStep
                 case .health: healthStep
                 case .reading: readingStep
+                case .name: nameStep
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -216,6 +219,74 @@ struct OnboardingView: View {
         }
     }
 
+    // MARK: 4. Its name
+
+    /// Out of the egg: the pet hops in a burst of confetti; a name to type or one of three to tap (or none: then it's
+    /// called by its stage name). Friends see the name.
+    private var nameStep: some View {
+        VStack(spacing: 22) {
+            Spacer()
+            ZStack {
+                ConfettiBurst()
+                LivePet(look: hatchedLook, size: 170, mood: .happy, greet: true)
+            }
+            .frame(height: 220)
+            TextField(model.view?.display.stageName ?? "", text: $name)
+                .font(.system(size: 34, weight: .heavy, design: .rounded))
+                .multilineTextAlignment(.center)
+                .focused($naming)
+                .submitLabel(.done)
+                .onSubmit(finish)
+                .onChange(of: name) { _, new in if new.count > 12 { name = String(new.prefix(12)) } }
+                .padding(.vertical, 10)
+                .background(alignment: .bottom) {
+                    Capsule().fill(naming ? Palette.accent : Palette.line).frame(height: 3).padding(.horizontal, 60)
+                }
+            HStack(spacing: 10) {
+                ForEach(suggestions, id: \.self) { s in
+                    Button { withAnimation(Motion.pop) { name = s } } label: {
+                        Text(s).font(.headline).padding(.horizontal, 16).padding(.vertical, 10)
+                            .background(name == s ? AnyShapeStyle(Palette.accent.gradient) : AnyShapeStyle(Palette.chip), in: .capsule)
+                            .foregroundStyle(name == s ? .white : Palette.ink)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            Spacer()
+            Button(action: finish) {
+                Image(systemName: "checkmark").font(.title2.weight(.bold)).frame(maxWidth: .infinity)
+            }
+            .primaryButton()
+            .accessibilityLabel(Text("好"))
+            .padding(.horizontal, 24)
+            .padding(.bottom, 12)
+        }
+        .padding(.horizontal, 24)
+        .sensoryFeedback(.selection, trigger: name)
+    }
+
+    private var hatchedLook: PetFigure.Look {
+        if let d = model.view?.display { return .init(d) }
+        return .pet(starter: starter.rawValue, stage: "baby", variant: nil, shiny: false)
+    }
+
+    /// Three names that fit the egg it came from.
+    private var suggestions: [String] {
+        switch starter {
+        case .grass: [String(localized: "豆豆"), String(localized: "小芽"), String(localized: "团团")]
+        case .water: [String(localized: "泡泡"), String(localized: "小波"), String(localized: "蓝蓝")]
+        case .fire: [String(localized: "炭炭"), String(localized: "小焰"), String(localized: "火球")]
+        }
+    }
+
+    private func finish() {
+        let chosen = name.trimmingCharacters(in: .whitespaces)
+        Task {
+            if !chosen.isEmpty { await model.setPetName(chosen) }
+            model.phase = .ready
+        }
+    }
+
     private var readingLines: [String] {
         [String(localized: "正在读过去一个月的数据……"), String(localized: "蛋里开始有动静了"), String(localized: "它要出来了！")]
     }
@@ -234,7 +305,13 @@ struct OnboardingView: View {
             }
             do {
                 try await hatching.value
-                model.phase = .ready
+                withAnimation(Motion.slow) { step = .name }
+                if model.tour {
+                    try? await Task.sleep(for: .seconds(1.6))
+                    name = suggestions.first ?? ""
+                    try? await Task.sleep(for: .seconds(0.8))
+                    finish()
+                }
             } catch {
                 failed = AppModel.describe(error)
             }
