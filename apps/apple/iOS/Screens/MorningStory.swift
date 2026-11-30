@@ -44,7 +44,7 @@ struct MorningStory: View {
                 Spacer(minLength: 0)
                 content
                     .id(page)
-                    .transition(reduceMotion ? .opacity : .blurReplace.combined(with: .scale(scale: 0.96)))
+                    .transition(reduceMotion ? AnyTransition.opacity : AnyTransition(.blurReplace).combined(with: .scale(scale: 0.96)))
                     .padding(.horizontal, 28)
                 Spacer(minLength: 0)
                 Text("轻点继续").font(.footnote).foregroundStyle(.white.opacity(0.6)).padding(.bottom, 24)
