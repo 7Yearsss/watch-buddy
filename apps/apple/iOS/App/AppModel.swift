@@ -37,6 +37,8 @@ final class AppModel {
     var sparShown: SparSummary?
     /// The squad and this week's big boss (GET /v1/squad).
     var squad: SquadView?
+    /// Limited-time events from the remote config; the Today header shows the one running today.
+    var events: [GameEvent] = []
     /// Work in progress for one control at a time, so the right button shows a spinner.
     var busy: String?
     var error: String?
@@ -90,6 +92,8 @@ final class AppModel {
             }
             if fixedScreen == "capture" { ceremony = .capture(id: "knuckle", name: String(localized: "拳拳"), tint: "fighting") }
             stepsSoFar = view?.wish.map { $0.target * 0.68 }
+            let today = Self.dayString(.now)
+            events = [GameEvent(id: "demo", text: String(localized: "流星雨周末"), start: today, end: today)]
             phase = .ready
             return
         }
@@ -103,6 +107,7 @@ final class AppModel {
                 if let synced = await DaySync.shared.run() { view = synced }
                 await refreshToday()
                 await loadSquad()
+                if let e = try? await service.events() { events = e }
                 await DaySync.shared.requestNotifications()
             } else {
                 phase = .onboarding

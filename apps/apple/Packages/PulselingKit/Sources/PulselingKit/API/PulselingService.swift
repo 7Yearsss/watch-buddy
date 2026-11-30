@@ -20,6 +20,18 @@ public enum PulselingServer {
     public static let production = URL(string: "https://api.pulseling.workers.dev")!
 }
 
+/// A limited-time event from the remote config (dates are "YYYY-MM-DD", inclusive).
+public struct GameEvent: Equatable, Sendable, Codable {
+    public let id: String
+    public let text: String
+    public let start: String
+    public let end: String
+    public init(id: String, text: String, start: String, end: String) {
+        self.id = id; self.text = text; self.start = start; self.end = end
+    }
+    public func isOn(_ day: String) -> Bool { start <= day && day <= end }
+}
+
 public enum Starter: String, Codable, Sendable, CaseIterable {
     case grass, water, fire
 }
@@ -217,6 +229,16 @@ public struct PulselingService: Sendable {
         case .ok(let r): return try r.body.json
         case .undocumented(let status, _): throw PulselingError.server(status: status)
         case let other: throw PulselingError.rejected("\(other)")
+        }
+    }
+
+    // MARK: Events
+
+    /// Events running or coming up (remote config), in the request's language.
+    public func events() async throws -> [GameEvent] {
+        switch try await client.getConfig() {
+        case .ok(let r): return try r.body.json.events.map { GameEvent(id: $0.id, text: $0.text, start: $0.start, end: $0.end) }
+        case .undocumented(let status, _): throw PulselingError.server(status: status)
         }
     }
 

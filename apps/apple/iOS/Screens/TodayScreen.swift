@@ -273,6 +273,19 @@ struct TodayScreen: View {
         .padding(.horizontal, 16)
         .padding(.top, 4)
         .foregroundStyle(onSky)
+        .overlay(alignment: .bottom) {
+            // A limited-time event, while it runs: one line under the header.
+            if let event = model.events.first(where: { $0.isOn(AppModel.dayString(.now)) }) {
+                Label(event.text, systemImage: "sparkles")
+                    .font(.caption.weight(.bold))
+                    .symbolEffect(.pulse, options: .repeating)
+                    .padding(.horizontal, 12).frame(height: 30)
+                    .glassCapsule()
+                    .foregroundStyle(onSky)
+                    .offset(y: 38)
+                    .transition(.move(edge: .top).combined(with: .opacity))
+            }
+        }
     }
 }
 
