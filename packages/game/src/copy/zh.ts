@@ -113,6 +113,9 @@ export const zh: Record<string, string> = {
   "item.trail-badge": "步道徽章", "item.summit-flag": "山顶小旗", "item.night-cap": "睡帽", "item.sun-dial": "日晷", "item.medal": "小奖牌", "item.pillow-star": "星星枕头",
   "feed.challenge": "{name}完成！宝箱里是「{item}」",
   "card.challenge": "这周的挑战完成了！得到「{item}」，成长值 +{n}",
+  "item.squad-banner": "小队旗",
+  "feed.raid": "小队一起打倒了这周的大 Boss！",
+  "memory.raid": "和小队一起打倒了大 Boss",
   "card.treasure": "宝箱打开了！得到「{item}」，成长值 +{n}",
 
   // ───── chat ─────

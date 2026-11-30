@@ -4,7 +4,7 @@ import { addDays } from "@pulseling/engine";
 import { createGame, liveDay } from "@pulseling/game";
 import { makeDays, makeUser } from "@pulseling/sim/personas";
 import { createApp } from "../src/app";
-import { DatedHealth, FriendsView, PetView } from "../src/schema";
+import { DatedHealth, FriendsView, PetView, SquadView } from "../src/schema";
 import { memoryStore } from "../src/store";
 
 // The Swift package builds its client from this file (swift-openapi-generator), so it must match the server.
@@ -127,6 +127,18 @@ describe("contract with the Apple apps", () => {
           await call(back.token, "POST", `/v1/friends/${me.userId}/spar`, { attack: attacks[(d + 1) % 3], charge: 0.4 });
         }
       }
+      // A squad of three that's been hitting this week's big boss; one more friend invited "me" elsewhere is skipped.
+      await call(me.token, "POST", "/v1/squad/invite", { friendId: players[1].userId });
+      await call(me.token, "POST", "/v1/squad/invite", { friendId: players[2].userId });
+      for (const p of players.slice(1, 3)) {
+        const { invites } = await call(p.token, "GET", "/v1/squad");
+        await call(p.token, "POST", "/v1/squad/join", { squadId: invites[0].squadId });
+      }
+      const squad = await call(me.token, "GET", "/v1/squad");
+      const squadFile = new URL(`../../apple/Shared/Demo/squad-${lang}.json`, import.meta.url);
+      if (process.env.UPDATE_OPENAPI) writeFileSync(squadFile, JSON.stringify(squad, null, 2) + "\n");
+      expect(SquadView.safeParse(JSON.parse(readFileSync(squadFile, "utf8"))).success).toBe(true);
+
       const view = await call(me.token, "GET", "/v1/friends");
       const file = new URL(`../../apple/Shared/Demo/friends-${lang}.json`, import.meta.url);
       if (process.env.UPDATE_OPENAPI) writeFileSync(file, JSON.stringify(view, null, 2) + "\n");

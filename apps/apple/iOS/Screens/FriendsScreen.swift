@@ -18,6 +18,9 @@ struct FriendsScreen: View {
             VStack(alignment: .leading, spacing: 28) {
                 if let f = model.friends {
                     me(f)
+                    if let squad = model.squad, !f.friends.isEmpty || !squad.invites.isEmpty {
+                        SquadCard(model: model, squad: squad, friends: f.friends)
+                    }
                     defence(f)
                     if f.friends.isEmpty {
                         empty(f)
@@ -39,9 +42,13 @@ struct FriendsScreen: View {
                 Button { adding = true } label: { Label("加好友", systemImage: "person.badge.plus") }
             }
         }
-        .refreshable { await model.loadFriends() }
+        .refreshable {
+            await model.loadFriends()
+            await model.loadSquad()
+        }
         .task {
             await model.loadFriends()
+            await model.loadSquad()
             if UserDefaults.standard.string(forKey: "screen") == "friends-spar" { sparring = model.friends?.friends.first }
         }
         .sheet(isPresented: $adding) {

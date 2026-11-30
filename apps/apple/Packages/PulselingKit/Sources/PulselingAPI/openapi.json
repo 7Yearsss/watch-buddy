@@ -1720,6 +1720,210 @@
         "required": [
           "emoji"
         ]
+      },
+      "SquadView": {
+        "type": "object",
+        "properties": {
+          "squad": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "week": {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                "example": "2026-11-24",
+                "description": "Monday of this week"
+              },
+              "bossType": {
+                "type": "string"
+              },
+              "bossTypeName": {
+                "type": "string"
+              },
+              "bossSpecies": {
+                "type": "string",
+                "description": "Wild species drawn as the boss"
+              },
+              "bossName": {
+                "type": "string"
+              },
+              "hp": {
+                "type": "integer"
+              },
+              "damage": {
+                "type": "integer"
+              },
+              "cleared": {
+                "type": "boolean"
+              },
+              "claimed": {
+                "type": "boolean",
+                "description": "You took this week's reward"
+              },
+              "mine": {
+                "type": "array",
+                "items": {
+                  "type": "integer"
+                },
+                "description": "Your hits Monday to Sunday (only yours: nobody is ranked)"
+              },
+              "members": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "starter": {
+                      "type": "string"
+                    },
+                    "stage": {
+                      "type": "string"
+                    },
+                    "variant": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "me": {
+                      "type": "boolean"
+                    },
+                    "inToday": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "starter",
+                    "stage",
+                    "variant",
+                    "me",
+                    "inToday"
+                  ]
+                }
+              },
+              "pending": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "starter": {
+                      "type": "string"
+                    },
+                    "stage": {
+                      "type": "string"
+                    },
+                    "variant": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "starter",
+                    "stage",
+                    "variant"
+                  ]
+                },
+                "description": "Invited, not joined yet"
+              }
+            },
+            "required": [
+              "id",
+              "week",
+              "bossType",
+              "bossTypeName",
+              "bossSpecies",
+              "bossName",
+              "hp",
+              "damage",
+              "cleared",
+              "claimed",
+              "mine",
+              "members",
+              "pending"
+            ]
+          },
+          "invites": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "squadId": {
+                  "type": "string"
+                },
+                "fromName": {
+                  "type": "string"
+                },
+                "starter": {
+                  "type": "string"
+                },
+                "stage": {
+                  "type": "string"
+                },
+                "variant": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "squadId",
+                "fromName",
+                "starter",
+                "stage",
+                "variant"
+              ]
+            }
+          }
+        },
+        "required": [
+          "squad",
+          "invites"
+        ]
+      },
+      "SquadInvite": {
+        "type": "object",
+        "properties": {
+          "friendId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "friendId"
+        ]
+      },
+      "SquadJoin": {
+        "type": "object",
+        "properties": {
+          "squadId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "squadId"
+        ]
       }
     },
     "parameters": {}
@@ -2765,6 +2969,292 @@
           },
           "404": {
             "description": "No such spar",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/squad": {
+      "get": {
+        "operationId": "getSquad",
+        "summary": "Your squad, this week's big boss and invites",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Squad",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SquadView"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or unknown token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No pet yet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "leaveSquad",
+        "summary": "Leave your squad",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Left",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SquadView"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or unknown token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/squad/invite": {
+      "post": {
+        "operationId": "inviteToSquad",
+        "summary": "Invite a friend (makes your squad if you have none)",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SquadInvite"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Invited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SquadView"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or unknown token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not a friend",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The squad is full",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/squad/join": {
+      "post": {
+        "operationId": "joinSquad",
+        "summary": "Accept an invite (leaves your current squad)",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SquadJoin"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Joined",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SquadView"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or unknown token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such invite",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The squad is full",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/squad/decline": {
+      "post": {
+        "operationId": "declineSquad",
+        "summary": "Turn down an invite",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SquadJoin"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Declined",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SquadView"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or unknown token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/squad/claim": {
+      "post": {
+        "operationId": "claimSquadReward",
+        "summary": "Take this week's reward once the squad has beaten the boss",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Taken",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SquadView"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or unknown token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Not beaten yet",
             "content": {
               "application/json": {
                 "schema": {

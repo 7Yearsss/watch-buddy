@@ -16,6 +16,7 @@ import {
   setPetName,
   sparFriend,
   snapshotOf,
+  claimRaid,
   startTrial,
   status,
   activeConfig,
@@ -34,6 +35,8 @@ import {
 import { hashToken, newToken } from "./auth";
 import { Account, ApiError, ConfigBody, PublicConfig, Charge, ChatBody, DayResponse, DayUpload, EvolveBody, LoadoutBody, NewGame, PetView, TargetBody, AddFriendBody, DefenceBody, FriendsView, NameBody, ReactBody, SparBody, SparOutcome } from "./schema";
 import { friendsView, nameOf, record, sparSummary, type StoredSpar } from "./friends";
+import { squadView, SQUAD_MAX } from "./squads";
+import { SquadInviteBody, SquadJoinBody, SquadView } from "./schema";
 import type { DayRow, Store } from "./store";
 import { petView } from "./view";
 
@@ -467,6 +470,74 @@ export function createApp(deps: Deps) {
       const row = await store.react(c.req.valid("param").id, userId, c.req.valid("json").emoji);
       if (!row || (row.challenger !== userId && row.defender !== userId)) throw new ApiFailure(404, "no_spar", "No such spar");
       return c.json(await friendsFor(userId, c.get("locale")), 200);
+    },
+  );
+
+  // ───── squads (合作 Boss) ─────
+
+  const squadFor = async (userId: string, locale: Locale) => squadView(store, userId, (await load(userId)).state, locale);
+
+  app.openapi(
+    createRoute({ method: "get", path: "/v1/squad", operationId: "getSquad", summary: "Your squad, this week's big boss and invites", ...authed, responses: { 200: json(SquadView, "Squad"), 401: errors[401], 404: errors[404] } }),
+    async (c) => c.json(await squadFor(c.get("userId"), c.get("locale")), 200),
+  );
+
+  app.openapi(
+    createRoute({ method: "post", path: "/v1/squad/invite", operationId: "inviteToSquad", summary: "Invite a friend (makes your squad if you have none)", ...authed, request: body(SquadInviteBody), responses: { 200: json(SquadView, "Invited"), 401: errors[401], 404: err("Not a friend"), 409: err("The squad is full") } }),
+    async (c) => {
+      const userId = c.get("userId");
+      const { friendId } = c.req.valid("json");
+      if (!(await store.friendIds(userId)).includes(friendId)) throw new ApiFailure(404, "not_friend", "Not on your friends list");
+      let squadId = await store.squadOf(userId);
+      if (!squadId) {
+        squadId = crypto.randomUUID();
+        await store.createSquad(squadId, userId, now().toISOString());
+      }
+      const taken = (await store.squadMembers(squadId)).length + (await store.invitesFrom(squadId)).filter((id) => id !== friendId).length;
+      if (taken >= SQUAD_MAX) throw new ApiFailure(409, "squad_full", "The squad is full");
+      if (!(await store.squadMembers(squadId)).includes(friendId)) await store.invite(squadId, userId, friendId, now().toISOString());
+      return c.json(await squadFor(userId, c.get("locale")), 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({ method: "post", path: "/v1/squad/join", operationId: "joinSquad", summary: "Accept an invite (leaves your current squad)", ...authed, request: body(SquadJoinBody), responses: { 200: json(SquadView, "Joined"), 401: errors[401], 404: err("No such invite"), 409: err("The squad is full") } }),
+    async (c) => {
+      const userId = c.get("userId");
+      const { squadId } = c.req.valid("json");
+      if (!(await store.invitesFor(userId)).some((i) => i.squadId === squadId)) throw new ApiFailure(404, "no_invite", "No such invite");
+      if ((await store.squadMembers(squadId)).length >= SQUAD_MAX) throw new ApiFailure(409, "squad_full", "The squad is full");
+      await store.joinSquad(squadId, userId, now().toISOString());
+      return c.json(await squadFor(userId, c.get("locale")), 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({ method: "post", path: "/v1/squad/decline", operationId: "declineSquad", summary: "Turn down an invite", ...authed, request: body(SquadJoinBody), responses: { 200: json(SquadView, "Declined"), 401: errors[401] } }),
+    async (c) => {
+      const userId = c.get("userId");
+      await store.dropInvite(c.req.valid("json").squadId, userId);
+      return c.json(await squadFor(userId, c.get("locale")), 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({ method: "delete", path: "/v1/squad", operationId: "leaveSquad", summary: "Leave your squad", ...authed, responses: { 200: json(SquadView, "Left"), 401: errors[401] } }),
+    async (c) => {
+      const userId = c.get("userId");
+      await store.leaveSquad(userId);
+      return c.json(await squadFor(userId, c.get("locale")), 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({ method: "post", path: "/v1/squad/claim", operationId: "claimSquadReward", summary: "Take this week's reward once the squad has beaten the boss", ...authed, responses: { 200: json(SquadView, "Taken"), 401: errors[401], 409: err("Not beaten yet") } }),
+    async (c) => {
+      const userId = c.get("userId");
+      const view = await squadFor(userId, c.get("locale"));
+      if (!view.squad?.cleared) throw new ApiFailure(409, "not_cleared", "The boss isn't beaten yet");
+      await mutate(userId, (s) => ({ state: claimRaid(s, view.squad!.week), result: null }));
+      return c.json(await squadFor(userId, c.get("locale")), 200);
     },
   );
 

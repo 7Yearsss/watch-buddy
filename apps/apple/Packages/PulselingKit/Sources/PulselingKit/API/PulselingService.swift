@@ -14,6 +14,7 @@ public typealias Friend = Components.Schemas.Friend
 public typealias SparSummary = Components.Schemas.SparSummary
 public typealias SparOutcome = Components.Schemas.SparOutcome
 public typealias SparTactic = Components.Schemas.SparTactic
+public typealias SquadView = Components.Schemas.SquadView
 
 public enum PulselingServer {
     public static let production = URL(string: "https://api.pulseling.workers.dev")!
@@ -213,6 +214,59 @@ public struct PulselingService: Sendable {
     public func react(spar id: String, emoji: String) async throws -> FriendsView {
         let body: Components.Schemas.React = try Self.decode(JSONEncoder().encode(["emoji": emoji]))
         switch try await client.reactToSpar(path: .init(id: id), body: .json(body)) {
+        case .ok(let r): return try r.body.json
+        case .undocumented(let status, _): throw PulselingError.server(status: status)
+        case let other: throw PulselingError.rejected("\(other)")
+        }
+    }
+
+    // MARK: Squad
+
+    public func squad() async throws -> SquadView {
+        switch try await client.getSquad() {
+        case .ok(let r): return try r.body.json
+        case .undocumented(let status, _): throw PulselingError.server(status: status)
+        case let other: throw PulselingError.rejected("\(other)")
+        }
+    }
+
+    public func inviteToSquad(_ friendID: String) async throws -> SquadView {
+        let body: Components.Schemas.SquadInvite = try Self.decode(JSONEncoder().encode(["friendId": friendID]))
+        switch try await client.inviteToSquad(body: .json(body)) {
+        case .ok(let r): return try r.body.json
+        case .undocumented(let status, _): throw PulselingError.server(status: status)
+        case let other: throw PulselingError.rejected("\(other)")
+        }
+    }
+
+    public func joinSquad(_ squadID: String) async throws -> SquadView {
+        let body: Components.Schemas.SquadJoin = try Self.decode(JSONEncoder().encode(["squadId": squadID]))
+        switch try await client.joinSquad(body: .json(body)) {
+        case .ok(let r): return try r.body.json
+        case .undocumented(let status, _): throw PulselingError.server(status: status)
+        case let other: throw PulselingError.rejected("\(other)")
+        }
+    }
+
+    public func declineSquad(_ squadID: String) async throws -> SquadView {
+        let body: Components.Schemas.SquadJoin = try Self.decode(JSONEncoder().encode(["squadId": squadID]))
+        switch try await client.declineSquad(body: .json(body)) {
+        case .ok(let r): return try r.body.json
+        case .undocumented(let status, _): throw PulselingError.server(status: status)
+        case let other: throw PulselingError.rejected("\(other)")
+        }
+    }
+
+    public func leaveSquad() async throws -> SquadView {
+        switch try await client.leaveSquad() {
+        case .ok(let r): return try r.body.json
+        case .undocumented(let status, _): throw PulselingError.server(status: status)
+        case let other: throw PulselingError.rejected("\(other)")
+        }
+    }
+
+    public func claimSquadReward() async throws -> SquadView {
+        switch try await client.claimSquadReward() {
         case .ok(let r): return try r.body.json
         case .undocumented(let status, _): throw PulselingError.server(status: status)
         case let other: throw PulselingError.rejected("\(other)")

@@ -288,3 +288,32 @@ export const FriendsView = z
   .openapi("FriendsView");
 
 export const SparOutcome = z.object({ spar: SparSummary, friends: FriendsView }).openapi("SparOutcome");
+
+const PetLook = { starter: z.string(), stage: z.string(), variant: z.string().nullable() };
+
+/** The squad page: this week's big boss, its HP, your own hits, who's in, and invites waiting for you. */
+export const SquadView = z
+  .object({
+    squad: z
+      .object({
+        id: z.string(),
+        week: date.openapi({ description: "Monday of this week" }),
+        bossType: z.string(),
+        bossTypeName: z.string(),
+        bossSpecies: z.string().openapi({ description: "Wild species drawn as the boss" }),
+        bossName: z.string(),
+        hp: z.number().int(),
+        damage: z.number().int(),
+        cleared: z.boolean(),
+        claimed: z.boolean().openapi({ description: "You took this week's reward" }),
+        mine: z.array(z.number().int()).openapi({ description: "Your hits Monday to Sunday (only yours: nobody is ranked)" }),
+        members: z.array(z.object({ id: z.string(), name: z.string(), ...PetLook, me: z.boolean(), inToday: z.boolean() })),
+        pending: z.array(z.object({ id: z.string(), name: z.string(), ...PetLook })).openapi({ description: "Invited, not joined yet" }),
+      })
+      .nullable(),
+    invites: z.array(z.object({ squadId: z.string(), fromName: z.string(), ...PetLook })),
+  })
+  .openapi("SquadView");
+
+export const SquadInviteBody = z.object({ friendId: z.string() }).openapi("SquadInvite");
+export const SquadJoinBody = z.object({ squadId: z.string() }).openapi("SquadJoin");

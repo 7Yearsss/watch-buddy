@@ -113,6 +113,9 @@ export const en: Record<string, string> = {
   "item.trail-badge": "Trail badge", "item.summit-flag": "Summit flag", "item.night-cap": "Nightcap", "item.sun-dial": "Sundial", "item.medal": "Little medal", "item.pillow-star": "Star pillow",
   "feed.challenge": "{name} done! The chest held “{item}”",
   "card.challenge": "This week's challenge is done! Found “{item}”, growth +{n}",
+  "item.squad-banner": "Squad banner",
+  "feed.raid": "The squad took down this week's big boss!",
+  "memory.raid": "Beat the big boss with the squad",
   "card.treasure": "The chest opened! Found “{item}”, growth +{n}",
 
   // ───── chat ─────

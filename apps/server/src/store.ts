@@ -61,6 +61,18 @@ export interface Store {
   sparsBetween(a: string, b: string, limit: number): Promise<SparRow[]>;
   /** Sets this player's reaction once; returns the row, or null if it isn't theirs or they already answered. */
   react(id: string, userId: string, emoji: string): Promise<SparRow | null>;
+
+  // Squads
+  squadOf(userId: string): Promise<string | null>;
+  squadMembers(squadId: string): Promise<string[]>;
+  createSquad(id: string, userId: string, now: string): Promise<void>;
+  /** Moves the player into the squad (leaving any other); empty squads are removed. */
+  joinSquad(squadId: string, userId: string, now: string): Promise<void>;
+  leaveSquad(userId: string): Promise<void>;
+  invite(squadId: string, from: string, to: string, now: string): Promise<void>;
+  invitesFor(userId: string): Promise<{ squadId: string; from: string }[]>;
+  invitesFrom(squadId: string): Promise<string[]>;
+  dropInvite(squadId: string, to: string): Promise<void>;
 }
 
 const sparRow = (r: Record<string, unknown>): SparRow => ({
@@ -126,6 +138,8 @@ export function d1Store(db: D1Database): Store {
     },
     async deleteUser(userId) {
       await db.batch([
+        db.prepare("DELETE FROM squad_invites WHERE from_id = ? OR to_id = ?").bind(userId, userId),
+        db.prepare("DELETE FROM squad_members WHERE user_id = ?").bind(userId),
         db.prepare("DELETE FROM spars WHERE challenger = ? OR defender = ?").bind(userId, userId),
         db.prepare("DELETE FROM friends WHERE user_id = ? OR friend_id = ?").bind(userId, userId),
         db.prepare("DELETE FROM days WHERE user_id = ?").bind(userId),
@@ -203,6 +217,46 @@ export function d1Store(db: D1Database): Store {
       const r = await db.prepare("SELECT * FROM spars WHERE id = ?").bind(id).first();
       return r ? sparRow(r) : null;
     },
+    async squadOf(userId) {
+      return (await db.prepare("SELECT squad_id FROM squad_members WHERE user_id = ?").bind(userId).first<{ squad_id: string }>())?.squad_id ?? null;
+    },
+    async squadMembers(squadId) {
+      const { results } = await db.prepare("SELECT user_id FROM squad_members WHERE squad_id = ? ORDER BY joined_at").bind(squadId).all<{ user_id: string }>();
+      return results.map((r) => r.user_id);
+    },
+    async createSquad(id, userId, now) {
+      await db.batch([
+        db.prepare("INSERT INTO squads (id, created_at) VALUES (?, ?)").bind(id, now),
+        db.prepare("INSERT INTO squad_members (user_id, squad_id, joined_at) VALUES (?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET squad_id = excluded.squad_id, joined_at = excluded.joined_at").bind(userId, id, now),
+      ]);
+    },
+    async joinSquad(squadId, userId, now) {
+      await db.batch([
+        db.prepare("INSERT INTO squad_members (user_id, squad_id, joined_at) VALUES (?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET squad_id = excluded.squad_id, joined_at = excluded.joined_at").bind(userId, squadId, now),
+        db.prepare("DELETE FROM squad_invites WHERE squad_id = ? AND to_id = ?").bind(squadId, userId),
+        db.prepare("DELETE FROM squads WHERE id NOT IN (SELECT squad_id FROM squad_members)"),
+      ]);
+    },
+    async leaveSquad(userId) {
+      await db.batch([
+        db.prepare("DELETE FROM squad_members WHERE user_id = ?").bind(userId),
+        db.prepare("DELETE FROM squads WHERE id NOT IN (SELECT squad_id FROM squad_members)"),
+      ]);
+    },
+    async invite(squadId, from, to, now) {
+      await db.prepare("INSERT OR REPLACE INTO squad_invites (squad_id, from_id, to_id, created_at) VALUES (?, ?, ?, ?)").bind(squadId, from, to, now).run();
+    },
+    async invitesFor(userId) {
+      const { results } = await db.prepare("SELECT squad_id, from_id FROM squad_invites WHERE to_id = ? ORDER BY created_at DESC").bind(userId).all<{ squad_id: string; from_id: string }>();
+      return results.map((r) => ({ squadId: r.squad_id, from: r.from_id }));
+    },
+    async invitesFrom(squadId) {
+      const { results } = await db.prepare("SELECT to_id FROM squad_invites WHERE squad_id = ?").bind(squadId).all<{ to_id: string }>();
+      return results.map((r) => r.to_id);
+    },
+    async dropInvite(squadId, to) {
+      await db.prepare("DELETE FROM squad_invites WHERE squad_id = ? AND to_id = ?").bind(squadId, to).run();
+    },
   };
 }
 
@@ -215,6 +269,8 @@ export function memoryStore(): Store {
   const codes = new Map<string, string>(); // user id → code
   const friendships = new Map<string, Map<string, string>>(); // user id → friend id → since
   const spars: SparRow[] = [];
+  const members = new Map<string, { squad: string; at: string }>(); // user id → squad
+  let invites: { squadId: string; from: string; to: string; at: string }[] = [];
   let active: string | null = null;
   const copy = <T>(x: T): T => structuredClone(x);
   return {
@@ -252,6 +308,8 @@ export function memoryStore(): Store {
       friendships.delete(userId);
       for (const m of friendships.values()) m.delete(userId);
       for (let i = spars.length - 1; i >= 0; i--) if (spars[i].challenger === userId || spars[i].defender === userId) spars.splice(i, 1);
+      members.delete(userId);
+      invites = invites.filter((i) => i.from !== userId && i.to !== userId);
     },
     async activeConfig() {
       return active ? copy(configs.get(active)!) : null;
@@ -308,6 +366,37 @@ export function memoryStore(): Store {
       if (r.challenger === userId && !r.challengerReaction) r.challengerReaction = emoji;
       if (r.defender === userId && !r.defenderReaction) r.defenderReaction = emoji;
       return copy(r);
+    },
+    async squadOf(userId) {
+      return members.get(userId)?.squad ?? null;
+    },
+    async squadMembers(squadId) {
+      return [...members.entries()].filter(([, m]) => m.squad === squadId).sort((a, b) => a[1].at.localeCompare(b[1].at)).map(([id]) => id);
+    },
+    async createSquad(id, userId, now) {
+      members.set(userId, { squad: id, at: now });
+    },
+    async joinSquad(squadId, userId, now) {
+      members.set(userId, { squad: squadId, at: now });
+      invites = invites.filter((i) => !(i.squadId === squadId && i.to === userId));
+    },
+    async leaveSquad(userId) {
+      const squad = members.get(userId)?.squad;
+      members.delete(userId);
+      if (squad && ![...members.values()].some((m) => m.squad === squad)) invites = invites.filter((i) => i.squadId !== squad);
+    },
+    async invite(squadId, from, to, now) {
+      invites = invites.filter((i) => !(i.squadId === squadId && i.to === to));
+      invites.push({ squadId, from, to, at: now });
+    },
+    async invitesFor(userId) {
+      return invites.filter((i) => i.to === userId).map(({ squadId, from }) => ({ squadId, from }));
+    },
+    async invitesFrom(squadId) {
+      return invites.filter((i) => i.squadId === squadId).map((i) => i.to);
+    },
+    async dropInvite(squadId, to) {
+      invites = invites.filter((i) => !(i.squadId === squadId && i.to === to));
     },
   };
 }

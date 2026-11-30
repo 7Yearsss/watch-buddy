@@ -1,40 +1,38 @@
 {
-  "today": "2026-03-28",
-  "dayNumber": 27,
+  "today": "2026-03-26",
+  "dayNumber": 25,
   "locale": "en",
   "pet": {
-    "id": "8dc778cd-3074-48ce-bb0e-a146b8f18af3",
+    "id": "33a7cd26-8923-4203-9e20-893196d416f7",
     "starter": "water",
-    "personality": "chuuni",
-    "hatchRarity": "epic",
-    "rarity": "epic",
+    "personality": "tsundere",
+    "hatchRarity": "uncommon",
+    "rarity": "uncommon",
     "rarityUpgrades": [],
     "cosmetics": {
-      "accessory": "bow",
-      "eyes": "sleepy",
-      "effect": "bubbles"
+      "accessory": "leaf-cap"
     },
-    "activeDays": 7,
+    "activeDays": 5,
     "shiny": false,
     "stage": "juvenile",
     "hatchedOn": "2026-03-01",
     "stageStartedOn": "2026-03-16",
-    "progress": 169.12086876618753,
-    "totalGrowth": 370.75429943215624,
+    "progress": 126.73991638523513,
+    "totalGrowth": 332.37334705120384,
     "statGrowth": {
-      "hp": 56.955754262468346,
-      "recovery": 78,
-      "attack": 52,
-      "speed": 55.6111111111111,
-      "defense": 53.942857142857136
+      "hp": 52.955754262468346,
+      "recovery": 72,
+      "attack": 48,
+      "speed": 50.011111111111106,
+      "defense": 48.51428571428571
     }
   },
   "evolution": {
     "stage": "juvenile",
     "nextStage": "adult",
-    "progress": 169.12086876618753,
+    "progress": 126.73991638523513,
     "threshold": 850,
-    "daysInStage": 11,
+    "daysInStage": 9,
     "minDays": 40,
     "barFull": false,
     "ready": false,
@@ -52,7 +50,7 @@
           {
             "kind": "below",
             "type": "flying",
-            "current": 0.34299999999999997,
+            "current": 0.22866666666666666,
             "required": 0.6
           }
         ],
@@ -73,9 +71,16 @@
       },
       {
         "variant": "ground",
-        "met": true,
-        "gaps": [],
-        "earnsRarityUpgrade": true
+        "met": false,
+        "gaps": [
+          {
+            "kind": "below",
+            "type": "ground",
+            "current": 0.536,
+            "required": 0.6
+          }
+        ],
+        "earnsRarityUpgrade": false
       },
       {
         "variant": "dragon",
@@ -95,37 +100,38 @@
     "auto": null,
     "earnsRarityUpgrade": false
   },
-  "condition": 1.1125,
+  "condition": 1.1216196459617511,
   "card": {
-    "date": "2026-03-28",
+    "date": "2026-03-26",
     "night": {
       "icon": "none",
       "text": "Your watch was charging last night, so it counts as an ordinary night"
     },
     "highlights": [
-      "Climbed a lot more stairs than usual → Defense +3",
-      "More cardio than usual → Speed ↑"
+      "More cardio than usual → Speed +3",
+      "Climbed more stairs than usual → Defense ↑"
     ],
-    "headline": "Climbed a lot more stairs than usual → Defense +3",
-    "gain": 15,
-    "from": 0.1816548035904727,
-    "to": 0.19896572796022063,
+    "headline": "More cardio than usual → Speed +3",
+    "gain": 14,
+    "from": 0.13291530779215338,
+    "to": 0.14910578398262958,
     "surprise": {
-      "kind": "small",
-      "label": "✉ Treasure map",
-      "text": "I found a treasure map! The chest opens in 3 days",
-      "short": "Treasure map!"
+      "kind": "seen",
+      "label": "Wild monster",
+      "text": "Ran into Puddle again",
+      "short": "Puddle again",
+      "species": "puddle"
     },
     "extras": [
       {
-        "text": "You granted my wish “Get moving”! Growth +6",
-        "good": true
+        "text": "My wish “Take the stairs” didn't happen, and that's okay. Being with you is enough",
+        "good": false
       }
     ],
     "wish": {
       "label": "Walk more",
-      "text": "I want to get out more today. Can we reach 4,100 steps?",
-      "short": "4,100 steps today"
+      "text": "I want to get out more today. Can we reach 4,200 steps?",
+      "short": "4,200 steps today"
     },
     "expedition": {
       "place": "wind-hill",
@@ -149,14 +155,14 @@
     "stageName": "juvenile",
     "adultVariant": null,
     "variantName": null,
-    "rarity": "epic",
-    "rarityName": "Epic",
-    "rarityStars": 4,
-    "personality": "chuuni",
-    "personalityName": "Dramatic",
+    "rarity": "uncommon",
+    "rarityName": "Uncommon",
+    "rarityStars": 2,
+    "personality": "tsundere",
+    "personalityName": "Prickly",
     "shiny": false,
     "hatchedOn": "2026-03-01",
-    "activeDays": 7,
+    "activeDays": 5,
     "stats": [
       {
         "id": "hp",
@@ -171,7 +177,7 @@
       {
         "id": "attack",
         "name": "Attack",
-        "value": 62
+        "value": 61
       },
       {
         "id": "speed",
@@ -187,10 +193,10 @@
     "evolution": {
       "nextStage": "adult",
       "nextStageName": "adult",
-      "progress": 0.19896572796022063,
+      "progress": 0.14910578398262958,
       "barFull": false,
       "ready": false,
-      "daysInStage": 11,
+      "daysInStage": 9,
       "minDays": 40,
       "target": null,
       "options": [
@@ -215,8 +221,8 @@
         {
           "variant": "ground",
           "name": "Ground",
-          "met": true,
-          "raisesRarity": true
+          "met": false,
+          "raisesRarity": false
         },
         {
           "variant": "dragon",
@@ -228,18 +234,18 @@
     }
   },
   "line": null,
-  "short": "Wish granted!",
+  "short": null,
   "bossPending": null,
   "lastBoss": {
     "date": "2026-03-22",
-    "opponentName": "boss-flying",
-    "opponentType": "flying",
+    "opponentName": "boss-water",
+    "opponentType": "water",
     "result": {
       "winner": "b",
-      "turns": 8,
+      "turns": 7,
       "hpLeft": [
         0,
-        0.07518796992481203
+        0.3684210526315789
       ],
       "maxHp": [
         142,
@@ -269,13 +275,13 @@
         {
           "turn": 2,
           "actor": "b",
-          "skill": "gust-dive",
+          "skill": "tide-push",
           "kind": "attack",
-          "damage": 13,
-          "crit": false,
+          "damage": 0,
+          "dodged": true,
           "effectiveness": 1,
           "hp": [
-            129,
+            142,
             133
           ]
         },
@@ -284,12 +290,25 @@
           "actor": "a",
           "skill": "tide-push",
           "kind": "attack",
+          "damage": 0,
+          "dodged": true,
+          "effectiveness": 1,
+          "hp": [
+            142,
+            133
+          ]
+        },
+        {
+          "turn": 3,
+          "actor": "b",
+          "skill": "tide-push",
+          "kind": "attack",
           "damage": 17,
           "crit": false,
           "effectiveness": 1,
           "hp": [
-            129,
-            116
+            125,
+            133
           ]
         },
         {
@@ -297,38 +316,25 @@
           "actor": "a",
           "skill": "tide-push",
           "kind": "attack",
-          "damage": 18,
+          "damage": 15,
           "crit": false,
           "effectiveness": 1,
           "hp": [
-            133,
-            102
-          ]
-        },
-        {
-          "turn": 3,
-          "actor": "b",
-          "skill": "gust-dive",
-          "kind": "attack",
-          "damage": 0,
-          "dodged": true,
-          "effectiveness": 1,
-          "hp": [
-            133,
-            102
+            125,
+            118
           ]
         },
         {
           "turn": 4,
           "actor": "b",
-          "skill": "sky-strike",
-          "kind": "ultimate",
-          "damage": 30,
+          "skill": "tide-push",
+          "kind": "attack",
+          "damage": 13,
           "crit": false,
           "effectiveness": 1,
           "hp": [
-            107,
-            106
+            116,
+            122
           ]
         },
         {
@@ -336,51 +342,51 @@
           "actor": "a",
           "skill": "tidal-crash",
           "kind": "ultimate",
-          "damage": 0,
-          "dodged": true,
+          "damage": 35,
+          "crit": false,
           "effectiveness": 1,
           "hp": [
-            107,
-            106
+            116,
+            87
           ]
         },
         {
           "turn": 5,
           "actor": "b",
-          "skill": "gust-dive",
+          "skill": "tidal-crash",
+          "kind": "ultimate",
+          "damage": 59,
+          "crit": false,
+          "effectiveness": 1,
+          "hp": [
+            61,
+            91
+          ]
+        },
+        {
+          "turn": 5,
+          "actor": "a",
+          "skill": "tide-push",
           "kind": "attack",
           "damage": 26,
           "crit": false,
           "effectiveness": 1,
           "hp": [
-            85,
-            110
-          ]
-        },
-        {
-          "turn": 5,
-          "actor": "a",
-          "skill": "tide-push",
-          "kind": "attack",
-          "damage": 24,
-          "crit": false,
-          "effectiveness": 1,
-          "hp": [
-            85,
-            86
+            61,
+            65
           ]
         },
         {
           "turn": 6,
           "actor": "b",
-          "skill": "gust-dive",
+          "skill": "tide-push",
           "kind": "attack",
-          "damage": 32,
+          "damage": 25,
           "crit": false,
           "effectiveness": 1,
           "hp": [
-            57,
-            90
+            40,
+            69
           ]
         },
         {
@@ -388,99 +394,58 @@
           "actor": "a",
           "skill": "tide-push",
           "kind": "attack",
-          "damage": 31,
+          "damage": 28,
           "crit": false,
           "effectiveness": 1,
           "hp": [
-            57,
-            59
+            40,
+            41
           ]
         },
         {
           "turn": 7,
-          "actor": "a",
+          "actor": "b",
           "skill": "tidal-crash",
           "kind": "ultimate",
-          "damage": 61,
-          "crit": false,
-          "effectiveness": 1,
-          "hp": [
-            61,
-            2
-          ]
-        },
-        {
-          "turn": 7,
-          "actor": "b",
-          "skill": "sky-strike",
-          "kind": "ultimate",
-          "damage": 53,
-          "crit": false,
-          "effectiveness": 1,
-          "hp": [
-            8,
-            2
-          ]
-        },
-        {
-          "turn": 8,
-          "actor": "b",
-          "skill": "gust-dive",
-          "kind": "attack",
-          "damage": 36,
+          "damage": 58,
           "crit": false,
           "effectiveness": 1,
           "hp": [
             0,
-            6
+            45
           ]
         }
       ]
     },
     "matchup": "neutral"
   },
-  "lastBossName": "Flying Boss",
+  "lastBossName": "Water Boss",
   "wish": {
-    "date": "2026-03-28",
+    "date": "2026-03-26",
     "kind": "walk",
-    "target": 4100,
+    "target": 4200,
     "label": "Walk more",
-    "text": "I want to get out more today. Can we reach 4,100 steps?",
-    "short": "4,100 steps today"
+    "text": "I want to get out more today. Can we reach 4,200 steps?",
+    "short": "4,200 steps today"
   },
   "letters": [
     {
       "date": "2026-03-22",
-      "text": "To the one who made a pact with me:\n\nThis week you walked 3,600 steps a day and worked out once. I grew 85 growth points in all, and caught Brawlbit.\nCouldn't beat the Flying boss this weekend… It was really strong. We'll try again next week.\nNext week it's a Ground boss. If we want to win, let's move a bit more this week.\n\nOur journey has only just begun.",
+      "text": "…Since you want to know so badly, I'll write you one. Just this once.\n\nThis week you walked 3,600 steps a day and worked out once. I grew 85 growth points in all, and caught Spark.\nCouldn't beat the Water boss this weekend… It was really strong. We'll try again next week.\nNext week it's a Ground boss. If we want to win, let's move a bit more this week.\n\n…Don't let me down next week.",
       "read": false
     },
     {
       "date": "2026-03-15",
-      "text": "To the one who made a pact with me:\n\nThis week you walked 3,700 steps a day and worked out 0 times. I grew 83 growth points in all, and caught Spark, Pebble, Murk.\nCouldn't beat the Fighting boss this weekend… It was really strong. We'll try again next week.\nNext week it's a Flying boss. If we want to win, let's move a bit more this week.\n\nOur journey has only just begun.",
+      "text": "…Since you want to know so badly, I'll write you one. Just this once.\n\nThis week you walked 3,700 steps a day and worked out 0 times. I grew 83 growth points in all, and caught Pebble.\nThe Ground boss this weekend… I won!\nNext week it's a Water boss. If we want to win, let's move a bit more this week.\n\n…Don't let me down next week.",
       "read": false
     },
     {
       "date": "2026-03-07",
-      "text": "To the one who made a pact with me:\n\nThis week you walked 3,800 steps a day and worked out 0 times. I grew 70 growth points in all, and caught Fluff, Cinderfox.\nThe Fire boss this weekend… I won!\nNext week it's a Fire boss. If we want to win, let's move a bit more this week.\n\nOur journey has only just begun.",
+      "text": "…Since you want to know so badly, I'll write you one. Just this once.\n\nThis week you walked 3,800 steps a day and worked out 0 times. I grew 70 growth points in all, and caught Puddle, Dunemole.\nCouldn't beat the Grass boss this weekend… Its type beats mine. If only I knew a move that beats it.\nNext week it's a Grass boss. If we want to win, let's move a bit more this week.\n\n…Don't let me down next week.",
       "read": false
     }
   ],
   "feed": [
-    {
-      "date": "2026-03-28",
-      "text": "Back from Windy Hill with “Kite string”",
-      "kind": "info"
-    },
-    {
-      "date": "2026-03-28",
-      "text": "You granted my wish “Get moving”! Growth +6",
-      "kind": "info"
-    },
-    {
-      "date": "2026-03-27",
-      "text": "Back from Windy Hill with “Kite string”",
-      "kind": "info"
-    },
     {
       "date": "2026-03-26",
       "text": "Back from Windy Hill with “Kite string”",
@@ -489,6 +454,11 @@
     {
       "date": "2026-03-25",
       "text": "Back from Windy Hill with “Kite string”",
+      "kind": "info"
+    },
+    {
+      "date": "2026-03-25",
+      "text": "I learned “Hop”!",
       "kind": "info"
     },
     {
@@ -502,18 +472,23 @@
       "kind": "info"
     },
     {
+      "date": "2026-03-24",
+      "text": "Caught Knuckle!",
+      "kind": "capture"
+    },
+    {
       "date": "2026-03-22",
       "text": "A letter arrived",
       "kind": "info"
     },
     {
       "date": "2026-03-22",
-      "text": "Lost to the Flying weekly boss, next week we'll try again",
+      "text": "Lost to the Water weekly boss, next week we'll try again",
       "kind": "boss"
     },
     {
       "date": "2026-03-22",
-      "text": "This week's Flying boss is here!",
+      "text": "This week's Water boss is here!",
       "kind": "boss"
     },
     {
@@ -523,23 +498,23 @@
     },
     {
       "date": "2026-03-22",
-      "text": "The chest opened: “Bottle of star sand”, growth +10",
+      "text": "You granted my wish “Get moving”! Growth +6",
       "kind": "info"
     },
     {
-      "date": "2026-03-22",
+      "date": "2026-03-20",
+      "text": "Caught Spark!",
+      "kind": "capture"
+    },
+    {
+      "date": "2026-03-20",
       "text": "You granted my wish “Take the stairs”! Growth +6",
       "kind": "info"
     },
     {
       "date": "2026-03-18",
-      "text": "The chest opened: “Old map piece”, growth +10",
+      "text": "You granted my wish “Walk more”! As thanks, this morning got luckier",
       "kind": "info"
-    },
-    {
-      "date": "2026-03-17",
-      "text": "Caught Brawlbit!",
-      "kind": "capture"
     },
     {
       "date": "2026-03-16",
@@ -553,47 +528,27 @@
     },
     {
       "date": "2026-03-15",
-      "text": "Lost to the Fighting weekly boss, next week we'll try again",
+      "text": "Beat the Ground weekly boss!",
       "kind": "boss"
     },
     {
       "date": "2026-03-15",
-      "text": "This week's Fighting boss is here!",
+      "text": "This week's Ground boss is here!",
       "kind": "boss"
     },
     {
-      "date": "2026-03-14",
+      "date": "2026-03-10",
       "text": "I learned “Big stretch”!",
       "kind": "info"
     },
     {
-      "date": "2026-03-13",
-      "text": "Caught Murk!",
-      "kind": "capture"
-    },
-    {
-      "date": "2026-03-12",
+      "date": "2026-03-09",
       "text": "Caught Pebble!",
       "kind": "capture"
     },
     {
-      "date": "2026-03-11",
-      "text": "You granted my wish “Take the stairs”! Growth +6",
-      "kind": "info"
-    },
-    {
-      "date": "2026-03-10",
-      "text": "Caught Spark!",
-      "kind": "capture"
-    },
-    {
       "date": "2026-03-08",
-      "text": "Caught Umbra!",
-      "kind": "capture"
-    },
-    {
-      "date": "2026-03-08",
-      "text": "You granted my wish “Take the stairs”! Growth +6",
+      "text": "You granted my wish “Take the stairs”! As thanks, this morning got luckier",
       "kind": "info"
     },
     {
@@ -603,18 +558,33 @@
     },
     {
       "date": "2026-03-07",
-      "text": "Beat the Fire weekly boss!",
+      "text": "Lost to the Grass weekly boss, next week we'll try again",
       "kind": "boss"
     },
     {
       "date": "2026-03-07",
-      "text": "This week's Fire boss is here!",
+      "text": "This week's Grass boss is here!",
       "kind": "boss"
     },
     {
-      "date": "2026-03-05",
-      "text": "Caught Cinderfox!",
+      "date": "2026-03-07",
+      "text": "Caught Dunemole!",
       "kind": "capture"
+    },
+    {
+      "date": "2026-03-05",
+      "text": "The chest opened: “Rainbow shell”, growth +10",
+      "kind": "info"
+    },
+    {
+      "date": "2026-03-03",
+      "text": "Caught Puddle!",
+      "kind": "capture"
+    },
+    {
+      "date": "2026-03-01",
+      "text": "Hatched!",
+      "kind": "info"
     }
   ],
   "chat": [
@@ -624,7 +594,7 @@
     },
     {
       "from": "pet",
-      "text": "Your words awaken my power!"
+      "text": "Hmph. I'd try hard even if you didn't say so."
     }
   ],
   "replies": [
@@ -656,45 +626,44 @@
     }
   ],
   "dex": {
-    "feather": {
-      "seen": "2026-03-04",
-      "captured": "2026-03-04"
+    "puddle": {
+      "seen": "2026-03-03",
+      "captured": "2026-03-03"
     },
-    "cinderfox": {
-      "seen": "2026-03-05",
-      "captured": "2026-03-05"
+    "thornback": {
+      "seen": "2026-03-05"
     },
-    "voltail": {
-      "seen": "2026-03-06"
-    },
-    "umbra": {
-      "seen": "2026-03-08",
-      "captured": "2026-03-08"
-    },
-    "spark": {
-      "seen": "2026-03-10",
-      "captured": "2026-03-10"
+    "dunemole": {
+      "seen": "2026-03-07",
+      "captured": "2026-03-07"
     },
     "pebble": {
-      "seen": "2026-03-12",
-      "captured": "2026-03-12"
+      "seen": "2026-03-09",
+      "captured": "2026-03-09"
     },
-    "murk": {
-      "seen": "2026-03-13",
-      "captured": "2026-03-13"
+    "skylark": {
+      "seen": "2026-03-11"
     },
-    "brawlbit": {
-      "seen": "2026-03-17",
-      "captured": "2026-03-17"
+    "spark": {
+      "seen": "2026-03-20",
+      "captured": "2026-03-20"
     },
-    "sprout": {
-      "seen": "2026-03-22"
-    },
-    "zap": {
-      "seen": "2026-03-26"
+    "knuckle": {
+      "seen": "2026-03-24",
+      "captured": "2026-03-24"
     }
   },
   "growth": [
+    {
+      "date": "2026-03-12",
+      "gain": 12,
+      "worn": true
+    },
+    {
+      "date": "2026-03-13",
+      "gain": 12,
+      "worn": true
+    },
     {
       "date": "2026-03-14",
       "gain": 12,
@@ -754,16 +723,6 @@
       "date": "2026-03-25",
       "gain": 14,
       "worn": true
-    },
-    {
-      "date": "2026-03-26",
-      "gain": 14,
-      "worn": true
-    },
-    {
-      "date": "2026-03-27",
-      "gain": 15,
-      "worn": true
     }
   ],
   "roster": [
@@ -773,8 +732,8 @@
       "typeName": "Grass",
       "rarity": "common",
       "rarityStars": 1,
-      "name": "Sprig",
-      "seen": true,
+      "name": null,
+      "seen": false,
       "captured": false,
       "shiny": false
     },
@@ -784,9 +743,9 @@
       "typeName": "Water",
       "rarity": "common",
       "rarityStars": 1,
-      "name": null,
-      "seen": false,
-      "captured": false,
+      "name": "Puddle",
+      "seen": true,
+      "captured": true,
       "shiny": false
     },
     {
@@ -806,8 +765,8 @@
       "typeName": "Electric",
       "rarity": "common",
       "rarityStars": 1,
-      "name": "Zip",
-      "seen": true,
+      "name": null,
+      "seen": false,
       "captured": false,
       "shiny": false
     },
@@ -828,9 +787,9 @@
       "typeName": "Fighting",
       "rarity": "common",
       "rarityStars": 1,
-      "name": null,
-      "seen": false,
-      "captured": false,
+      "name": "Knuckle",
+      "seen": true,
+      "captured": true,
       "shiny": false
     },
     {
@@ -839,9 +798,9 @@
       "typeName": "Flying",
       "rarity": "common",
       "rarityStars": 1,
-      "name": "Fluff",
-      "seen": true,
-      "captured": true,
+      "name": null,
+      "seen": false,
+      "captured": false,
       "shiny": false
     },
     {
@@ -850,9 +809,9 @@
       "typeName": "Shadow",
       "rarity": "common",
       "rarityStars": 1,
-      "name": "Murk",
-      "seen": true,
-      "captured": true,
+      "name": null,
+      "seen": false,
+      "captured": false,
       "shiny": false
     },
     {
@@ -872,8 +831,8 @@
       "typeName": "Grass",
       "rarity": "rare",
       "rarityStars": 3,
-      "name": null,
-      "seen": false,
+      "name": "Thornback",
+      "seen": true,
       "captured": false,
       "shiny": false
     },
@@ -894,9 +853,9 @@
       "typeName": "Fire",
       "rarity": "rare",
       "rarityStars": 3,
-      "name": "Cinderfox",
-      "seen": true,
-      "captured": true,
+      "name": null,
+      "seen": false,
+      "captured": false,
       "shiny": false
     },
     {
@@ -905,8 +864,8 @@
       "typeName": "Electric",
       "rarity": "rare",
       "rarityStars": 3,
-      "name": "Voltail",
-      "seen": true,
+      "name": null,
+      "seen": false,
       "captured": false,
       "shiny": false
     },
@@ -916,9 +875,9 @@
       "typeName": "Ground",
       "rarity": "rare",
       "rarityStars": 3,
-      "name": null,
-      "seen": false,
-      "captured": false,
+      "name": "Dunemole",
+      "seen": true,
+      "captured": true,
       "shiny": false
     },
     {
@@ -927,9 +886,9 @@
       "typeName": "Fighting",
       "rarity": "rare",
       "rarityStars": 3,
-      "name": "Brawlbit",
-      "seen": true,
-      "captured": true,
+      "name": null,
+      "seen": false,
+      "captured": false,
       "shiny": false
     },
     {
@@ -938,8 +897,8 @@
       "typeName": "Flying",
       "rarity": "epic",
       "rarityStars": 4,
-      "name": null,
-      "seen": false,
+      "name": "Skylark",
+      "seen": true,
       "captured": false,
       "shiny": false
     },
@@ -949,9 +908,9 @@
       "typeName": "Shadow",
       "rarity": "epic",
       "rarityStars": 4,
-      "name": "Umbra",
-      "seen": true,
-      "captured": true,
+      "name": null,
+      "seen": false,
+      "captured": false,
       "shiny": false
     },
     {
@@ -967,26 +926,18 @@
     }
   ],
   "dexNames": {
-    "feather": "Fluff",
-    "cinderfox": "Cinderfox",
-    "voltail": "Voltail",
-    "umbra": "Umbra",
-    "spark": "Spark",
+    "puddle": "Puddle",
+    "thornback": "Thornback",
+    "dunemole": "Dunemole",
     "pebble": "Pebble",
-    "murk": "Murk",
-    "brawlbit": "Brawlbit",
-    "sprout": "Sprig",
-    "zap": "Zip"
+    "skylark": "Skylark",
+    "spark": "Spark",
+    "knuckle": "Knuckle"
   },
   "collection": [
     {
-      "id": "dewdrop",
-      "name": "Dewdrop",
-      "count": 1
-    },
-    {
-      "id": "map-piece",
-      "name": "Old map piece",
+      "id": "rainbow-shell",
+      "name": "Rainbow shell",
       "count": 1
     },
     {
@@ -995,14 +946,14 @@
       "count": 1
     },
     {
-      "id": "star-sand",
-      "name": "Bottle of star sand",
+      "id": "clover",
+      "name": "Four-leaf clover",
       "count": 1
     },
     {
       "id": "kite-string",
       "name": "Kite string",
-      "count": 6
+      "count": 4
     }
   ],
   "itemBook": [
@@ -1010,7 +961,7 @@
       "id": "clover",
       "name": "Four-leaf clover",
       "kind": "grass",
-      "count": 0
+      "count": 1
     },
     {
       "id": "acorn",
@@ -1034,7 +985,7 @@
       "id": "dewdrop",
       "name": "Dewdrop",
       "kind": "water",
-      "count": 1
+      "count": 0
     },
     {
       "id": "blue-pebble",
@@ -1160,7 +1111,7 @@
       "id": "kite-string",
       "name": "Kite string",
       "kind": "wind-hill",
-      "count": 6
+      "count": 4
     },
     {
       "id": "cloud-wisp",
@@ -1208,7 +1159,7 @@
       "id": "map-piece",
       "name": "Old map piece",
       "kind": "treasure",
-      "count": 1
+      "count": 0
     },
     {
       "id": "golden-acorn",
@@ -1220,13 +1171,13 @@
       "id": "rainbow-shell",
       "name": "Rainbow shell",
       "kind": "treasure",
-      "count": 0
+      "count": 1
     },
     {
       "id": "star-sand",
       "name": "Bottle of star sand",
       "kind": "treasure",
-      "count": 1
+      "count": 0
     },
     {
       "id": "glowing-stone",
@@ -1273,12 +1224,12 @@
   ],
   "battle": {
     "date": "2026-03-22",
-    "opponentName": "Flying Boss",
-    "opponentType": "flying",
-    "opponentTypeName": "Flying",
+    "opponentName": "Water Boss",
+    "opponentType": "water",
+    "opponentTypeName": "Water",
     "matchup": "neutral",
     "won": false,
-    "turns": 8,
+    "turns": 7,
     "maxHp": [
       142,
       133
@@ -1319,16 +1270,16 @@
       {
         "turn": 2,
         "side": "boss",
-        "skill": "gust-dive",
-        "skillName": "Gust Dive",
+        "skill": "tide-push",
+        "skillName": "Tide Push",
         "kind": "attack",
-        "damage": 13,
+        "damage": 0,
         "heal": 0,
-        "dodged": false,
+        "dodged": true,
         "crit": false,
         "effectiveness": 1,
         "hp": [
-          129,
+          142,
           133
         ]
       },
@@ -1338,14 +1289,30 @@
         "skill": "tide-push",
         "skillName": "Tide Push",
         "kind": "attack",
+        "damage": 0,
+        "heal": 0,
+        "dodged": true,
+        "crit": false,
+        "effectiveness": 1,
+        "hp": [
+          142,
+          133
+        ]
+      },
+      {
+        "turn": 3,
+        "side": "boss",
+        "skill": "tide-push",
+        "skillName": "Tide Push",
+        "kind": "attack",
         "damage": 17,
         "heal": 0,
         "dodged": false,
         "crit": false,
         "effectiveness": 1,
         "hp": [
-          129,
-          116
+          125,
+          133
         ]
       },
       {
@@ -1354,46 +1321,30 @@
         "skill": "tide-push",
         "skillName": "Tide Push",
         "kind": "attack",
-        "damage": 18,
+        "damage": 15,
         "heal": 0,
         "dodged": false,
         "crit": false,
         "effectiveness": 1,
         "hp": [
-          133,
-          102
-        ]
-      },
-      {
-        "turn": 3,
-        "side": "boss",
-        "skill": "gust-dive",
-        "skillName": "Gust Dive",
-        "kind": "attack",
-        "damage": 0,
-        "heal": 0,
-        "dodged": true,
-        "crit": false,
-        "effectiveness": 1,
-        "hp": [
-          133,
-          102
+          125,
+          118
         ]
       },
       {
         "turn": 4,
         "side": "boss",
-        "skill": "sky-strike",
-        "skillName": "Sky Strike",
-        "kind": "ultimate",
-        "damage": 30,
+        "skill": "tide-push",
+        "skillName": "Tide Push",
+        "kind": "attack",
+        "damage": 13,
         "heal": 0,
         "dodged": false,
         "crit": false,
         "effectiveness": 1,
         "hp": [
-          107,
-          106
+          116,
+          122
         ]
       },
       {
@@ -1402,21 +1353,37 @@
         "skill": "tidal-crash",
         "skillName": "Tidal Crash",
         "kind": "ultimate",
-        "damage": 0,
+        "damage": 35,
         "heal": 0,
-        "dodged": true,
+        "dodged": false,
         "crit": false,
         "effectiveness": 1,
         "hp": [
-          107,
-          106
+          116,
+          87
         ]
       },
       {
         "turn": 5,
         "side": "boss",
-        "skill": "gust-dive",
-        "skillName": "Gust Dive",
+        "skill": "tidal-crash",
+        "skillName": "Tidal Crash",
+        "kind": "ultimate",
+        "damage": 59,
+        "heal": 0,
+        "dodged": false,
+        "crit": false,
+        "effectiveness": 1,
+        "hp": [
+          61,
+          91
+        ]
+      },
+      {
+        "turn": 5,
+        "side": "pet",
+        "skill": "tide-push",
+        "skillName": "Tide Push",
         "kind": "attack",
         "damage": 26,
         "heal": 0,
@@ -1424,40 +1391,24 @@
         "crit": false,
         "effectiveness": 1,
         "hp": [
-          85,
-          110
-        ]
-      },
-      {
-        "turn": 5,
-        "side": "pet",
-        "skill": "tide-push",
-        "skillName": "Tide Push",
-        "kind": "attack",
-        "damage": 24,
-        "heal": 0,
-        "dodged": false,
-        "crit": false,
-        "effectiveness": 1,
-        "hp": [
-          85,
-          86
+          61,
+          65
         ]
       },
       {
         "turn": 6,
         "side": "boss",
-        "skill": "gust-dive",
-        "skillName": "Gust Dive",
+        "skill": "tide-push",
+        "skillName": "Tide Push",
         "kind": "attack",
-        "damage": 32,
+        "damage": 25,
         "heal": 0,
         "dodged": false,
         "crit": false,
         "effectiveness": 1,
         "hp": [
-          57,
-          90
+          40,
+          69
         ]
       },
       {
@@ -1466,62 +1417,30 @@
         "skill": "tide-push",
         "skillName": "Tide Push",
         "kind": "attack",
-        "damage": 31,
+        "damage": 28,
         "heal": 0,
         "dodged": false,
         "crit": false,
         "effectiveness": 1,
         "hp": [
-          57,
-          59
+          40,
+          41
         ]
       },
       {
         "turn": 7,
-        "side": "pet",
+        "side": "boss",
         "skill": "tidal-crash",
         "skillName": "Tidal Crash",
         "kind": "ultimate",
-        "damage": 61,
-        "heal": 0,
-        "dodged": false,
-        "crit": false,
-        "effectiveness": 1,
-        "hp": [
-          61,
-          2
-        ]
-      },
-      {
-        "turn": 7,
-        "side": "boss",
-        "skill": "sky-strike",
-        "skillName": "Sky Strike",
-        "kind": "ultimate",
-        "damage": 53,
-        "heal": 0,
-        "dodged": false,
-        "crit": false,
-        "effectiveness": 1,
-        "hp": [
-          8,
-          2
-        ]
-      },
-      {
-        "turn": 8,
-        "side": "boss",
-        "skill": "gust-dive",
-        "skillName": "Gust Dive",
-        "kind": "attack",
-        "damage": 36,
+        "damage": 58,
         "heal": 0,
         "dodged": false,
         "crit": false,
         "effectiveness": 1,
         "hp": [
           0,
-          6
+          45
         ]
       }
     ]
@@ -1540,10 +1459,8 @@
     "chill",
     "tide-push",
     "tidal-crash",
-    "gust-dive",
-    "ember-bite",
-    "night-fang",
     "rock-stomp",
+    "ember-bite",
     "iron-fist"
   ],
   "skillNames": {
@@ -1553,10 +1470,8 @@
     "chill": "Shrug",
     "tide-push": "Tide Push",
     "tidal-crash": "Tidal Crash",
-    "gust-dive": "Gust Dive",
-    "ember-bite": "Ember Bite",
-    "night-fang": "Night Fang",
     "rock-stomp": "Rock Stomp",
+    "ember-bite": "Ember Bite",
     "iron-fist": "Iron Fist"
   },
   "ownTypeSkills": [

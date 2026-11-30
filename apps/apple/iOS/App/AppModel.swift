@@ -35,6 +35,8 @@ final class AppModel {
     var friends: FriendsView?
     /// A spar playing full screen (just fought, or one picked from the list).
     var sparShown: SparSummary?
+    /// The squad and this week's big boss (GET /v1/squad).
+    var squad: SquadView?
     /// Work in progress for one control at a time, so the right button shows a spinner.
     var busy: String?
     var error: String?
@@ -245,6 +247,34 @@ final class AppModel {
     func setPetName(_ name: String) async {
         if demo { return }
         await act("name") { try await self.service.setPetName(name) }
+    }
+
+    // MARK: Squad
+
+    func loadSquad() async {
+        if demo {
+            if squad == nil, let url = Bundle.main.url(forResource: "squad-\(language)", withExtension: "json"), let data = try? Data(contentsOf: url) {
+                squad = try? JSONDecoder().decode(SquadView.self, from: data)
+            }
+            return
+        }
+        if let next = try? await service.squad() { squad = next }
+    }
+
+    func squadAction(_ id: String, _ work: @escaping () async throws -> SquadView) async {
+        if demo { return }
+        busy = id
+        defer { busy = nil }
+        do { squad = try await work() } catch { self.error = Self.describe(error) }
+    }
+
+    func inviteToSquad(_ friendID: String) async { await squadAction("squad-invite") { try await self.service.inviteToSquad(friendID) } }
+    func joinSquad(_ squadID: String) async { await squadAction("squad-join") { try await self.service.joinSquad(squadID) } }
+    func declineSquad(_ squadID: String) async { await squadAction("squad-decline") { try await self.service.declineSquad(squadID) } }
+    func leaveSquad() async { await squadAction("squad-leave") { try await self.service.leaveSquad() } }
+    func claimSquad() async {
+        await squadAction("squad-claim") { try await self.service.claimSquadReward() }
+        if !demo, let v = try? await service.pet() { view = v }
     }
 
     static func demoFriends(_ language: String) -> FriendsView? {

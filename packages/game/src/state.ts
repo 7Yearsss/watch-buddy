@@ -141,6 +141,8 @@ export interface GameState {
   friendBattles: { date: string; friendId: string; won: boolean; charge: number; attack?: SparTactic }[];
   /** This week's challenge (one theme for everyone; four days beating your usual open a chest). */
   challenge: Challenge | null;
+  /** Weeks (Mondays) whose squad boss reward this player has taken. */
+  raidClaims: string[];
   /** The standing tactic friends meet when they spar with this pet (set on the phone; stays until changed). */
   defence: SparTactic;
   /** What its owner calls it; friends see this. Null until named (then the stage name stands in). */
@@ -202,6 +204,7 @@ export function createGame(input: { userId: string; starter: Starter; installDat
     defence: "guard",
     petName: null,
     challenge: null,
+    raidClaims: [],
     bossPending: null,
     wishes: [firstWish(installDate)],
     tomorrow: null,
@@ -621,6 +624,22 @@ export function sparFriend(
 
 export const setDefence = (prev: GameState, defence: SparTactic): GameState => ({ ...prev, defence });
 
+export const RAID_GROWTH = 25;
+/** Keepsakes from squad bosses, one per boss type. */
+export const RAID_ITEM = "squad-banner";
+
+/** The squad beat this week's boss: everyone takes the reward once (a banner and growth). */
+export function claimRaid(prev: GameState, week: string): GameState {
+  if (prev.raidClaims.includes(week)) return prev;
+  const s: GameState = structuredClone(prev);
+  s.raidClaims = [week, ...s.raidClaims].slice(0, 20);
+  s.collection[RAID_ITEM] = (s.collection[RAID_ITEM] ?? 0) + 1;
+  addGrowth(s, RAID_GROWTH);
+  s.feed.unshift({ date: s.today, text: msg("feed.raid"), kind: "boss" });
+  remember(s, msg("memory.raid"));
+  return s;
+}
+
 /** 1–12 characters, trimmed; the owner's own text, shown to friends as is. */
 export function setPetName(prev: GameState, name: string): GameState {
   const clean = name.trim().replace(/\s+/g, " ").slice(0, 12);
@@ -643,6 +662,7 @@ export function migrate(s: GameState): GameState {
   s.friendBattles ??= [];
   s.defence ??= "guard";
   s.challenge ??= null;
+  s.raidClaims ??= [];
   s.petName ??= null;
   s.bossPending ??= null;
   s.wishes ??= [];
