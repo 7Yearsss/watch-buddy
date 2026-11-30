@@ -22,6 +22,8 @@ echo "Simulator: $name ($udid) on $runtime"
 
 cd "$here"
 set -o pipefail
+phase() { echo "::notice::$(date +%H:%M:%S) $*"; }
+phase "build iPhone app"
 xcodebuild build -project Pulseling.xcodeproj -scheme Pulseling \
   -destination "id=$udid" -derivedDataPath "$derived" -skipMacroValidation \
   CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO | xcbeautify --renderer github-actions
@@ -47,6 +49,7 @@ shot() { # lang appearance screen [extra args...]
   echo "  $lang $look $screen${suffix:-} ($(( $(stat -f %z "$file") / 1024 )) KB, try $try)"
 }
 
+phase "screenshots"
 # Warm-up: the first launch after install is slow (shaders, caches) and would be captured half-drawn.
 xcrun simctl launch "$udid" "$bundle" -demo YES -screen pet >/dev/null; sleep 12
 
@@ -86,8 +89,10 @@ wudid=$(xcrun simctl list devices available -j | jq -r '
   | sort_by(.v) | reverse | (map(select(.d.name | test("Ultra"))) + .) | .[0].d.udid')
 if [ -n "$wudid" ] && [ "$wudid" != "null" ]; then
   echo "Watch simulator: $(xcrun simctl list devices -j | jq -r --arg u "$wudid" '.devices[][] | select(.udid == $u) | .name')"
-  xcodebuild build -project Pulseling.xcodeproj -scheme PulselingWatch     -destination "id=$wudid" -derivedDataPath "$derived" -skipMacroValidation     CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO COMPILER_INDEX_STORE_ENABLE=NO | xcbeautify --renderer github-actions
+  phase "build watch app"
+  xcodebuild build -project Pulseling.xcodeproj -scheme PulselingWatch     -destination "id=$wudid" -derivedDataPath "$derived" -skipMacroValidation     CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO | xcbeautify --renderer github-actions
   xcrun simctl boot "$wudid" 2>/dev/null || true
+  phase "watch screenshots"
   xcrun simctl bootstatus "$wudid" -b
   xcrun simctl install "$wudid" "$derived/Build/Products/Debug-watchsimulator/PulselingWatch.app"
   for screen in pet morning wish boss faces; do
@@ -119,6 +124,7 @@ clip() { # device bundle name seconds [args...]
   kill -INT "$rec"; wait "$rec" || true
   echo "  clip $name"
 }
+phase "clips"
 xcrun simctl ui "$udid" appearance light
 clip "$udid" "$bundle" evolve 9 -screen evolve
 clip "$udid" "$bundle" capture 6 -screen capture
@@ -146,6 +152,7 @@ record() { # lang appearance
   wait "$rec" || true
   echo "  tour $lang $look"
 }
+phase "tour"
 record zh-Hans light
 record zh-Hans dark
 

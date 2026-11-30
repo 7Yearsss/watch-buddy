@@ -31,7 +31,7 @@ jobs:
   # commit message containing [shots].
   build:
     runs-on: xcode-27 # macOS 27 with Xcode 27 (iOS 27 / watchOS 27 SDKs and simulators)
-    timeout-minutes: 60
+    timeout-minutes: 100
     env:
       SHOTS: ${{ (github.event_name == 'workflow_dispatch' && inputs.shots) || contains(github.event.head_commit.message, '[shots]') }}
     steps:
@@ -80,6 +80,8 @@ jobs:
           | xcbeautify --renderer github-actions
       - name: Build and take demo screenshots and recordings
         if: env.SHOTS == 'true'
+        # Its own limit, under the job's: if it runs long the step fails but the log and whatever was saved still upload.
+        timeout-minutes: 80
         run: apps/apple/scripts/screenshots.sh
       - name: Upload screenshots
         if: always() && env.SHOTS == 'true'
