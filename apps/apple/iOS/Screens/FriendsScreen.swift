@@ -614,7 +614,7 @@ struct SparPlayback: View {
                 if done {
                     BattleResult(replay: replay, display: display, foe: foe, replayAgain: {
                         withAnimation(Motion.base) { done = false }
-                    }, close: close)
+                    }, close: close, share: model.view)
                     .transition(.opacity)
                 } else {
                     BattleReplayView(replay: replay, display: display, foe: foe, startAt: nil, close: close) {

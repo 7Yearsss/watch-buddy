@@ -41,7 +41,7 @@ struct BattleScreen: View {
                 if let replay = view.battle {
                     BattleResult(replay: replay, display: view.display, foe: .wild(id: boss.id, caught: true), replayAgain: {
                         withAnimation(Motion.base) { stage = .fight }
-                    }, close: close)
+                    }, close: close, share: view)
                     .transition(.opacity)
                 }
             }
@@ -629,6 +629,8 @@ struct BattleResult: View {
     let foe: PetFigure.Look
     let replayAgain: () -> Void
     let close: () -> Void
+    /// With the game: a share button (the 9:16 card of this fight).
+    var share: PetView?
     @State private var shown = 0
 
     var body: some View {
@@ -661,6 +663,11 @@ struct BattleResult: View {
                 }
                 .padding(.horizontal, 20)
                 HStack(spacing: 10) {
+                    if let share, replay.won {
+                        ShareCardButton(view: share, kind: .boss(replay))
+                            .frame(width: 52, height: 52)
+                            .glassCircle()
+                    }
                     Button(action: replayAgain) { Text("再看一遍").frame(maxWidth: .infinity) }
                         .secondaryButton()
                     Button(action: close) { Text("好").frame(maxWidth: .infinity) }
