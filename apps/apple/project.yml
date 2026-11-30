@@ -31,7 +31,8 @@ packages:
     path: Packages/Pow  # vendored, see Packages/Pow/Package.swift
   Inferno:
     url: https://github.com/twostraws/Inferno
-    from: 1.1.0
+    # Pinned to a commit: the newest tag (1.1.0) predates the package manifest, so it can't be used as a package.
+    revision: a40c7a0bdec03aae1bd0b96c41d6a75451bafd2c
 
 targets:
   Pulseling:
