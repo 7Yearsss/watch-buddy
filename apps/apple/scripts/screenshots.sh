@@ -38,7 +38,7 @@ boot() { # device
 }
 # Only one simulator at a time: two running plus screen recording starved the hosted runner before.
 only() { # device to keep running
-  for d in "$udid" "$wudid"; do [ "$d" != "$1" ] && [ -n "$d" ] && [ "$d" != "null" ] && xcrun simctl shutdown "$d" 2>/dev/null || true; done
+  for d in "$udid" "$wudid"; do [ "$d" != "$1" ] && [ -n "$d" ] && [ "$d" != "null" ] && limit 60 xcrun simctl shutdown "$d" 2>/dev/null || true; done
   boot "$1"
 }
 
@@ -59,8 +59,8 @@ do_build() {
 # One screenshot of the phone app on `screen`; retried while the frame hasn't drawn (a near-empty PNG).
 shot() { # out lang appearance screen [extra args...]
   local out=$1 lang=$2 look=$3 screen=$4; shift 4
-  xcrun simctl ui "$udid" appearance "$look"
-  xcrun simctl terminate "$udid" "$bundle" 2>/dev/null || true
+  limit 20 xcrun simctl ui "$udid" appearance "$look"
+  limit 20 xcrun simctl terminate "$udid" "$bundle" 2>/dev/null || true
   limit 60 xcrun simctl launch "$udid" "$bundle" -demo YES -screen "$screen" -AppleLanguages "($lang)" -AppleLocale "$lang" "$@" >/dev/null || true
   local file="$out/$lang-$look-$screen${suffix:-}.png" try
   for try in 1 2 3 4; do
@@ -76,7 +76,7 @@ do_phone() {
   rm -rf "$out" && mkdir -p "$out"
   note "phone screenshots"
   only "$udid"
-  xcrun simctl status_bar "$udid" override --time "9:41" --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3
+  limit 20 xcrun simctl status_bar "$udid" override --time "9:41" --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3
   limit 120 xcrun simctl install "$udid" "$app"
   # Warm-up: the first launch after install compiles shaders and would be captured half-drawn.
   limit 60 xcrun simctl launch "$udid" "$bundle" -demo YES -screen pet >/dev/null || true
@@ -84,7 +84,7 @@ do_phone() {
 
   # Launch time: from launch to the first fully drawn frame, warm, 3 times.
   for n in 1 2 3; do
-    xcrun simctl terminate "$udid" "$bundle" 2>/dev/null || true
+    limit 20 xcrun simctl terminate "$udid" "$bundle" 2>/dev/null || true
     sleep 1
     local start; start=$(python3 -c 'import time; print(time.time())')
     limit 60 xcrun simctl launch "$udid" "$bundle" -demo YES -screen today >/dev/null || true
@@ -103,9 +103,9 @@ do_phone() {
   for screen in today pet dex friends; do shot "$out" zh-Hans dark "$screen"; done
   suffix="-2" shot "$out" zh-Hans dark story -storyPage 2
   for screen in today friends; do shot "$out" en light "$screen"; done
-  xcrun simctl ui "$udid" content_size accessibility-large
+  limit 20 xcrun simctl ui "$udid" content_size accessibility-large
   suffix="-largetext" shot "$out" zh-Hans light today
-  xcrun simctl ui "$udid" content_size large
+  limit 20 xcrun simctl ui "$udid" content_size large
   echo "Saved $(ls "$out" | wc -l | tr -d ' ') phone screenshots"
 }
 
@@ -117,7 +117,7 @@ do_watch() {
   only "$wudid"
   limit 120 xcrun simctl install "$wudid" "$watchapp"
   for screen in pet morning wish boss friends dimmed faces cheer; do
-    xcrun simctl terminate "$wudid" "$bundle.watchkitapp" 2>/dev/null || true
+    limit 20 xcrun simctl terminate "$wudid" "$bundle.watchkitapp" 2>/dev/null || true
     limit 60 xcrun simctl launch "$wudid" "$bundle.watchkitapp" -demo YES -screen "$screen" -AppleLanguages "(zh-Hans)" -AppleLocale zh-Hans >/dev/null || true
     sleep 4
     limit 30 xcrun simctl io "$wudid" screenshot --type=png "$out/watch-$screen.png" >/dev/null 2>&1 || true
@@ -128,10 +128,10 @@ do_watch() {
 # A short recording; a warm-up run first so shaders and particle textures are compiled and it doesn't start white.
 clip() { # out device bundle name seconds [args...]
   local out=$1 dev=$2 bid=$3 name=$4 secs=$5; shift 5
-  xcrun simctl terminate "$dev" "$bid" 2>/dev/null || true
+  limit 20 xcrun simctl terminate "$dev" "$bid" 2>/dev/null || true
   limit 60 xcrun simctl launch "$dev" "$bid" -demo YES -AppleLanguages "(zh-Hans)" -AppleLocale zh-Hans "$@" >/dev/null || true
   sleep 10
-  xcrun simctl terminate "$dev" "$bid" 2>/dev/null || true
+  limit 20 xcrun simctl terminate "$dev" "$bid" 2>/dev/null || true
   sleep 1
   xcrun simctl io "$dev" recordVideo --codec=h264 --force "$out/fx-$name.mp4" 2>/dev/null &
   local rec=$!
@@ -152,12 +152,12 @@ do_clips() {
   note "phone clips"
   only "$udid"
   limit 120 xcrun simctl install "$udid" "$app"
-  xcrun simctl ui "$udid" appearance light
+  limit 20 xcrun simctl ui "$udid" appearance light
   clip "$out" "$udid" "$bundle" evolve 9 -screen evolve
   clip "$out" "$udid" "$bundle" pet 9 -screen pet -autoTap YES
   clip "$out" "$udid" "$bundle" battle 24 -screen battle-play
   # The demo tour: the app plays itself (egg, hatch, naming, morning, every tab, settings).
-  xcrun simctl terminate "$udid" "$bundle" 2>/dev/null || true
+  limit 20 xcrun simctl terminate "$udid" "$bundle" 2>/dev/null || true
   xcrun simctl uninstall "$udid" "$bundle" && limit 120 xcrun simctl install "$udid" "$app"
   xcrun simctl io "$udid" recordVideo --codec=h264 --force "$out/tour.mp4" 2>/dev/null &
   local rec=$!
