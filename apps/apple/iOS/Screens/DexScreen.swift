@@ -24,6 +24,11 @@ struct DexScreen: View {
         }
         .background(Palette.bg)
         .navigationTitle("图鉴")
+        .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                ShareCardButton(view: view, kind: .dex(caught: view.roster.filter(\.captured).count, of: view.roster.count))
+            }
+        }
         .onAppear { withAnimation(.smooth(duration: 0.9).delay(0.1)) { filled = true } }
     }
 
