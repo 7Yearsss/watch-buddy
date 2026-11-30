@@ -100,7 +100,7 @@ struct WatchBossPage: View {
             PetFigure(look: pet, size: 68, action: petHit > 0 && beat >= 0 && !(beats[safe: beat]?.pet ?? true) ? .hit : .idle)
                 .modifier(Recoil(trigger: petHit))
                 .overlay { HitSparks(trigger: petHit, cool: true).frame(width: 100, height: 100) }
-                .position(x: 54, y: 118)
+                .position(x: 54, y: stage == .charge ? 82 : 118)
             if let b = beats[safe: beat] {
                 Text(b.label)
                     .font(.system(size: b.crit ? 26 : 20, weight: .black, design: .rounded).monospacedDigit())

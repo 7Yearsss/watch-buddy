@@ -346,21 +346,22 @@ extension View {
     }
 }
 
-/// One dot per day the stage needs; the days already spent fill in, one after another.
+/// One segment per day the stage needs, sharing the width (so any number fits); the days spent fill in one by one.
 private struct DayDots: View {
     let days: Int
     let needed: Int
     let shown: Bool
 
     var body: some View {
-        HStack(spacing: 5) {
+        HStack(spacing: needed > 20 ? 2 : 4) {
             ForEach(0..<max(1, needed), id: \.self) { i in
-                Circle()
+                Capsule()
                     .fill(shown && i < days ? Palette.good : Palette.faint.opacity(0.5))
-                    .frame(width: 7, height: 7)
-                    .animation(.smooth(duration: 0.3).delay(Double(i) * 0.04), value: shown)
+                    .frame(maxWidth: 14, minHeight: 6, maxHeight: 6)
+                    .animation(.smooth(duration: 0.3).delay(Double(i) * 0.02), value: shown)
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 

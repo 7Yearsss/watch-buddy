@@ -81,7 +81,7 @@ struct SquadCard: View {
                 ForEach(Array(s.mine.enumerated()), id: \.offset) { _, hit in
                     Capsule()
                         .fill(hit > 0 ? Palette.accent.gradient : Palette.chip.gradient)
-                        .frame(height: max(6, 34 * Double(hit) / top))
+                        .frame(width: 10, height: max(4, 34 * Double(hit) / top))
                         .frame(maxWidth: .infinity)
                 }
             }

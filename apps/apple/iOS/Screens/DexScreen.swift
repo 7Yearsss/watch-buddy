@@ -179,11 +179,10 @@ struct CollectionBook: View {
                 Text("/ \(view.itemBook.count)").font(.headline).foregroundStyle(Palette.muted)
             }
             ForEach(groups, id: \.type) { group in
-                HStack(spacing: 10) {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 76, maximum: 90), spacing: 10)], alignment: .leading, spacing: 12) {
                     ForEach(group.items, id: \.id) { item in
                         ItemTile(id: item.id, name: item.name, type: group.type, count: item.count)
                     }
-                    Spacer(minLength: 0)
                 }
             }
         }

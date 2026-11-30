@@ -181,7 +181,7 @@ struct WatchHome: View {
 
     private var pages: some View {
         TabView(selection: $model.page) {
-            PetPage(glance: model.glance, ready: model.view?.display.evolution.ready == true).tag(0)
+            PetPage(glance: model.glance, ready: model.view?.display.evolution.ready == true, forceDimmed: model.screen == "dimmed").tag(0)
             if let card = model.view?.card {
                 MorningPage(card: card).tag(1)
             }
@@ -213,8 +213,11 @@ struct PetPage: View {
     let glance: Glance
     /// Ready to evolve: it's excited.
     var ready = false
+    /// Screenshots of Always On (the simulator can't lower the wrist).
+    var forceDimmed = false
     /// Always On, wrist down: the screen dims and the pet dozes, the ring goes quiet, no words.
-    @Environment(\.isLuminanceReduced) private var dimmed
+    @Environment(\.isLuminanceReduced) private var luminanceReduced
+    private var dimmed: Bool { luminanceReduced || forceDimmed }
 
     /// Asleep late at night, happy when it's ready to evolve, otherwise awake.
     private var mood: PetFigure.Action {

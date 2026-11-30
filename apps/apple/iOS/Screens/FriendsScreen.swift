@@ -77,7 +77,7 @@ struct FriendsScreen: View {
                     naming = true
                 } label: {
                     HStack(spacing: 6) {
-                        Text(view.petName ?? view.display.stageName).font(.title2.weight(.heavy))
+                        Text(view.petName ?? view.display.stageName.localizedCapitalized).font(.title2.weight(.heavy))
                         Image(systemName: "pencil").font(.footnote.weight(.bold)).foregroundStyle(Palette.muted)
                     }
                 }
