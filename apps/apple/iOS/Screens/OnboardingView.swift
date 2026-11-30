@@ -63,7 +63,7 @@ struct OnboardingView: View {
 
     private var dots: some View {
         HStack(spacing: 6) {
-            ForEach([Step.egg, .health, .reading], id: \.self) { s in
+            ForEach([Step.egg, .health, .reading, .name], id: \.self) { s in
                 Capsule().fill(s == step ? Palette.ink : Palette.faint)
                     .frame(width: s == step ? 18 : 6, height: 6)
             }
