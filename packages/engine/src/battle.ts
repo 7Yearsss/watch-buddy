@@ -155,6 +155,8 @@ export interface BattleOptions {
    * again and again; at full strength a 1.6× vs 0.625× pairing decides the result before it starts.
    */
   typeScale?: number;
+  /** One side moves first for the opening turns, whatever the speeds (a spar's guessed tactic). */
+  lead?: { side: "a" | "b"; turns: number };
 }
 
 export function simulateBattle(a: Combatant, b: Combatant, seed: string, opts: BattleOptions = {}): BattleResult {
@@ -167,7 +169,7 @@ export function simulateBattle(a: Combatant, b: Combatant, seed: string, opts: B
   while (turn < BATTLE.maxTurns && fa.hp > 0 && fb.hp > 0) {
     turn++;
     const jitter = () => 1 - BATTLE.speedJitter + 2 * BATTLE.speedJitter * rng();
-    const aFirst = speedOf(fa) * jitter() >= speedOf(fb) * jitter();
+    const aFirst = opts.lead && turn <= opts.lead.turns ? opts.lead.side === "a" : speedOf(fa) * jitter() >= speedOf(fb) * jitter();
     const order: [Fighter, Fighter, Side][] = aFirst
       ? [[fa, fb, "a"], [fb, fa, "b"]]
       : [[fb, fa, "b"], [fa, fb, "a"]];

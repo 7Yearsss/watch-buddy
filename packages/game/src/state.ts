@@ -20,6 +20,8 @@ import {
   processDay,
   friendSnapshot,
   runFriendBattle,
+  runSpar,
+  type SparTactic,
   rollEncounter,
   runDailyTrial,
   runWeeklyBoss,
@@ -130,7 +132,11 @@ export interface GameState {
   /** Collection book: item id → count. */
   collection: Record<string, number>;
   moves: IdleMove[];
-  friendBattles: { date: string; friendId: string; won: boolean; charge: number }[];
+  friendBattles: { date: string; friendId: string; won: boolean; charge: number; attack?: SparTactic }[];
+  /** The standing tactic friends meet when they spar with this pet (set on the phone; stays until changed). */
+  defence: SparTactic;
+  /** What its owner calls it; friends see this. Null until named (then the stage name stands in). */
+  petName: string | null;
   /** The weekly boss waits all day for a tap on the watch; unfought by night, it resolves on its own (no charge). */
   bossPending: { date: string; type: EchoType } | null;
   /** Daily wishes, newest first. */
@@ -185,6 +191,8 @@ export function createGame(input: { userId: string; starter: Starter; installDat
     collection: {},
     moves: [],
     friendBattles: [],
+    defence: "guard",
+    petName: null,
     bossPending: null,
     wishes: [firstWish(installDate)],
     tomorrow: null,
@@ -554,6 +562,36 @@ export function fightFriend(prev: GameState, friend: { id: string; name: string 
   return { state: s, report: { date: s.today, opponentName: friend.name, opponentType: petTypes(other.pet)[0] ?? null, result } };
 }
 
+/** Spar v2 against a friend's snapshot: tactic guess, equalised build, grudge. Both sides auto-bring a counter skill. */
+export function sparFriend(
+  prev: GameState,
+  friend: { id: string; name: string },
+  other: FriendPetSnapshot & { defence: SparTactic },
+  attack: SparTactic,
+  charge: number,
+  grudge: number,
+): { state: GameState; report: BattleReport & { guess: "a" | "b" | null } } {
+  const s: GameState = structuredClone(prev);
+  const theirs = { ...prev, pet: other.pet, learned: other.learned, loadout: other.loadout, tactic: other.tactic } as GameState;
+  const snap = { ...friendSnapshot(friend.id, s.today, other.pet, { loadout: counterLoadout(theirs, petTypes(s.pet)), tactic: other.tactic, recentQualities: other.qualities }, E()), defence: other.defence };
+  const result = runSpar(s.pet, { userId: s.userId, date: s.today, loadout: counterLoadout(s, petTypes(other.pet)), tactic: s.tactic, recentQualities: s.qualities.slice(-3), charge, attack, grudge }, snap, E());
+  const won = result.winner === "a";
+  s.friendBattles.unshift({ date: s.today, friendId: friend.id, won, charge, attack });
+  s.friendBattles = s.friendBattles.slice(0, 60);
+  s.feed.unshift({ date: s.today, text: msg(won ? "feed.friend.won" : "feed.friend.lost", { name: friend.name }), kind: "info" });
+  s.pendingShort = msg(won ? "short.friend.won" : "short.friend.lost", { name: friend.name });
+  const { guess, ...battle } = result;
+  return { state: s, report: { date: s.today, opponentName: friend.name, opponentType: petTypes(other.pet)[0] ?? null, result: battle, guess } };
+}
+
+export const setDefence = (prev: GameState, defence: SparTactic): GameState => ({ ...prev, defence });
+
+/** 1–12 characters, trimmed; the owner's own text, shown to friends as is. */
+export function setPetName(prev: GameState, name: string): GameState {
+  const clean = name.trim().replace(/\s+/g, " ").slice(0, 12);
+  return { ...prev, petName: clean.length ? clean : null };
+}
+
 /** Fill fields added after a save was written, so old saves keep loading. */
 export function migrate(s: GameState): GameState {
   s.letters ??= [];
@@ -568,6 +606,8 @@ export function migrate(s: GameState): GameState {
   s.collection ??= {};
   s.moves ??= [];
   s.friendBattles ??= [];
+  s.defence ??= "guard";
+  s.petName ??= null;
   s.bossPending ??= null;
   s.wishes ??= [];
   s.tomorrow ??= null;
