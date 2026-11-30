@@ -1,57 +1,132 @@
 import Observation
 import PulselingKit
 import SwiftUI
+import WatchKit
+import WidgetKit
 
 @main
 struct PulselingWatchApp: App {
+    @WKApplicationDelegateAdaptor(WatchDelegate.self) private var delegate
     @State private var model = WatchModel()
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some Scene {
         WindowGroup {
-            if model.screen == "faces" {
-                FacesPreview(glance: model.glance)
-            } else if model.screen == "cheer" {
-                ZStack {
-                    RadialGradient(colors: [Palette.type("fire"), .black], center: .center, startRadius: 10, endRadius: 200).ignoresSafeArea()
-                    CheerBurst(look: .pet(starter: model.glance.starter, stage: model.glance.stage, variant: model.glance.variant, shiny: false))
-                    VStack { Spacer(); Text("跑完啦！").font(.headline.weight(.heavy)) }.padding(.bottom, 6)
+            Group {
+                if model.screen == "faces" {
+                    FacesPreview(glance: model.glance)
+                } else if model.screen == "boss-fight", let view = model.view {
+                    WatchBossPage(view: view, ready: true, autoplay: true)
+                } else if model.screen == "dimmed" {
+                    // Screenshots of Always On: the simulator can't lower the wrist.
+                    WatchHome(model: model).environment(\.isLuminanceReduced, true)
+                } else {
+                    WatchHome(model: model)
                 }
-            } else if model.screen == "boss-fight", let view = model.view {
-                WatchBossPage(view: view, autoplay: true)
-            } else {
-                WatchHome(model: model)
             }
+            .overlay {
+                if let cheer = model.cheer {
+                    WorkoutCheer(info: cheer, look: .pet(starter: model.glance.starter, stage: model.glance.stage, variant: model.glance.variant, shiny: false)) {
+                        withAnimation(.smooth) { model.cheer = nil }
+                    }
+                    .transition(.opacity.combined(with: .scale(scale: 0.92)))
+                }
+            }
+            .task { await model.start() }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { Task { await model.refresh() } }
         }
     }
 }
 
-/// What the watch shows. Live: the glance the phone saved in the App Group (the token handover and GET /v1/game come
-/// in S4). Demo (`-demo YES`): the same 24-day game as the phone's demo, for CI screenshots.
+/// Workout observing has to be set up again at every launch, background launches included.
+@MainActor
+final class WatchDelegate: NSObject, WKApplicationDelegate {
+    func applicationDidFinishLaunching() {
+        guard !UserDefaults.standard.bool(forKey: "demo") else { return }
+        WorkoutWatcher.shared.startObserving()
+    }
+}
+
+/// What the watch shows. Live: the watch's own copy of the game (GET /v1/game with the token the phone handed over),
+/// and until it has one, the glance the phone sent. Demo (`-demo YES`): the same 24-day game as the phone's demo,
+/// for CI screenshots.
 @MainActor
 @Observable
 final class WatchModel {
     var view: PetView?
     var glance: Glance
     let screen: String?
+    let demo: Bool
     var page: Int
+    /// A workout just ended: the pet cheers once.
+    var cheer: WorkoutCheer.Info?
+    private let service = PulselingService(tokens: KeychainTokenStore())
+    private let store = GlanceStore(appGroup: AppInfo.appGroup)
 
     init(defaults: UserDefaults = .standard) {
         screen = defaults.string(forKey: "screen")
-        page = ["pet": 0, "morning": 1, "wish": 2, "boss": 3][defaults.string(forKey: "screen") ?? ""] ?? 0
+        demo = defaults.bool(forKey: "demo")
+        page = ["morning": 1, "wish": 2, "boss": 3][defaults.string(forKey: "screen") ?? ""] ?? 0
         let language = Locale.preferredLanguages.first?.hasPrefix("zh") == true ? "zh" : "en"
-        if defaults.bool(forKey: "demo"),
+        if demo,
            let url = Bundle.main.url(forResource: "pet-\(language)", withExtension: "json"),
            let data = try? Data(contentsOf: url),
-           let demo = try? JSONDecoder().decode(PetView.self, from: data) {
-            view = demo
-            glance = Glance(demo)
+           let saved = try? JSONDecoder().decode(PetView.self, from: data) {
+            view = saved
+            glance = Glance(saved)
         } else {
             glance = GlanceStore(appGroup: AppInfo.appGroup).load() ?? .placeholder
         }
+        if screen == "cheer" { cheer = .init(kind: .run, minutes: 32) }
+    }
+
+    func start() async {
+        guard !demo else { return }
+        WatchLink.shared.onReceive = { [weak self] in
+            guard let self else { return }
+            Task { await self.refresh() }
+        }
+        WatchLink.shared.activate()
+        WorkoutWatcher.shared.onFinished = { [weak self] info in
+            withAnimation(.smooth) { self?.cheer = info }
+        }
+        await WorkoutWatcher.shared.requestAccess()
+        await refresh()
+    }
+
+    /// The game from the server if the watch has the token, else whatever the phone last sent; and a cheer if a
+    /// workout ended in the last little while.
+    func refresh() async {
+        guard !demo else { return }
+        if let saved = store.load(), saved.updatedAt > glance.updatedAt { glance = saved }
+        if service.hasAccount, let fresh = try? await service.pet() {
+            apply(fresh)
+        }
+        if cheer == nil, let info = await WorkoutWatcher.shared.recentlyFinished() {
+            withAnimation(.smooth) { cheer = info }
+        }
+    }
+
+    /// Fights today's boss on the server with the crown's charge; nil if it didn't go through (the page says so).
+    func fightBoss(charge: Double) async -> PetView? {
+        if demo { return view }
+        guard let next = try? await service.fightBoss(charge: charge) else { return nil }
+        apply(next)
+        return next
+    }
+
+    private func apply(_ next: PetView) {
+        view = next
+        glance = Glance(next)
+        try? store.save(glance)
+        WidgetCenter.shared.reloadAllTimelines()
     }
 }
 
-/// Three pages turned with the crown (docs/design/11, 手表 App): the pet, this morning, today's wish.
+/// Pages turned with the crown (docs/design/11, 手表 App): the pet, this morning, today's wish; and the boss when
+/// there's one to fight (or a fight to look back on).
 struct WatchHome: View {
     @Bindable var model: WatchModel
 
@@ -63,15 +138,21 @@ struct WatchHome: View {
 
     private var pages: some View {
         TabView(selection: $model.page) {
-            PetPage(glance: model.glance).tag(0)
+            PetPage(glance: model.glance, ready: model.view?.display.evolution.ready == true).tag(0)
             if let card = model.view?.card {
                 MorningPage(card: card).tag(1)
             }
             if let wish = model.view?.wish {
                 WishPage(label: wish.label, short: wish.short, target: wish.target, soFar: wish.target * 0.68).tag(2)
             }
-            if let view = model.view, view.battle != nil {
-                WatchBossPage(view: view, startCharge: model.screen == "boss" ? 0.8 : 0).tag(3)
+            if let view = model.view, view.bossPending != nil || view.battle != nil {
+                WatchBossPage(
+                    view: view,
+                    ready: view.bossPending != nil || model.screen == "boss",
+                    startCharge: model.screen == "boss" ? 0.8 : 0,
+                    fight: { await model.fightBoss(charge: $0) }
+                )
+                .tag(3)
             }
         }
         .tabViewStyle(.verticalPage)
@@ -81,32 +162,49 @@ struct WatchHome: View {
 /// The pet, its line for right now, and how close the next evolution is. Tap it and it's happy for a moment.
 struct PetPage: View {
     let glance: Glance
+    /// Ready to evolve: it's excited.
+    var ready = false
+    /// Always On, wrist down: the screen dims and the pet dozes, the ring goes quiet, no words.
+    @Environment(\.isLuminanceReduced) private var dimmed
 
-    /// Asleep late at night, otherwise awake (its full mood needs the day's data, which comes with S4).
+    /// Asleep late at night, happy when it's ready to evolve, otherwise awake.
     private var mood: PetFigure.Action {
         let h = Calendar.current.component(.hour, from: .now)
-        return h < 6 || h >= 23 ? .sleep : .idle
+        if h < 6 || h >= 23 { return .sleep }
+        return ready ? .happy : .idle
     }
+
+    private var look: PetFigure.Look { .pet(starter: glance.starter, stage: glance.stage, variant: glance.variant, shiny: false) }
 
     var body: some View {
         VStack(spacing: 4) {
             ZStack {
-                Circle().stroke(Palette.faint.opacity(0.35), lineWidth: 5)
+                Circle().stroke(Palette.faint.opacity(dimmed ? 0.2 : 0.35), lineWidth: 5)
                 Circle()
                     .trim(from: 0, to: glance.progress)
-                    .stroke(Palette.good, style: StrokeStyle(lineWidth: 5, lineCap: .round))
+                    .stroke(dimmed ? Palette.good.opacity(0.45) : Palette.good, style: StrokeStyle(lineWidth: 5, lineCap: .round))
                     .rotationEffect(.degrees(-90))
-                LivePet(look: .pet(starter: glance.starter, stage: glance.stage, variant: glance.variant, shiny: false), size: 92, mood: mood, greet: true)
+                if dimmed {
+                    PetFigure(look: look, size: 92, action: .sleep)
+                        .opacity(0.55)
+                        .overlay(alignment: .topTrailing) {
+                            Text(verbatim: "z").font(.system(size: 15, weight: .heavy, design: .rounded)).foregroundStyle(.secondary).offset(x: -6, y: 8)
+                        }
+                } else {
+                    LivePet(look: look, size: 92, mood: mood, greet: true)
+                }
             }
             .frame(width: 116, height: 116)
-            if let short = glance.short {
+            if let short = glance.short, !dimmed {
                 Text(short).font(.footnote.weight(.medium)).multilineTextAlignment(.center).lineLimit(2)
                     .padding(.horizontal, 10).padding(.vertical, 5)
                     .glassCapsule()
+                    .transition(.opacity)
             }
         }
+        .animation(.smooth(duration: 0.4), value: dimmed)
         .navigationTitle(Text("第 \(glance.dayNumber) 天"))
-        .containerBackground(Palette.type(glance.starter).opacity(0.35).gradient, for: .tabView)
+        .containerBackground(Palette.type(glance.starter).opacity(dimmed ? 0.12 : 0.35).gradient, for: .tabView)
     }
 }
 

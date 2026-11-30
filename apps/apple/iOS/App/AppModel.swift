@@ -14,7 +14,13 @@ final class AppModel {
     enum Tab: String, CaseIterable { case today, pet, dex, data }
 
     var phase: Phase = .loading
-    var view: PetView?
+    var view: PetView? {
+        didSet {
+            // Every answer from the server goes on to the watch too (its face, and the token so it can fight).
+            guard !demo, let view, view != oldValue else { return }
+            WatchLink.shared.share(token: service.token, glance: Glance(view))
+        }
+    }
     var tab: Tab = .today
     var showSettings = false
     /// The boss fight, full screen (before, replay, result).
@@ -50,6 +56,7 @@ final class AppModel {
         if let screen = fixedScreen, let tab = Tab(rawValue: screen) { self.tab = tab }
         showSettings = fixedScreen == "settings"
         showBattle = fixedScreen?.hasPrefix("battle") == true
+        if !demo { WatchLink.shared.activate() }
     }
 
     var language: String {

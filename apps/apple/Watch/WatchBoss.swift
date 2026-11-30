@@ -2,14 +2,19 @@ import PulselingKit
 import SwiftUI
 
 /// 打 Boss on the wrist (design board 手表 · "Boss 蓄力"): turn the crown to wind up (a click per notch, a thump when
-/// full), tap to fight. The server settles the fight and the charge adds up to 6% damage; the watch plays its three
-/// biggest moments, then the result. Sparks and confetti are Vortex.
+/// full), tap to fight. The server settles the fight (POST /v1/boss/fight) and the charge adds up to 6% damage; the
+/// watch plays its three biggest moments, then the result. Sparks and confetti are Vortex.
 struct WatchBossPage: View {
     let view: PetView
+    /// A boss is waiting today. Otherwise the page opens on the last fight's result.
+    var ready = true
     /// Demo recordings: wind up and fight by itself.
     var autoplay = false
     /// Screenshots: start wound up this far.
     var startCharge = 0.0
+    /// Fights on the server with the charge and returns the game after it; nil if it didn't go through. Without it
+    /// (demo) the fight already in `view` plays.
+    var fight: ((Double) async -> PetView?)?
 
     enum Stage: Equatable { case charge, fight, result }
     @State private var stage = Stage.charge
@@ -19,6 +24,12 @@ struct WatchBossPage: View {
     @State private var petHit = 0
     @State private var petHP = 1.0
     @State private var bossHP = 1.0
+    /// The game after the fight this page started (its replay is what plays).
+    @State private var after: PetView?
+    @State private var waiting = false
+    @State private var failed = false
+
+    private var shown: PetView { after ?? view }
 
     var body: some View {
         ZStack {
@@ -31,6 +42,7 @@ struct WatchBossPage: View {
         }
         .onAppear {
             charge = startCharge
+            if !ready && !autoplay && after == nil { stage = .result }
             if autoplay { Task { await windUpAndFight() } }
         }
     }
@@ -47,7 +59,7 @@ struct WatchBossPage: View {
             }
             VStack(spacing: 0) {
                 HStack {
-                    Text(view.lastBossName ?? String(localized: "Boss")).font(.footnote.weight(.heavy))
+                    Text(shown.lastBossName ?? String(localized: "Boss")).font(.footnote.weight(.heavy))
                     Spacer()
                 }
                 if stage == .fight { bar(bossHP, Color(red: 1, green: 0.48, blue: 0.42)).padding(.top, 3) }
@@ -57,10 +69,16 @@ struct WatchBossPage: View {
                         .font(.title3.weight(.black).monospacedDigit())
                         .foregroundStyle(Color(red: 1, green: 0.84, blue: 0.42))
                         .contentTransition(.numericText(value: charge))
-                    Button("开打") { Task { await fight() } }
-                        .font(.headline.weight(.black))
-                        .tint(Color(red: 0.96, green: 0.72, blue: 0.25))
-                        .padding(.horizontal, 20)
+                    if failed {
+                        Text("没连上，再试一次").font(.caption2).foregroundStyle(.secondary).transition(.opacity)
+                    }
+                    Button { Task { await start() } } label: {
+                        if waiting { ProgressView() } else { Text("开打") }
+                    }
+                    .font(.headline.weight(.black))
+                    .tint(Color(red: 0.96, green: 0.72, blue: 0.25))
+                    .disabled(waiting)
+                    .padding(.horizontal, 20)
                 } else {
                     bar(petHP, Color(red: 0.24, green: 0.84, blue: 0.6))
                 }
@@ -108,15 +126,22 @@ struct WatchBossPage: View {
 
     @ViewBuilder
     private var result: some View {
-        let won = view.battle?.won ?? false
+        let won = shown.battle?.won ?? false
         ZStack {
             if won { ConfettiBurst() }
             VStack(spacing: 4) {
-                PetFigure(look: pet, size: 92, action: won ? .happy : .sleepy)
+                PetFigure(look: pet, size: 84, action: won ? .happy : .sleepy)
                 Text(won ? "赢了！" : "差一点！").font(.title3.weight(.black))
-                if !won, let b = view.battle {
+                if !won, let b = shown.battle {
                     let dealt = 1 - (b.log.last?.hp.last ?? 0) / max(1, b.maxHp.last ?? 1)
                     Text("打掉了 \(Int((dealt * 100).rounded()))%").font(.footnote.weight(.semibold)).opacity(0.75)
+                }
+                if shown.battle != nil {
+                    Button("再看一遍") { Task { await play() } }
+                        .font(.footnote.weight(.semibold))
+                        .buttonStyle(.bordered)
+                        .controlSize(.mini)
+                        .padding(.top, 2)
                 }
             }
         }
@@ -136,7 +161,7 @@ struct WatchBossPage: View {
 
     /// The pet's best hit, the boss's best hit and the last blow, in fight order.
     private var beats: [Moment] {
-        guard let b = view.battle else { return [] }
+        guard let b = shown.battle else { return [] }
         let all = b.log.enumerated().map { i, e in
             (i, Moment(pet: e.side.rawValue == "pet", damage: Int(e.damage.rounded()), crit: e.crit, dodged: e.dodged, hp: e.hp))
         }
@@ -146,12 +171,30 @@ struct WatchBossPage: View {
         return all.filter { picks.contains($0.0) }.map(\.1)
     }
 
-    private func fight() async {
-        // The live call (POST /v1/boss/fight with the charge) arrives with the watch's own sign-in (S4); until then the
-        // watch replays the fight the phone already has.
+    /// Fights on the server (live) and plays it; if the call fails, stays wound up and says so.
+    private func start() async {
+        if let fight {
+            waiting = true
+            let next = await fight(charge)
+            waiting = false
+            guard let next, next.battle != nil else {
+                withAnimation(.smooth) { failed = true }
+                return
+            }
+            failed = false
+            after = next
+        }
+        await play()
+    }
+
+    /// The three moments, then the result.
+    private func play() async {
+        beat = -1
+        petHP = 1
+        bossHP = 1
         withAnimation(.smooth) { stage = .fight }
         try? await Task.sleep(for: .milliseconds(500))
-        let maxHp = view.battle?.maxHp ?? [1, 1]
+        let maxHp = shown.battle?.maxHp ?? [1, 1]
         for (i, m) in beats.enumerated() {
             withAnimation(.spring(duration: 0.35, bounce: 0.3)) { beat = i }
             if !m.dodged { if m.pet { bossHit += 1 } else { petHit += 1 } }
@@ -169,15 +212,22 @@ struct WatchBossPage: View {
             try? await Task.sleep(for: .milliseconds(90))
         }
         try? await Task.sleep(for: .seconds(0.5))
-        await fight()
+        await start()
     }
 
     // MARK: Looks
 
-    private var bossType: String { view.battle?.opponentType ?? "ground" }
-    private var bossID: String { view.roster.first { $0.element == bossType }?.id ?? "pebble" }
+    /// Today's boss before the fight (read through JSON: the generator renames its `type` field), the last one after.
+    private var bossType: String {
+        if after == nil, let p = view.bossPending, let data = try? JSONEncoder().encode(p),
+           let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any], let type = json["type"] as? String {
+            return type
+        }
+        return shown.battle?.opponentType ?? "ground"
+    }
+    private var bossID: String { shown.roster.first { $0.element == bossType }?.id ?? "pebble" }
     private var tint: Color { Palette.type(bossType) }
-    private var pet: PetFigure.Look { .init(view.display) }
+    private var pet: PetFigure.Look { .init(shown.display) }
 }
 
 /// The charge meter: an arc hugging the right edge of the screen, filling from the bottom.

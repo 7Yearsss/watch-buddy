@@ -95,7 +95,7 @@ if [ -n "$wudid" ] && [ "$wudid" != "null" ]; then
   phase "watch screenshots"
   xcrun simctl bootstatus "$wudid" -b
   xcrun simctl install "$wudid" "$derived/Build/Products/Debug-watchsimulator/PulselingWatch.app"
-  for screen in pet morning wish boss faces; do
+  for screen in pet morning wish boss dimmed faces; do
     xcrun simctl terminate "$wudid" "$bundle.watchkitapp" 2>/dev/null || true
     xcrun simctl launch "$wudid" "$bundle.watchkitapp" -demo YES -screen "$screen" -AppleLanguages "(zh-Hans)" -AppleLocale zh-Hans >/dev/null
     sleep 4

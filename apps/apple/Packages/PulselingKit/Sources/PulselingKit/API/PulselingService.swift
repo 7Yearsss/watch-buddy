@@ -42,6 +42,9 @@ public struct PulselingService: Sendable {
 
     public var hasAccount: Bool { tokens.load() != nil }
 
+    /// The account's token, for the phone to hand to the watch (the Keychain doesn't sync between them).
+    public var token: String? { tokens.load() }
+
     /// Creates the anonymous account once; later calls do nothing.
     public func signUpIfNeeded() async throws {
         guard tokens.load() == nil else { return }
