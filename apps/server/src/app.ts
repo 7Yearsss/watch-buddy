@@ -420,10 +420,12 @@ export function createApp(deps: Deps) {
   );
 
   app.openapi(
-    createRoute({ method: "post", path: "/v1/friends", operationId: "addFriend", summary: "Add a friend by their code (both become friends)", ...authed, request: body(AddFriendBody), responses: { 200: json(FriendsView, "Added"), 401: errors[401], 404: err("No one has this code, or no pet yet"), 409: err("That's your own code") } }),
+    createRoute({ method: "post", path: "/v1/friends", operationId: "addFriend", summary: "Add a friend by their code (both become friends)", ...authed, request: body(AddFriendBody), responses: { 200: json(FriendsView, "Added"), 401: errors[401], 404: err("No one has this code, or no pet yet"), 409: err("That's your own code"), 429: err("Too many tries; wait a minute") } }),
     async (c) => {
       const userId = c.get("userId");
       const code = c.req.valid("json").code.trim().toUpperCase();
+      // Codes are short, so tries are limited per player (the same 5-a-minute limiter as new accounts).
+      if (deps.allowNewAccount && !(await deps.allowNewAccount(`friend-code:${userId}`))) throw new ApiFailure(429, "slow_down", "Too many tries; wait a minute");
       const friend = await store.userIdForCode(code);
       if (!friend) throw new ApiFailure(404, "no_such_code", "No one has this code");
       if (friend === userId) throw new ApiFailure(409, "own_code", "That's your own code");
