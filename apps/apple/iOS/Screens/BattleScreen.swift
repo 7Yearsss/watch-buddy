@@ -693,7 +693,7 @@ struct BattleResult: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(16)
             .background(.white.opacity(replay.won ? 0.5 : 0.1), in: .rect(cornerRadius: 20, style: .continuous))
-            .transition(.movingParts.pop(replay.won ? Color.white : Palette.accent))
+            .transition(.scale(scale: 0.92).combined(with: .opacity))
     }
 
     private var damageRow: some View {
@@ -708,7 +708,7 @@ struct BattleResult: View {
         }
         .padding(16)
         .background(.white.opacity(0.1), in: .rect(cornerRadius: 20, style: .continuous))
-        .transition(.movingParts.pop(Palette.accent))
+        .transition(.scale(scale: 0.92).combined(with: .opacity))
     }
 
     private var bestHit: (name: String, damage: Int)? {

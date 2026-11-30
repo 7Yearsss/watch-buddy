@@ -32,7 +32,7 @@ struct SquadCard: View {
                     .accessibilityLabel(Text("加入"))
                 }
                 .surface(padding: 12)
-                .transition(.movingParts.pop(Palette.good))
+                .transition(.scale(scale: 0.92).combined(with: .opacity))
             }
             if squad.squad != nil {
                 boss

@@ -127,7 +127,7 @@ struct FriendsScreen: View {
                 FriendCard(friend: friend, names: f.tacticNames.additionalProperties, canSpar: !friend.sparredToday && f.sparsLeft > 0) {
                     sparring = friend
                 }
-                .transition(.movingParts.pop(Palette.accent))
+                .transition(.scale(scale: 0.92).combined(with: .opacity))
                 .contextMenu {
                     Button("删除好友", systemImage: "person.badge.minus", role: .destructive) {
                         Task { await model.removeFriend(friend.id) }

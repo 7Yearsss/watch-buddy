@@ -183,7 +183,7 @@ struct MorningStory: View {
                 }
                 .padding(.horizontal, 16).padding(.vertical, 10)
                 .glassCapsule()
-                .transition(.movingParts.pop(.white))
+                .transition(.scale(scale: 0.8).combined(with: .opacity))
             }
         }
         .onAppear {
