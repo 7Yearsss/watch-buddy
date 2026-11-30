@@ -93,7 +93,7 @@ jobs:
         with: { name: phone, path: apps/apple/build/screenshots/phone, if-no-files-found: ignore }
       - name: Watch screenshots
         if: always() && env.SHOTS == 'true'
-        timeout-minutes: 10
+        timeout-minutes: 15
         run: apps/apple/scripts/screenshots.sh watch
       - name: Upload watch screenshots
         if: always() && env.SHOTS == 'true'
