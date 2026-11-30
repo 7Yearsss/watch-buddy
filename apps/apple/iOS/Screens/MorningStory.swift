@@ -18,10 +18,12 @@ struct MorningStory: View {
     @State private var gain = 0
     @State private var ring: Double = 0
     @State private var drag: CGFloat = 0
+    @State private var postcardIn = false
     @State private var timer: Task<Void, Never>?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private let pages = 4
+    /// Four beats, five when it came back from an expedition (the postcard comes before the surprise).
+    private var pages: Int { card.expedition == nil ? 4 : 5 }
     private let beat: Double = 3.4
 
     var body: some View {
@@ -108,6 +110,10 @@ struct MorningStory: View {
                 .changeEffect(.spray(origin: .center) { Image(systemName: "star.fill").foregroundStyle(.yellow) }, value: gain == Int(card.gain) && gain > 0)
             }
             .onAppear { if autoplay { playGrowth() } }
+        case 3 where card.expedition != nil:
+            if let e = card.expedition {
+                postcard(Postcard(place: e.place, placeName: e.placeName, item: e.item, itemName: e.itemName, tier: e.tier, line: e.line))
+            }
         default:
             if card.surprise.kind == .capture, let species = card.surprise.species {
                 CaptureMoment(wildID: species, name: card.surprise.text, badge: card.surprise.label, tint: .white)
@@ -129,6 +135,60 @@ struct MorningStory: View {
                 }
             }
             }
+        }
+    }
+
+    /// Back from the expedition: a tilted postcard of the place with the pet on it, its line, and the keepsake popping in.
+    private struct Postcard { let place: String; let placeName: String; let item: String; let itemName: String; let tier: Int; let line: String }
+
+    private func postcard(_ e: Postcard) -> some View {
+        VStack(spacing: 22) {
+            ZStack {
+                RoundedRectangle(cornerRadius: 24, style: .continuous)
+                    .fill(LinearGradient(colors: [PlaceLook.color(e.place).mix(with: .white, by: 0.2), PlaceLook.color(e.place).mix(with: .black, by: 0.25)], startPoint: .top, endPoint: .bottom))
+                Image(systemName: PlaceLook.symbol(e.place))
+                    .font(.system(size: 130, weight: .bold))
+                    .foregroundStyle(.white.opacity(0.28))
+                    .offset(y: -10)
+                VStack {
+                    HStack {
+                        Spacer()
+                        Text(e.placeName).font(.title3.weight(.heavy)).foregroundStyle(.white)
+                    }
+                    Spacer()
+                    HStack {
+                        PetFigure(look: .init(display), size: 110, action: .happy)
+                        Spacer()
+                    }
+                }
+                .padding(18)
+            }
+            .frame(height: 260)
+            .rotationEffect(.degrees(postcardIn ? -2.5 : -12))
+            .scaleEffect(postcardIn ? 1 : 0.85)
+            .shadow(color: .black.opacity(0.25), radius: 18, y: 10)
+            Text(e.line).font(.title2.weight(.bold)).multilineTextAlignment(.center)
+            if postcardIn {
+                HStack(spacing: 12) {
+                    Image(systemName: ItemLook.symbol(e.item))
+                        .font(.system(size: 24, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .frame(width: 56, height: 56)
+                        .background(PlaceLook.color(e.place).gradient, in: .circle)
+                        .overlay(Circle().stroke(.white.opacity(0.7), lineWidth: 2))
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(e.itemName).font(.headline)
+                        Text(String(repeating: "★", count: max(1, e.tier))).font(.caption).foregroundStyle(.yellow)
+                    }
+                }
+                .padding(.horizontal, 16).padding(.vertical, 10)
+                .glassCapsule()
+                .transition(.movingParts.pop(.white))
+            }
+        }
+        .onAppear {
+            postcardIn = false
+            withAnimation(.spring(duration: 0.6, bounce: 0.35).delay(0.15)) { postcardIn = true }
         }
     }
 
@@ -177,7 +237,10 @@ struct MorningStory: View {
             [Color(red: 0.10, green: 0.55, blue: 0.40), Color(red: 0.18, green: 0.70, blue: 0.50), Color(red: 0.05, green: 0.40, blue: 0.45)],
             [tint, tint.mix(with: .purple, by: 0.4), tint.mix(with: .black, by: 0.35)],
         ]
-        let c = sets[page]
+        let hasPostcard = card.expedition != nil
+        let c = hasPostcard && page == 3
+            ? [PlaceLook.color(card.expedition!.place), PlaceLook.color(card.expedition!.place).mix(with: .indigo, by: 0.35), PlaceLook.color(card.expedition!.place).mix(with: .black, by: 0.4)]
+            : sets[min(3, hasPostcard && page > 3 ? page - 1 : page)]
         return MeshGradient(
             width: 3, height: 3,
             points: [[0, 0], [0.5, 0], [1, 0], [0, 0.5], [0.6, 0.45], [1, 0.5], [0, 1], [0.5, 1], [1, 1]],

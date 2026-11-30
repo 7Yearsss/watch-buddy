@@ -192,7 +192,11 @@ private struct ItemTile: View {
     let type: String
     let count: Int
 
-    private var tint: Color { type == "treasure" ? Color(red: 0.95, green: 0.72, blue: 0.2) : Palette.type(type) }
+    private var tint: Color {
+        if type == "treasure" { return Color(red: 0.95, green: 0.72, blue: 0.2) }
+        if PlaceLook.isPlace(type) { return PlaceLook.color(type) }
+        return Palette.type(type)
+    }
 
     var body: some View {
         VStack(spacing: 6) {
@@ -236,7 +240,31 @@ enum ItemLook {
             "white-feather": "wind", "dandelion": "sun.dust.fill", "pinwheel": "fan.fill",
             "battery-stone": "battery.100.bolt", "copper-wire": "bolt.horizontal.fill", "storm-cloud": "cloud.bolt.fill",
             "fossil": "fossil.shell", "pottery-shard": "cup.and.saucer.fill", "gold-sand": "hourglass",
+            "hill-flower": "camera.macro.circle.fill", "kite-string": "scribble.variable", "cloud-wisp": "cloud.fill",
+            "campfire-stone": "flame.circle.fill", "climbing-rope": "lasso", "crystal-chunk": "rhombus.fill",
+            "static-fluff": "circle.dotted.circle", "thunder-bead": "smallcircle.filled.circle", "lightning-feather": "bolt.fill",
             "map-piece": "map.fill", "golden-acorn": "crown.fill", "rainbow-shell": "rainbow", "star-sand": "sparkles", "glowing-stone": "diamond.fill",
         ][id] ?? "questionmark"
+    }
+}
+
+/// Expedition places: a colour (the element it's drawn in) and a landmark symbol.
+enum PlaceLook {
+    static func isPlace(_ id: String) -> Bool { ["wind-hill", "rock-camp", "thunder-peak"].contains(id) }
+
+    static func color(_ id: String) -> Color {
+        switch id {
+        case "wind-hill": Palette.type("flying")
+        case "rock-camp": Palette.type("ground")
+        default: Palette.type("electric")
+        }
+    }
+
+    static func symbol(_ id: String) -> String {
+        switch id {
+        case "wind-hill": "wind"
+        case "rock-camp": "tent.fill"
+        default: "cloud.bolt.fill"
+        }
     }
 }

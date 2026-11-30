@@ -100,6 +100,15 @@ export const en: Record<string, string> = {
   "card.captured": "Caught {name}!",
   "card.seen": "Ran into {name} again", "card.seen.short": "{name} again",
   "card.escaped": "{name} got away, leaving a silhouette in the dex", "card.escaped.short": "{name} got away",
+  "place.wind-hill": "Windy Hill", "place.rock-camp": "Rock Camp", "place.thunder-peak": "Thunder Peak",
+  "item.hill-flower": "Hill flower", "item.kite-string": "Kite string", "item.cloud-wisp": "Wisp of cloud",
+  "item.campfire-stone": "Campfire stone", "item.climbing-rope": "Climbing rope", "item.crystal-chunk": "Crystal chunk",
+  "item.static-fluff": "Static fluff", "item.thunder-bead": "Thunder bead", "item.lightning-feather": "Lightning feather",
+  "expedition.wind-hill.1": "Chased the wind on Windy Hill", "expedition.wind-hill.2": "The wind on Windy Hill blew me so far!", "expedition.wind-hill.3": "I watched the sunrise from the top of Windy Hill!",
+  "expedition.rock-camp.1": "Sat by the fire at Rock Camp", "expedition.rock-camp.2": "I climbed the big rock behind the camp!", "expedition.rock-camp.3": "I found something glowing deep in the cave!",
+  "expedition.thunder-peak.1": "The air on Thunder Peak tingles", "expedition.thunder-peak.2": "I caught a thunder bead on Thunder Peak!", "expedition.thunder-peak.3": "Lightning danced all around me!",
+  "feed.expedition": "Back from {place} with “{item}”",
+  "memory.expedition": "First trip to {place}",
   "card.treasure": "The chest opened! Found “{item}”, growth +{n}",
 
   // ───── chat ─────

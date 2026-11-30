@@ -23,6 +23,8 @@ export interface MorningCard {
   extras: { text: string; good: boolean }[];
   /** Today's optional wish. */
   wish?: { label: string; text: string; short: string };
+  /** Back from last night's expedition: the place (for its postcard), the keepsake, and what the pet says about it. */
+  expedition?: { place: string; placeName: string; item: string; itemName: string; tier: number; minutes: number; line: string };
 }
 
 const STAT_OF: Record<EchoType, Stat> = {
@@ -86,5 +88,10 @@ export function morningCard(s: GameState, progress: number, threshold: number, l
   for (const b of m.boosts ?? []) extras.push({ text: T(b), good: true });
   const wish = m.wish ? { label: T(msg(`wish.${m.wish.kind}`)), text: T(m.wish.text), short: T(m.wish.short) } : undefined;
 
-  return { date: m.date, night, highlights, headline: highlights[0]!, gain, from, to, surprise, extras, wish };
+  const ex = m.expedition;
+  const expedition = ex
+    ? { place: ex.place, placeName: T(msg(`place.${ex.place}`)), item: ex.item, itemName: T(msg(`item.${ex.item}`)), tier: ex.tier, minutes: ex.minutes, line: T(msg(`expedition.${ex.place}.${ex.tier}`)) }
+    : undefined;
+
+  return { date: m.date, night, highlights, headline: highlights[0]!, gain, from, to, surprise, extras, wish, expedition };
 }

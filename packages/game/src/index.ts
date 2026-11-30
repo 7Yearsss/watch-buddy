@@ -4,6 +4,7 @@ export * from "./config";
 export * from "./text";
 export * from "./talk";
 export * from "./surprise";
+export * from "./expedition";
 export * from "./wish";
 export * from "./card";
 export * from "./glance";

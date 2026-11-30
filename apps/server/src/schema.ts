@@ -73,6 +73,10 @@ const MorningCard = z
     surprise: z.object({ kind: z.enum(["capture", "seen", "escaped", "small"]), label: z.string(), text: z.string(), short: z.string(), species: z.string().optional() }),
     extras: z.array(z.object({ text: z.string(), good: z.boolean() })),
     wish: z.object({ label: z.string(), text: z.string(), short: z.string() }).optional(),
+    expedition: z
+      .object({ place: z.string(), placeName: z.string(), item: z.string(), itemName: z.string(), tier: z.number().int(), minutes: z.number().int(), line: z.string() })
+      .optional()
+      .openapi({ description: "Back from last night's expedition (after a workout): the place, the keepsake (tier 1–3), the pet's line" }),
   })
   .openapi("MorningCard");
 

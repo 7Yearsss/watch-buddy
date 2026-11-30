@@ -5,6 +5,8 @@ import {
   dayNumber,
   itemMsg,
   ITEMS,
+  PLACES,
+  PLACE_ITEMS,
   TREASURE_ITEMS,
   morningCard,
   msg,
@@ -128,6 +130,7 @@ export function petView(s: GameState, locale: Locale = "zh") {
     collection: Object.entries(s.collection).map(([id, count]) => ({ id, name: T(itemMsg(id)), count })),
     itemBook: [
       ...Object.entries(ITEMS).flatMap(([kind, ids]) => ids.map((id) => ({ id, kind }))),
+      ...PLACES.flatMap((place) => PLACE_ITEMS[place].map((id) => ({ id, kind: place }))),
       ...TREASURE_ITEMS.map((id) => ({ id, kind: "treasure" })),
     ].map(({ id, kind }) => ({ id, name: T(itemMsg(id)), kind, count: s.collection[id] ?? 0 })),
     battle: battle(s, T),

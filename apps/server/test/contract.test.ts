@@ -43,6 +43,8 @@ describe("contract with the Apple apps", () => {
       for (const [i, day] of makeDays(user, clock, 60, "demo").entries()) {
         if (i >= 24 && view?.wish?.kind === "walk") break;
         const { date: _d, ...health } = day;
+        // The last days have a proper workout, so the demo morning shows an expedition.
+        if (i >= 20 && health.worn) health.cardioMinutes = Math.max(health.cardioMinutes ?? 0, 35);
         const r = await call("POST", "/v1/days", { date: day.date, health });
         view = r.view;
         if (view.bossPending) view = await call("POST", "/v1/boss/fight", { charge: 0.7 });

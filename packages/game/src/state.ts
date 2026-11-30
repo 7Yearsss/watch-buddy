@@ -47,6 +47,7 @@ import {
 import { activeConfig, eventsOn, flag } from "./config";
 import { speciesMsg, typeMsg } from "./text";
 import { itemIdFromName, itemMsg, pickSurprise, TREASURE_ITEMS, type IdleMove, type Surprise } from "./surprise";
+import { expeditionFor, PLACE_ITEMS, type Expedition } from "./expedition";
 import { firstWish, pickWish, wishKept, wishResultLine, wishReward, WISH_GROWTH, type Wish } from "./wish";
 import { CHATS_PER_DAY, promiseKept, promiseLine, replyLabel, replyLine, weeklyLetter, type PromiseKind, type ReplyId } from "./talk";
 import { asMsg, asMsgOrNull, msg, raw, type Msg } from "./i18n";
@@ -77,6 +78,8 @@ export interface MorningReport {
   wishResult?: Wish;
   /** A treasure chest that opened this morning (item id). */
   treasure?: { item: string; growth: number };
+  /** Back from last night's expedition (after a workout): where, and the keepsake. */
+  expedition?: Expedition;
   /** Why this morning's encounter was different (meteor, kept wish, guest, weather, an event). */
   boosts: Msg[];
 }
@@ -349,6 +352,15 @@ export function liveDay(prev: GameState, input: DayInput): GameState {
     s.feed.unshift({ date: morning, text: msg("feed.treasure", { item: itemMsg(item), n: TREASURE_GROWTH }), kind: "info" });
   }
 
+  // After a workout it went out for the night; back now with a keepsake.
+  const expedition = expeditionFor(day) ?? undefined;
+  if (expedition) {
+    const first = !Object.keys(s.collection).some((id) => PLACE_ITEMS_FLAT.has(id) && placeOf(id) === expedition.place);
+    s.collection[expedition.item] = (s.collection[expedition.item] ?? 0) + 1;
+    s.feed.unshift({ date: morning, text: msg("feed.expedition", { place: msg(`place.${expedition.place}`), item: itemMsg(expedition.item) }), kind: "info" });
+    if (first) remember(s, msg("memory.expedition", { place: msg(`place.${expedition.place}`) }));
+  }
+
   const todayWish = pickWish(s.userId, morning, s.history, s.wishes);
   if (todayWish) {
     s.wishes.unshift(todayWish);
@@ -356,6 +368,7 @@ export function liveDay(prev: GameState, input: DayInput): GameState {
   }
   s.morning = {
     surprise,
+    expedition,
     wish: todayWish ?? undefined,
     wishResult: wish,
     treasure,
@@ -384,6 +397,9 @@ export function liveDay(prev: GameState, input: DayInput): GameState {
 
   return s;
 }
+
+const PLACE_ITEMS_FLAT = new Set(Object.values(PLACE_ITEMS).flat());
+const placeOf = (item: string) => (Object.entries(PLACE_ITEMS) as [string, string[]][]).find(([, items]) => items.includes(item))?.[0];
 
 const WAKE_GIFT = 15;
 const TREASURE_GROWTH = 10;

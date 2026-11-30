@@ -100,6 +100,15 @@ export const zh: Record<string, string> = {
   "card.captured": "收服了{name}！",
   "card.seen": "又碰到了{name}", "card.seen.short": "又碰到{name}",
   "card.escaped": "{name}跑掉了，图鉴里留下了剪影", "card.escaped.short": "{name}跑掉了",
+  "place.wind-hill": "风之丘", "place.rock-camp": "岩石营地", "place.thunder-peak": "雷云山",
+  "item.hill-flower": "山风花", "item.kite-string": "风筝线", "item.cloud-wisp": "一缕云",
+  "item.campfire-stone": "营火石", "item.climbing-rope": "登山绳", "item.crystal-chunk": "水晶块",
+  "item.static-fluff": "静电绒球", "item.thunder-bead": "雷珠", "item.lightning-feather": "闪电羽毛",
+  "expedition.wind-hill.1": "在风之丘追了一会儿风", "expedition.wind-hill.2": "风之丘的风把我吹得好远！", "expedition.wind-hill.3": "我在风之丘顶上看到了日出！",
+  "expedition.rock-camp.1": "在岩石营地烤了会儿火", "expedition.rock-camp.2": "我爬上了营地后面的大石头！", "expedition.rock-camp.3": "我在岩洞深处找到了会发光的东西！",
+  "expedition.thunder-peak.1": "雷云山的空气麻麻的", "expedition.thunder-peak.2": "我在雷云山接住了一颗雷珠！", "expedition.thunder-peak.3": "闪电在我身边跳舞！",
+  "feed.expedition": "从{place}探险回来，带回了「{item}」",
+  "memory.expedition": "第一次去{place}探险",
   "card.treasure": "宝箱打开了！得到「{item}」，成长值 +{n}",
 
   // ───── chat ─────

@@ -652,6 +652,42 @@
               "text",
               "short"
             ]
+          },
+          "expedition": {
+            "type": "object",
+            "properties": {
+              "place": {
+                "type": "string"
+              },
+              "placeName": {
+                "type": "string"
+              },
+              "item": {
+                "type": "string"
+              },
+              "itemName": {
+                "type": "string"
+              },
+              "tier": {
+                "type": "integer"
+              },
+              "minutes": {
+                "type": "integer"
+              },
+              "line": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "place",
+              "placeName",
+              "item",
+              "itemName",
+              "tier",
+              "minutes",
+              "line"
+            ],
+            "description": "Back from last night's expedition (after a workout): the place, the keepsake (tier 1–3), the pet's line"
           }
         },
         "required": [
