@@ -68,7 +68,8 @@ struct PetHeader: View {
             .padding(.bottom, 14)
         }
         .frame(maxWidth: .infinity)
-        .background(Sky(type: view.display.starter.rawValue), in: .rect(cornerRadius: 28, style: .continuous))
+        .background { Sky(type: view.display.starter.rawValue) }
+        .clipShape(.rect(cornerRadius: 28, style: .continuous))
         .accessibilityElement(children: .combine)
     }
 }
@@ -159,7 +160,7 @@ struct MorningCardView: View {
             Text(title).font(.caption.weight(.semibold)).foregroundStyle(Palette.muted)
             content()
         }
-        .transition(reduceMotion ? .opacity : .opacity.combined(with: .offset(y: 8)))
+        .transition(reduceMotion ? AnyTransition.opacity : AnyTransition.opacity.combined(with: .offset(y: 8)))
     }
 
     /// First time today: one step every 0.9 s with the slow curve; the bar and number fill as growth arrives.
