@@ -42,6 +42,9 @@ shot() { # lang appearance screen [extra args...]
   echo "  $lang $look $screen${suffix:-}"
 }
 
+# Warm-up: the first launch after install is slow (shaders, caches) and would be captured half-drawn.
+xcrun simctl launch "$udid" "$bundle" -demo YES -screen pet >/dev/null; sleep 12
+
 for look in light dark; do
   for screen in today pet dex data settings; do shot zh-Hans "$look" "$screen"; done
   for step in egg health reading; do suffix="-$step" shot zh-Hans "$look" onboarding -onboardingStep "$step"; done
