@@ -184,6 +184,9 @@ do_clips() {
   fi
 }
 
+# Each phase leaves no simulator running: a booted one kept eating CPU while the next step uploaded.
+trap 'limit 120 xcrun simctl shutdown all >/dev/null 2>&1 || true' EXIT
+
 case "$phase" in
   build) do_build ;;
   phone) do_phone ;;
