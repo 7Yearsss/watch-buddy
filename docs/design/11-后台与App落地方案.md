@@ -85,7 +85,7 @@ apps/apple/
 
 - **Swift 6 + SwiftUI + Observation**，不用第三方 UI 框架。
 - **为什么用 XcodeGen**：`.pbxproj` 很难手工合并，在 Windows 上也没法编辑；有了 `project.yml`，你在 Windows 上就能加文件、改配置，在 Mac 或 CI 上生成工程即可。🟡 决定 9。
-- **最低系统**：沿用 [10](10-技术架构.md) 的 iOS 17 / watchOS 10（Observation 和表冠竖向翻页都需要这两个版本）。🟡 决定 5：是否提到 iOS 18 / watchOS 11，换更新的小组件相关度接口，代价是少覆盖一些老设备。
+- **最低系统**：**✅ 决定 5（2026-11-30）：iOS 18 / watchOS 11**，用 Xcode 27 编译。为了直接用网格渐变（MeshGradient）、放大转场、滚动几何、TextRenderer 这些 iOS 18 才有的界面和动效能力，不再写降级方案；iOS 26 起的液态玻璃用 `#available` 判断，更老的系统退回毛玻璃材质。代价是 iOS 17 的设备装不了（iOS 18 支持 iPhone XS 及以后的机型）。
 - **App Group** `group.<bundle>.shared`：手表 App 和小组件共享最新状态（存一个 JSON 文件）。手机端的小组件以后要加的话也用这个。
 
 ### 数据流
