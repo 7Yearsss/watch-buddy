@@ -18,6 +18,7 @@ export const zh: Record<string, string> = {
   "stat.hp": "体力", "stat.recovery": "恢复", "stat.attack": "攻击", "stat.speed": "速度", "stat.defense": "防御",
   "personality.genki": "元气", "personality.tsundere": "傲娇", "personality.gentle": "温柔", "personality.chuuni": "中二", "personality.chill": "佛系",
   "tactic.aggressive": "激进", "tactic.balanced": "稳健", "tactic.cautious": "保守",
+  "spar.assault": "猛攻", "spar.ambush": "奇袭", "spar.guard": "防守",
   "species.sprout": "芽芽", "species.puddle": "水洼", "species.spark": "火星", "species.zap": "噼噼", "species.pebble": "石子",
   "species.knuckle": "拳拳", "species.feather": "羽羽", "species.murk": "暗暗", "species.wyrmling": "小龙崽",
   "species.thornback": "刺背", "species.coralis": "珊瑚灵", "species.cinderfox": "烬狐", "species.voltail": "电尾",

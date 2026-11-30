@@ -131,6 +131,8 @@ export function petView(s: GameState, locale: Locale = "zh") {
     skillNames: Object.fromEntries(knownSkills(s.pet, s.learned).map((id) => [id, T(skillMsg(id))])),
     ownTypeSkills: knownSkills(s.pet, s.learned).filter((id) => { const t = getSkill(id).type; return t !== null && (petTypes(s.pet) as string[]).includes(t); }) as string[],
     tacticNames: Object.fromEntries(TACTICS.map((x) => [x, T(msg(`tactic.${x}`))])),
+    petName: s.petName,
+    defence: s.defence,
     chatsLeft: chatsLeft(s),
     trial: s.trial,
     invite: trialInvite(s),

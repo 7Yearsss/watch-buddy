@@ -47,6 +47,12 @@ export const LoadoutBody = z.object({ skills: z.array(z.string()).length(4), tac
 const variant = z.enum(["pure", "flying", "fighting", "electric", "ground", "shadow", "dragon"]);
 export const TargetBody = z.object({ variant: variant.nullable() }).openapi("Target");
 export const EvolveBody = z.object({ variant }).openapi("Evolve");
+export const SparTactic = z.enum(["assault", "ambush", "guard"]).openapi("SparTactic", { description: "assault beats ambush beats guard beats assault" });
+export const NameBody = z.object({ name: z.string().max(40) }).openapi("PetName");
+export const DefenceBody = z.object({ tactic: SparTactic }).openapi("Defence");
+export const AddFriendBody = z.object({ code: z.string().min(4).max(12) }).openapi("AddFriend");
+export const SparBody = z.object({ attack: SparTactic, charge: z.number().min(0).max(1) }).openapi("Spar");
+export const ReactBody = z.object({ emoji: z.enum(["grr", "respect", "lol"]) }).openapi("React");
 
 export const Account = z.object({ userId: z.string(), token: z.string() }).openapi("Account");
 
@@ -173,6 +179,8 @@ export const PetView = z
     skillNames: z.record(z.string(), z.string()).openapi({ description: "Skill id → name, for every known skill" }),
     ownTypeSkills: z.array(z.string()).openapi({ description: "Known skills of the pet's own type; a loadout needs at least 2" }),
     tacticNames: z.record(z.string(), z.string()).openapi({ description: "aggressive / balanced / cautious → name" }),
+    petName: z.string().nullable().openapi({ description: "What its owner calls it (friends see this); null until named" }),
+    defence: SparTactic.openapi({ description: "The standing tactic friends meet when they spar with this pet" }),
     chatsLeft: z.number().int(),
     trial: z.enum(["none", "active"]),
     invite: z.enum(["talk", "letter", "evolve"]).nullable().openapi({ description: "Show a soft Plus invitation today (never blocks play)" }),
@@ -212,3 +220,54 @@ export const PublicConfig = z
     experiments: z.record(z.string(), z.string()).optional().openapi({ description: "With a token: flag → this player's variant" }),
   })
   .openapi("Config");
+
+/** A friend's pet as the friends page shows it, and the history between the two of you. */
+export const Friend = z
+  .object({
+    id: z.string(),
+    name: z.string().openapi({ description: "The pet's name, or its stage name if not named" }),
+    starter: z.string(),
+    stage: z.string(),
+    variant: z.string().nullable(),
+    types: z.array(z.string()),
+    dayNumber: z.number().int(),
+    wins: z.number().int().openapi({ description: "Your wins against this friend (either side challenging)" }),
+    losses: z.number().int(),
+    streak: z.number().int().openapi({ description: "Current run from your side: +3 = you won the last 3, −2 = lost the last 2" }),
+    grudge: z.number().int().openapi({ description: "0–3 stacks: your losses to them since your last win (+5% damage each)" }),
+    rival: z.boolean().openapi({ description: "Sparred 7 days in a row" }),
+    defenceHistory: z.array(SparTactic).openapi({ description: "Their defence tactic in their last spars as defender, newest first (up to 5)" }),
+    sparredToday: z.boolean(),
+  })
+  .openapi("Friend");
+
+/** One spar, from the viewer's side: `replay.side` "pet" is always the viewer's pet. */
+export const SparSummary = z
+  .object({
+    id: z.string(),
+    date,
+    friendId: z.string(),
+    friendName: z.string(),
+    challenged: z.boolean().openapi({ description: "True if the viewer started it" }),
+    won: z.boolean().nullable().openapi({ description: "null for a draw" }),
+    attack: SparTactic,
+    defence: SparTactic,
+    guess: z.enum(["me", "them"]).nullable().openapi({ description: "Who read the other's tactic" }),
+    myReaction: z.string().nullable(),
+    theirReaction: z.string().nullable(),
+    replay: BattleReplay,
+  })
+  .openapi("SparSummary");
+
+export const FriendsView = z
+  .object({
+    code: z.string().openapi({ description: "Your friend code" }),
+    defence: SparTactic,
+    sparsLeft: z.number().int().openapi({ description: "Spars you can still start today" }),
+    tacticNames: z.record(z.string(), z.string()).openapi({ description: "assault / ambush / guard → name" }),
+    friends: z.array(Friend),
+    recent: z.array(SparSummary).openapi({ description: "Spars in the last 3 days, both directions, newest first" }),
+  })
+  .openapi("FriendsView");
+
+export const SparOutcome = z.object({ spar: SparSummary, friends: FriendsView }).openapi("SparOutcome");

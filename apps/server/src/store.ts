@@ -16,6 +16,20 @@ export interface ConfigRow {
   body: string;
 }
 
+/** One spar between two friends. `result` is the engine's BattleResult plus the guess and both pets' looks, as JSON. */
+export interface SparRow {
+  id: string;
+  challenger: string;
+  defender: string;
+  date: string;
+  attack: string;
+  defence: string;
+  result: string;
+  challengerReaction: string | null;
+  defenderReaction: string | null;
+  createdAt: string;
+}
+
 /** Everything the API needs from storage. D1 in production, an in-memory map in tests. */
 export interface Store {
   createUser(id: string, tokenHash: string, now: string): Promise<void>;
@@ -31,7 +45,36 @@ export interface Store {
   getConfig(version: string): Promise<ConfigRow | null>;
   /** Store a config version and make it the active one. */
   publishConfig(row: ConfigRow, now: string): Promise<void>;
+
+  // Friends
+  friendCode(userId: string): Promise<string | null>;
+  /** False if another account already has this code. */
+  setFriendCode(userId: string, code: string): Promise<boolean>;
+  userIdForCode(code: string): Promise<string | null>;
+  addFriendship(a: string, b: string, now: string): Promise<void>;
+  removeFriendship(a: string, b: string): Promise<void>;
+  friendIds(userId: string): Promise<string[]>;
+  addSpar(row: SparRow): Promise<void>;
+  /** Spars this player is in (either side) on or after `since`, newest first. */
+  sparsFor(userId: string, since: string): Promise<SparRow[]>;
+  /** Spars between two players (either direction), newest first. */
+  sparsBetween(a: string, b: string, limit: number): Promise<SparRow[]>;
+  /** Sets this player's reaction once; returns the row, or null if it isn't theirs or they already answered. */
+  react(id: string, userId: string, emoji: string): Promise<SparRow | null>;
 }
+
+const sparRow = (r: Record<string, unknown>): SparRow => ({
+  id: r.id as string,
+  challenger: r.challenger as string,
+  defender: r.defender as string,
+  date: r.date as string,
+  attack: r.attack as string,
+  defence: r.defence as string,
+  result: r.result as string,
+  challengerReaction: (r.challenger_reaction as string | null) ?? null,
+  defenderReaction: (r.defender_reaction as string | null) ?? null,
+  createdAt: r.created_at as string,
+});
 
 export function d1Store(db: D1Database): Store {
   const dayRow = (r: Record<string, unknown>): DayRow => ({
@@ -83,6 +126,8 @@ export function d1Store(db: D1Database): Store {
     },
     async deleteUser(userId) {
       await db.batch([
+        db.prepare("DELETE FROM spars WHERE challenger = ? OR defender = ?").bind(userId, userId),
+        db.prepare("DELETE FROM friends WHERE user_id = ? OR friend_id = ?").bind(userId, userId),
         db.prepare("DELETE FROM days WHERE user_id = ?").bind(userId),
         db.prepare("DELETE FROM games WHERE user_id = ?").bind(userId),
         db.prepare("DELETE FROM users WHERE id = ?").bind(userId),
@@ -100,6 +145,64 @@ export function d1Store(db: D1Database): Store {
         db.prepare("INSERT INTO configs (version, body, active, created_at) VALUES (?, ?, 1, ?) ON CONFLICT(version) DO UPDATE SET active = 1").bind(row.version, row.body, now),
       ]);
     },
+    async friendCode(userId) {
+      return (await db.prepare("SELECT code FROM users WHERE id = ?").bind(userId).first<{ code: string | null }>())?.code ?? null;
+    },
+    async setFriendCode(userId, code) {
+      try {
+        await db.prepare("UPDATE users SET code = ? WHERE id = ? AND code IS NULL").bind(code, userId).run();
+        return true;
+      } catch {
+        return false; // unique index: someone has it
+      }
+    },
+    async userIdForCode(code) {
+      return (await db.prepare("SELECT id FROM users WHERE code = ?").bind(code).first<{ id: string }>())?.id ?? null;
+    },
+    async addFriendship(a, b, now) {
+      await db.batch([
+        db.prepare("INSERT OR IGNORE INTO friends (user_id, friend_id, created_at) VALUES (?, ?, ?)").bind(a, b, now),
+        db.prepare("INSERT OR IGNORE INTO friends (user_id, friend_id, created_at) VALUES (?, ?, ?)").bind(b, a, now),
+      ]);
+    },
+    async removeFriendship(a, b) {
+      await db.prepare("DELETE FROM friends WHERE (user_id = ? AND friend_id = ?) OR (user_id = ? AND friend_id = ?)").bind(a, b, b, a).run();
+    },
+    async friendIds(userId) {
+      const { results } = await db.prepare("SELECT friend_id FROM friends WHERE user_id = ? ORDER BY created_at").bind(userId).all<{ friend_id: string }>();
+      return results.map((r) => r.friend_id);
+    },
+    async addSpar(row) {
+      await db
+        .prepare("INSERT INTO spars (id, challenger, defender, date, attack, defence, result, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
+        .bind(row.id, row.challenger, row.defender, row.date, row.attack, row.defence, row.result, row.createdAt)
+        .run();
+    },
+    async sparsFor(userId, since) {
+      const { results } = await db
+        .prepare("SELECT * FROM spars WHERE (challenger = ? OR defender = ?) AND date >= ? ORDER BY created_at DESC LIMIT 50")
+        .bind(userId, userId, since)
+        .all();
+      return results.map(sparRow);
+    },
+    async sparsBetween(a, b, limit) {
+      const { results } = await db
+        .prepare("SELECT * FROM spars WHERE (challenger = ? AND defender = ?) OR (challenger = ? AND defender = ?) ORDER BY created_at DESC LIMIT ?")
+        .bind(a, b, b, a, limit)
+        .all();
+      return results.map(sparRow);
+    },
+    async react(id, userId, emoji) {
+      await db
+        .prepare(
+          "UPDATE spars SET challenger_reaction = CASE WHEN challenger = ?1 AND challenger_reaction IS NULL THEN ?2 ELSE challenger_reaction END, " +
+            "defender_reaction = CASE WHEN defender = ?1 AND defender_reaction IS NULL THEN ?2 ELSE defender_reaction END WHERE id = ?3",
+        )
+        .bind(userId, emoji, id)
+        .run();
+      const r = await db.prepare("SELECT * FROM spars WHERE id = ?").bind(id).first();
+      return r ? sparRow(r) : null;
+    },
   };
 }
 
@@ -109,6 +212,9 @@ export function memoryStore(): Store {
   const games = new Map<string, { state: string; rev: number }>();
   const days = new Map<string, Map<string, DayRow>>();
   const configs = new Map<string, ConfigRow>();
+  const codes = new Map<string, string>(); // user id → code
+  const friendships = new Map<string, Map<string, string>>(); // user id → friend id → since
+  const spars: SparRow[] = [];
   let active: string | null = null;
   const copy = <T>(x: T): T => structuredClone(x);
   return {
@@ -142,6 +248,10 @@ export function memoryStore(): Store {
       for (const [hash, id] of users) if (id === userId) users.delete(hash);
       games.delete(userId);
       days.delete(userId);
+      codes.delete(userId);
+      friendships.delete(userId);
+      for (const m of friendships.values()) m.delete(userId);
+      for (let i = spars.length - 1; i >= 0; i--) if (spars[i].challenger === userId || spars[i].defender === userId) spars.splice(i, 1);
     },
     async activeConfig() {
       return active ? copy(configs.get(active)!) : null;
@@ -153,6 +263,51 @@ export function memoryStore(): Store {
     async publishConfig(row) {
       if (!configs.has(row.version)) configs.set(row.version, copy(row));
       active = row.version;
+    },
+    async friendCode(userId) {
+      return codes.get(userId) ?? null;
+    },
+    async setFriendCode(userId, code) {
+      if ([...codes.values()].includes(code) || codes.has(userId)) return false;
+      codes.set(userId, code);
+      return true;
+    },
+    async userIdForCode(code) {
+      return [...codes.entries()].find(([, c]) => c === code)?.[0] ?? null;
+    },
+    async addFriendship(a, b, now) {
+      for (const [x, y] of [[a, b], [b, a]]) {
+        const m = friendships.get(x) ?? new Map<string, string>();
+        if (!m.has(y)) m.set(y, now);
+        friendships.set(x, m);
+      }
+    },
+    async removeFriendship(a, b) {
+      friendships.get(a)?.delete(b);
+      friendships.get(b)?.delete(a);
+    },
+    async friendIds(userId) {
+      return [...(friendships.get(userId)?.entries() ?? [])].sort((x, y) => x[1].localeCompare(y[1])).map(([id]) => id);
+    },
+    async addSpar(row) {
+      spars.push(copy(row));
+    },
+    async sparsFor(userId, since) {
+      return spars.filter((r) => (r.challenger === userId || r.defender === userId) && r.date >= since).sort((x, y) => y.createdAt.localeCompare(x.createdAt)).slice(0, 50).map(copy);
+    },
+    async sparsBetween(a, b, limit) {
+      return spars
+        .filter((r) => (r.challenger === a && r.defender === b) || (r.challenger === b && r.defender === a))
+        .sort((x, y) => y.createdAt.localeCompare(x.createdAt))
+        .slice(0, limit)
+        .map(copy);
+    },
+    async react(id, userId, emoji) {
+      const r = spars.find((x) => x.id === id);
+      if (!r) return null;
+      if (r.challenger === userId && !r.challengerReaction) r.challengerReaction = emoji;
+      if (r.defender === userId && !r.defenderReaction) r.defenderReaction = emoji;
+      return copy(r);
     },
   };
 }

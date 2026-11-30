@@ -1,6 +1,6 @@
 import { OpenAPIHono, createRoute, z } from "@hono/zod-openapi";
 import { cors } from "hono/cors";
-import { addDays, daysBetween, knownSkills, validateLoadout, type DailyHealth, type SkillId } from "@pulseling/engine";
+import { addDays, daysBetween, knownSkills, petTypes, validateLoadout, SPARS_PER_DAY, SPARS_PER_FRIEND_PER_DAY, type DailyHealth, type SkillId } from "@pulseling/engine";
 import {
   chat,
   chatsLeft,
@@ -12,6 +12,10 @@ import {
   readLetter,
   setLoadout,
   setTarget,
+  setDefence,
+  setPetName,
+  sparFriend,
+  snapshotOf,
   startTrial,
   status,
   activeConfig,
@@ -28,7 +32,8 @@ import {
   type GameState,
 } from "@pulseling/game";
 import { hashToken, newToken } from "./auth";
-import { Account, ApiError, ConfigBody, PublicConfig, Charge, ChatBody, DayResponse, DayUpload, EvolveBody, LoadoutBody, NewGame, PetView, TargetBody } from "./schema";
+import { Account, ApiError, ConfigBody, PublicConfig, Charge, ChatBody, DayResponse, DayUpload, EvolveBody, LoadoutBody, NewGame, PetView, TargetBody, AddFriendBody, DefenceBody, FriendsView, NameBody, ReactBody, SparBody, SparOutcome } from "./schema";
+import { friendsView, nameOf, record, sparSummary, type StoredSpar } from "./friends";
 import type { DayRow, Store } from "./store";
 import { petView } from "./view";
 
@@ -360,6 +365,108 @@ export function createApp(deps: Deps) {
       const token = c.req.header("authorization")?.match(/^Bearer (.+)$/)?.[1];
       const userId = token ? await store.userIdForToken(await hashToken(token)) : null;
       return c.json({ version: conf.version, events, ...(userId ? { experiments: assignments(userId, conf) } : {}) }, 200);
+    },
+  );
+
+  // ───── friends (docs/design/04, 好友玩法 v2) ─────
+
+  app.openapi(
+    createRoute({ method: "put", path: "/v1/name", operationId: "setPetName", summary: "Name the pet (friends see it)", ...authed, request: body(NameBody), responses: { 200: json(PetView, "Named"), 401: errors[401], 404: errors[404] } }),
+    async (c) => {
+      const { name } = c.req.valid("json");
+      return c.json(await viewAfter(c.get("locale"), c.get("userId"), (s) => setPetName(s, name)), 200);
+    },
+  );
+
+  const friendsFor = async (userId: string, locale: Locale) => friendsView(store, userId, (await load(userId)).state, locale);
+
+  app.openapi(
+    createRoute({ method: "get", path: "/v1/friends", operationId: "getFriends", summary: "Your code, your friends and recent spars", ...authed, responses: { 200: json(FriendsView, "Friends"), 401: errors[401], 404: errors[404] } }),
+    async (c) => c.json(await friendsFor(c.get("userId"), c.get("locale")), 200),
+  );
+
+  app.openapi(
+    createRoute({ method: "post", path: "/v1/friends", operationId: "addFriend", summary: "Add a friend by their code (both become friends)", ...authed, request: body(AddFriendBody), responses: { 200: json(FriendsView, "Added"), 401: errors[401], 404: err("No one has this code, or no pet yet"), 409: err("That's your own code") } }),
+    async (c) => {
+      const userId = c.get("userId");
+      const code = c.req.valid("json").code.trim().toUpperCase();
+      const friend = await store.userIdForCode(code);
+      if (!friend) throw new ApiFailure(404, "no_such_code", "No one has this code");
+      if (friend === userId) throw new ApiFailure(409, "own_code", "That's your own code");
+      if (!(await store.getGame(friend))) throw new ApiFailure(404, "no_game", "They haven't hatched a pet yet");
+      await store.addFriendship(userId, friend, now().toISOString());
+      return c.json(await friendsFor(userId, c.get("locale")), 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({ method: "delete", path: "/v1/friends/{id}", operationId: "removeFriend", summary: "Remove a friend (both sides)", ...authed, request: { params: z.object({ id: z.string() }) }, responses: { 200: json(FriendsView, "Removed"), 401: errors[401], 404: errors[404] } }),
+    async (c) => {
+      const userId = c.get("userId");
+      await store.removeFriendship(userId, c.req.valid("param").id);
+      return c.json(await friendsFor(userId, c.get("locale")), 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({ method: "put", path: "/v1/defence", operationId: "setDefence", summary: "The standing tactic friends meet when they spar with you", ...authed, request: body(DefenceBody), responses: { 200: json(FriendsView, "Saved"), 401: errors[401], 404: errors[404] } }),
+    async (c) => {
+      const userId = c.get("userId");
+      const { tactic } = c.req.valid("json");
+      await mutate(userId, (s) => ({ state: setDefence(s, tactic), result: null }));
+      return c.json(await friendsFor(userId, c.get("locale")), 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: "post",
+      path: "/v1/friends/{id}/spar",
+      operationId: "spar",
+      summary: "Spar with a friend's pet (their snapshot, their standing defence)",
+      ...authed,
+      request: { params: z.object({ id: z.string() }), ...body(SparBody) },
+      responses: { 200: json(SparOutcome, "Fought"), 401: errors[401], 404: err("Not a friend, or no pet"), 409: err("Already sparred them today, or no spars left today") },
+    }),
+    async (c) => {
+      const userId = c.get("userId");
+      const locale = c.get("locale");
+      const friendId = c.req.valid("param").id;
+      const { attack, charge } = c.req.valid("json");
+      if (!(await store.friendIds(userId)).includes(friendId)) throw new ApiFailure(404, "not_friend", "Not on your friends list");
+      const theirs = await store.getGame(friendId);
+      if (!theirs) throw new ApiFailure(404, "no_game", "They have no pet");
+      const other = migrate(theirs.state);
+      const between = await store.sparsBetween(userId, friendId, 60);
+      const friendName = nameOf(other, locale);
+
+      const out = await mutate(userId, (s) => {
+        const mine = between.filter((r) => r.challenger === userId && r.date === s.today);
+        if (mine.length >= SPARS_PER_FRIEND_PER_DAY) throw new ApiFailure(409, "sparred_today", "You've sparred this friend today");
+        return { done: s } as const;
+      });
+      const recent = await store.sparsFor(userId, out.today);
+      if (recent.filter((r) => r.challenger === userId && r.date === out.today).length >= SPARS_PER_DAY) throw new ApiFailure(409, "no_spars_left", "No spars left today");
+
+      const { grudge } = record(between, userId);
+      const row = await mutate(userId, (s) => {
+        const { state, report } = sparFriend(s, { id: friendId, name: nameOf(other, "zh") }, { ...snapshotOf(other), defence: other.defence }, attack, charge, grudge);
+        const stored: StoredSpar = { result: report.result, guess: report.guess, types: { challenger: petTypes(s.pet)[0] ?? s.pet.starter, defender: petTypes(other.pet)[0] ?? other.pet.starter } };
+        const spar = { id: crypto.randomUUID(), challenger: userId, defender: friendId, date: s.today, attack, defence: other.defence, result: JSON.stringify(stored), challengerReaction: null, defenderReaction: null, createdAt: now().toISOString() };
+        return { state, result: spar };
+      });
+      await store.addSpar(row);
+      return c.json({ spar: sparSummary(row, userId, friendName, locale), friends: await friendsFor(userId, locale) }, 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({ method: "post", path: "/v1/spars/{id}/react", operationId: "reactToSpar", summary: "Answer a spar with one emoji (once)", ...authed, request: { params: z.object({ id: z.string() }), ...body(ReactBody) }, responses: { 200: json(FriendsView, "Sent"), 401: errors[401], 404: err("No such spar") } }),
+    async (c) => {
+      const userId = c.get("userId");
+      const row = await store.react(c.req.valid("param").id, userId, c.req.valid("json").emoji);
+      if (!row || (row.challenger !== userId && row.defender !== userId)) throw new ApiFailure(404, "no_spar", "No such spar");
+      return c.json(await friendsFor(userId, c.get("locale")), 200);
     },
   );
 

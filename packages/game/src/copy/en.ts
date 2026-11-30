@@ -18,6 +18,7 @@ export const en: Record<string, string> = {
   "stat.hp": "Stamina", "stat.recovery": "Recovery", "stat.attack": "Attack", "stat.speed": "Speed", "stat.defense": "Defense",
   "personality.genki": "Bubbly", "personality.tsundere": "Prickly", "personality.gentle": "Gentle", "personality.chuuni": "Dramatic", "personality.chill": "Chill",
   "tactic.aggressive": "Bold", "tactic.balanced": "Steady", "tactic.cautious": "Careful",
+  "spar.assault": "Assault", "spar.ambush": "Ambush", "spar.guard": "Guard",
   "species.sprout": "Sprig", "species.puddle": "Puddle", "species.spark": "Spark", "species.zap": "Zip", "species.pebble": "Pebble",
   "species.knuckle": "Knuckle", "species.feather": "Fluff", "species.murk": "Murk", "species.wyrmling": "Wyrmling",
   "species.thornback": "Thornback", "species.coralis": "Coralis", "species.cinderfox": "Cinderfox", "species.voltail": "Voltail",

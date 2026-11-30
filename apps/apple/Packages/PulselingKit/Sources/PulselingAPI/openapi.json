@@ -432,6 +432,16 @@
             },
             "description": "aggressive / balanced / cautious → name"
           },
+          "petName": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "What its owner calls it (friends see this); null until named"
+          },
+          "defence": {
+            "$ref": "#/components/schemas/SparTactic"
+          },
           "chatsLeft": {
             "type": "integer"
           },
@@ -487,6 +497,8 @@
           "skillNames",
           "ownTypeSkills",
           "tacticNames",
+          "petName",
+          "defence",
           "chatsLeft",
           "trial",
           "invite"
@@ -947,6 +959,15 @@
         ],
         "description": "The last boss fight, for the replay"
       },
+      "SparTactic": {
+        "type": "string",
+        "enum": [
+          "assault",
+          "ambush",
+          "guard"
+        ],
+        "description": "The standing tactic friends meet when they spar with this pet"
+      },
       "NewGame": {
         "type": "object",
         "properties": {
@@ -1272,6 +1293,331 @@
         "required": [
           "version",
           "events"
+        ]
+      },
+      "PetName": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 40
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "FriendsView": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "Your friend code"
+          },
+          "defence": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SparTactic"
+              },
+              {
+                "description": "assault beats ambush beats guard beats assault"
+              }
+            ]
+          },
+          "sparsLeft": {
+            "type": "integer",
+            "description": "Spars you can still start today"
+          },
+          "tacticNames": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "assault / ambush / guard → name"
+          },
+          "friends": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Friend"
+            }
+          },
+          "recent": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SparSummary"
+            },
+            "description": "Spars in the last 3 days, both directions, newest first"
+          }
+        },
+        "required": [
+          "code",
+          "defence",
+          "sparsLeft",
+          "tacticNames",
+          "friends",
+          "recent"
+        ]
+      },
+      "Friend": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string",
+            "description": "The pet's name, or its stage name if not named"
+          },
+          "starter": {
+            "type": "string"
+          },
+          "stage": {
+            "type": "string"
+          },
+          "variant": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "types": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "dayNumber": {
+            "type": "integer"
+          },
+          "wins": {
+            "type": "integer",
+            "description": "Your wins against this friend (either side challenging)"
+          },
+          "losses": {
+            "type": "integer"
+          },
+          "streak": {
+            "type": "integer",
+            "description": "Current run from your side: +3 = you won the last 3, −2 = lost the last 2"
+          },
+          "grudge": {
+            "type": "integer",
+            "description": "0–3 stacks: your losses to them since your last win (+5% damage each)"
+          },
+          "rival": {
+            "type": "boolean",
+            "description": "Sparred 7 days in a row"
+          },
+          "defenceHistory": {
+            "type": "array",
+            "items": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/SparTactic"
+                },
+                {
+                  "description": "assault beats ambush beats guard beats assault"
+                }
+              ]
+            },
+            "description": "Their defence tactic in their last spars as defender, newest first (up to 5)"
+          },
+          "sparredToday": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "starter",
+          "stage",
+          "variant",
+          "types",
+          "dayNumber",
+          "wins",
+          "losses",
+          "streak",
+          "grudge",
+          "rival",
+          "defenceHistory",
+          "sparredToday"
+        ]
+      },
+      "SparSummary": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "example": "2026-11-24"
+          },
+          "friendId": {
+            "type": "string"
+          },
+          "friendName": {
+            "type": "string"
+          },
+          "challenged": {
+            "type": "boolean",
+            "description": "True if the viewer started it"
+          },
+          "won": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "null for a draw"
+          },
+          "attack": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SparTactic"
+              },
+              {
+                "description": "assault beats ambush beats guard beats assault"
+              }
+            ]
+          },
+          "defence": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SparTactic"
+              },
+              {
+                "description": "assault beats ambush beats guard beats assault"
+              }
+            ]
+          },
+          "guess": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "me",
+              "them",
+              null
+            ],
+            "description": "Who read the other's tactic"
+          },
+          "myReaction": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "theirReaction": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "replay": {
+            "$ref": "#/components/schemas/BattleReplay"
+          }
+        },
+        "required": [
+          "id",
+          "date",
+          "friendId",
+          "friendName",
+          "challenged",
+          "won",
+          "attack",
+          "defence",
+          "guess",
+          "myReaction",
+          "theirReaction",
+          "replay"
+        ]
+      },
+      "AddFriend": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "minLength": 4,
+            "maxLength": 12
+          }
+        },
+        "required": [
+          "code"
+        ]
+      },
+      "Defence": {
+        "type": "object",
+        "properties": {
+          "tactic": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SparTactic"
+              },
+              {
+                "description": "assault beats ambush beats guard beats assault"
+              }
+            ]
+          }
+        },
+        "required": [
+          "tactic"
+        ]
+      },
+      "SparOutcome": {
+        "type": "object",
+        "properties": {
+          "spar": {
+            "$ref": "#/components/schemas/SparSummary"
+          },
+          "friends": {
+            "$ref": "#/components/schemas/FriendsView"
+          }
+        },
+        "required": [
+          "spar",
+          "friends"
+        ]
+      },
+      "Spar": {
+        "type": "object",
+        "properties": {
+          "attack": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SparTactic"
+              },
+              {
+                "description": "assault beats ambush beats guard beats assault"
+              }
+            ]
+          },
+          "charge": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          }
+        },
+        "required": [
+          "attack",
+          "charge"
+        ]
+      },
+      "React": {
+        "type": "object",
+        "properties": {
+          "emoji": {
+            "type": "string",
+            "enum": [
+              "grr",
+              "respect",
+              "lol"
+            ]
+          }
+        },
+        "required": [
+          "emoji"
         ]
       }
     },
@@ -1923,6 +2269,405 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Config"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/name": {
+      "put": {
+        "operationId": "setPetName",
+        "summary": "Name the pet (friends see it)",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PetName"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Named",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PetView"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or unknown token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No pet yet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/friends": {
+      "get": {
+        "operationId": "getFriends",
+        "summary": "Your code, your friends and recent spars",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Friends",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FriendsView"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or unknown token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No pet yet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "addFriend",
+        "summary": "Add a friend by their code (both become friends)",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddFriend"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Added",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FriendsView"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or unknown token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No one has this code, or no pet yet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "That's your own code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/friends/{id}": {
+      "delete": {
+        "operationId": "removeFriend",
+        "summary": "Remove a friend (both sides)",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Removed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FriendsView"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or unknown token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No pet yet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/defence": {
+      "put": {
+        "operationId": "setDefence",
+        "summary": "The standing tactic friends meet when they spar with you",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Defence"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FriendsView"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or unknown token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No pet yet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/friends/{id}/spar": {
+      "post": {
+        "operationId": "spar",
+        "summary": "Spar with a friend's pet (their snapshot, their standing defence)",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Spar"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Fought",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SparOutcome"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or unknown token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not a friend, or no pet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Already sparred them today, or no spars left today",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/spars/{id}/react": {
+      "post": {
+        "operationId": "reactToSpar",
+        "summary": "Answer a spar with one emoji (once)",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/React"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Sent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FriendsView"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or unknown token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such spar",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }

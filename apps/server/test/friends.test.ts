@@ -1,0 +1,87 @@
+import { describe, expect, it } from "vitest";
+import { createApp } from "../src/app";
+import { memoryStore } from "../src/store";
+
+const TODAY = "2026-01-05";
+
+/** Two players on one in-memory server; `as(n)` switches whose token is sent. */
+function setup() {
+  const store = memoryStore();
+  const app = createApp({ store, now: () => new Date(`${TODAY}T12:00:00Z`) });
+  const tokens: string[] = [];
+  let who = 0;
+  const call = async (method: string, path: string, body?: unknown) => {
+    const res = await app.request(path, {
+      method,
+      headers: { "content-type": "application/json", authorization: `Bearer ${tokens[who]}` },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    const text = await res.text();
+    return { status: res.status, body: text ? JSON.parse(text) : null };
+  };
+  const player = async (starter: string) => {
+    const r = await app.request("/v1/accounts", { method: "POST" });
+    const { token, userId } = (await r.json()) as { token: string; userId: string };
+    tokens.push(token);
+    who = tokens.length - 1;
+    expect((await call("POST", "/v1/game", { starter, installDate: TODAY, history: [] })).status).toBe(201);
+    return userId;
+  };
+  return { call, player, as: (n: number) => void (who = n) };
+}
+
+describe("friends", () => {
+  it("add by code, spar once a day, see it from both sides, react once", async () => {
+    const t = setup();
+    const a = await t.player("fire");
+    const b = await t.player("grass");
+
+    t.as(1);
+    expect((await t.call("PUT", "/v1/name", { name: "  阿跑  " })).body.petName).toBe("阿跑");
+    expect((await t.call("PUT", "/v1/defence", { tactic: "ambush" })).body.defence).toBe("ambush");
+    const code = (await t.call("GET", "/v1/friends")).body.code as string;
+    expect(code).toMatch(/^[2-9A-Z]{6}$/);
+
+    t.as(0);
+    expect((await t.call("POST", "/v1/friends", { code: "ZZZZZZ" })).status).toBe(404);
+    const mine = (await t.call("GET", "/v1/friends")).body.code;
+    expect((await t.call("POST", "/v1/friends", { code: mine })).status).toBe(409);
+    const added = await t.call("POST", "/v1/friends", { code: code.toLowerCase() });
+    expect(added.status).toBe(200);
+    expect(added.body.friends.map((f: { id: string; name: string }) => [f.id, f.name])).toEqual([[b, "阿跑"]]);
+
+    const spar = await t.call("POST", `/v1/friends/${b}/spar`, { attack: "assault", charge: 1 });
+    expect(spar.status).toBe(200);
+    expect(spar.body.spar.guess).toBe("me"); // assault beats ambush
+    expect(spar.body.spar.replay.log[0].side).toBe("pet");
+    expect(spar.body.friends.sparsLeft).toBe(2);
+    expect(spar.body.friends.friends[0].sparredToday).toBe(true);
+    expect((await t.call("POST", `/v1/friends/${b}/spar`, { attack: "guard", charge: 0 })).status).toBe(409);
+
+    // The other side sees the same fight, mirrored.
+    t.as(1);
+    const theirs = (await t.call("GET", "/v1/friends")).body;
+    expect(theirs.friends.map((f: { id: string }) => f.id)).toEqual([a]);
+    const seen = theirs.recent[0];
+    expect(seen.challenged).toBe(false);
+    expect(seen.guess).toBe("them");
+    expect(seen.won).toBe(spar.body.spar.won === null ? null : !spar.body.spar.won);
+    expect(seen.replay.log[0].side).toBe("boss");
+    expect(theirs.friends[0].wins + theirs.friends[0].losses).toBe(1);
+
+    const reacted = await t.call("POST", `/v1/spars/${seen.id}/react`, { emoji: "respect" });
+    expect(reacted.body.recent[0].myReaction).toBe("respect");
+    await t.call("POST", `/v1/spars/${seen.id}/react`, { emoji: "lol" });
+    expect((await t.call("GET", "/v1/friends")).body.recent[0].myReaction).toBe("respect");
+    t.as(0);
+    expect((await t.call("GET", "/v1/friends")).body.recent[0].theirReaction).toBe("respect");
+
+    // Defence history shows what they defended with.
+    expect((await t.call("GET", "/v1/friends")).body.friends[0].defenceHistory).toEqual(["ambush"]);
+
+    // Removing works both ways.
+    expect((await t.call("DELETE", `/v1/friends/${b}`)).body.friends).toEqual([]);
+    t.as(1);
+    expect((await t.call("GET", "/v1/friends")).body.friends).toEqual([]);
+  });
+});
