@@ -241,7 +241,7 @@ struct WatchBossPage: View {
 }
 
 /// The charge meter: an arc hugging the right edge of the screen, filling from the bottom.
-private struct ChargeArc: Shape {
+struct ChargeArc: Shape {
     func path(in rect: CGRect) -> Path {
         var p = Path()
         p.move(to: CGPoint(x: rect.maxX - 6, y: rect.maxY - 18))
@@ -251,7 +251,7 @@ private struct ChargeArc: Shape {
 }
 
 /// A short knock-back when hit.
-private struct Recoil: ViewModifier {
+struct Recoil: ViewModifier {
     let trigger: Int
 
     func body(content: Content) -> some View {

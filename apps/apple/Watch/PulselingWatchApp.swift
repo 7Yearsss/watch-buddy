@@ -62,6 +62,10 @@ final class WatchModel {
     var page: Int
     /// A workout just ended: the pet cheers once.
     var cheer: WorkoutCheer.Info?
+    /// Friends to spar with (GET /v1/friends).
+    var friends: FriendsView?
+    /// A call in flight (the fight button shows a spinner).
+    var busy = false
     /// Steps since midnight, read on the watch (the wish's progress; never uploaded).
     var stepsSoFar: Double?
     private let reader = HealthReader()
@@ -71,7 +75,7 @@ final class WatchModel {
     init(defaults: UserDefaults = .standard) {
         screen = defaults.string(forKey: "screen")
         demo = defaults.bool(forKey: "demo")
-        page = ["morning": 1, "wish": 2, "boss": 3][defaults.string(forKey: "screen") ?? ""] ?? 0
+        page = ["morning": 1, "wish": 2, "boss": 3, "friends": 4][defaults.string(forKey: "screen") ?? ""] ?? 0
         let language = Locale.preferredLanguages.first?.hasPrefix("zh") == true ? "zh" : "en"
         if demo,
            let url = Bundle.main.url(forResource: "pet-\(language)", withExtension: "json"),
@@ -113,6 +117,35 @@ final class WatchModel {
             withAnimation(.smooth) { cheer = info }
         }
     }
+
+    var petLook: PetFigure.Look {
+        if let d = view?.display { return .init(d) }
+        return .pet(starter: glance.starter, stage: glance.stage, variant: glance.variant, shiny: false)
+    }
+
+    func loadFriends() async {
+        if demo {
+            if friends == nil, let url = Bundle.main.url(forResource: "friends-\(language)", withExtension: "json"),
+               let data = try? Data(contentsOf: url) {
+                friends = try? JSONDecoder().decode(FriendsView.self, from: data)
+            }
+            return
+        }
+        guard service.hasAccount, let next = try? await service.friends() else { return }
+        friends = next
+    }
+
+    /// Spars on the server; nil if it didn't go through. Demo: the latest spar from the file.
+    func spar(_ friendID: String, attack: String, charge: Double) async -> SparSummary? {
+        if demo { return friends?.recent.first { $0.friendId == friendID } ?? friends?.recent.first }
+        busy = true
+        defer { busy = false }
+        guard let out = try? await service.spar(friend: friendID, attack: attack, charge: charge) else { return nil }
+        friends = out.friends
+        return out.spar
+    }
+
+    private var language: String { Locale.preferredLanguages.first?.hasPrefix("zh") == true ? "zh" : "en" }
 
     func refreshSteps() async {
         guard !demo, HealthReader.isAvailable, let steps = try? await reader.stepsToday() else { return }
@@ -166,8 +199,12 @@ struct WatchHome: View {
                 )
                 .tag(3)
             }
+            if model.friends?.friends.isEmpty == false {
+                WatchFriendsPage(model: model).tag(4)
+            }
         }
         .tabViewStyle(.verticalPage)
+        .task { await model.loadFriends() }
     }
 }
 
