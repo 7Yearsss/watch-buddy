@@ -17,6 +17,9 @@ import {
   sparFriend,
   snapshotOf,
   claimRaid,
+  adoptPartner,
+  partnerChoices,
+  swapPartner,
   startTrial,
   status,
   activeConfig,
@@ -36,7 +39,7 @@ import { hashToken, newToken } from "./auth";
 import { Account, ApiError, ConfigBody, PublicConfig, Charge, ChatBody, DayResponse, DayUpload, EvolveBody, LoadoutBody, NewGame, PetView, TargetBody, AddFriendBody, DefenceBody, FriendsView, NameBody, ReactBody, SparBody, SparOutcome } from "./schema";
 import { friendsView, nameOf, record, sparSummary, type StoredSpar } from "./friends";
 import { squadView, SQUAD_MAX } from "./squads";
-import { SquadInviteBody, SquadJoinBody, SquadView } from "./schema";
+import { PartnerBody, SquadInviteBody, SquadJoinBody, SquadView } from "./schema";
 import type { DayRow, Store } from "./store";
 import { petView } from "./view";
 
@@ -369,6 +372,34 @@ export function createApp(deps: Deps) {
       const userId = token ? await store.userIdForToken(await hashToken(token)) : null;
       return c.json({ version: conf.version, events, ...(userId ? { experiments: assignments(userId, conf) } : {}) }, 200);
     },
+  );
+
+  // ───── second companion (docs/design/02) ─────
+
+  app.openapi(
+    createRoute({ method: "post", path: "/v1/partner", operationId: "adoptPartner", summary: "Adopt the second companion (after 30 active days)", ...authed, request: body(PartnerBody), responses: { 200: json(PetView, "Hatched"), 401: errors[401], 404: errors[404], 409: err("Not yet, already have one, or that's your first pet's type") } }),
+    async (c) => {
+      const { starter } = c.req.valid("json");
+      return c.json(
+        await viewAfter(c.get("locale"), c.get("userId"), (s) => {
+          if (!partnerChoices(s).includes(starter)) throw new ApiFailure(409, "no_partner", "Can't adopt that companion now");
+          return adoptPartner(s, starter);
+        }),
+        200,
+      );
+    },
+  );
+
+  app.openapi(
+    createRoute({ method: "post", path: "/v1/partner/swap", operationId: "swapPartner", summary: "Put the other companion out front", ...authed, responses: { 200: json(PetView, "Swapped"), 401: errors[401], 404: errors[404], 409: err("No second companion") } }),
+    async (c) =>
+      c.json(
+        await viewAfter(c.get("locale"), c.get("userId"), (s) => {
+          if (!s.partner) throw new ApiFailure(409, "no_partner", "No second companion yet");
+          return swapPartner(s);
+        }),
+        200,
+      ),
   );
 
   // ───── friends (docs/design/04, 好友玩法 v2) ─────

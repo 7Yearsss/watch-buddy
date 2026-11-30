@@ -220,6 +220,25 @@ public struct PulselingService: Sendable {
         }
     }
 
+    // MARK: Second companion
+
+    public func adoptPartner(_ starter: String) async throws -> PetView {
+        let body: Components.Schemas.Partner = try Self.decode(JSONEncoder().encode(["starter": starter]))
+        switch try await client.adoptPartner(body: .json(body)) {
+        case .ok(let r): return try r.body.json
+        case .undocumented(let status, _): throw PulselingError.server(status: status)
+        case let other: throw PulselingError.rejected("\(other)")
+        }
+    }
+
+    public func swapPartner() async throws -> PetView {
+        switch try await client.swapPartner() {
+        case .ok(let r): return try r.body.json
+        case .undocumented(let status, _): throw PulselingError.server(status: status)
+        case let other: throw PulselingError.rejected("\(other)")
+        }
+    }
+
     // MARK: Squad
 
     public func squad() async throws -> SquadView {

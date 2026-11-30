@@ -143,6 +143,8 @@ export interface GameState {
   challenge: Challenge | null;
   /** Weeks (Mondays) whose squad boss reward this player has taken. */
   raidClaims: string[];
+  /** The second companion (docs/design/02, 第二只伙伴): grows on the same days; `pet` is whichever is out front. */
+  partner: PetState | null;
   /** The standing tactic friends meet when they spar with this pet (set on the phone; stays until changed). */
   defence: SparTactic;
   /** What its owner calls it; friends see this. Null until named (then the stage name stands in). */
@@ -205,6 +207,7 @@ export function createGame(input: { userId: string; starter: Starter; installDat
     petName: null,
     challenge: null,
     raidClaims: [],
+    partner: null,
     bossPending: null,
     wishes: [firstWish(installDate)],
     tomorrow: null,
@@ -243,6 +246,8 @@ export function liveDay(prev: GameState, input: DayInput): GameState {
 
   if (s.bossPending) resolveBoss(s, 0);
   const settled = processDay(s.pet, day, s.history, { active: true }, E());
+  // The companion lives the same day (same data, its own growth), before the day joins the history.
+  if (s.partner) s.partner = processDay(s.partner, day, s.history, { active: true }, E()).pet;
   const step = stepChallenge(s.challenge, day, s.history);
   s.challenge = step.challenge;
   s.history.push(day);
@@ -624,6 +629,34 @@ export function sparFriend(
 
 export const setDefence = (prev: GameState, defence: SparTactic): GameState => ({ ...prev, defence });
 
+/** Active days (in total, never reset) before a second companion can be adopted. */
+export const PARTNER_ACTIVE_DAYS = 30;
+
+/** Starters the second companion can be: the two the player didn't pick. Empty once there's a partner or too early. */
+export function partnerChoices(s: GameState): Starter[] {
+  if (s.partner || s.pet.activeDays < PARTNER_ACTIVE_DAYS) return [];
+  return (["grass", "water", "fire"] as Starter[]).filter((x) => x !== s.pet.starter);
+}
+
+/** Adopt the second companion: it hatches today and grows on the same days from now on. */
+export function adoptPartner(prev: GameState, starter: Starter): GameState {
+  if (!partnerChoices(prev).includes(starter)) return prev;
+  const s: GameState = structuredClone(prev);
+  s.partner = hatch({ id: `${s.userId}:partner`, starter, date: s.today, history: s.history }, E()).pet;
+  s.feed.unshift({ date: s.today, text: msg("feed.partner"), kind: "evolve" });
+  remember(s, msg("memory.partner"));
+  return s;
+}
+
+/** Swap which companion is out front (on the watch, in fights). Its own skills are used, so the loadout resets. */
+export function swapPartner(prev: GameState): GameState {
+  if (!prev.partner) return prev;
+  const s: GameState = structuredClone(prev);
+  [s.pet, s.partner] = [s.partner!, s.pet];
+  s.loadout = null;
+  return s;
+}
+
 export const RAID_GROWTH = 25;
 /** Keepsakes from squad bosses, one per boss type. */
 export const RAID_ITEM = "squad-banner";
@@ -663,6 +696,7 @@ export function migrate(s: GameState): GameState {
   s.defence ??= "guard";
   s.challenge ??= null;
   s.raidClaims ??= [];
+  s.partner ??= null;
   s.petName ??= null;
   s.bossPending ??= null;
   s.wishes ??= [];

@@ -116,6 +116,8 @@ export const en: Record<string, string> = {
   "item.squad-banner": "Squad banner",
   "feed.raid": "The squad took down this week's big boss!",
   "memory.raid": "Beat the big boss with the squad",
+  "feed.partner": "A second companion hatched!",
+  "memory.partner": "Got a new companion",
   "card.treasure": "The chest opened! Found “{item}”, growth +{n}",
 
   // ───── chat ─────

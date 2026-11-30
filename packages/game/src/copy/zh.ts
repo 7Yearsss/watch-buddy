@@ -116,6 +116,8 @@ export const zh: Record<string, string> = {
   "item.squad-banner": "小队旗",
   "feed.raid": "小队一起打倒了这周的大 Boss！",
   "memory.raid": "和小队一起打倒了大 Boss",
+  "feed.partner": "第二只伙伴孵出来了！",
+  "memory.partner": "多了一个伙伴",
   "card.treasure": "宝箱打开了！得到「{item}」，成长值 +{n}",
 
   // ───── chat ─────

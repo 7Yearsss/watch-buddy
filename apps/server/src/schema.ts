@@ -197,6 +197,12 @@ export const PetView = z
       })
       .nullable()
       .openapi({ description: "This week's challenge: one theme for everyone, four days beating your own usual open a chest" }),
+    partner: z
+      .object({ starter: z.string(), stage: z.string(), stageName: z.string(), variant: z.string().nullable(), shiny: z.boolean(), progress: z.number() })
+      .nullable()
+      .openapi({ description: "The second companion, growing on the same days (swap to put it out front)" }),
+    partnerChoices: z.array(z.string()).openapi({ description: "Starters you can adopt as a second companion now (empty until 30 active days, and after)" }),
+    partnerDaysNeeded: z.number().int().openapi({ description: "Active days needed to adopt one" }),
     petName: z.string().nullable().openapi({ description: "What its owner calls it (friends see this); null until named" }),
     defence: SparTactic.openapi({ description: "The standing tactic friends meet when they spar with this pet" }),
     chatsLeft: z.number().int(),
@@ -316,5 +322,6 @@ export const SquadView = z
   })
   .openapi("SquadView");
 
+export const PartnerBody = z.object({ starter: z.enum(["grass", "water", "fire"]) }).openapi("Partner");
 export const SquadInviteBody = z.object({ friendId: z.string() }).openapi("SquadInvite");
 export const SquadJoinBody = z.object({ squadId: z.string() }).openapi("SquadJoin");

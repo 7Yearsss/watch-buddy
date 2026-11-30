@@ -495,6 +495,55 @@
             ],
             "description": "This week's challenge: one theme for everyone, four days beating your own usual open a chest"
           },
+          "partner": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "starter": {
+                "type": "string"
+              },
+              "stage": {
+                "type": "string"
+              },
+              "stageName": {
+                "type": "string"
+              },
+              "variant": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "shiny": {
+                "type": "boolean"
+              },
+              "progress": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "starter",
+              "stage",
+              "stageName",
+              "variant",
+              "shiny",
+              "progress"
+            ],
+            "description": "The second companion, growing on the same days (swap to put it out front)"
+          },
+          "partnerChoices": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Starters you can adopt as a second companion now (empty until 30 active days, and after)"
+          },
+          "partnerDaysNeeded": {
+            "type": "integer",
+            "description": "Active days needed to adopt one"
+          },
           "petName": {
             "type": [
               "string",
@@ -562,6 +611,9 @@
           "ownTypeSkills",
           "tacticNames",
           "challenge",
+          "partner",
+          "partnerChoices",
+          "partnerDaysNeeded",
           "petName",
           "defence",
           "chatsLeft",
@@ -1394,6 +1446,22 @@
         "required": [
           "version",
           "events"
+        ]
+      },
+      "Partner": {
+        "type": "object",
+        "properties": {
+          "starter": {
+            "type": "string",
+            "enum": [
+              "grass",
+              "water",
+              "fire"
+            ]
+          }
+        },
+        "required": [
+          "starter"
         ]
       },
       "PetName": {
@@ -2532,6 +2600,122 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Config"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/partner": {
+      "post": {
+        "operationId": "adoptPartner",
+        "summary": "Adopt the second companion (after 30 active days)",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Partner"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Hatched",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PetView"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or unknown token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No pet yet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Not yet, already have one, or that's your first pet's type",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/partner/swap": {
+      "post": {
+        "operationId": "swapPartner",
+        "summary": "Put the other companion out front",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Swapped",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PetView"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or unknown token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No pet yet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "No second companion",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }

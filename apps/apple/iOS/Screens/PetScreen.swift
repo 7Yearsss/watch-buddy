@@ -8,6 +8,7 @@ struct PetScreen: View {
     @Bindable var model: AppModel
     let view: PetView
     @State private var statsShown = false
+    @Namespace private var duo
 
     private var d: PetDisplay { view.display }
 
@@ -16,6 +17,7 @@ struct PetScreen: View {
             VStack(spacing: 28) {
                 hero
                 evolution.padding(.horizontal, 16)
+                if !view.partnerChoices.isEmpty { partnerEggs.padding(.horizontal, 16) }
                 if let battle = view.battle { lastBattle(battle).padding(.horizontal, 16) }
                 stats.padding(.horizontal, 16)
                 rarity.padding(.horizontal, 16)
@@ -34,11 +36,26 @@ struct PetScreen: View {
             SkyMesh(type: d.starter.rawValue)
             Hill().fill(Palette.bg).frame(height: 90)
             VStack(spacing: 10) {
-                LivePet(look: .init(d), size: 180)
-                    .shimmer(d.shiny || d.rarityStars >= 3)
-                    .background {
-                        if d.evolution.ready { MagicRing().frame(width: 260, height: 260) }
+                HStack(alignment: .bottom, spacing: -24) {
+                    LivePet(look: .init(d), size: 180)
+                        .shimmer(d.shiny || d.rarityStars >= 3)
+                        .background {
+                            if d.evolution.ready { MagicRing().frame(width: 260, height: 260) }
+                        }
+                        .matchedGeometryEffect(id: d.starter.rawValue, in: duo)
+                    // The second companion stands beside it, smaller; tap to put it out front.
+                    if let p = view.partner {
+                        Button { Task { await model.swapPartner() } } label: {
+                            PetFigure(look: .pet(starter: p.starter, stage: p.stage, variant: p.variant, shiny: p.shiny), size: 96)
+                        }
+                        .buttonStyle(PressScale())
+                        .matchedGeometryEffect(id: p.starter, in: duo)
+                        .accessibilityLabel(Text("换它出场"))
+                        .transition(.movingParts.pop(Palette.type(p.starter)))
                     }
+                }
+                .animation(.spring(duration: 0.55, bounce: 0.3), value: d.starter)
+                .sensoryFeedback(.impact(weight: .medium), trigger: d.starter)
                 Text(view.petName ?? title).font(.largeTitle.weight(.bold))
                 HStack(spacing: 6) {
                     ForEach(Array(d.typeNames.enumerated()), id: \.offset) { i, name in
@@ -60,6 +77,27 @@ struct PetScreen: View {
                 .safeAreaPadding(.top)
                 .padding(.top, 8)
         }
+    }
+
+    /// 30 active days in: the other two eggs, wobbling. Tap one and it hatches.
+    private var partnerEggs: some View {
+        HStack(spacing: 24) {
+            ForEach(view.partnerChoices, id: \.self) { starter in
+                Button { Task { await model.adoptPartner(starter) } } label: {
+                    PetFigure(look: .egg(starter), size: 96)
+                        .phaseAnimator([0.0, -6, 6, 0]) { content, angle in
+                            content.rotationEffect(.degrees(angle), anchor: .bottom)
+                        } animation: { _ in .easeInOut(duration: 0.18).delay(1.2) }
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(PressScale())
+                .disabled(model.busy == "partner")
+                .accessibilityLabel(Text(OnboardingView.typeName(Starter(rawValue: starter) ?? .water)))
+            }
+        }
+        .padding(.vertical, 8)
+        .surface()
+        .conditionalEffect(.repeat(.glow(color: .yellow, radius: 18), every: 2.5), condition: true)
     }
 
     /// Things it remembers, newest first: a quiet timeline.

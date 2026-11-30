@@ -5,6 +5,9 @@ import {
   dayNumber,
   itemMsg,
   ITEMS,
+  PARTNER_ACTIVE_DAYS,
+  partnerChoices,
+  activeConfig,
   CHALLENGE_GOAL,
   CHALLENGE_ITEMS,
   challengeKind,
@@ -24,7 +27,7 @@ import {
   type Locale,
   type ReplyId,
 } from "@pulseling/game";
-import { addDays, getSkill, knownSkills, petStats, petTypes, RARITIES, WILD_ROSTER } from "@pulseling/engine";
+import { addDays, getSkill, stageThreshold, knownSkills, petStats, petTypes, RARITIES, WILD_ROSTER } from "@pulseling/engine";
 
 const REPLY_IDS: ReplyId[] = ["pet", "cheer", "sleep-early", "move", "tired"];
 const STAT_IDS = ["hp", "recovery", "attack", "speed", "defense"] as const;
@@ -150,6 +153,21 @@ export function petView(s: GameState, locale: Locale = "zh") {
       const c = s.challenge?.week === week ? s.challenge : { week, kind: challengeKind(week), days: [] as string[], done: false };
       return { kind: c.kind, name: T(msg(`challenge.${c.kind}`)), goal: CHALLENGE_GOAL, week: [0, 1, 2, 3, 4, 5, 6].map((i) => c.days.includes(addDays(week, i))), done: c.done };
     })(),
+    partner: s.partner
+      ? {
+          starter: s.partner.starter as string,
+          stage: s.partner.stage as string,
+          stageName: T(msg(`stage.${s.partner.stage}`)),
+          variant: s.partner.adultVariant ?? null,
+          shiny: s.partner.shiny,
+          progress: (() => {
+            const th = stageThreshold(s.partner!.stage, activeConfig().engine);
+            return th ? Math.min(1, s.partner!.progress / th.threshold) : 1;
+          })(),
+        }
+      : null,
+    partnerChoices: partnerChoices(s) as string[],
+    partnerDaysNeeded: PARTNER_ACTIVE_DAYS,
     petName: s.petName,
     defence: s.defence,
     chatsLeft: chatsLeft(s),

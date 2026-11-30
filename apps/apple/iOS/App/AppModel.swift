@@ -249,6 +249,22 @@ final class AppModel {
         await act("name") { try await self.service.setPetName(name) }
     }
 
+    // MARK: Second companion
+
+    /// Hatches the second companion, with the hatching played full screen.
+    func adoptPartner(_ starter: String) async {
+        if demo { return }
+        await act("partner") { try await self.service.adoptPartner(starter) }
+        if error == nil, let p = view?.partner {
+            ceremony = .evolution(from: .egg(starter), to: .pet(starter: p.starter, stage: p.stage, variant: p.variant, shiny: p.shiny), tint: starter, title: p.stageName.localizedCapitalized)
+        }
+    }
+
+    func swapPartner() async {
+        if demo { return }
+        await act("swap") { try await self.service.swapPartner() }
+    }
+
     // MARK: Squad
 
     func loadSquad() async {
