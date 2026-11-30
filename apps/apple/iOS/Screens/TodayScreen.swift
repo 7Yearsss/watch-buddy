@@ -49,8 +49,8 @@ struct PetHeader: View {
 
     var body: some View {
         VStack(spacing: 10) {
-            PetFigure(look: .init(view.display), size: 150)
-                .padding(.top, 18)
+            LivePet(look: .init(view.display), size: 168)
+                .padding(.top, 14)
             if let short = view.short ?? view.wish?.short {
                 Text(short)
                     .font(.subheadline.weight(.medium))

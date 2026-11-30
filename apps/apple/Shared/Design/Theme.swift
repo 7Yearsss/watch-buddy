@@ -1,5 +1,7 @@
 import SwiftUI
+#if canImport(UIKit)
 import UIKit
+#endif
 
 /// The prototype's palette (apps/web/src/style.css :root), light and dark. Content sits on solid surfaces; Liquid Glass
 /// is only for the controls floating above it (docs/design/07 §0.2).
@@ -35,7 +37,9 @@ enum Palette {
 }
 
 extension Color {
+    /// Follows light / dark on iPhone. The watch is always dark.
     init(light: UInt32, dark: UInt32) {
+        #if os(iOS)
         self.init(uiColor: UIColor { traits in
             let hex = traits.userInterfaceStyle == .dark ? dark : light
             return UIColor(
@@ -43,6 +47,9 @@ extension Color {
                 blue: CGFloat(hex & 0xFF) / 255, alpha: 1
             )
         })
+        #else
+        self.init(red: Double((dark >> 16) & 0xFF) / 255, green: Double((dark >> 8) & 0xFF) / 255, blue: Double(dark & 0xFF) / 255)
+        #endif
     }
 }
 
@@ -77,7 +84,7 @@ extension View {
     /// Liquid Glass on iOS 26, a material before it.
     @ViewBuilder
     func glassCapsule(interactive: Bool = false, tint: Color? = nil) -> some View {
-        if #available(iOS 26, *) {
+        if #available(iOS 26, watchOS 26, *) {
             glassEffect(interactive ? .regular.tint(tint).interactive() : .regular.tint(tint), in: .capsule)
         } else {
             background(.ultraThinMaterial, in: .capsule)
@@ -87,7 +94,7 @@ extension View {
     /// The main action on a screen.
     @ViewBuilder
     func primaryButton() -> some View {
-        if #available(iOS 26, *) {
+        if #available(iOS 26, watchOS 26, *) {
             buttonStyle(.glassProminent).controlSize(.large)
         } else {
             buttonStyle(.borderedProminent).controlSize(.large)
@@ -97,7 +104,7 @@ extension View {
     /// A secondary action next to a primary one.
     @ViewBuilder
     func secondaryButton() -> some View {
-        if #available(iOS 26, *) {
+        if #available(iOS 26, watchOS 26, *) {
             buttonStyle(.glass).controlSize(.large)
         } else {
             buttonStyle(.bordered).controlSize(.large)

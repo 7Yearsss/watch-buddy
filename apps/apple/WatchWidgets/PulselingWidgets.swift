@@ -50,21 +50,30 @@ struct PetWidgetView: View {
     let entry: GlanceEntry
 
     var body: some View {
+        let g = entry.glance
+        let pet = PetFigure(look: .pet(starter: g.starter, stage: g.stage, variant: g.variant, shiny: false), size: 34)
         switch family {
         case .accessoryRectangular:
-            VStack(alignment: .leading) {
-                Text("第 \(entry.glance.dayNumber) 天").font(.headline)
-                Text(entry.glance.short ?? "Pulseling").font(.caption).lineLimit(2)
+            HStack(spacing: 6) {
+                PetFigure(look: .pet(starter: g.starter, stage: g.stage, variant: g.variant, shiny: false), size: 40)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("第 \(g.dayNumber) 天").font(.headline)
+                    Text(g.short ?? "Pulseling").font(.caption).lineLimit(2)
+                }
             }
         case .accessoryInline:
-            Text(entry.glance.short ?? "Pulseling")
+            Text(g.short ?? "Pulseling")
         case .accessoryCorner:
-            Text("\(entry.glance.dayNumber)").widgetLabel("Pulseling")
-        default:
-            ZStack {
-                AccessoryWidgetBackground()
-                Text("\(entry.glance.dayNumber)").font(.title3.monospacedDigit())
+            pet.widgetLabel {
+                Gauge(value: g.progress) { Text("Pulseling") }
             }
+        default:
+            Gauge(value: g.progress) {
+                EmptyView()
+            } currentValueLabel: {
+                pet
+            }
+            .gaugeStyle(.accessoryCircularCapacity)
         }
     }
 }

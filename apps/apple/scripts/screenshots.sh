@@ -53,6 +53,29 @@ xcrun simctl ui "$udid" content_size accessibility-large
 suffix="-largetext" shot zh-Hans light today
 xcrun simctl ui "$udid" content_size large
 
+# The watch app: its three pages and the watch-face complications, on the newest watchOS simulator.
+wudid=$(xcrun simctl list devices available -j | jq -r '
+  [.devices | to_entries[] | select(.key | test("watchOS"))
+   | {v: (.key | capture("watchOS-(?<a>[0-9]+)-(?<b>[0-9]+)") | [(.a|tonumber), (.b|tonumber)]), d: .value[]}
+   | select(.d.name | test("^Apple Watch"))]
+  | sort_by(.v) | reverse | (map(select(.d.name | test("Ultra"))) + .) | .[0].d.udid')
+if [ -n "$wudid" ] && [ "$wudid" != "null" ]; then
+  echo "Watch simulator: $(xcrun simctl list devices -j | jq -r --arg u "$wudid" '.devices[][] | select(.udid == $u) | .name')"
+  xcodebuild build -project Pulseling.xcodeproj -scheme PulselingWatch     -destination "id=$wudid" -derivedDataPath "$derived" -skipMacroValidation     CODE_SIGNING_ALLOWED=NO | xcbeautify --renderer github-actions
+  xcrun simctl boot "$wudid" 2>/dev/null || true
+  xcrun simctl bootstatus "$wudid" -b
+  xcrun simctl install "$wudid" "$derived/Build/Products/Debug-watchsimulator/PulselingWatch.app"
+  for screen in pet morning wish faces; do
+    xcrun simctl terminate "$wudid" "$bundle.watchkitapp" 2>/dev/null || true
+    xcrun simctl launch "$wudid" "$bundle.watchkitapp" -demo YES -screen "$screen" -AppleLanguages "(zh-Hans)" -AppleLocale zh-Hans >/dev/null
+    sleep 4
+    xcrun simctl io "$wudid" screenshot --type=png "$out/watch-$screen.png" >/dev/null
+    echo "  watch $screen"
+  done
+else
+  echo "No watch simulator found; skipping watch screenshots"
+fi
+
 # A screen recording of the demo tour (the app plays itself: egg, hatch, morning card, every tab, settings).
 record() { # lang appearance
   local lang=$1 look=$2

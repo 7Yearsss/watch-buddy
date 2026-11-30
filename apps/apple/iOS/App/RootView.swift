@@ -33,6 +33,7 @@ struct RootView: View {
                 .background(Palette.bg)
             }
         }
+        .fontDesign(.rounded)
         .animation(Motion.base, value: model.phase)
         .task { await model.start() }
         .onChange(of: scenePhase) { _, phase in

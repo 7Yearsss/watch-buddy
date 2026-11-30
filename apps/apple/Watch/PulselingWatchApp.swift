@@ -1,31 +1,190 @@
+import Observation
 import PulselingKit
 import SwiftUI
 
 @main
 struct PulselingWatchApp: App {
+    @State private var model = WatchModel()
+
     var body: some Scene {
         WindowGroup {
-            WatchHome()
+            if model.screen == "faces" {
+                FacesPreview(glance: model.glance)
+            } else {
+                WatchHome(model: model)
+            }
         }
     }
 }
 
-/// S2 shell: shows the last glance the phone saved. The three pages, the pet and the morning card come in S4.
+/// What the watch shows. Live: the glance the phone saved in the App Group (the token handover and GET /v1/game come
+/// in S4). Demo (`-demo YES`): the same 24-day game as the phone's demo, for CI screenshots.
+@MainActor
+@Observable
+final class WatchModel {
+    var view: PetView?
+    var glance: Glance
+    let screen: String?
+    var page: Int
+
+    init(defaults: UserDefaults = .standard) {
+        screen = defaults.string(forKey: "screen")
+        page = ["pet": 0, "morning": 1, "wish": 2][defaults.string(forKey: "screen") ?? ""] ?? 0
+        let language = Locale.preferredLanguages.first?.hasPrefix("zh") == true ? "zh" : "en"
+        if defaults.bool(forKey: "demo"),
+           let url = Bundle.main.url(forResource: "pet-\(language)", withExtension: "json"),
+           let data = try? Data(contentsOf: url),
+           let demo = try? JSONDecoder().decode(PetView.self, from: data) {
+            view = demo
+            glance = Glance(demo)
+        } else {
+            glance = GlanceStore(appGroup: AppInfo.appGroup).load() ?? .placeholder
+        }
+    }
+}
+
+/// Three pages turned with the crown (docs/design/11, 手表 App): the pet, this morning, today's wish.
 struct WatchHome: View {
-    @State private var glance = GlanceStore(appGroup: AppInfo.appGroup).load()
+    @Bindable var model: WatchModel
 
     var body: some View {
-        VStack(spacing: 6) {
-            Text("Pulseling").font(.headline)
-            if let glance {
-                Text("第 \(glance.dayNumber) 天").font(.title3.monospacedDigit())
-                if let short = glance.short {
-                    Text(short).font(.footnote).multilineTextAlignment(.center)
-                }
-            } else {
-                Text("在 iPhone 上打开 Pulseling").font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
+        NavigationStack {
+            pages
+        }
+    }
+
+    private var pages: some View {
+        TabView(selection: $model.page) {
+            PetPage(glance: model.glance).tag(0)
+            if let card = model.view?.card {
+                MorningPage(card: card).tag(1)
+            }
+            if let wish = model.view?.wish {
+                WishPage(label: wish.label, short: wish.short, target: wish.target, soFar: wish.target * 0.68).tag(2)
             }
         }
-        .padding()
+        .tabViewStyle(.verticalPage)
+    }
+}
+
+/// The pet, its line for right now, and how close the next evolution is. Tap it and it's happy for a moment.
+struct PetPage: View {
+    let glance: Glance
+    @State private var happy = false
+
+    var body: some View {
+        VStack(spacing: 4) {
+            ZStack {
+                Circle().stroke(Palette.faint.opacity(0.35), lineWidth: 5)
+                Circle()
+                    .trim(from: 0, to: glance.progress)
+                    .stroke(Palette.good, style: StrokeStyle(lineWidth: 5, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                PetFigure(look: .pet(starter: glance.starter, stage: glance.stage, variant: glance.variant, shiny: false), size: 92, action: happy ? .happy : .idle)
+            }
+            .frame(width: 116, height: 116)
+            .onTapGesture {
+                happy = true
+                Task {
+                    try? await Task.sleep(for: .seconds(2))
+                    happy = false
+                }
+            }
+            .sensoryFeedback(.success, trigger: happy) { _, new in new }
+            if let short = glance.short {
+                Text(short).font(.footnote.weight(.medium)).multilineTextAlignment(.center).lineLimit(2)
+                    .padding(.horizontal, 10).padding(.vertical, 5)
+                    .glassCapsule()
+            }
+        }
+        .navigationTitle(Text("第 \(glance.dayNumber) 天"))
+        .containerBackground(Palette.type(glance.starter).opacity(0.35).gradient, for: .tabView)
+    }
+}
+
+/// This morning in three lines (the phone has the full card).
+struct MorningPage: View {
+    let card: MorningCard
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 10) {
+                row("moon.zzz.fill", card.night.text)
+                row("figure.walk", card.headline)
+                HStack {
+                    Image(systemName: "arrow.up.circle.fill").foregroundStyle(Palette.good)
+                    Text("+\(Int(card.gain))").font(.title3.weight(.semibold).monospacedDigit())
+                    Spacer()
+                    Gauge(value: card.to) { EmptyView() }
+                        .gaugeStyle(.accessoryCircularCapacity)
+                        .tint(Palette.good)
+                        .scaleEffect(0.7)
+                }
+                Text(card.surprise.short).font(.footnote).foregroundStyle(.secondary)
+            }
+        }
+        .navigationTitle("今天早上")
+    }
+
+    private func row(_ icon: String, _ text: String) -> some View {
+        Label { Text(text).font(.footnote) } icon: { Image(systemName: icon).foregroundStyle(Palette.accent) }
+    }
+}
+
+/// Today's wish and the day so far.
+struct WishPage: View {
+    let label: String
+    let short: String
+    let target: Double
+    let soFar: Double
+
+    var body: some View {
+        VStack(spacing: 8) {
+            Gauge(value: min(1, soFar / target)) {
+                Image(systemName: "figure.walk")
+            } currentValueLabel: {
+                Text(soFar.formatted(.number.notation(.compactName))).font(.caption2)
+            }
+            .gaugeStyle(.accessoryCircularCapacity)
+            .tint(Palette.accent)
+            .scaleEffect(1.4)
+            .padding(.vertical, 14)
+            Text(short).font(.headline).multilineTextAlignment(.center)
+            Text("还差 \(Int(max(0, target - soFar))) 步").font(.footnote).foregroundStyle(.secondary)
+        }
+        .navigationTitle(Text(label))
+    }
+}
+
+/// The four watch-face complications side by side, as the widget extension draws them (for screenshots).
+struct FacesPreview: View {
+    let glance: Glance
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 14) {
+                HStack(spacing: 14) {
+                    ZStack {
+                        Circle().fill(.white.opacity(0.12))
+                        Circle().trim(from: 0, to: glance.progress)
+                            .stroke(Palette.good, style: StrokeStyle(lineWidth: 4, lineCap: .round)).rotationEffect(.degrees(-90))
+                        PetFigure(look: .pet(starter: glance.starter, stage: glance.stage, variant: glance.variant, shiny: false), size: 40)
+                    }
+                    .frame(width: 56, height: 56)
+                    Text("\(glance.dayNumber)").font(.title2.monospacedDigit())
+                }
+                HStack(spacing: 8) {
+                    PetFigure(look: .pet(starter: glance.starter, stage: glance.stage, variant: glance.variant, shiny: false), size: 44)
+                    VStack(alignment: .leading) {
+                        Text("第 \(glance.dayNumber) 天").font(.headline)
+                        Text(glance.short ?? "Pulseling").font(.caption).lineLimit(2)
+                    }
+                }
+                .padding(8)
+                .background(.white.opacity(0.1), in: .rect(cornerRadius: 12))
+                Text(glance.short ?? "Pulseling").font(.caption).lineLimit(1)
+            }
+            .padding(.horizontal, 6)
+        }
     }
 }

@@ -22,7 +22,7 @@ struct DexScreen: View {
                         Button { selected = sp.id } label: {
                             VStack(spacing: 6) {
                                 if sp.seen {
-                                    PetFigure(look: sp.captured ? .pet(type: sp.element, accent: nil, stage: "juvenile", shiny: sp.shiny) : .silhouette, size: 64)
+                                    PetFigure(look: .wild(id: sp.id, caught: sp.captured), size: 64)
                                 } else {
                                     Image(systemName: "questionmark").font(.title2).foregroundStyle(Palette.faint).frame(width: 64, height: 64)
                                 }
@@ -34,7 +34,7 @@ struct DexScreen: View {
                             }
                             .padding(.vertical, 10)
                             .frame(maxWidth: .infinity)
-                            .background(Palette.card, in: .rect(cornerRadius: 16, style: .continuous))
+                            .background(sp.captured ? Palette.type(sp.element).opacity(0.12) : Palette.card, in: .rect(cornerRadius: 16, style: .continuous))
                         }
                         .buttonStyle(PressScale())
                         .disabled(!sp.seen)
@@ -47,7 +47,7 @@ struct DexScreen: View {
         .sheet(item: $selected) { id in
             if let sp = view.roster.first(where: { $0.id == id }) {
                 VStack(spacing: 12) {
-                    PetFigure(look: sp.captured ? .pet(type: sp.element, accent: nil, stage: "juvenile", shiny: sp.shiny) : .silhouette, size: 120)
+                    PetFigure(look: .wild(id: sp.id, caught: sp.captured), size: 120)
                     Text(sp.name ?? "").font(.title2.weight(.semibold))
                     Pill(text: sp.typeName, color: Palette.type(sp.element))
                     (sp.captured ? Text("已收服") : Text("见过，还没收服。多做和它同属性的事，它会更常出现。"))

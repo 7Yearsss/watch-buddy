@@ -13,7 +13,7 @@ struct PetScreen: View {
         ScrollView {
             VStack(spacing: 14) {
                 VStack(spacing: 8) {
-                    PetFigure(look: .init(d), size: 170)
+                    LivePet(look: .init(d), size: 180)
                     Text(title).font(.title2.weight(.semibold))
                     HStack(spacing: 6) {
                         ForEach(Array(d.typeNames.enumerated()), id: \.offset) { i, name in

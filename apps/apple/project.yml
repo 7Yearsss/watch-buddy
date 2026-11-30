@@ -94,6 +94,7 @@ targets:
     platform: watchOS
     sources:
       - WatchWidgets
+      - Shared
     dependencies:
       - package: PulselingKit
       - sdk: WidgetKit.framework

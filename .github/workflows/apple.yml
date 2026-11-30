@@ -23,13 +23,12 @@ concurrency:
 
 jobs:
   build:
-    runs-on: macos-15
+    runs-on: xcode-27 # macOS 27 with Xcode 27 (iOS 27 / watchOS 27 SDKs and simulators)
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - name: Xcode
-        uses: maxim-lobanov/setup-xcode@v1
-        with: { xcode-version: latest-stable }
+        run: xcodebuild -version && xcrun simctl list runtimes
       - name: Cache the API generator build
         uses: actions/cache@v4
         with:
@@ -55,7 +54,7 @@ jobs:
   testflight:
     if: github.event_name == 'workflow_dispatch' && inputs.testflight
     needs: build
-    runs-on: macos-15
+    runs-on: xcode-27 # macOS 27 with Xcode 27 (iOS 27 / watchOS 27 SDKs and simulators)
     timeout-minutes: 60
     env:
       ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
@@ -65,8 +64,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Xcode
-        uses: maxim-lobanov/setup-xcode@v1
-        with: { xcode-version: latest-stable }
+        run: xcodebuild -version && xcrun simctl list runtimes
       - name: Check secrets
         run: |
           for v in ASC_KEY_ID ASC_ISSUER_ID TEAM BUNDLE_PREFIX; do

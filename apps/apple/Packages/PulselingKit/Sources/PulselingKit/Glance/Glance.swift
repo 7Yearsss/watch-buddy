@@ -6,16 +6,31 @@ public struct Glance: Codable, Equatable, Sendable {
     public var dayNumber: Int
     /// Watch-sized line in the user's language, from the server.
     public var short: String?
+    /// 0–1 toward the next evolution (1 once adult).
+    public var progress: Double
+    /// Which sprite to draw: starter, stage and adult form.
+    public var starter: String
+    public var stage: String
+    public var variant: String?
     public var updatedAt: Date
 
-    public init(dayNumber: Int, short: String?, updatedAt: Date = .now) {
+    public init(dayNumber: Int, short: String?, progress: Double = 0, starter: String = "water", stage: String = "baby", variant: String? = nil, updatedAt: Date = .now) {
         self.dayNumber = dayNumber
         self.short = short
+        self.progress = progress
+        self.starter = starter
+        self.stage = stage
+        self.variant = variant
         self.updatedAt = updatedAt
     }
 
     public init(_ view: PetView, at date: Date = .now) {
-        self.init(dayNumber: view.dayNumber, short: view.short ?? view.line, updatedAt: date)
+        let d = view.display
+        self.init(
+            dayNumber: view.dayNumber, short: view.short ?? view.wish?.short ?? view.card?.headline,
+            progress: d.evolution.nextStage == nil ? 1 : d.evolution.progress,
+            starter: d.starter.rawValue, stage: d.stage.rawValue, variant: d.adultVariant, updatedAt: date
+        )
     }
 
     public static let placeholder = Glance(dayNumber: 1, short: nil, updatedAt: .distantPast)
