@@ -42,15 +42,15 @@ jobs:
       - name: Generate the Xcode project
         working-directory: apps/apple
         run: brew install xcodegen && xcodegen generate
-      - name: Build iPhone app with the watch app and widgets (simulator, unsigned)
-        working-directory: apps/apple
-        shell: bash # explicit, so pipefail is on and a failed xcodebuild fails the step
-        run: >
-          set -o pipefail &&
-          xcodebuild build -project Pulseling.xcodeproj -scheme Pulseling
-          -destination 'generic/platform=iOS Simulator'
-          -skipMacroValidation
-          CODE_SIGNING_ALLOWED=NO | xcbeautify --renderer github-actions
+      - name: Build (iPhone app with the watch app and widgets) and take demo screenshots
+        run: apps/apple/scripts/screenshots.sh
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: apps/apple/build/screenshots
+          if-no-files-found: ignore
 
   testflight:
     if: github.event_name == 'workflow_dispatch' && inputs.testflight

@@ -1,4 +1,4 @@
-import type { DailyHealth } from "@pulseling/engine";
+import { daysBetween, type DailyHealth } from "@pulseling/engine";
 import { duration, msg, type Msg } from "./i18n";
 import { zh } from "./copy/zh";
 
@@ -92,7 +92,8 @@ export function firstWish(date: string): Wish {
 /** Maybe a wish for `date`. Deterministic per user and day; never the same kind within 3 days. */
 export function pickWish(userId: string, date: string, history: DailyHealth[], recent: Wish[]): Wish | null {
   if (unit(`${userId}:${date}:wish`) >= WISH_CHANCE) return null;
-  const recentKinds = new Set(recent.slice(0, 3).map((w) => w.kind));
+  // By date, not by count: without sleep data only 3 kinds exist, and "not the last 3 wishes" would block them all forever.
+  const recentKinds = new Set(recent.filter((w) => daysBetween(w.date, date) < 3).map((w) => w.kind));
   const pool = candidates(history).filter((c) => !recentKinds.has(c.kind));
   if (!pool.length) return null;
   const c = pool[hash(`${userId}:${date}:wish-kind`) % pool.length]!;

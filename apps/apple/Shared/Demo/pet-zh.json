@@ -1,0 +1,826 @@
+{
+  "today": "2026-03-29",
+  "dayNumber": 28,
+  "locale": "zh",
+  "pet": {
+    "id": "1f6214c3-bf31-44f4-9b3a-f0c26c28fb13",
+    "starter": "water",
+    "personality": "chill",
+    "hatchRarity": "epic",
+    "rarity": "epic",
+    "rarityUpgrades": [],
+    "cosmetics": {
+      "accessory": "goggles",
+      "eyes": "sleepy",
+      "effect": "notes"
+    },
+    "activeDays": 2,
+    "shiny": false,
+    "stage": "juvenile",
+    "hatchedOn": "2026-03-01",
+    "stageStartedOn": "2026-03-16",
+    "progress": 133.95949310481186,
+    "totalGrowth": 345.5929237707806,
+    "statGrowth": {
+      "hp": 56.955754262468346,
+      "recovery": 78,
+      "attack": 52,
+      "speed": 52,
+      "defense": 52
+    }
+  },
+  "evolution": {
+    "stage": "juvenile",
+    "nextStage": "adult",
+    "progress": 133.95949310481186,
+    "threshold": 850,
+    "daysInStage": 12,
+    "minDays": 40,
+    "barFull": false,
+    "ready": false,
+    "options": [
+      {
+        "variant": "pure",
+        "met": true,
+        "gaps": [],
+        "earnsRarityUpgrade": false
+      },
+      {
+        "variant": "flying",
+        "met": false,
+        "gaps": [
+          {
+            "kind": "below",
+            "type": "flying",
+            "current": 0,
+            "required": 0.6
+          }
+        ],
+        "earnsRarityUpgrade": false
+      },
+      {
+        "variant": "fighting",
+        "met": false,
+        "gaps": [
+          {
+            "kind": "below",
+            "type": "fighting",
+            "current": 0,
+            "required": 0.6
+          }
+        ],
+        "earnsRarityUpgrade": false
+      },
+      {
+        "variant": "ground",
+        "met": false,
+        "gaps": [
+          {
+            "kind": "below",
+            "type": "ground",
+            "current": 0.40631578947368424,
+            "required": 0.6
+          }
+        ],
+        "earnsRarityUpgrade": false
+      },
+      {
+        "variant": "dragon",
+        "met": false,
+        "earnsRarityUpgrade": false,
+        "gaps": [
+          {
+            "kind": "dragon",
+            "strongTypes": [],
+            "requiredTypes": 4,
+            "strongExercise": 0,
+            "requiredExercise": 2
+          }
+        ]
+      }
+    ],
+    "auto": null,
+    "earnsRarityUpgrade": false
+  },
+  "condition": 1.0625,
+  "card": {
+    "date": "2026-03-29",
+    "night": {
+      "icon": "none",
+      "text": "昨晚手表在充电，按普通的一晚算"
+    },
+    "highlights": [
+      "昨天没戴手表，我自己玩了一天"
+    ],
+    "headline": "昨天没戴手表，我自己玩了一天",
+    "gain": 0,
+    "from": 0.15759940365271982,
+    "to": 0.15759940365271982,
+    "surprise": {
+      "kind": "small",
+      "label": "∴ 野怪足迹",
+      "text": "附近有战斗系的足迹……做做力量训练，说不定能遇到它",
+      "short": "有战斗系足迹"
+    },
+    "extras": [],
+    "wish": {
+      "label": "多走走",
+      "text": "今天想多出去走走，我们走到 4,200 步好不好？",
+      "short": "想走4,200步"
+    }
+  },
+  "display": {
+    "starter": "water",
+    "types": [
+      "water"
+    ],
+    "typeNames": [
+      "水"
+    ],
+    "stage": "juvenile",
+    "stageName": "成长体",
+    "adultVariant": null,
+    "variantName": null,
+    "rarity": "epic",
+    "rarityName": "史诗",
+    "rarityStars": 4,
+    "personality": "chill",
+    "personalityName": "佛系",
+    "shiny": false,
+    "hatchedOn": "2026-03-01",
+    "activeDays": 2,
+    "stats": [
+      {
+        "id": "hp",
+        "name": "体力",
+        "value": 72
+      },
+      {
+        "id": "recovery",
+        "name": "恢复",
+        "value": 72
+      },
+      {
+        "id": "attack",
+        "name": "攻击",
+        "value": 62
+      },
+      {
+        "id": "speed",
+        "name": "速度",
+        "value": 59
+      },
+      {
+        "id": "defense",
+        "name": "防御",
+        "value": 59
+      }
+    ],
+    "evolution": {
+      "nextStage": "adult",
+      "nextStageName": "成熟体",
+      "progress": 0.15759940365271982,
+      "barFull": false,
+      "ready": false,
+      "daysInStage": 12,
+      "minDays": 40,
+      "target": null,
+      "options": [
+        {
+          "variant": "pure",
+          "name": "纯系强化",
+          "met": true,
+          "raisesRarity": false
+        },
+        {
+          "variant": "flying",
+          "name": "飞行",
+          "met": false,
+          "raisesRarity": false
+        },
+        {
+          "variant": "fighting",
+          "name": "战斗",
+          "met": false,
+          "raisesRarity": false
+        },
+        {
+          "variant": "ground",
+          "name": "地面",
+          "met": false,
+          "raisesRarity": false
+        },
+        {
+          "variant": "dragon",
+          "name": "龙",
+          "met": false,
+          "raisesRarity": false
+        }
+      ]
+    }
+  },
+  "line": null,
+  "short": "Boss 好强……",
+  "bossPending": null,
+  "lastBoss": {
+    "date": "2026-03-29",
+    "opponentName": "boss-grass",
+    "opponentType": "grass",
+    "result": {
+      "winner": "b",
+      "turns": 5,
+      "hpLeft": [
+        0,
+        0.8067226890756303
+      ],
+      "maxHp": [
+        145,
+        119
+      ],
+      "log": [
+        {
+          "turn": 1,
+          "actor": "b",
+          "skill": "guard",
+          "kind": "shield",
+          "hp": [
+            145,
+            119
+          ]
+        },
+        {
+          "turn": 1,
+          "actor": "a",
+          "skill": "guard",
+          "kind": "shield",
+          "hp": [
+            145,
+            119
+          ]
+        },
+        {
+          "turn": 2,
+          "actor": "a",
+          "skill": "tackle",
+          "kind": "attack",
+          "damage": 0,
+          "dodged": true,
+          "effectiveness": 1,
+          "hp": [
+            145,
+            119
+          ]
+        },
+        {
+          "turn": 2,
+          "actor": "b",
+          "skill": "leaf-cut",
+          "kind": "attack",
+          "damage": 20,
+          "crit": false,
+          "effectiveness": 1.6,
+          "hp": [
+            125,
+            119
+          ]
+        },
+        {
+          "turn": 3,
+          "actor": "b",
+          "skill": "leaf-cut",
+          "kind": "attack",
+          "damage": 18,
+          "crit": false,
+          "effectiveness": 1.6,
+          "hp": [
+            111,
+            119
+          ]
+        },
+        {
+          "turn": 3,
+          "actor": "a",
+          "skill": "tackle",
+          "kind": "attack",
+          "damage": 13,
+          "crit": false,
+          "effectiveness": 1,
+          "hp": [
+            111,
+            106
+          ]
+        },
+        {
+          "turn": 4,
+          "actor": "b",
+          "skill": "leaf-cut",
+          "kind": "attack",
+          "damage": 46,
+          "crit": false,
+          "effectiveness": 1.6,
+          "hp": [
+            69,
+            110
+          ]
+        },
+        {
+          "turn": 4,
+          "actor": "a",
+          "skill": "tidal-crash",
+          "kind": "ultimate",
+          "damage": 22,
+          "crit": false,
+          "effectiveness": 0.625,
+          "hp": [
+            69,
+            88
+          ]
+        },
+        {
+          "turn": 5,
+          "actor": "b",
+          "skill": "bloom-storm",
+          "kind": "ultimate",
+          "damage": 94,
+          "crit": false,
+          "effectiveness": 1.6,
+          "hp": [
+            0,
+            92
+          ]
+        }
+      ]
+    },
+    "matchup": "bossAdvantage"
+  },
+  "lastBossName": "草系 Boss",
+  "wish": {
+    "date": "2026-03-29",
+    "kind": "walk",
+    "target": 4200,
+    "label": "多走走",
+    "text": "今天想多出去走走，我们走到 4,200 步好不好？",
+    "short": "想走4,200步"
+  },
+  "letters": [
+    {
+      "date": "2026-03-29",
+      "text": "嗨，又过了一周。\n\n这一周你每天走了 3,800 步，运动了 0 次。我一共长了 62 点成长值，还收服了 拳拳。\n周末的草系 Boss 没打过……它克制我的属性，要是能学会克制它的技能就好了。\n下周是电系 Boss。想赢的话，这周多动一动吧。\n\n下周也慢慢来吧。",
+      "read": false
+    },
+    {
+      "date": "2026-03-22",
+      "text": "嗨，又过了一周。\n\n这一周你每天走了 3,600 步，运动了 0 次。我一共长了 85 点成长值，还收服了 珊瑚灵。\n周末的暗影系 Boss……我赢了！\n下周是草系 Boss。想赢的话，这周多动一动吧。\n\n下周也慢慢来吧。",
+      "read": false
+    },
+    {
+      "date": "2026-03-15",
+      "text": "嗨，又过了一周。\n\n这一周你每天走了 3,700 步，运动了 0 次。我一共长了 83 点成长值，还收服了 暗暗、水洼、沙鼹。\n周末的飞行系 Boss 没打过……它真的很强，我们下周再来。\n下周是暗影系 Boss。想赢的话，这周多动一动吧。\n\n下周也慢慢来吧。",
+      "read": false
+    },
+    {
+      "date": "2026-03-07",
+      "text": "嗨，又过了一周。\n\n这一周你每天走了 3,800 步，运动了 0 次。我一共长了 70 点成长值。\n周末的飞行系 Boss……我赢了！\n下周是飞行系 Boss。想赢的话，这周多动一动吧。\n\n下周也慢慢来吧。",
+      "read": false
+    }
+  ],
+  "feed": [
+    {
+      "date": "2026-03-29",
+      "text": "收到了一封来信",
+      "kind": "info"
+    },
+    {
+      "date": "2026-03-29",
+      "text": "草系周 Boss 没打过，下周再来",
+      "kind": "boss"
+    },
+    {
+      "date": "2026-03-29",
+      "text": "这周的 Boss 来了：草系！",
+      "kind": "boss"
+    },
+    {
+      "date": "2026-03-25",
+      "text": "你实现了我的心愿「多走走」！成长值 +6",
+      "kind": "info"
+    },
+    {
+      "date": "2026-03-24",
+      "text": "我学会了「转圈」！",
+      "kind": "info"
+    },
+    {
+      "date": "2026-03-23",
+      "text": "收服了 拳拳！",
+      "kind": "capture"
+    },
+    {
+      "date": "2026-03-22",
+      "text": "收到了一封来信",
+      "kind": "info"
+    },
+    {
+      "date": "2026-03-22",
+      "text": "打赢了暗影系周 Boss！",
+      "kind": "boss"
+    },
+    {
+      "date": "2026-03-22",
+      "text": "这周的 Boss 来了：暗影系！",
+      "kind": "boss"
+    },
+    {
+      "date": "2026-03-22",
+      "text": "你实现了我的心愿「多走走」！成长值 +6",
+      "kind": "info"
+    },
+    {
+      "date": "2026-03-20",
+      "text": "收服了 珊瑚灵！",
+      "kind": "capture"
+    },
+    {
+      "date": "2026-03-16",
+      "text": "进化成了成长体！",
+      "kind": "evolve"
+    },
+    {
+      "date": "2026-03-15",
+      "text": "收到了一封来信",
+      "kind": "info"
+    },
+    {
+      "date": "2026-03-15",
+      "text": "飞行系周 Boss 没打过，下周再来",
+      "kind": "boss"
+    },
+    {
+      "date": "2026-03-15",
+      "text": "这周的 Boss 来了：飞行系！",
+      "kind": "boss"
+    },
+    {
+      "date": "2026-03-15",
+      "text": "收服了 沙鼹！",
+      "kind": "capture"
+    },
+    {
+      "date": "2026-03-13",
+      "text": "我学会了「原地蹦跳」！",
+      "kind": "info"
+    },
+    {
+      "date": "2026-03-11",
+      "text": "收服了 水洼！",
+      "kind": "capture"
+    },
+    {
+      "date": "2026-03-11",
+      "text": "你实现了我的心愿「爬爬楼」！成长值 +6",
+      "kind": "info"
+    },
+    {
+      "date": "2026-03-10",
+      "text": "收服了 暗暗！",
+      "kind": "capture"
+    },
+    {
+      "date": "2026-03-09",
+      "text": "宝箱打开了：「旧地图碎片」，成长值 +10",
+      "kind": "info"
+    },
+    {
+      "date": "2026-03-08",
+      "text": "你实现了我的心愿「爬爬楼」！成长值 +6",
+      "kind": "info"
+    },
+    {
+      "date": "2026-03-07",
+      "text": "收到了一封来信",
+      "kind": "info"
+    },
+    {
+      "date": "2026-03-07",
+      "text": "打赢了飞行系周 Boss！",
+      "kind": "boss"
+    },
+    {
+      "date": "2026-03-07",
+      "text": "这周的 Boss 来了：飞行系！",
+      "kind": "boss"
+    },
+    {
+      "date": "2026-03-02",
+      "text": "我学会了「伸懒腰」！",
+      "kind": "info"
+    },
+    {
+      "date": "2026-03-01",
+      "text": "孵化了！",
+      "kind": "info"
+    }
+  ],
+  "chat": [
+    {
+      "from": "me",
+      "text": "加油！"
+    },
+    {
+      "from": "pet",
+      "text": "好～那就加点油。"
+    }
+  ],
+  "replies": [
+    {
+      "id": "pet",
+      "label": "摸摸它"
+    },
+    {
+      "id": "cheer",
+      "label": "加油！"
+    },
+    {
+      "id": "sleep-early",
+      "label": "我今晚早点睡"
+    },
+    {
+      "id": "move",
+      "label": "我明天去运动"
+    },
+    {
+      "id": "tired",
+      "label": "今天好累"
+    }
+  ],
+  "memories": [],
+  "dex": {
+    "zap": {
+      "seen": "2026-03-04"
+    },
+    "sprout": {
+      "seen": "2026-03-07"
+    },
+    "murk": {
+      "seen": "2026-03-10",
+      "captured": "2026-03-10"
+    },
+    "puddle": {
+      "seen": "2026-03-11",
+      "captured": "2026-03-11"
+    },
+    "dunemole": {
+      "seen": "2026-03-15",
+      "captured": "2026-03-15"
+    },
+    "coralis": {
+      "seen": "2026-03-20",
+      "captured": "2026-03-20"
+    },
+    "knuckle": {
+      "seen": "2026-03-23",
+      "captured": "2026-03-23"
+    }
+  },
+  "roster": [
+    {
+      "id": "sprout",
+      "element": "grass",
+      "typeName": "草",
+      "rarity": "common",
+      "rarityStars": 1,
+      "name": "芽芽",
+      "seen": true,
+      "captured": false,
+      "shiny": false
+    },
+    {
+      "id": "puddle",
+      "element": "water",
+      "typeName": "水",
+      "rarity": "common",
+      "rarityStars": 1,
+      "name": "水洼",
+      "seen": true,
+      "captured": true,
+      "shiny": false
+    },
+    {
+      "id": "spark",
+      "element": "fire",
+      "typeName": "火",
+      "rarity": "common",
+      "rarityStars": 1,
+      "name": null,
+      "seen": false,
+      "captured": false,
+      "shiny": false
+    },
+    {
+      "id": "zap",
+      "element": "electric",
+      "typeName": "电",
+      "rarity": "common",
+      "rarityStars": 1,
+      "name": "噼噼",
+      "seen": true,
+      "captured": false,
+      "shiny": false
+    },
+    {
+      "id": "pebble",
+      "element": "ground",
+      "typeName": "地面",
+      "rarity": "common",
+      "rarityStars": 1,
+      "name": null,
+      "seen": false,
+      "captured": false,
+      "shiny": false
+    },
+    {
+      "id": "knuckle",
+      "element": "fighting",
+      "typeName": "战斗",
+      "rarity": "common",
+      "rarityStars": 1,
+      "name": "拳拳",
+      "seen": true,
+      "captured": true,
+      "shiny": false
+    },
+    {
+      "id": "feather",
+      "element": "flying",
+      "typeName": "飞行",
+      "rarity": "common",
+      "rarityStars": 1,
+      "name": null,
+      "seen": false,
+      "captured": false,
+      "shiny": false
+    },
+    {
+      "id": "murk",
+      "element": "shadow",
+      "typeName": "暗影",
+      "rarity": "common",
+      "rarityStars": 1,
+      "name": "暗暗",
+      "seen": true,
+      "captured": true,
+      "shiny": false
+    },
+    {
+      "id": "wyrmling",
+      "element": "dragon",
+      "typeName": "龙",
+      "rarity": "common",
+      "rarityStars": 1,
+      "name": null,
+      "seen": false,
+      "captured": false,
+      "shiny": false
+    },
+    {
+      "id": "thornback",
+      "element": "grass",
+      "typeName": "草",
+      "rarity": "rare",
+      "rarityStars": 3,
+      "name": null,
+      "seen": false,
+      "captured": false,
+      "shiny": false
+    },
+    {
+      "id": "coralis",
+      "element": "water",
+      "typeName": "水",
+      "rarity": "rare",
+      "rarityStars": 3,
+      "name": "珊瑚灵",
+      "seen": true,
+      "captured": true,
+      "shiny": false
+    },
+    {
+      "id": "cinderfox",
+      "element": "fire",
+      "typeName": "火",
+      "rarity": "rare",
+      "rarityStars": 3,
+      "name": null,
+      "seen": false,
+      "captured": false,
+      "shiny": false
+    },
+    {
+      "id": "voltail",
+      "element": "electric",
+      "typeName": "电",
+      "rarity": "rare",
+      "rarityStars": 3,
+      "name": null,
+      "seen": false,
+      "captured": false,
+      "shiny": false
+    },
+    {
+      "id": "dunemole",
+      "element": "ground",
+      "typeName": "地面",
+      "rarity": "rare",
+      "rarityStars": 3,
+      "name": "沙鼹",
+      "seen": true,
+      "captured": true,
+      "shiny": false
+    },
+    {
+      "id": "brawlbit",
+      "element": "fighting",
+      "typeName": "战斗",
+      "rarity": "rare",
+      "rarityStars": 3,
+      "name": null,
+      "seen": false,
+      "captured": false,
+      "shiny": false
+    },
+    {
+      "id": "skylark",
+      "element": "flying",
+      "typeName": "飞行",
+      "rarity": "epic",
+      "rarityStars": 4,
+      "name": null,
+      "seen": false,
+      "captured": false,
+      "shiny": false
+    },
+    {
+      "id": "umbra",
+      "element": "shadow",
+      "typeName": "暗影",
+      "rarity": "epic",
+      "rarityStars": 4,
+      "name": null,
+      "seen": false,
+      "captured": false,
+      "shiny": false
+    },
+    {
+      "id": "elderwyrm",
+      "element": "dragon",
+      "typeName": "龙",
+      "rarity": "epic",
+      "rarityStars": 4,
+      "name": null,
+      "seen": false,
+      "captured": false,
+      "shiny": false
+    }
+  ],
+  "dexNames": {
+    "zap": "噼噼",
+    "sprout": "芽芽",
+    "murk": "暗暗",
+    "puddle": "水洼",
+    "dunemole": "沙鼹",
+    "coralis": "珊瑚灵",
+    "knuckle": "拳拳"
+  },
+  "collection": [
+    {
+      "id": "shell",
+      "name": "小贝壳",
+      "count": 2
+    },
+    {
+      "id": "map-piece",
+      "name": "旧地图碎片",
+      "count": 1
+    },
+    {
+      "id": "dewdrop",
+      "name": "露珠",
+      "count": 1
+    },
+    {
+      "id": "acorn",
+      "name": "橡果",
+      "count": 1
+    }
+  ],
+  "loadout": [
+    "tackle",
+    "tide-push",
+    "guard",
+    "tidal-crash"
+  ],
+  "tactic": "balanced",
+  "chatsLeft": 2,
+  "trial": "none",
+  "invite": null
+}

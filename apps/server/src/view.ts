@@ -15,8 +15,47 @@ import {
   type Locale,
   type ReplyId,
 } from "@pulseling/game";
+import { petStats, petTypes, RARITIES, WILD_ROSTER } from "@pulseling/engine";
 
 const REPLY_IDS: ReplyId[] = ["pet", "cheer", "sleep-early", "move", "tired"];
+const STAT_IDS = ["hp", "recovery", "attack", "speed", "defense"] as const;
+
+/** Everything the pet page shows, typed and already in `locale` (the raw `pet` and `evolution` stay for debugging). */
+function display(s: GameState, T: (x: Parameters<typeof t>[0]) => string) {
+  const p = s.pet;
+  const st = status(s);
+  const stats = petStats(p);
+  const types = petTypes(p);
+  return {
+    starter: p.starter,
+    types: types as string[],
+    typeNames: types.map((x) => T(msg(`type.${x}`))),
+    stage: p.stage,
+    stageName: T(msg(`stage.${p.stage}`)),
+    adultVariant: p.adultVariant ?? null,
+    variantName: p.adultVariant ? T(msg(`variant.${p.adultVariant}`)) : null,
+    rarity: p.rarity,
+    rarityName: T(msg(`rarity.${p.rarity}`)),
+    rarityStars: RARITIES.indexOf(p.rarity) + 1,
+    personality: p.personality,
+    personalityName: T(msg(`personality.${p.personality}`)),
+    shiny: p.shiny,
+    hatchedOn: p.hatchedOn,
+    activeDays: p.activeDays,
+    stats: STAT_IDS.map((id) => ({ id, name: T(msg(`stat.${id}`)), value: Math.round(stats[id]) })),
+    evolution: {
+      nextStage: st.nextStage,
+      nextStageName: st.nextStage ? T(msg(`stage.${st.nextStage}`)) : null,
+      progress: st.threshold ? Math.min(1, st.progress / st.threshold) : 1,
+      barFull: st.barFull,
+      ready: st.ready,
+      daysInStage: st.daysInStage,
+      minDays: st.minDays,
+      target: p.target ?? null,
+      options: st.options.map((o) => ({ variant: o.variant, name: T(msg(`variant.${o.variant}`)), met: o.met, raisesRarity: o.earnsRarityUpgrade })),
+    },
+  };
+}
 
 /**
  * The slice of GameState a client shows, with every stored copy key rendered as text in `locale`. Raw health history
@@ -33,7 +72,8 @@ export function petView(s: GameState, locale: Locale = "zh") {
     pet: s.pet as unknown as Record<string, unknown>,
     evolution: st as unknown as Record<string, unknown>,
     condition: condition(s),
-    card: morningCard(s, st.progress, st.threshold, locale) as unknown as Record<string, unknown> | null,
+    card: morningCard(s, st.progress, st.threshold, locale) ?? undefined,
+    display: display(s, T),
     line: s.pendingLine ? T(s.pendingLine) : null,
     short: s.pendingShort ? T(s.pendingShort) : null,
     bossPending: s.bossPending,
@@ -46,6 +86,10 @@ export function petView(s: GameState, locale: Locale = "zh") {
     replies: REPLY_IDS.map((id) => ({ id, label: T(replyLabel(id)) })),
     memories: s.memories.map((m) => ({ date: m.date, text: T(m.text) })),
     dex: s.dex as Record<string, unknown>,
+    roster: WILD_ROSTER.map((sp) => {
+      const e = s.dex[sp.id];
+      return { id: sp.id, element: sp.type as string, typeName: T(msg(`type.${sp.type}`)), rarity: sp.rarity, rarityStars: RARITIES.indexOf(sp.rarity) + 1, name: e ? T(speciesMsg(sp.id)) : null, seen: !!e, captured: !!e?.captured, shiny: !!e?.shiny };
+    }),
     dexNames: Object.fromEntries(Object.keys(s.dex).map((id) => [id, T(speciesMsg(id))])),
     collection: Object.entries(s.collection).map(([id, count]) => ({ id, name: T(itemMsg(id)), count })),
     loadout: currentLoadout(s) as string[],

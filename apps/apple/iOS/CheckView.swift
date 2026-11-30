@@ -7,8 +7,7 @@ struct CheckView: View {
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
-        NavigationStack {
-            List {
+        List {
                 Section {
                     Button("读取昨天（\(CheckModel.yesterday)）") { Task { await model.readYesterday() } }
                         .disabled(model.health == .working)
@@ -53,7 +52,6 @@ struct CheckView: View {
             }
             .animation(.smooth(duration: 0.25), value: model.dayJSON)
             .navigationTitle("S2 检查")
-        }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { model.refreshWakes() }
         }

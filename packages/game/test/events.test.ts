@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDays, type DailyHealth } from "@pulseling/engine";
+import { addDays, daysBetween, type DailyHealth } from "@pulseling/engine";
 import { createGame, liveDay, migrate, pickWish, raw, startTrial, wishKept, WISH_CHANCE, WISH_GROWTH, type GameState, type Wish } from "../src";
 
 const day = (i: number, over: Partial<DailyHealth> = {}): Omit<DailyHealth, "date"> => ({
@@ -50,11 +50,23 @@ describe("daily wishes", () => {
       const w = pickWish("u9", addDays(start, i), h, recent);
       if (!w) continue;
       offered++;
-      expect(recent.slice(0, 3).map((r) => r.kind)).not.toContain(w.kind);
+      expect(recent.filter((r) => daysBetween(r.date, w.date) < 3).map((r) => r.kind)).not.toContain(w.kind);
       recent.unshift(w);
     }
     expect(offered / 400).toBeGreaterThan(WISH_CHANCE - 0.08);
     expect(offered / 400).toBeLessThan(WISH_CHANCE + 0.08);
+  });
+
+  // Most people charge the watch at night: no sleep data, so only walk / move / stairs can be asked for.
+  it("keeps offering wishes to people without sleep data", () => {
+    const h = history(14, { sleepMinutes: undefined, bedtimeMinutes: undefined, deepSleepRatio: undefined, nightHrvMs: undefined });
+    const recent: Wish[] = [];
+    for (let i = 0; i < 120; i++) {
+      const w = pickWish("u7", addDays(start, i), h, recent);
+      if (w) recent.unshift(w);
+    }
+    expect(recent.length / 120).toBeGreaterThan(0.4);
+    expect(daysBetween(recent[0]!.date, addDays(start, 119))).toBeLessThan(7);
   });
 
   it("checks each kind against the day's data", () => {

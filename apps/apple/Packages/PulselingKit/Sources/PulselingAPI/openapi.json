@@ -74,12 +74,10 @@
             "type": "number"
           },
           "card": {
-            "type": [
-              "object",
-              "null"
-            ],
-            "additionalProperties": {},
-            "description": "This morning's card; null before the first day is settled"
+            "$ref": "#/components/schemas/MorningCard"
+          },
+          "display": {
+            "$ref": "#/components/schemas/PetDisplay"
           },
           "locale": {
             "type": "string",
@@ -290,6 +288,56 @@
             "type": "object",
             "additionalProperties": {}
           },
+          "roster": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "element": {
+                  "type": "string"
+                },
+                "typeName": {
+                  "type": "string"
+                },
+                "rarity": {
+                  "type": "string"
+                },
+                "rarityStars": {
+                  "type": "integer"
+                },
+                "name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "seen": {
+                  "type": "boolean"
+                },
+                "captured": {
+                  "type": "boolean"
+                },
+                "shiny": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "id",
+                "element",
+                "typeName",
+                "rarity",
+                "rarityStars",
+                "name",
+                "seen",
+                "captured",
+                "shiny"
+              ]
+            },
+            "description": "Every wild species in dex order; name is null until first seen"
+          },
           "dexNames": {
             "type": "object",
             "additionalProperties": {
@@ -358,7 +406,7 @@
           "pet",
           "evolution",
           "condition",
-          "card",
+          "display",
           "locale",
           "line",
           "short",
@@ -372,6 +420,7 @@
           "replies",
           "memories",
           "dex",
+          "roster",
           "dexNames",
           "collection",
           "loadout",
@@ -380,6 +429,341 @@
           "trial",
           "invite"
         ]
+      },
+      "MorningCard": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "example": "2026-11-24"
+          },
+          "night": {
+            "type": "object",
+            "properties": {
+              "icon": {
+                "type": "string",
+                "enum": [
+                  "good",
+                  "ok",
+                  "short",
+                  "none"
+                ]
+              },
+              "text": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "icon",
+              "text"
+            ]
+          },
+          "highlights": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Up to 2; only the first carries a number"
+          },
+          "headline": {
+            "type": "string",
+            "description": "Watch-sized first highlight"
+          },
+          "gain": {
+            "type": "number"
+          },
+          "from": {
+            "type": "number",
+            "description": "Evolution bar before, 0–1"
+          },
+          "to": {
+            "type": "number",
+            "description": "Evolution bar after, 0–1"
+          },
+          "surprise": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "capture",
+                  "seen",
+                  "escaped",
+                  "small"
+                ]
+              },
+              "label": {
+                "type": "string"
+              },
+              "text": {
+                "type": "string"
+              },
+              "short": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "label",
+              "text",
+              "short"
+            ]
+          },
+          "extras": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "text": {
+                  "type": "string"
+                },
+                "good": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "text",
+                "good"
+              ]
+            }
+          },
+          "wish": {
+            "type": "object",
+            "properties": {
+              "label": {
+                "type": "string"
+              },
+              "text": {
+                "type": "string"
+              },
+              "short": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "label",
+              "text",
+              "short"
+            ]
+          }
+        },
+        "required": [
+          "date",
+          "night",
+          "highlights",
+          "headline",
+          "gain",
+          "from",
+          "to",
+          "surprise",
+          "extras"
+        ],
+        "description": "This morning's card; absent before the first day is settled"
+      },
+      "PetDisplay": {
+        "type": "object",
+        "properties": {
+          "starter": {
+            "type": "string",
+            "enum": [
+              "grass",
+              "water",
+              "fire"
+            ]
+          },
+          "types": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "typeNames": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "stage": {
+            "type": "string",
+            "enum": [
+              "baby",
+              "juvenile",
+              "adult"
+            ]
+          },
+          "stageName": {
+            "type": "string"
+          },
+          "adultVariant": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "variantName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "rarity": {
+            "type": "string",
+            "enum": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary"
+            ]
+          },
+          "rarityName": {
+            "type": "string"
+          },
+          "rarityStars": {
+            "type": "integer"
+          },
+          "personality": {
+            "type": "string"
+          },
+          "personalityName": {
+            "type": "string"
+          },
+          "shiny": {
+            "type": "boolean"
+          },
+          "hatchedOn": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "example": "2026-11-24"
+          },
+          "activeDays": {
+            "type": "integer"
+          },
+          "stats": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "value": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "value"
+              ]
+            }
+          },
+          "evolution": {
+            "type": "object",
+            "properties": {
+              "nextStage": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "juvenile",
+                  "adult",
+                  null
+                ]
+              },
+              "nextStageName": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "progress": {
+                "type": "number",
+                "description": "0–1 toward the next stage"
+              },
+              "barFull": {
+                "type": "boolean"
+              },
+              "ready": {
+                "type": "boolean"
+              },
+              "daysInStage": {
+                "type": "integer"
+              },
+              "minDays": {
+                "type": "integer"
+              },
+              "target": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "options": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "variant": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "met": {
+                      "type": "boolean"
+                    },
+                    "raisesRarity": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "variant",
+                    "name",
+                    "met",
+                    "raisesRarity"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "nextStage",
+              "nextStageName",
+              "progress",
+              "barFull",
+              "ready",
+              "daysInStage",
+              "minDays",
+              "target",
+              "options"
+            ]
+          }
+        },
+        "required": [
+          "starter",
+          "types",
+          "typeNames",
+          "stage",
+          "stageName",
+          "adultVariant",
+          "variantName",
+          "rarity",
+          "rarityName",
+          "rarityStars",
+          "personality",
+          "personalityName",
+          "shiny",
+          "hatchedOn",
+          "activeDays",
+          "stats",
+          "evolution"
+        ],
+        "description": "The pet page, typed and in `locale`"
       },
       "NewGame": {
         "type": "object",
@@ -532,12 +916,7 @@
             "example": "2026-11-24"
           },
           "card": {
-            "type": [
-              "object",
-              "null"
-            ],
-            "additionalProperties": {},
-            "description": "This morning's card; null before the first day is settled"
+            "$ref": "#/components/schemas/MorningCard"
           },
           "view": {
             "$ref": "#/components/schemas/PetView"
@@ -545,7 +924,6 @@
         },
         "required": [
           "date",
-          "card",
           "view"
         ]
       },

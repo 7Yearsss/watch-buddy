@@ -1,0 +1,173 @@
+import Foundation
+import Observation
+import PulselingKit
+
+/// What the phone shows and where it comes from. Live: the server (rules only run there, decision 67). Demo: a real
+/// 24-day game exported by apps/server/test/contract.test.ts, for screenshots and trying the app without an account.
+///
+/// Launch arguments (also used by CI screenshots): `-demo YES`, `-screen today|pet|dex|data|settings|onboarding`,
+/// `-onboardingStep egg|health|reading`.
+@MainActor
+@Observable
+final class AppModel {
+    enum Phase: Equatable { case loading, onboarding, ready, failed(String) }
+    enum Tab: String, CaseIterable { case today, pet, dex, data }
+
+    var phase: Phase = .loading
+    var view: PetView?
+    var tab: Tab = .today
+    var showSettings = false
+    /// Work in progress for one control at a time, so the right button shows a spinner.
+    var busy: String?
+    var error: String?
+    /// Today so far, read on the phone (docs/design/11, "白天这层"); never uploaded.
+    var stepsSoFar: Double?
+
+    let demo: Bool
+    let fixedScreen: String?
+    private let service: PulselingService
+    private let reader = HealthReader()
+
+    init(arguments: UserDefaults = .standard) {
+        demo = arguments.bool(forKey: "demo")
+        fixedScreen = arguments.string(forKey: "screen")
+        service = PulselingService(tokens: demo ? MemoryTokenStore() : KeychainTokenStore())
+        if let screen = fixedScreen, let tab = Tab(rawValue: screen) { self.tab = tab }
+        showSettings = fixedScreen == "settings"
+    }
+
+    var language: String {
+        Locale.preferredLanguages.first?.hasPrefix("zh") == true ? "zh" : "en"
+    }
+
+    func start() async {
+        if demo {
+            if fixedScreen == "onboarding" { phase = .onboarding; return }
+            view = Self.demoView(language)
+            stepsSoFar = view?.wish.map { $0.target * 0.68 }
+            phase = .ready
+            return
+        }
+        do {
+            try await service.signUpIfNeeded()
+            if let v = try await service.pet() {
+                view = v
+                phase = .ready
+                await refreshToday()
+            } else {
+                phase = .onboarding
+            }
+        } catch {
+            phase = .failed(Self.describe(error))
+        }
+    }
+
+    // MARK: Onboarding
+
+    /// Reads up to 28 days (empty if Health access was denied) and hatches. The caller switches to the tabs.
+    func hatch(_ starter: Starter, healthAllowed: Bool) async throws {
+        if demo {
+            try? await Task.sleep(for: .seconds(1))
+            view = Self.demoView(language)
+            return
+        }
+        var history: [DailyHealth] = []
+        if healthAllowed, HealthReader.isAvailable {
+            try? await reader.requestAccess()
+            let cal = Calendar.current
+            for back in (1...28).reversed() {
+                guard let date = cal.date(byAdding: .day, value: -back, to: .now) else { continue }
+                if let day = try? await reader.day(Self.dayString(date)) { history.append(day) }
+            }
+        }
+        view = try await service.hatch(starter: starter, installDate: Self.dayString(.now), history: history)
+    }
+
+    // MARK: Actions (each replaces the whole view with the server's answer)
+
+    func chat(_ reply: String) async {
+        await act("chat") {
+            if self.demo { return self.view! }
+            return try await self.service.chat(reply)
+        }
+    }
+
+    func readLetter(_ date: String) async {
+        guard let v = view, v.letters.contains(where: { $0.date == date && !$0.read }) else { return }
+        if demo { return }
+        await act("letter") { try await self.service.readLetter(date) }
+    }
+
+    func setTarget(_ variant: String?) async {
+        await act("target-\(variant ?? "none")") {
+            if self.demo { return self.view! }
+            return try await self.service.setTarget(variant)
+        }
+    }
+
+    func evolve(_ variant: String) async {
+        await act("evolve-\(variant)") { try await self.service.evolve(variant) }
+    }
+
+    func deleteEverything() async {
+        await act("delete") {
+            if !self.demo { try await self.service.deleteAccount() }
+            return nil
+        }
+        if error == nil {
+            view = nil
+            phase = .onboarding
+            showSettings = false
+        }
+    }
+
+    /// Steps so far today, for the wish's progress. Local only.
+    func refreshToday() async {
+        guard !demo, HealthReader.isAvailable, let input = try? await reader.dayInput(for: Self.dayString(.now)) else { return }
+        stepsSoFar = input.steps
+    }
+
+    private func act(_ id: String, _ work: @escaping () async throws -> PetView?) async {
+        busy = id
+        error = nil
+        defer { busy = nil }
+        do {
+            if let next = try await work() { view = next }
+        } catch {
+            self.error = Self.describe(error)
+        }
+    }
+
+    // MARK: Helpers
+
+    static func dayString(_ date: Date) -> String {
+        let f = DateFormatter()
+        f.calendar = Calendar(identifier: .gregorian)
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.timeZone = .current
+        f.dateFormat = "yyyy-MM-dd"
+        return f.string(from: date)
+    }
+
+    static func demoView(_ language: String) -> PetView? {
+        guard let url = Bundle.main.url(forResource: "pet-\(language)", withExtension: "json"),
+              let data = try? Data(contentsOf: url) else { return nil }
+        do {
+            return try JSONDecoder().decode(PetView.self, from: data)
+        } catch {
+            assertionFailure("Demo view doesn't decode: \(error)")
+            return nil
+        }
+    }
+
+    static func describe(_ error: Error) -> String {
+        if let e = error as? PulselingError {
+            switch e {
+            case .server(let status): return String(localized: "服务器暂时出了点问题（\(status)），稍后再试")
+            case .rejected: return String(localized: "这一步没成功，稍后再试")
+            }
+        }
+        if (error as? URLError) != nil { return String(localized: "连不上网络，检查一下网络再试") }
+        return error.localizedDescription
+    }
+}

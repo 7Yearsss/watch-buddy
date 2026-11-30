@@ -4,12 +4,13 @@ import UIKit
 @main
 struct PulselingApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var delegate
-    @State private var model = CheckModel()
+    @State private var model = AppModel()
+    @State private var check = CheckModel()
 
     var body: some Scene {
         WindowGroup {
-            CheckView(model: model)
-                .onAppear { delegate.onToken = { model.pushToken = $0 } }
+            RootView(model: model, check: check)
+                .onAppear { delegate.onToken = { check.pushToken = $0 } }
         }
     }
 }

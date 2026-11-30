@@ -54,6 +54,54 @@ export const ApiError = z
   .object({ error: z.object({ code: z.string(), message: z.string() }) })
   .openapi("Error");
 
+
+const MorningCard = z
+  .object({
+    date,
+    night: z.object({ icon: z.enum(["good", "ok", "short", "none"]), text: z.string() }),
+    highlights: z.array(z.string()).openapi({ description: "Up to 2; only the first carries a number" }),
+    headline: z.string().openapi({ description: "Watch-sized first highlight" }),
+    gain: z.number(),
+    from: z.number().openapi({ description: "Evolution bar before, 0–1" }),
+    to: z.number().openapi({ description: "Evolution bar after, 0–1" }),
+    surprise: z.object({ kind: z.enum(["capture", "seen", "escaped", "small"]), label: z.string(), text: z.string(), short: z.string() }),
+    extras: z.array(z.object({ text: z.string(), good: z.boolean() })),
+    wish: z.object({ label: z.string(), text: z.string(), short: z.string() }).optional(),
+  })
+  .openapi("MorningCard");
+
+const PetDisplay = z
+  .object({
+    starter: z.enum(["grass", "water", "fire"]),
+    types: z.array(z.string()),
+    typeNames: z.array(z.string()),
+    stage: z.enum(["baby", "juvenile", "adult"]),
+    stageName: z.string(),
+    adultVariant: z.string().nullable(),
+    variantName: z.string().nullable(),
+    rarity: z.enum(["common", "uncommon", "rare", "epic", "legendary"]),
+    rarityName: z.string(),
+    rarityStars: z.number().int(),
+    personality: z.string(),
+    personalityName: z.string(),
+    shiny: z.boolean(),
+    hatchedOn: date,
+    activeDays: z.number().int(),
+    stats: z.array(z.object({ id: z.string(), name: z.string(), value: z.number().int() })),
+    evolution: z.object({
+      nextStage: z.enum(["juvenile", "adult"]).nullable(),
+      nextStageName: z.string().nullable(),
+      progress: z.number().openapi({ description: "0–1 toward the next stage" }),
+      barFull: z.boolean(),
+      ready: z.boolean(),
+      daysInStage: z.number().int(),
+      minDays: z.number().int(),
+      target: z.string().nullable(),
+      options: z.array(z.object({ variant: z.string(), name: z.string(), met: z.boolean(), raisesRarity: z.boolean() })),
+    }),
+  })
+  .openapi("PetDisplay");
+
 /**
  * What the phone, watch and widgets render. All game text is already sentences in the request's language (?lang= or
  * Accept-Language; see `locale`). Fixed UI words (buttons, titles) are the app's own String Catalog.
@@ -65,7 +113,8 @@ export const PetView = z
     pet: z.record(z.string(), z.unknown()),
     evolution: z.record(z.string(), z.unknown()),
     condition: z.number(),
-    card: z.record(z.string(), z.unknown()).nullable().openapi({ description: "This morning's card; null before the first day is settled" }),
+    card: MorningCard.optional().openapi({ description: "This morning's card; absent before the first day is settled" }),
+    display: PetDisplay.openapi({ description: "The pet page, typed and in `locale`" }),
     locale: z.enum(["zh", "en"]).openapi({ description: "Language of every text field in this view" }),
     line: z.string().nullable().openapi({ description: "Something the pet wants to say first thing" }),
     short: z.string().nullable().openapi({ description: "Watch-sized line" }),
@@ -82,6 +131,9 @@ export const PetView = z
     replies: z.array(z.object({ id: z.string(), label: z.string() })).openapi({ description: "The quick replies, for POST /v1/chat" }),
     memories: z.array(z.object({ date, text: z.string() })),
     dex: z.record(z.string(), z.unknown()),
+    roster: z
+      .array(z.object({ id: z.string(), element: z.string(), typeName: z.string(), rarity: z.string(), rarityStars: z.number().int(), name: z.string().nullable(), seen: z.boolean(), captured: z.boolean(), shiny: z.boolean() }))
+      .openapi({ description: "Every wild species in dex order; name is null until first seen" }),
     dexNames: z.record(z.string(), z.string()).openapi({ description: "Species id → name" }),
     collection: z.array(z.object({ id: z.string(), name: z.string(), count: z.number().int() })),
     loadout: z.array(z.string()),

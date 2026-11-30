@@ -6,6 +6,8 @@ import PulselingAPI
 
 public typealias PetView = Components.Schemas.PetView
 public typealias DayResponse = Components.Schemas.DayResponse
+public typealias PetDisplay = Components.Schemas.PetDisplay
+public typealias MorningCard = Components.Schemas.MorningCard
 
 public enum PulselingServer {
     public static let production = URL(string: "https://api.pulseling.workers.dev")!
@@ -76,6 +78,53 @@ public struct PulselingService: Sendable {
         switch try await client.getGame() {
         case .ok(let r): return try r.body.json
         case .notFound: return nil
+        case .undocumented(let status, _): throw PulselingError.server(status: status)
+        case let other: throw PulselingError.rejected("\(other)")
+        }
+    }
+
+    /// Says one of today's quick replies (`PetView.replies[].id`).
+    public func chat(_ reply: String) async throws -> PetView {
+        let body: Components.Schemas.Chat = try Self.decode(JSONEncoder().encode(["reply": reply]))
+        switch try await client.chat(body: .json(body)) {
+        case .ok(let r): return try r.body.json
+        case .undocumented(let status, _): throw PulselingError.server(status: status)
+        case let other: throw PulselingError.rejected("\(other)")
+        }
+    }
+
+    public func readLetter(_ date: String) async throws -> PetView {
+        switch try await client.readLetter(path: .init(date: date)) {
+        case .ok(let r): return try r.body.json
+        case .undocumented(let status, _): throw PulselingError.server(status: status)
+        case let other: throw PulselingError.rejected("\(other)")
+        }
+    }
+
+    /// Aim for an adult form, or nil to clear the target.
+    public func setTarget(_ variant: String?) async throws -> PetView {
+        let json = variant.map { #"{"variant":"\#($0)"}"# } ?? #"{"variant":null}"#
+        let body: Components.Schemas.Target = try Self.decode(Data(json.utf8))
+        switch try await client.setTarget(body: .json(body)) {
+        case .ok(let r): return try r.body.json
+        case .undocumented(let status, _): throw PulselingError.server(status: status)
+        case let other: throw PulselingError.rejected("\(other)")
+        }
+    }
+
+    public func evolve(_ variant: String) async throws -> PetView {
+        let body: Components.Schemas.Evolve = try Self.decode(JSONEncoder().encode(["variant": variant]))
+        switch try await client.evolve(body: .json(body)) {
+        case .ok(let r): return try r.body.json
+        case .undocumented(let status, _): throw PulselingError.server(status: status)
+        case let other: throw PulselingError.rejected("\(other)")
+        }
+    }
+
+    /// Deletes the account and everything stored for it, then forgets the token.
+    public func deleteAccount() async throws {
+        switch try await client.deleteAccount() {
+        case .noContent: tokens.clear()
         case .undocumented(let status, _): throw PulselingError.server(status: status)
         case let other: throw PulselingError.rejected("\(other)")
         }
