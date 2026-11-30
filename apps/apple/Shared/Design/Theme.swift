@@ -91,6 +91,16 @@ extension View {
         }
     }
 
+    /// Liquid Glass circle for a single icon button.
+    @ViewBuilder
+    func glassCircle() -> some View {
+        if #available(iOS 26, watchOS 26, *) {
+            glassEffect(.regular.interactive(), in: .circle)
+        } else {
+            background(.ultraThinMaterial, in: .circle)
+        }
+    }
+
     /// The main action on a screen.
     @ViewBuilder
     func primaryButton() -> some View {
@@ -163,5 +173,19 @@ struct ProgressBar: View {
             .frame(height: height)
             .accessibilityElement()
             .accessibilityValue(Text(value, format: .percent.precision(.fractionLength(0))))
+    }
+}
+
+/// Glass shapes that sit together blend and morph as one (GlassEffectContainer on iOS 26+).
+struct GlassGroup<Content: View>: View {
+    var spacing: CGFloat = 8
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        if #available(iOS 26, watchOS 26, *) {
+            GlassEffectContainer(spacing: spacing) { content }
+        } else {
+            content
+        }
     }
 }

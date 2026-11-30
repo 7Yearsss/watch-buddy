@@ -45,6 +45,7 @@ shot() { # lang appearance screen [extra args...]
 for look in light dark; do
   for screen in today pet dex data settings; do shot zh-Hans "$look" "$screen"; done
   for step in egg health reading; do suffix="-$step" shot zh-Hans "$look" onboarding -onboardingStep "$step"; done
+  for p in 0 1 2 3; do suffix="-$p" shot zh-Hans "$look" story -storyPage "$p"; done
 done
 for screen in today pet; do shot en light "$screen"; done
 
@@ -86,7 +87,7 @@ record() { # lang appearance
   local rec=$!
   sleep 2
   xcrun simctl launch "$udid" "$bundle" -demo YES -tour YES -AppleLanguages "($lang)" -AppleLocale "$lang" >/dev/null
-  sleep 34
+  sleep 46
   kill -INT "$rec"
   wait "$rec" || true
   echo "  tour $lang $look"

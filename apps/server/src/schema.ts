@@ -131,6 +131,7 @@ export const PetView = z
     replies: z.array(z.object({ id: z.string(), label: z.string() })).openapi({ description: "The quick replies, for POST /v1/chat" }),
     memories: z.array(z.object({ date, text: z.string() })),
     dex: z.record(z.string(), z.unknown()),
+    growth: z.array(z.object({ date, gain: z.number().int(), worn: z.boolean() })).openapi({ description: "The last 14 settled days, oldest first" }),
     roster: z
       .array(z.object({ id: z.string(), element: z.string(), typeName: z.string(), rarity: z.string(), rarityStars: z.number().int(), name: z.string().nullable(), seen: z.boolean(), captured: z.boolean(), shiny: z.boolean() }))
       .openapi({ description: "Every wild species in dex order; name is null until first seen" }),

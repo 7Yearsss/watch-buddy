@@ -86,6 +86,7 @@ export function petView(s: GameState, locale: Locale = "zh") {
     replies: REPLY_IDS.map((id) => ({ id, label: T(replyLabel(id)) })),
     memories: s.memories.map((m) => ({ date: m.date, text: T(m.text) })),
     dex: s.dex as Record<string, unknown>,
+    growth: s.results.slice(-14).map((r) => ({ date: r.date, gain: Math.round(r.gain), worn: r.worn })),
     roster: WILD_ROSTER.map((sp) => {
       const e = s.dex[sp.id];
       return { id: sp.id, element: sp.type as string, typeName: T(msg(`type.${sp.type}`)), rarity: sp.rarity, rarityStars: RARITIES.indexOf(sp.rarity) + 1, name: e ? T(speciesMsg(sp.id)) : null, seen: !!e, captured: !!e?.captured, shiny: !!e?.shiny };

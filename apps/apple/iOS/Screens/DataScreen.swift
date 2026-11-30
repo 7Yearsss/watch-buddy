@@ -1,3 +1,4 @@
+import Charts
 import PulselingKit
 import SwiftUI
 
@@ -11,17 +12,27 @@ struct DataScreen: View {
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 14) {
-                VStack(alignment: .leading, spacing: 10) {
-                    CardTitle("三个承诺")
-                    promise("eye", "只读取，不写入你的健康数据")
-                    promise("arrow.up.doc", "每天只上传一行算好的汇总，原始记录留在手机上，不上传位置")
-                    promise("person", "永远跟你自己比，不跟别人比")
+            VStack(alignment: .leading, spacing: 28) {
+                VStack(alignment: .leading, spacing: 12) {
+                    SectionHeader(title: "最近 14 天的成长", trailing: String(localized: "合计 \(view.growth.reduce(0) { $0 + $1.gain })"))
+                    GrowthChart(days: view.growth.map { .init(date: $0.date, gain: $0.gain, worn: $0.worn) })
+                        .frame(height: 180)
+                        .surface()
                 }
-                .card()
 
                 VStack(alignment: .leading, spacing: 12) {
-                    CardTitle("昨天上传的一行", trailing: day?.date)
+                    SectionHeader(title: "三个承诺")
+                    VStack(alignment: .leading, spacing: 12) {
+                        promise("eye", "只读取，不写入你的健康数据")
+                        promise("arrow.up.doc", "每天只上传一行算好的汇总，原始记录留在手机上，不上传位置")
+                        promise("person", "永远跟你自己比，不跟别人比")
+                    }
+                    .surface()
+                }
+
+                VStack(alignment: .leading, spacing: 12) {
+                    SectionHeader(title: "昨天上传的一行", trailing: day?.date)
+                    VStack(alignment: .leading, spacing: 12) {
                     if let day {
                         ForEach(rows(day), id: \.label) { row in
                             LabeledContent {
@@ -36,13 +47,15 @@ struct DataScreen: View {
                     } else {
                         Text("还没有数据").foregroundStyle(Palette.muted)
                     }
+                    }
+                    .surface()
+                    .animation(Motion.base, value: day)
                 }
-                .card()
-                .animation(Motion.base, value: day)
             }
             .padding(.horizontal, 16)
-            .padding(.bottom, 24)
+            .padding(.bottom, 32)
         }
+        .background(Palette.bg)
         .navigationTitle("数据")
         .task { await load() }
     }
@@ -92,4 +105,45 @@ struct DataScreen: View {
         d.distanceKm = 7.46
         return d
     }()
+}
+
+/// Growth per day as rounded bars that rise in on appear; unworn days are a faint stub, never a gap.
+struct GrowthChart: View {
+    struct Day: Hashable {
+        let date: String
+        let gain: Int
+        let worn: Bool
+    }
+
+    let days: [Day]
+    @State private var shown = false
+    @State private var selected: String?
+
+    var body: some View {
+        Chart(days, id: \.date) { day in
+            BarMark(
+                x: .value("日期", String(day.date.suffix(2))),
+                y: .value("成长", shown ? max(day.gain, day.worn ? 0 : 1) : 0)
+            )
+            .cornerRadius(6)
+            .foregroundStyle(day.worn ? AnyShapeStyle(Palette.good.gradient) : AnyShapeStyle(Palette.faint.opacity(0.5)))
+            .opacity(selected == nil || selected == String(day.date.suffix(2)) ? 1 : 0.4)
+            if selected == String(day.date.suffix(2)) {
+                RuleMark(x: .value("日期", String(day.date.suffix(2))))
+                    .foregroundStyle(Palette.muted.opacity(0.3))
+                    .annotation(position: .top) {
+                        Text("+\(day.gain)").font(.caption.weight(.bold).monospacedDigit())
+                            .padding(.horizontal, 8).padding(.vertical, 4)
+                            .glassCapsule()
+                    }
+            }
+        }
+        .chartYAxis(.hidden)
+        .chartXSelection(value: $selected)
+        .chartXAxis {
+            AxisMarks { _ in AxisValueLabel().font(.caption2) }
+        }
+        .sensoryFeedback(.selection, trigger: selected)
+        .onAppear { withAnimation(.smooth(duration: 0.9)) { shown = true } }
+    }
 }

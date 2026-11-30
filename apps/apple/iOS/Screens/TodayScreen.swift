@@ -1,41 +1,144 @@
 import PulselingKit
 import SwiftUI
 
-/// 今天: the pet, this morning's card, today's wish with its daytime progress, letters, three lines of chat, and the feed.
+/// 今天: the pet's world first. A full-bleed sky with the pet standing on a hill, its line in glass, and a glass HUD
+/// (day, evolution, wish). Pull down and the scene stretches; scroll up and it drifts away behind the content.
 struct TodayScreen: View {
     @Bindable var model: AppModel
     let view: PetView
+    @State private var offset: CGFloat = 0
     @State private var openLetter: String?
+    @State private var showStory = false
+    @AppStorage("storySeen") private var storySeen = ""
+
+    private let sceneHeight: CGFloat = 470
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 14) {
-                PetHeader(view: view)
-                if let card = view.card {
-                    MorningCardView(card: card, isAdult: view.display.stage == .adult, animate: model.fixedScreen == nil)
+            VStack(spacing: 0) {
+                scene
+                VStack(alignment: .leading, spacing: 28) {
+                    if let card = view.card {
+                        MorningSummary(card: card) { showStory = true }
+                    }
+                    if let line = view.line {
+                        Text(line).font(.body.weight(.medium)).surface().overlay(alignment: .topLeading) {
+                            Capsule().fill(Palette.highlightLine).frame(width: 4, height: 22).padding(.leading, 0).offset(x: -2, y: 18)
+                        }
+                    }
+                    if let wish = view.wish, wish.kept == nil {
+                        WishSection(label: wish.label, text: wish.text, kind: wish.kind, target: wish.target, soFar: model.stepsSoFar)
+                    }
+                    if !view.letters.isEmpty {
+                        LettersSection(letters: view.letters.map { .init(date: $0.date, read: $0.read) }) { openLetter = $0 }
+                    }
+                    ChatSection(model: model, view: view)
+                    FeedSection(feed: view.feed.map { .init(date: $0.date, text: $0.text) })
                 }
-                if let line = view.line {
-                    Text(line).frame(maxWidth: .infinity, alignment: .leading).card(highlight: true)
-                }
-                if let wish = view.wish, wish.kept == nil {
-                    WishCard(label: wish.label, text: wish.text, kind: wish.kind, target: wish.target, soFar: model.stepsSoFar)
-                }
-                if !view.letters.isEmpty {
-                    LettersCard(letters: view.letters.map { .init(date: $0.date, read: $0.read) }) { openLetter = $0 }
-                }
-                ChatCard(model: model, view: view)
-                FeedCard(feed: view.feed.map { .init(date: $0.date, text: $0.text) })
+                .padding(.horizontal, 16)
+                .padding(.top, 8)
+                .padding(.bottom, 32)
+                .background(Palette.bg)
             }
-            .padding(.horizontal, 16)
-            .padding(.bottom, 24)
         }
-        .navigationTitle(Text("第 \(view.dayNumber) 天"))
+        .background(Palette.bg)
+        .ignoresSafeArea(.container, edges: .top)
+        .onScrollGeometryChange(for: CGFloat.self) { geo in
+            geo.contentOffset.y + geo.contentInsets.top
+        } action: { _, y in
+            offset = y
+        }
+        .toolbar(.hidden, for: .navigationBar)
         .sheet(item: $openLetter) { date in
             if let letter = view.letters.first(where: { $0.date == date }) {
                 LetterSheet(date: letter.date, text: letter.text)
                     .task { await model.readLetter(date) }
             }
         }
+        .fullScreenCover(isPresented: $showStory) {
+            if let card = view.card {
+                MorningStory(card: card, display: view.display, startPage: model.storyPage, autoplay: model.fixedScreen == nil) { showStory = false }
+            }
+        }
+        .task {
+            // The story plays by itself the first time the app opens on a new morning.
+            guard let card = view.card else { return }
+            if model.fixedScreen == "story" || (model.fixedScreen == nil && storySeen != card.date) {
+                storySeen = card.date
+                try? await Task.sleep(for: .milliseconds(model.tour ? 300 : 600))
+                showStory = true
+            }
+        }
+    }
+
+    // MARK: Scene
+
+    private var scene: some View {
+        let pull = max(0, -offset)
+        let lift = max(0, offset)
+        return ZStack(alignment: .bottom) {
+            SkyMesh(type: view.display.starter.rawValue)
+            if isNight { Stars() }
+            Hill().fill(Palette.bg).frame(height: 120)
+            VStack(spacing: 14) {
+                if let short = view.short ?? view.wish?.short {
+                    Text(short)
+                        .font(.subheadline.weight(.semibold))
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 9)
+                        .glassCapsule()
+                        .transition(.blurReplace)
+                }
+                LivePet(look: .init(view.display), size: 190)
+                    .scaleEffect(1 + pull / 700, anchor: .bottom)
+            }
+            .padding(.bottom, 58)
+            .offset(y: lift * 0.35)
+            .opacity(1 - Double(min(1, lift / 340)))
+        }
+        .frame(height: sceneHeight + pull)
+        .offset(y: -pull)
+        .overlay(alignment: .top) { hud.padding(.top, 58).offset(y: -pull).opacity(1 - Double(min(1, lift / 160))) }
+        .clipped()
+    }
+
+    private var isNight: Bool {
+        let h = Calendar.current.component(.hour, from: .now)
+        return h < 6 || h >= 20
+    }
+
+    /// Day, evolution and wish chips in one glass group, and settings.
+    private var hud: some View {
+        HStack(spacing: 8) {
+            GlassGroup {
+                HStack(spacing: 8) {
+                    chip { Text("第 \(view.dayNumber) 天").font(.subheadline.weight(.bold)).contentTransition(.numericText()) }
+                    if view.display.evolution.nextStage != nil {
+                        chip {
+                            MiniRing(value: view.display.evolution.progress)
+                            Text(view.display.evolution.progress, format: .percent.precision(.fractionLength(0)))
+                                .font(.subheadline.weight(.semibold).monospacedDigit())
+                        }
+                    }
+                }
+            }
+            Spacer()
+            Button { model.showSettings = true } label: {
+                Image(systemName: "gearshape.fill").font(.body.weight(.semibold)).frame(width: 40, height: 40)
+            }
+            .buttonStyle(.plain)
+            .glassCircle()
+            .accessibilityLabel(Text("设置"))
+        }
+        .padding(.horizontal, 16)
+        .foregroundStyle(isNight ? .white : Palette.ink)
+    }
+
+    private func chip<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+        HStack(spacing: 6) { content() }
+            .padding(.horizontal, 12)
+            .frame(height: 40)
+            .glassCapsule()
     }
 }
 
@@ -43,189 +146,71 @@ extension String: @retroactive Identifiable {
     public var id: String { self }
 }
 
-/// The pet on a soft sky that follows the time of day, with its one-line greeting in a glass bubble.
-struct PetHeader: View {
-    let view: PetView
-
-    var body: some View {
-        VStack(spacing: 10) {
-            LivePet(look: .init(view.display), size: 168)
-                .padding(.top, 14)
-            if let short = view.short ?? view.wish?.short {
-                Text(short)
-                    .font(.subheadline.weight(.medium))
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 8)
-                    .glassCapsule()
-            }
-            HStack(spacing: 6) {
-                ForEach(Array(view.display.typeNames.enumerated()), id: \.offset) { i, name in
-                    Pill(text: name, color: Palette.type(view.display.types[i]))
-                }
-                Pill(text: view.display.stageName.localizedCapitalized)
-                Pill(text: view.display.personalityName.localizedCapitalized)
-            }
-            .padding(.bottom, 14)
-        }
-        .frame(maxWidth: .infinity)
-        .background { Sky(type: view.display.starter.rawValue) }
-        .clipShape(.rect(cornerRadius: 28, style: .continuous))
-        .accessibilityElement(children: .combine)
-    }
-}
-
-/// Dawn, day, dusk or night behind the pet, tinted toward its type.
-struct Sky: View {
-    let type: String
-    @Environment(\.colorScheme) private var scheme
-
-    var body: some View {
-        let hour = Calendar.current.component(.hour, from: .now)
-        let night = hour < 6 || hour >= 21 || scheme == .dark
-        LinearGradient(
-            colors: night
-                ? [Color(red: 0.13, green: 0.15, blue: 0.28), Palette.type(type).opacity(0.35)]
-                : [Color(red: 0.80, green: 0.90, blue: 1.0), Palette.type(type).opacity(0.25)],
-            startPoint: .top, endPoint: .bottom
-        )
-    }
-}
-
-/// This morning's card (docs/design/07 §1): last night, yesterday's 1–2 highlights, growth, the surprise. Plays one
-/// step at a time the first time it's seen (tap to skip), and is simply there afterwards.
-struct MorningCardView: View {
+/// This morning in one row; tap to replay the story.
+struct MorningSummary: View {
     let card: MorningCard
-    let isAdult: Bool
-    let animate: Bool
-    @AppStorage("cardSeen") private var seenDate = ""
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var shown = 4
-    @State private var bar: Double = 0
-    @State private var gain = 0
+    let open: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            if shown >= 1 {
-                step(Text("昨晚")) {
-                    HStack {
-                        Image(systemName: nightIcon).symbolRenderingMode(.multicolor)
-                        Text(card.night.text)
-                    }
+        Button(action: open) {
+            HStack(spacing: 14) {
+                ZStack {
+                    Circle().fill(Palette.good.opacity(0.15))
+                    Text("+\(Int(card.gain))").font(.headline.monospacedDigit()).foregroundStyle(Palette.good)
                 }
-            }
-            if shown >= 2 {
-                step(Text("昨天")) {
-                    ForEach(card.highlights, id: \.self) { Text($0) }
+                .frame(width: 52, height: 52)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("今天早上").font(.caption.weight(.semibold)).foregroundStyle(Palette.muted)
+                    Text(card.headline).font(.subheadline.weight(.semibold)).lineLimit(2).multilineTextAlignment(.leading)
+                    Text(card.surprise.short).font(.caption).foregroundStyle(Palette.muted).lineLimit(1)
                 }
+                Spacer(minLength: 0)
+                Image(systemName: "play.circle.fill").font(.title2).foregroundStyle(Palette.accent)
+                    .symbolEffect(.breathe)
             }
-            if shown >= 3 {
-                step(Text("成长")) {
-                    HStack(alignment: .firstTextBaseline) {
-                        Text("+\(gain)").font(.title2.weight(.semibold).monospacedDigit())
-                            .contentTransition(.numericText(value: Double(gain)))
-                        (isAdult ? Text("已经是成熟体") : Text("离下一次进化 \(Int((card.to * 100).rounded()))%"))
-                            .font(.subheadline).foregroundStyle(Palette.muted)
-                    }
-                    ProgressBar(value: bar, color: Palette.good)
-                }
-            }
-            if shown >= 4 {
-                step(Text(card.surprise.label)) {
-                    Text(card.surprise.text).foregroundStyle(card.surprise.kind == .capture ? Palette.good : Palette.ink)
-                    ForEach(card.extras, id: \.text) { extra in
-                        Text(extra.text).font(.subheadline).foregroundStyle(extra.good ? Palette.good : Palette.muted)
-                    }
-                }
-            }
+            .surface(padding: 14)
         }
-        .card()
-        .contentShape(.rect)
-        .onTapGesture { skip() }
-        .task(id: card.date) { await play() }
-        .accessibilityElement(children: .contain)
-        .accessibilityAction(named: "全部显示") { skip() }
-    }
-
-    private var nightIcon: String {
-        switch card.night.icon {
-        case .good: "sun.max.fill"
-        case .ok: "cloud.sun.fill"
-        case .short: "moon.zzz.fill"
-        case .none: "battery.100percent.bolt"
-        }
-    }
-
-    private func step<Content: View>(_ title: Text, @ViewBuilder _ content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            title.font(.caption.weight(.semibold)).foregroundStyle(Palette.muted)
-            content()
-        }
-        .transition(reduceMotion ? AnyTransition.opacity : AnyTransition.opacity.combined(with: .offset(y: 8)))
-    }
-
-    /// First time today: one step every 0.9 s with the slow curve; the bar and number fill as growth arrives.
-    private func play() async {
-        let firstTime = animate && seenDate != card.date && !reduceMotion
-        guard firstTime else {
-            shown = 4
-            bar = card.to
-            gain = Int(card.gain)
-            return
-        }
-        seenDate = card.date
-        shown = 0
-        bar = card.from
-        gain = 0
-        for next in 1...4 {
-            try? await Task.sleep(for: .milliseconds(next == 1 ? 200 : 900))
-            if Task.isCancelled || shown >= 4 { return }
-            withAnimation(Motion.slow) { shown = next }
-            if next == 3 {
-                withAnimation(.timingCurve(0.2, 0.8, 0.2, 1, duration: 0.8)) {
-                    bar = card.to
-                    gain = Int(card.gain)
-                }
-            }
-        }
-    }
-
-    private func skip() {
-        guard shown < 4 else { return }
-        withAnimation(Motion.fast) {
-            shown = 4
-            bar = card.to
-            gain = Int(card.gain)
-        }
+        .buttonStyle(PressScale())
+        .accessibilityHint(Text("重看今天早上"))
     }
 }
 
-/// Today's optional wish, with how far the day has got so far (read on this phone, never uploaded).
-struct WishCard: View {
+/// Today's optional wish, with how far the day has got (read on this phone, never uploaded).
+struct WishSection: View {
     let label: String
     let text: String
     let kind: String
     let target: Double
     let soFar: Double?
+    @State private var shown = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            CardTitle("今天的小心愿", trailing: label)
-            Text(text)
-            if kind == "walk", let soFar {
-                let left = max(0, target - soFar)
-                ProgressBar(value: soFar / target, color: Palette.accent)
-                    .animation(Motion.base, value: soFar)
-                (left > 0 ? Text("还差 \(Int(left)) 步") : Text("做到了！明早见分晓"))
-                    .font(.subheadline).foregroundStyle(left > 0 ? Palette.muted : Palette.good)
-                    .contentTransition(.numericText())
+        VStack(alignment: .leading, spacing: 12) {
+            SectionHeader(title: "今天的小心愿", trailing: label)
+            HStack(spacing: 16) {
+                if kind == "walk", let soFar {
+                    ZStack {
+                        MiniRing(value: shown ? soFar / target : 0, color: Palette.accent, size: 64)
+                        Image(systemName: "figure.walk").font(.title3).foregroundStyle(Palette.accent)
+                    }
+                }
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(text).font(.body)
+                    if kind == "walk", let soFar {
+                        let left = max(0, Int(target - soFar))
+                        (left > 0 ? Text("还差 \(left) 步") : Text("做到了！明早见分晓"))
+                            .font(.subheadline.weight(.semibold)).foregroundStyle(left > 0 ? Palette.accent : Palette.good)
+                            .contentTransition(.numericText())
+                    }
+                }
             }
-            Text("可选的，没做到也什么都不扣。").font(.caption).foregroundStyle(Palette.muted)
+            .surface()
         }
-        .card()
+        .onAppear { withAnimation(.smooth(duration: 1.1).delay(0.2)) { shown = true } }
     }
 }
 
-struct LettersCard: View {
+struct LettersSection: View {
     struct Row: Hashable {
         let date: String
         let read: Bool
@@ -235,28 +220,30 @@ struct LettersCard: View {
     let open: (String) -> Void
 
     var body: some View {
-        let unread = letters.contains { !$0.read }
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Text("来信").font(.headline)
-                if unread { Pill(text: String(localized: "未读"), color: Palette.accent) }
-            }
-            ForEach(letters.prefix(4), id: \.date) { letter in
-                Button { open(letter.date) } label: {
-                    HStack {
-                        Image(systemName: letter.read ? "envelope.open" : "envelope.fill")
-                            .foregroundStyle(letter.read ? Palette.muted : Palette.accent)
-                        Text("\(Self.monthDay(letter.date)) 的周信")
-                        Spacer()
-                        Image(systemName: "chevron.right").font(.caption).foregroundStyle(Palette.faint)
+        VStack(alignment: .leading, spacing: 12) {
+            SectionHeader(title: "来信", trailing: letters.contains { !$0.read } ? String(localized: "未读") : nil)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 12) {
+                    ForEach(letters.prefix(6), id: \.date) { letter in
+                        Button { open(letter.date) } label: {
+                            VStack(alignment: .leading, spacing: 18) {
+                                Image(systemName: letter.read ? "envelope.open.fill" : "envelope.fill")
+                                    .font(.title2)
+                                    .foregroundStyle(letter.read ? Palette.muted : Palette.accent)
+                                    .symbolEffect(.breathe, isActive: !letter.read)
+                                Text("\(Self.monthDay(letter.date)) 的周信").font(.subheadline.weight(.semibold))
+                            }
+                            .frame(width: 128, alignment: .leading)
+                            .surface(padding: 14)
+                        }
+                        .buttonStyle(PressScale())
                     }
-                    .padding(.vertical, 6)
-                    .contentShape(.rect)
                 }
-                .buttonStyle(.plain)
+                .scrollTargetLayout()
             }
+            .scrollTargetBehavior(.viewAligned)
+            .scrollClipDisabled()
         }
-        .card(highlight: unread)
     }
 
     static func monthDay(_ date: String) -> String {
@@ -274,50 +261,52 @@ struct LetterSheet: View {
             ScrollView {
                 Text(text)
                     .font(.body)
-                    .lineSpacing(6)
+                    .lineSpacing(7)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(20)
+                    .padding(24)
             }
-            .navigationTitle(Text("\(LettersCard.monthDay(date)) 的周信"))
+            .navigationTitle(Text("\(LettersSection.monthDay(date)) 的周信"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button("好") { dismiss() } }
             }
         }
         .presentationDetents([.medium, .large])
+        .presentationBackground(.regularMaterial)
     }
 }
 
 /// Three lines a day. Replies are glass chips; the pet's answer slides in under yours.
-struct ChatCard: View {
+struct ChatSection: View {
     @Bindable var model: AppModel
     let view: PetView
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            CardTitle("跟它说句话", trailing: view.chatsLeft > 0 ? String(localized: "今天还能说 \(view.chatsLeft) 句") : nil)
-            if view.chat.isEmpty {
-                Text("每天可以说 3 句。说出口的承诺它会记得，第二天对照你的数据。")
-                    .font(.subheadline).foregroundStyle(Palette.muted)
+        VStack(alignment: .leading, spacing: 12) {
+            SectionHeader(title: "跟它说句话", trailing: view.chatsLeft > 0 ? String(localized: "今天还能说 \(view.chatsLeft) 句") : nil)
+            VStack(alignment: .leading, spacing: 8) {
+                if view.chat.isEmpty {
+                    Text("每天可以说 3 句。说出口的承诺它会记得，第二天对照你的数据。")
+                        .font(.subheadline).foregroundStyle(Palette.muted)
+                }
+                ForEach(Array(view.chat.enumerated()), id: \.offset) { _, line in
+                    let mine = line.from == .me
+                    Text(line.text)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 9)
+                        .background(mine ? Palette.accent : Palette.chip, in: .rect(cornerRadius: 18, style: .continuous))
+                        .foregroundStyle(mine ? .white : Palette.ink)
+                        .frame(maxWidth: .infinity, alignment: mine ? .trailing : .leading)
+                        .transition(.asymmetric(insertion: .push(from: .bottom).combined(with: .opacity), removal: .opacity))
+                }
             }
-            ForEach(Array(view.chat.enumerated()), id: \.offset) { _, line in
-                let mine = line.from == .me
-                Text(line.text)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 8)
-                    .background(mine ? Palette.accent : Palette.chip, in: .rect(cornerRadius: 16, style: .continuous))
-                    .foregroundStyle(mine ? .white : Palette.ink)
-                    .frame(maxWidth: .infinity, alignment: mine ? .trailing : .leading)
-                    .transition(.opacity.combined(with: .offset(y: 6)))
-            }
+            .surface()
             if view.chatsLeft > 0 {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
                         ForEach(view.replies, id: \.id) { reply in
-                            Button {
-                                Task { await model.chat(reply.id) }
-                            } label: {
-                                Text(reply.label).font(.subheadline)
+                            Button { Task { await model.chat(reply.id) } } label: {
+                                Text(reply.label).font(.subheadline.weight(.medium))
                             }
                             .secondaryButtonSmall()
                             .disabled(model.busy != nil)
@@ -325,12 +314,9 @@ struct ChatCard: View {
                     }
                 }
                 .scrollClipDisabled()
-            } else {
-                Text("今天说够了，明天再聊").font(.subheadline).foregroundStyle(Palette.muted)
             }
         }
-        .card()
-        .animation(Motion.base, value: view.chat.count)
+        .animation(.smooth, value: view.chat.count)
         .sensoryFeedback(.selection, trigger: view.chat.count)
     }
 }
@@ -339,14 +325,15 @@ extension View {
     @ViewBuilder
     func secondaryButtonSmall() -> some View {
         if #available(iOS 26, *) {
-            buttonStyle(.glass).controlSize(.small)
+            buttonStyle(.glass).controlSize(.regular)
         } else {
-            buttonStyle(.bordered).controlSize(.small)
+            buttonStyle(.bordered).controlSize(.regular)
         }
     }
 }
 
-struct FeedCard: View {
+/// The feed as a quiet timeline.
+struct FeedSection: View {
     struct Row: Hashable {
         let date: String
         let text: String
@@ -355,17 +342,25 @@ struct FeedCard: View {
     let feed: [Row]
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("动态").font(.headline)
-            ForEach(Array(feed.prefix(12).enumerated()), id: \.offset) { _, item in
-                HStack(alignment: .firstTextBaseline, spacing: 10) {
-                    Text(LettersCard.monthDay(item.date))
-                        .font(.caption.monospacedDigit()).foregroundStyle(Palette.muted)
-                        .frame(width: 40, alignment: .leading)
-                    Text(item.text).font(.subheadline)
+        VStack(alignment: .leading, spacing: 12) {
+            SectionHeader(title: "动态")
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(Array(feed.prefix(10).enumerated()), id: \.offset) { i, item in
+                    HStack(alignment: .top, spacing: 12) {
+                        VStack(spacing: 0) {
+                            Circle().fill(i == 0 ? Palette.accent : Palette.faint).frame(width: 8, height: 8).padding(.top, 6)
+                            if i < min(feed.count, 10) - 1 { Rectangle().fill(Palette.line).frame(width: 1.5) }
+                        }
+                        .frame(width: 8)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(LettersSection.monthDay(item.date)).font(.caption.monospacedDigit()).foregroundStyle(Palette.muted)
+                            Text(item.text).font(.subheadline)
+                        }
+                        .padding(.bottom, 14)
+                    }
                 }
             }
+            .surface()
         }
-        .card()
     }
 }

@@ -32,7 +32,14 @@ struct OnboardingView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .transition(reduceMotion ? AnyTransition.opacity : AnyTransition.asymmetric(insertion: .move(edge: .trailing).combined(with: .opacity), removal: .move(edge: .leading).combined(with: .opacity)))
         }
-        .background(Palette.bg)
+        .background {
+            ZStack {
+                Palette.bg
+                SkyMesh(type: starter.rawValue, hour: 12).opacity(step == .egg ? 0.55 : 0.25)
+            }
+            .ignoresSafeArea()
+            .animation(.smooth(duration: 0.8), value: starter)
+        }
         .animation(Motion.base, value: step)
         .task { if model.tour { await playTour() } }
     }
@@ -92,7 +99,10 @@ struct OnboardingView: View {
         } label: {
             VStack(spacing: 8) {
                 PetFigure(look: .egg(s.rawValue), size: 84)
-                    .scaleEffect(on ? 1.08 : 1)
+                    .scaleEffect(on ? 1.1 : 1)
+                    .phaseAnimator([0.0, -5.0]) { [reduceMotion] content, y in
+                        content.offset(y: on && !reduceMotion ? y : 0)
+                    } animation: { _ in .easeInOut(duration: 0.9) }
                 Text(Self.typeName(s)).font(.headline)
                 Text(Self.typeHint(s)).font(.caption).foregroundStyle(Palette.muted).multilineTextAlignment(.center)
             }
@@ -101,14 +111,15 @@ struct OnboardingView: View {
             .frame(maxWidth: .infinity)
             .background {
                 if on {
-                    RoundedRectangle(cornerRadius: 20, style: .continuous)
-                        .fill(Palette.type(s.rawValue).opacity(0.14))
+                    RoundedRectangle(cornerRadius: 22, style: .continuous)
+                        .fill(Palette.card.opacity(0.85))
+                        .shadow(color: Palette.type(s.rawValue).opacity(0.35), radius: 16, y: 6)
                         .matchedGeometryEffect(id: "selected", in: eggSpace)
                 }
             }
             .overlay {
-                RoundedRectangle(cornerRadius: 20, style: .continuous)
-                    .strokeBorder(on ? Palette.type(s.rawValue) : Palette.line, lineWidth: on ? 2 : 1)
+                RoundedRectangle(cornerRadius: 22, style: .continuous)
+                    .strokeBorder(on ? Palette.type(s.rawValue) : .clear, lineWidth: 2)
             }
         }
         .buttonStyle(PressScale())

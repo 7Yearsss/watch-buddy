@@ -18,10 +18,12 @@ struct PetFigure: View {
     let look: Look
     var size: CGFloat = 120
     var action: Action = .idle
+    /// A form not reached yet: drawn as its shadow.
+    var dim = false
 
     var body: some View {
         SpriteAnimation(sheet: sheet, frames: frames, fps: action == .sleep ? 1.5 : 4, size: size)
-            .modifier(Silhouette(on: look == .wild(id: wildID, caught: false)))
+            .modifier(Silhouette(on: dim || look == .wild(id: wildID, caught: false)))
             .overlay(alignment: .topTrailing) {
                 if case .pet(_, _, _, true) = look {
                     Image(systemName: "sparkles").font(.system(size: size * 0.16)).foregroundStyle(.yellow)

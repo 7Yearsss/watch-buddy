@@ -27,6 +27,8 @@ final class AppModel {
     let fixedScreen: String?
     /// Demo only: the app plays itself (pick an egg, hatch, the morning card, every tab) for CI's screen recording.
     let tour: Bool
+    /// Screenshots: which page of the morning story to open on (`-storyPage 0…3`).
+    let storyPage: Int
     private let service: PulselingService
     private let reader = HealthReader()
 
@@ -34,6 +36,7 @@ final class AppModel {
         demo = arguments.bool(forKey: "demo")
         fixedScreen = arguments.string(forKey: "screen")
         tour = demo && arguments.bool(forKey: "tour")
+        storyPage = arguments.integer(forKey: "storyPage")
         service = PulselingService(tokens: demo ? MemoryTokenStore() : KeychainTokenStore())
         if let screen = fixedScreen, let tab = Tab(rawValue: screen) { self.tab = tab }
         showSettings = fixedScreen == "settings"

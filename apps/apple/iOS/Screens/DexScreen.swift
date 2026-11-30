@@ -1,62 +1,100 @@
 import PulselingKit
 import SwiftUI
 
-/// 图鉴: every wild species. Unknown ones are a question mark, seen-but-not-caught ones a silhouette.
+/// 图鉴: every wild species. Unknown ones are a question mark, seen-but-not-caught ones a shadow. Tapping one zooms
+/// its page out of the tile.
 struct DexScreen: View {
     let view: PetView
-    @State private var selected: String?
+    @Namespace private var zoom
+    @State private var filled = false
 
-    private let columns = [GridItem(.adaptive(minimum: 96), spacing: 12)]
+    private let columns = [GridItem(.adaptive(minimum: 100), spacing: 12)]
 
     var body: some View {
         let captured = view.roster.filter(\.captured).count
         ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
-                HStack(alignment: .firstTextBaseline) {
-                    Text("\(captured)").font(.largeTitle.weight(.bold).monospacedDigit())
-                    Text("/ \(view.roster.count) 已收服").foregroundStyle(Palette.muted)
+            VStack(alignment: .leading, spacing: 16) {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text("\(filled ? captured : 0)").font(.system(size: 44, weight: .heavy, design: .rounded).monospacedDigit())
+                        .contentTransition(.numericText(value: Double(filled ? captured : 0)))
+                    Text("/ \(view.roster.count) 已收服").font(.headline).foregroundStyle(Palette.muted)
                 }
-                ProgressBar(value: Double(captured) / Double(max(1, view.roster.count)), color: Palette.good)
+                ProgressBar(value: filled ? Double(captured) / Double(max(1, view.roster.count)) : 0, color: Palette.good, height: 10)
                 LazyVGrid(columns: columns, spacing: 12) {
                     ForEach(view.roster, id: \.id) { sp in
-                        Button { selected = sp.id } label: {
-                            VStack(spacing: 6) {
-                                if sp.seen {
-                                    PetFigure(look: .wild(id: sp.id, caught: sp.captured), size: 64)
-                                } else {
-                                    Image(systemName: "questionmark").font(.title2).foregroundStyle(Palette.faint).frame(width: 64, height: 64)
-                                }
-                                Text(sp.captured ? (sp.name ?? "") : sp.seen ? String(localized: "剪影") : "？？？")
-                                    .font(.caption.weight(.medium))
-                                    .foregroundStyle(sp.captured ? Palette.ink : Palette.muted)
-                                    .lineLimit(1)
-                                Text(String(repeating: "★", count: sp.rarityStars)).font(.caption2).foregroundStyle(.yellow)
-                            }
-                            .padding(.vertical, 10)
-                            .frame(maxWidth: .infinity)
-                            .background(sp.captured ? Palette.type(sp.element).opacity(0.12) : Palette.card, in: .rect(cornerRadius: 16, style: .continuous))
+                        NavigationLink {
+                            DexDetail(id: sp.id, name: sp.name, element: sp.element, typeName: sp.typeName, stars: sp.rarityStars, seen: sp.seen, caught: sp.captured)
+                                .navigationTransition(.zoom(sourceID: sp.id, in: zoom))
+                        } label: {
+                            tile(sp.id, name: sp.name, element: sp.element, stars: sp.rarityStars, seen: sp.seen, caught: sp.captured)
                         }
                         .buttonStyle(PressScale())
                         .disabled(!sp.seen)
+                        .matchedTransitionSource(id: sp.id, in: zoom)
                     }
                 }
             }
             .padding(16)
         }
+        .background(Palette.bg)
         .navigationTitle("图鉴")
-        .sheet(item: $selected) { id in
-            if let sp = view.roster.first(where: { $0.id == id }) {
-                VStack(spacing: 12) {
-                    PetFigure(look: .wild(id: sp.id, caught: sp.captured), size: 120)
-                    Text(sp.name ?? "").font(.title2.weight(.semibold))
-                    Pill(text: sp.typeName, color: Palette.type(sp.element))
-                    (sp.captured ? Text("已收服") : Text("见过，还没收服。多做和它同属性的事，它会更常出现。"))
-                        .multilineTextAlignment(.center).foregroundStyle(Palette.muted)
-                }
-                .padding(24)
-                .presentationDetents([.height(300)])
+        .onAppear { withAnimation(.smooth(duration: 0.9).delay(0.1)) { filled = true } }
+    }
+
+    private func tile(_ id: String, name: String?, element: String, stars: Int, seen: Bool, caught: Bool) -> some View {
+        VStack(spacing: 6) {
+            if seen {
+                PetFigure(look: .wild(id: id, caught: caught), size: 68)
+            } else {
+                Image(systemName: "questionmark").font(.title2.weight(.semibold)).foregroundStyle(Palette.faint).frame(width: 68, height: 68)
             }
+            Text(caught ? (name ?? "") : seen ? String(localized: "剪影") : "？？？")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(caught ? Palette.ink : Palette.muted)
+                .lineLimit(1)
+            Text(String(repeating: "★", count: stars)).font(.caption2).foregroundStyle(.yellow)
         }
+        .padding(.vertical, 12)
+        .frame(maxWidth: .infinity)
+        .background(caught ? Palette.type(element).opacity(0.13) : Palette.card, in: .rect(cornerRadius: 20, style: .continuous))
+        .scrollTransition(.interactive, axis: .vertical) { content, phase in
+            content.opacity(phase.isIdentity ? 1 : 0.5).scaleEffect(phase.isIdentity ? 1 : 0.92)
+        }
+    }
+}
+
+/// One species: big on its type's sky, what it is and how to meet it.
+struct DexDetail: View {
+    let id: String
+    let name: String?
+    let element: String
+    let typeName: String
+    let stars: Int
+    let seen: Bool
+    let caught: Bool
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 16) {
+                ZStack(alignment: .bottom) {
+                    SkyMesh(type: element, hour: 12)
+                    Hill().fill(Palette.bg).frame(height: 70)
+                    PetFigure(look: .wild(id: id, caught: caught), size: 190).padding(.bottom, 30)
+                }
+                .frame(height: 360)
+                Text(caught ? (name ?? "") : String(localized: "剪影")).font(.largeTitle.weight(.bold))
+                HStack(spacing: 8) {
+                    Pill(text: typeName, color: Palette.type(element))
+                    Text(String(repeating: "★", count: stars)).foregroundStyle(.yellow)
+                }
+                (caught ? Text("已收服") : Text("见过，还没收服。多做和它同属性的事，它会更常出现。"))
+                    .multilineTextAlignment(.center).foregroundStyle(Palette.muted)
+                    .padding(.horizontal, 32)
+            }
+            .padding(.bottom, 32)
+        }
+        .background(Palette.bg)
+        .ignoresSafeArea(.container, edges: .top)
     }
 }
 

@@ -9,7 +9,7 @@ import PackageDescription
 // app and its embedded watch app build this package for two platforms at once, the plugin writes the same files twice.
 let package = Package(
     name: "PulselingKit",
-    platforms: [.iOS(.v17), .watchOS(.v10), .macOS(.v14)],
+    platforms: [.iOS(.v18), .watchOS(.v11), .macOS(.v15)],
     products: [
         .library(name: "PulselingKit", targets: ["PulselingKit"]),
     ],

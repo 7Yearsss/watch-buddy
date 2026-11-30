@@ -80,7 +80,7 @@ struct MainTabs: View {
     /// Demo tour, after hatching: let the morning card play, then visit each tab and settings.
     private func playTour() async {
         let pause = { (s: Double) in try? await Task.sleep(for: .seconds(s)) }
-        await pause(6.5)
+        await pause(16)  // the morning story plays first (4 beats × 3.4 s)
         for tab in [AppModel.Tab.pet, .dex, .data, .today] {
             model.tab = tab
             await pause(2.8)
