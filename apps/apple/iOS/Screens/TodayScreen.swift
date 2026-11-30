@@ -27,10 +27,12 @@ struct TodayScreen: View {
                     Fireflies().opacity(0.6).ignoresSafeArea()
                 }
                 Particles(style: .ambient(Palette.type(starter).mix(with: .white, by: 0.5))).ignoresSafeArea()
-                Hill()
-                    .fill(LinearGradient(colors: [ground.mix(with: .white, by: scheme == .dark ? 0.06 : 0.35), ground], startPoint: .top, endPoint: .bottom))
-                    .frame(height: hill)
+                // The hill sits inside the safe area (so the pet stands on its top); its colour carries on under the tab bar.
+                VStack(spacing: 0) { Spacer(minLength: 0); ground.frame(height: hill * 0.5) }
                     .ignoresSafeArea(edges: .bottom)
+                Hill()
+                    .fill(LinearGradient(colors: [ground.mix(with: .white, by: scheme == .dark ? 0.08 : 0.25), ground], startPoint: .top, endPoint: .bottom))
+                    .frame(height: hill)
 
                 VStack(spacing: 14) {
                     if let line = bubble {
@@ -140,7 +142,7 @@ struct TodayScreen: View {
         let tint = Palette.type(starter)
         return scheme == .dark || isNight
             ? tint.mix(with: Color(red: 0.07, green: 0.08, blue: 0.16), by: 0.72)
-            : tint.mix(with: Palette.bg, by: 0.8)
+            : tint.mix(with: Palette.bg, by: 0.62)
     }
 
     private var walkTarget: Double? {
@@ -295,6 +297,8 @@ struct StepLine: View {
                 }
             }
             .font(.footnote.weight(.semibold).monospacedDigit())
+            .lineLimit(1)
+            .minimumScaleFactor(0.6)
             .contentTransition(.numericText(value: steps))
         }
         .padding(.horizontal, 16)
