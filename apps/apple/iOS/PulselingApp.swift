@@ -20,6 +20,7 @@ struct PulselingApp: App {
         // The morning refresh: send yesterday if HealthKit hasn't woken us for it already.
         .backgroundTask(.appRefresh(DaySync.taskID)) {
             await DaySync.shared.run()
+            await DaySync.shared.checkFriends()
         }
     }
 }

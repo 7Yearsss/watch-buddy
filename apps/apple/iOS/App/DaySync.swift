@@ -119,6 +119,35 @@ final class DaySync {
         try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: id, content: content, trigger: nil))
     }
 
+    // MARK: Friends
+
+    /// While the app is away: a friend sparred with you, or asked you into their squad. Checked at most every half
+    /// hour, on the same wake-ups as the daily upload. The first check only remembers what's there (no burst).
+    func checkFriends() async {
+        guard service.hasAccount, UIApplication.shared.applicationState != .active, Self.on("notify.friends") else { return }
+        let defaults = UserDefaults.standard
+        let now = Date.now.timeIntervalSince1970
+        guard now - defaults.double(forKey: "social.checked") > 1800 else { return }
+        defaults.set(now, forKey: "social.checked")
+        let first = defaults.object(forKey: "social.seen") == nil
+        var seen = Set(defaults.stringArray(forKey: "social.seen") ?? [])
+        if let f = try? await service.friends() {
+            for spar in f.recent where !spar.challenged && !seen.contains(spar.id) {
+                seen.insert(spar.id)
+                if !first {
+                    await post("spar-\(spar.id)", title: spar.friendName, body: spar.won == true ? String(localized: "来切磋，被你打赢了") : String(localized: "来切磋，赢了你一局"))
+                }
+            }
+        }
+        if let s = try? await service.squad() {
+            for inv in s.invites where !seen.contains("squad-\(inv.squadId)") {
+                seen.insert("squad-\(inv.squadId)")
+                if !first { await post("squad-\(inv.squadId)", title: inv.fromName, body: String(localized: "邀请你组队打 Boss")) }
+            }
+        }
+        defaults.set(Array(seen.suffix(200)), forKey: "social.seen")
+    }
+
     // MARK: Waking up
 
     /// Mornings: try again every ~45 minutes until yesterday is in; otherwise next at 7:00. iOS decides the exact time.
@@ -138,7 +167,10 @@ final class DaySync {
         guard HealthReader.isAvailable else { return }
         Task {
             try? await HealthReader().observe { _ in
-                Task { @MainActor in await DaySync.shared.run() }
+                Task { @MainActor in
+                    await DaySync.shared.run()
+                    await DaySync.shared.checkFriends()
+                }
             }
         }
     }
