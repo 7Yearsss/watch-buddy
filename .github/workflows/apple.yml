@@ -12,7 +12,84 @@ on:
     paths: ["apps/apple/**", ".github/workflows/apple.yml"]
   workflow_dispatch:
     inputs:
+      shots:
+        description: "Also take screenshots and record the effect clips and tour (~30 min)"
+        type: boolean
+        default: true
       testflight:
+        description: "Archive and upload to TestFlight"
+        type: boolean
+        default: false
+
+concurrency:
+  group: apple-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Every push: compile the phone app (which builds the watch app and widgets with it) and run the kit's tests, ~10 min.
+  # Screenshots and recordings take ~30 min more, so they run only when asked: "Run workflow" (shots ticked), or a
+  # commit message containing [shots].
+  build:
+    runs-on: xcode-27 # macOS 27 with Xcode 27 (iOS 27 / watchOS 27 SDKs and simulators)
+    timeout-minutes: 60
+    env:
+      SHOTS: ${{ (github.event_name == 'workflow_dispatch' && inputs.shots) || contains(github.event.head_commit.message, '[shots]') }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Xcode
+        run: xcodebuild -version
+      # The generated client only changes with openapi.json, so it's cached on that; building the generator is ~4 min.
+      - name: Cache the generated API client
+        id: api
+        uses: actions/cache@v4
+        with:
+          path: apps/apple/Packages/PulselingKit/Sources/PulselingAPI/Generated
+          key: openapi-client-${{ hashFiles('apps/apple/Packages/PulselingKit/Sources/PulselingAPI/openapi.json', 'apps/apple/Packages/PulselingKit/Sources/PulselingAPI/openapi-generator-config.yaml', 'apps/apple/scripts/generate-api.sh') }}
+      - name: Cache the API generator build
+        if: steps.api.outputs.cache-hit != 'true'
+        uses: actions/cache@v4
+        with:
+          path: apps/apple/.build
+          key: openapi-generator-${{ runner.os }}-${{ hashFiles('apps/apple/scripts/generate-api.sh') }}
+      - name: Generate the API client
+        if: steps.api.outputs.cache-hit != 'true'
+        run: apps/apple/scripts/generate-api.sh
+      # Downloaded and resolved packages (Vortex, Inferno, OpenAPI runtime...), keyed on what the project asks for.
+      - name: Cache Swift packages
+        uses: actions/cache@v4
+        with:
+          path: |
+            apps/apple/build/DerivedData/SourcePackages
+            apps/apple/Packages/PulselingKit/.build
+          key: spm-${{ runner.os }}-${{ hashFiles('apps/apple/project.yml', 'apps/apple/Packages/*/Package.swift') }}
+          restore-keys: spm-${{ runner.os }}-
+      - name: PulselingKit tests (day rules, upload body)
+        run: swift test --package-path apps/apple/Packages/PulselingKit
+      - name: Generate the Xcode project
+        working-directory: apps/apple
+        run: brew install xcodegen && xcodegen generate
+      - name: Build (iPhone app with the watch app and widgets)
+        if: env.SHOTS != 'true'
+        working-directory: apps/apple
+        shell: bash
+        run: >
+          set -o pipefail &&
+          xcodebuild build -project Pulseling.xcodeproj -scheme Pulseling
+          -destination 'generic/platform=iOS Simulator' -derivedDataPath build/DerivedData
+          -skipMacroValidation ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO
+          | xcbeautify --renderer github-actions
+      - name: Build and take demo screenshots and recordings
+        if: env.SHOTS == 'true'
+        run: apps/apple/scripts/screenshots.sh
+      - name: Upload screenshots
+        if: always() && env.SHOTS == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: apps/apple/build/screenshots
+          if-no-files-found: ignore
+
+  testflight:
         description: "Archive and upload to TestFlight"
         type: boolean
         default: false

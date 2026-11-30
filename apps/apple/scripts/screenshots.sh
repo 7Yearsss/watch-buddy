@@ -24,7 +24,7 @@ cd "$here"
 set -o pipefail
 xcodebuild build -project Pulseling.xcodeproj -scheme Pulseling \
   -destination "id=$udid" -derivedDataPath "$derived" -skipMacroValidation \
-  CODE_SIGNING_ALLOWED=NO | xcbeautify --renderer github-actions
+  CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO | xcbeautify --renderer github-actions
 
 app="$derived/Build/Products/Debug-iphonesimulator/Pulseling.app"
 xcrun simctl boot "$udid" 2>/dev/null || true
@@ -70,7 +70,7 @@ wudid=$(xcrun simctl list devices available -j | jq -r '
   | sort_by(.v) | reverse | (map(select(.d.name | test("Ultra"))) + .) | .[0].d.udid')
 if [ -n "$wudid" ] && [ "$wudid" != "null" ]; then
   echo "Watch simulator: $(xcrun simctl list devices -j | jq -r --arg u "$wudid" '.devices[][] | select(.udid == $u) | .name')"
-  xcodebuild build -project Pulseling.xcodeproj -scheme PulselingWatch     -destination "id=$wudid" -derivedDataPath "$derived" -skipMacroValidation     CODE_SIGNING_ALLOWED=NO | xcbeautify --renderer github-actions
+  xcodebuild build -project Pulseling.xcodeproj -scheme PulselingWatch     -destination "id=$wudid" -derivedDataPath "$derived" -skipMacroValidation     CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO COMPILER_INDEX_STORE_ENABLE=NO | xcbeautify --renderer github-actions
   xcrun simctl boot "$wudid" 2>/dev/null || true
   xcrun simctl bootstatus "$wudid" -b
   xcrun simctl install "$wudid" "$derived/Build/Products/Debug-watchsimulator/PulselingWatch.app"
