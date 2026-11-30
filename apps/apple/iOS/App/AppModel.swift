@@ -102,6 +102,7 @@ final class AppModel {
                 // Yesterday's data goes up now if it hasn't yet; the morning card comes back with it.
                 if let synced = await DaySync.shared.run() { view = synced }
                 await refreshToday()
+                await loadSquad()
                 await DaySync.shared.requestNotifications()
             } else {
                 phase = .onboarding

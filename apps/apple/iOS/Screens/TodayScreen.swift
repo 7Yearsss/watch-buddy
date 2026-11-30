@@ -171,13 +171,15 @@ struct TodayScreen: View {
     // MARK: The one button
 
     private enum Primary: Equatable {
-        case evolve, boss, morning(Int), letter(String), chat
+        case evolve, boss, morning(Int), egg, squad, letter(String), chat
 
         var title: String {
             switch self {
             case .evolve: String(localized: "可以进化了")
             case .boss: String(localized: "去打 Boss")
             case .morning(let gain): String(localized: "看今天早上 +\(gain)")
+            case .egg: String(localized: "新的蛋")
+            case .squad: String(localized: "小队宝箱")
             case .letter: String(localized: "读来信")
             case .chat: String(localized: "跟它说句话")
             }
@@ -188,6 +190,8 @@ struct TodayScreen: View {
             case .evolve: "sparkles"
             case .boss: "bolt.shield.fill"
             case .morning: "sun.horizon.fill"
+            case .egg: "oval.portrait.fill"
+            case .squad: "gift.fill"
             case .letter: "envelope.fill"
             case .chat: "bubble.left.fill"
             }
@@ -199,6 +203,8 @@ struct TodayScreen: View {
         if view.display.evolution.ready { return .evolve }
         if view.bossPending != nil { return .boss }
         if let card = view.card, storySeen != card.date { return .morning(Int(card.gain)) }
+        if !view.partnerChoices.isEmpty { return .egg }
+        if let s = model.squad?.squad, s.cleared, !s.claimed { return .squad }
         if let letter = view.letters.first(where: { !$0.read }) { return .letter(letter.date) }
         if view.chatsLeft > 0 { return .chat }
         return nil
@@ -211,6 +217,8 @@ struct TodayScreen: View {
         case .morning:
             if let card = view.card { storySeen = card.date }
             showStory = true
+        case .egg: model.tab = .pet
+        case .squad: model.tab = .friends
         case .letter(let date): openLetter = date
         case .chat: showChat = true
         }
