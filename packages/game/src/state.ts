@@ -48,6 +48,7 @@ import { activeConfig, eventsOn, flag } from "./config";
 import { speciesMsg, typeMsg } from "./text";
 import { itemIdFromName, itemMsg, pickSurprise, TREASURE_ITEMS, type IdleMove, type Surprise } from "./surprise";
 import { expeditionFor, PLACE_ITEMS, type Expedition } from "./expedition";
+import { CHALLENGE_GROWTH, CHALLENGE_ITEMS, stepChallenge, type Challenge } from "./challenge";
 import { firstWish, pickWish, wishKept, wishResultLine, wishReward, WISH_GROWTH, type Wish } from "./wish";
 import { CHATS_PER_DAY, promiseKept, promiseLine, replyLabel, replyLine, weeklyLetter, type PromiseKind, type ReplyId } from "./talk";
 import { asMsg, asMsgOrNull, msg, raw, type Msg } from "./i18n";
@@ -80,6 +81,8 @@ export interface MorningReport {
   treasure?: { item: string; growth: number };
   /** Back from last night's expedition (after a workout): where, and the keepsake. */
   expedition?: Expedition;
+  /** The week's challenge chest opened this morning (its keepsake). */
+  challengeChest?: { item: string; growth: number };
   /** Why this morning's encounter was different (meteor, kept wish, guest, weather, an event). */
   boosts: Msg[];
 }
@@ -136,6 +139,8 @@ export interface GameState {
   collection: Record<string, number>;
   moves: IdleMove[];
   friendBattles: { date: string; friendId: string; won: boolean; charge: number; attack?: SparTactic }[];
+  /** This week's challenge (one theme for everyone; four days beating your usual open a chest). */
+  challenge: Challenge | null;
   /** The standing tactic friends meet when they spar with this pet (set on the phone; stays until changed). */
   defence: SparTactic;
   /** What its owner calls it; friends see this. Null until named (then the stage name stands in). */
@@ -196,6 +201,7 @@ export function createGame(input: { userId: string; starter: Starter; installDat
     friendBattles: [],
     defence: "guard",
     petName: null,
+    challenge: null,
     bossPending: null,
     wishes: [firstWish(installDate)],
     tomorrow: null,
@@ -234,6 +240,8 @@ export function liveDay(prev: GameState, input: DayInput): GameState {
 
   if (s.bossPending) resolveBoss(s, 0);
   const settled = processDay(s.pet, day, s.history, { active: true }, E());
+  const step = stepChallenge(s.challenge, day, s.history);
+  s.challenge = step.challenge;
   s.history.push(day);
   s.pendingLine = null;
   s.pendingShort = null;
@@ -352,6 +360,16 @@ export function liveDay(prev: GameState, input: DayInput): GameState {
     s.feed.unshift({ date: morning, text: msg("feed.treasure", { item: itemMsg(item), n: TREASURE_GROWTH }), kind: "info" });
   }
 
+  // Four days of the week beat its usual: the chest opens this morning.
+  let challengeChest: MorningReport["challengeChest"];
+  if (step.finished) {
+    const item = CHALLENGE_ITEMS[step.challenge.kind];
+    s.collection[item] = (s.collection[item] ?? 0) + 1;
+    addGrowth(s, CHALLENGE_GROWTH);
+    challengeChest = { item, growth: CHALLENGE_GROWTH };
+    s.feed.unshift({ date: morning, text: msg("feed.challenge", { name: msg(`challenge.${step.challenge.kind}`), item: itemMsg(item) }), kind: "info" });
+  }
+
   // After a workout it went out for the night; back now with a keepsake.
   const expedition = expeditionFor(day) ?? undefined;
   if (expedition) {
@@ -369,6 +387,7 @@ export function liveDay(prev: GameState, input: DayInput): GameState {
   s.morning = {
     surprise,
     expedition,
+    challengeChest,
     wish: todayWish ?? undefined,
     wishResult: wish,
     treasure,
@@ -623,6 +642,7 @@ export function migrate(s: GameState): GameState {
   s.moves ??= [];
   s.friendBattles ??= [];
   s.defence ??= "guard";
+  s.challenge ??= null;
   s.petName ??= null;
   s.bossPending ??= null;
   s.wishes ??= [];

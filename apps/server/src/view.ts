@@ -5,6 +5,10 @@ import {
   dayNumber,
   itemMsg,
   ITEMS,
+  CHALLENGE_GOAL,
+  CHALLENGE_ITEMS,
+  challengeKind,
+  weekOf,
   PLACES,
   PLACE_ITEMS,
   TREASURE_ITEMS,
@@ -20,7 +24,7 @@ import {
   type Locale,
   type ReplyId,
 } from "@pulseling/game";
-import { getSkill, knownSkills, petStats, petTypes, RARITIES, WILD_ROSTER } from "@pulseling/engine";
+import { addDays, getSkill, knownSkills, petStats, petTypes, RARITIES, WILD_ROSTER } from "@pulseling/engine";
 
 const REPLY_IDS: ReplyId[] = ["pet", "cheer", "sleep-early", "move", "tired"];
 const STAT_IDS = ["hp", "recovery", "attack", "speed", "defense"] as const;
@@ -132,6 +136,7 @@ export function petView(s: GameState, locale: Locale = "zh") {
       ...Object.entries(ITEMS).flatMap(([kind, ids]) => ids.map((id) => ({ id, kind }))),
       ...PLACES.flatMap((place) => PLACE_ITEMS[place].map((id) => ({ id, kind: place }))),
       ...TREASURE_ITEMS.map((id) => ({ id, kind: "treasure" })),
+      ...Object.values(CHALLENGE_ITEMS).map((id) => ({ id, kind: "challenge" })),
     ].map(({ id, kind }) => ({ id, name: T(itemMsg(id)), kind, count: s.collection[id] ?? 0 })),
     battle: battle(s, T),
     loadout: currentLoadout(s) as string[],
@@ -140,6 +145,11 @@ export function petView(s: GameState, locale: Locale = "zh") {
     skillNames: Object.fromEntries(knownSkills(s.pet, s.learned).map((id) => [id, T(skillMsg(id))])),
     ownTypeSkills: knownSkills(s.pet, s.learned).filter((id) => { const t = getSkill(id).type; return t !== null && (petTypes(s.pet) as string[]).includes(t); }) as string[],
     tacticNames: Object.fromEntries(TACTICS.map((x) => [x, T(msg(`tactic.${x}`))])),
+    challenge: (() => {
+      const week = weekOf(s.today);
+      const c = s.challenge?.week === week ? s.challenge : { week, kind: challengeKind(week), days: [] as string[], done: false };
+      return { kind: c.kind, name: T(msg(`challenge.${c.kind}`)), goal: CHALLENGE_GOAL, week: [0, 1, 2, 3, 4, 5, 6].map((i) => c.days.includes(addDays(week, i))), done: c.done };
+    })(),
     petName: s.petName,
     defence: s.defence,
     chatsLeft: chatsLeft(s),

@@ -194,6 +194,7 @@ private struct ItemTile: View {
 
     private var tint: Color {
         if type == "treasure" { return Color(red: 0.95, green: 0.72, blue: 0.2) }
+        if type == "challenge" { return Color(red: 0.86, green: 0.36, blue: 0.62) }
         if PlaceLook.isPlace(type) { return PlaceLook.color(type) }
         return Palette.type(type)
     }
@@ -243,6 +244,8 @@ enum ItemLook {
             "hill-flower": "camera.macro.circle.fill", "kite-string": "scribble.variable", "cloud-wisp": "cloud.fill",
             "campfire-stone": "flame.circle.fill", "climbing-rope": "lasso", "crystal-chunk": "rhombus.fill",
             "static-fluff": "circle.dotted.circle", "thunder-bead": "smallcircle.filled.circle", "lightning-feather": "bolt.fill",
+            "trail-badge": "shoeprints.fill", "summit-flag": "flag.fill", "night-cap": "moon.zzz.fill",
+            "sun-dial": "sun.max.fill", "medal": "medal.fill", "pillow-star": "star.fill",
             "map-piece": "map.fill", "golden-acorn": "crown.fill", "rainbow-shell": "rainbow", "star-sand": "sparkles", "glowing-stone": "diamond.fill",
         ][id] ?? "questionmark"
     }

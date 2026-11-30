@@ -109,6 +109,10 @@ export const zh: Record<string, string> = {
   "expedition.thunder-peak.1": "雷云山的空气麻麻的", "expedition.thunder-peak.2": "我在雷云山接住了一颗雷珠！", "expedition.thunder-peak.3": "闪电在我身边跳舞！",
   "feed.expedition": "从{place}探险回来，带回了「{item}」",
   "memory.expedition": "第一次去{place}探险",
+  "challenge.steps": "多走走周", "challenge.stairs": "爬楼周", "challenge.early": "早睡周", "challenge.stand": "多站站周", "challenge.move": "动起来周", "challenge.sleep": "睡饱周",
+  "item.trail-badge": "步道徽章", "item.summit-flag": "山顶小旗", "item.night-cap": "睡帽", "item.sun-dial": "日晷", "item.medal": "小奖牌", "item.pillow-star": "星星枕头",
+  "feed.challenge": "{name}完成！宝箱里是「{item}」",
+  "card.challenge": "这周的挑战完成了！得到「{item}」，成长值 +{n}",
   "card.treasure": "宝箱打开了！得到「{item}」，成长值 +{n}",
 
   // ───── chat ─────

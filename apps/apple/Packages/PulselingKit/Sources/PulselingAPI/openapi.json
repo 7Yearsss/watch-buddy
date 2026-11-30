@@ -460,6 +460,41 @@
             },
             "description": "aggressive / balanced / cautious → name"
           },
+          "challenge": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "goal": {
+                "type": "integer"
+              },
+              "week": {
+                "type": "array",
+                "items": {
+                  "type": "boolean"
+                },
+                "description": "Monday to Sunday: did that day count"
+              },
+              "done": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "kind",
+              "name",
+              "goal",
+              "week",
+              "done"
+            ],
+            "description": "This week's challenge: one theme for everyone, four days beating your own usual open a chest"
+          },
           "petName": {
             "type": [
               "string",
@@ -526,6 +561,7 @@
           "skillNames",
           "ownTypeSkills",
           "tacticNames",
+          "challenge",
           "petName",
           "defence",
           "chatsLeft",

@@ -253,6 +253,7 @@ struct TodayScreen: View {
             Text("第 \(view.dayNumber) 天").font(.subheadline.weight(.bold))
                 .padding(.horizontal, 14).frame(height: 40)
                 .glassCapsule()
+            if let c = view.challenge { ChallengeChip(name: c.name, week: c.week, goal: c.goal, done: c.done) }
             Spacer()
             Button { model.showSettings = true } label: {
                 Image(systemName: "gearshape.fill").font(.body.weight(.semibold)).frame(width: 40, height: 40)
@@ -467,5 +468,40 @@ struct FeedSection: View {
             }
             .surface()
         }
+    }
+}
+
+/// This week's challenge in the HUD: its name, seven dots (Monday to Sunday) that fill as days count and the count
+/// toward the goal; done, a gift box pops in.
+struct ChallengeChip: View {
+    let name: String
+    let week: [Bool]
+    let goal: Int
+    let done: Bool
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Text(name).font(.caption.weight(.heavy)).lineLimit(1)
+            if done {
+                Image(systemName: "gift.fill").foregroundStyle(.yellow)
+                    .symbolEffect(.bounce, options: .nonRepeating, value: done)
+                    .transition(.movingParts.pop(.yellow))
+            } else {
+                HStack(spacing: 3) {
+                    ForEach(0..<7, id: \.self) { i in
+                        let on = week[safe: i] ?? false
+                        Circle()
+                            .fill(on ? Color.yellow : Color.primary.opacity(0.22))
+                            .frame(width: 6, height: 6)
+                    }
+                }
+                Text("\(week.filter { $0 }.count)/\(goal)").font(.caption2.weight(.bold).monospacedDigit()).opacity(0.75)
+            }
+        }
+        .padding(.horizontal, 12).frame(height: 40)
+        .glassCapsule()
+        .animation(Motion.pop, value: week)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("\(name) \(week.filter { $0 }.count)/\(goal)"))
     }
 }

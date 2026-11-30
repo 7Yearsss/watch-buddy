@@ -85,6 +85,7 @@ export function morningCard(s: GameState, progress: number, threshold: number, l
   const extras: MorningCard["extras"] = [];
   if (m.wishResult) extras.push({ text: T(wishResultLine(m.wishResult).text), good: !!m.wishResult.kept });
   if (m.treasure) extras.push({ text: T(msg("card.treasure", { item: msg(`item.${m.treasure.item}`), n: m.treasure.growth })), good: true });
+  if (m.challengeChest) extras.push({ text: T(msg("card.challenge", { item: msg(`item.${m.challengeChest.item}`), n: m.challengeChest.growth })), good: true });
   for (const b of m.boosts ?? []) extras.push({ text: T(b), good: true });
   const wish = m.wish ? { label: T(msg(`wish.${m.wish.kind}`)), text: T(m.wish.text), short: T(m.wish.short) } : undefined;
 

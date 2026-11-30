@@ -186,6 +186,16 @@ export const PetView = z
     skillNames: z.record(z.string(), z.string()).openapi({ description: "Skill id → name, for every known skill" }),
     ownTypeSkills: z.array(z.string()).openapi({ description: "Known skills of the pet's own type; a loadout needs at least 2" }),
     tacticNames: z.record(z.string(), z.string()).openapi({ description: "aggressive / balanced / cautious → name" }),
+    challenge: z
+      .object({
+        kind: z.string(),
+        name: z.string(),
+        goal: z.number().int(),
+        week: z.array(z.boolean()).openapi({ description: "Monday to Sunday: did that day count" }),
+        done: z.boolean(),
+      })
+      .nullable()
+      .openapi({ description: "This week's challenge: one theme for everyone, four days beating your own usual open a chest" }),
     petName: z.string().nullable().openapi({ description: "What its owner calls it (friends see this); null until named" }),
     defence: SparTactic.openapi({ description: "The standing tactic friends meet when they spar with this pet" }),
     chatsLeft: z.number().int(),

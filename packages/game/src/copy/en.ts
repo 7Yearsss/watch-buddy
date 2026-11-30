@@ -109,6 +109,10 @@ export const en: Record<string, string> = {
   "expedition.thunder-peak.1": "The air on Thunder Peak tingles", "expedition.thunder-peak.2": "I caught a thunder bead on Thunder Peak!", "expedition.thunder-peak.3": "Lightning danced all around me!",
   "feed.expedition": "Back from {place} with “{item}”",
   "memory.expedition": "First trip to {place}",
+  "challenge.steps": "Walk More Week", "challenge.stairs": "Stairs Week", "challenge.early": "Early Night Week", "challenge.stand": "Stand Up Week", "challenge.move": "Get Moving Week", "challenge.sleep": "Sleep Well Week",
+  "item.trail-badge": "Trail badge", "item.summit-flag": "Summit flag", "item.night-cap": "Nightcap", "item.sun-dial": "Sundial", "item.medal": "Little medal", "item.pillow-star": "Star pillow",
+  "feed.challenge": "{name} done! The chest held “{item}”",
+  "card.challenge": "This week's challenge is done! Found “{item}”, growth +{n}",
   "card.treasure": "The chest opened! Found “{item}”, growth +{n}",
 
   // ───── chat ─────
