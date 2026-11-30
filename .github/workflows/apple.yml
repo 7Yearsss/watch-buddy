@@ -31,7 +31,7 @@ jobs:
   # commit message containing [shots].
   build:
     runs-on: xcode-27 # macOS 27 with Xcode 27 (iOS 27 / watchOS 27 SDKs and simulators)
-    timeout-minutes: 100
+    timeout-minutes: 90
     env:
       SHOTS: ${{ (github.event_name == 'workflow_dispatch' && inputs.shots) || contains(github.event.head_commit.message, '[shots]') }}
     steps:
@@ -78,18 +78,35 @@ jobs:
           -destination 'generic/platform=iOS Simulator' -derivedDataPath build/DerivedData
           -skipMacroValidation ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO
           | xcbeautify --renderer github-actions
-      - name: Build and take demo screenshots and recordings
+      # Screenshots in phases, each with its own limit and its own upload, so a slow or failed phase keeps the rest.
+      - name: Build for the simulators
         if: env.SHOTS == 'true'
-        # Its own limit, under the job's: if it runs long the step fails but the log and whatever was saved still upload.
-        timeout-minutes: 80
-        run: apps/apple/scripts/screenshots.sh
-      - name: Upload screenshots
+        timeout-minutes: 30
+        run: apps/apple/scripts/screenshots.sh build
+      - name: Phone screenshots
+        if: env.SHOTS == 'true'
+        timeout-minutes: 20
+        run: apps/apple/scripts/screenshots.sh phone
+      - name: Upload phone screenshots
         if: always() && env.SHOTS == 'true'
         uses: actions/upload-artifact@v4
-        with:
-          name: screenshots
-          path: apps/apple/build/screenshots
-          if-no-files-found: ignore
+        with: { name: phone, path: apps/apple/build/screenshots/phone, if-no-files-found: ignore }
+      - name: Watch screenshots
+        if: always() && env.SHOTS == 'true'
+        timeout-minutes: 10
+        run: apps/apple/scripts/screenshots.sh watch
+      - name: Upload watch screenshots
+        if: always() && env.SHOTS == 'true'
+        uses: actions/upload-artifact@v4
+        with: { name: watch, path: apps/apple/build/screenshots/watch, if-no-files-found: ignore }
+      - name: Recordings
+        if: always() && env.SHOTS == 'true'
+        timeout-minutes: 15
+        run: apps/apple/scripts/screenshots.sh clips
+      - name: Upload recordings
+        if: always() && env.SHOTS == 'true'
+        uses: actions/upload-artifact@v4
+        with: { name: clips, path: apps/apple/build/screenshots/clips, if-no-files-found: ignore }
 
   testflight:
     if: github.event_name == 'workflow_dispatch' && inputs.testflight

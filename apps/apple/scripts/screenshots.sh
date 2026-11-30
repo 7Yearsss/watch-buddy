@@ -1,14 +1,20 @@
 #!/usr/bin/env bash
-# Builds the iPhone app for a simulator, runs it in demo mode and saves one screenshot per screen, in light and dark,
-# Chinese and English, to apps/apple/build/screenshots. CI uploads that folder, so the screens can be reviewed without
-# a Mac. Needs Xcode; run from anywhere: apps/apple/scripts/screenshots.sh
+# Builds the apps for simulators, runs them in demo mode and saves screenshots and short recordings to
+# apps/apple/build/screenshots/<phase>. CI runs one phase per step and uploads after each, so a slow or failed phase
+# never loses what the others made. Needs Xcode. Run from anywhere:
+#   apps/apple/scripts/screenshots.sh build|phone|watch|clips      (no argument: all of them in order)
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")/.." && pwd)"
-out="$here/build/screenshots"
 derived="$here/build/DerivedData"
 bundle="app.pulseling"
-rm -rf "$out" && mkdir -p "$out"
+phase="${1:-all}"
+cd "$here"
+
+note() { echo "::notice::$(date +%H:%M:%S) $*"; }
+# A stuck simulator call must not hang the job: every simctl call that can block gets a time limit (perl's alarm,
+# since macOS has no `timeout`).
+limit() { local secs=$1; shift; perl -e 'alarm shift; exec @ARGV' "$secs" "$@"; }
 
 # An iPhone on the newest iOS runtime installed (so Liquid Glass shows), preferring a Pro model.
 udid=$(xcrun simctl list devices available -j | jq -r '
@@ -16,144 +22,167 @@ udid=$(xcrun simctl list devices available -j | jq -r '
    | {v: (.key | capture("iOS-(?<a>[0-9]+)-(?<b>[0-9]+)") | [(.a|tonumber), (.b|tonumber)]), d: .value[]}
    | select(.d.name | test("^iPhone"))]
   | sort_by(.v) | reverse | (map(select(.d.name | test("Pro$"))) + .) | .[0].d.udid')
-name=$(xcrun simctl list devices -j | jq -r --arg u "$udid" '.devices[][] | select(.udid == $u) | .name')
-runtime=$(xcrun simctl list devices -j | jq -r --arg u "$udid" '.devices | to_entries[] | select(.value[].udid == $u) | .key')
-echo "Simulator: $name ($udid) on $runtime"
-
-cd "$here"
-set -o pipefail
-phase() { echo "::notice::$(date +%H:%M:%S) $*"; }
-phase "build iPhone app"
-xcodebuild build -project Pulseling.xcodeproj -scheme Pulseling \
-  -destination "id=$udid" -derivedDataPath "$derived" -skipMacroValidation \
-  CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO | xcbeautify --renderer github-actions
-
-app="$derived/Build/Products/Debug-iphonesimulator/Pulseling.app"
-xcrun simctl boot "$udid" 2>/dev/null || true
-xcrun simctl bootstatus "$udid" -b
-xcrun simctl status_bar "$udid" override --time "9:41" --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3
-xcrun simctl install "$udid" "$app"
-
-shot() { # lang appearance screen [extra args...]
-  local lang=$1 look=$2 screen=$3; shift 3
-  xcrun simctl ui "$udid" appearance "$look"
-  xcrun simctl terminate "$udid" "$bundle" 2>/dev/null || true
-  xcrun simctl launch "$udid" "$bundle" -demo YES -screen "$screen" -AppleLanguages "($lang)" -AppleLocale "$lang" "$@" >/dev/null
-  # A frame that hasn't drawn yet is a near-empty PNG (~75 KB); real screens are well over 300 KB. Retry those.
-  local file="$out/$lang-$look-$screen${suffix:-}.png" try
-  for try in 1 2 3 4; do
-    sleep 4
-    xcrun simctl io "$udid" screenshot --type=png "$file" >/dev/null
-    [ "$(stat -f %z "$file")" -gt 150000 ] && break
-  done
-  echo "  $lang $look $screen${suffix:-} ($(( $(stat -f %z "$file") / 1024 )) KB, try $try)"
-}
-
-phase "screenshots"
-# Warm-up: the first launch after install is slow (shaders, caches) and would be captured half-drawn.
-xcrun simctl launch "$udid" "$bundle" -demo YES -screen pet >/dev/null; sleep 12
-
-# Launch time: from launch to the first fully drawn frame (a real screen is well over 150 KB as PNG), warm, 3 times.
-for n in 1 2 3; do
-  xcrun simctl terminate "$udid" "$bundle" 2>/dev/null || true
-  sleep 1
-  start=$(python3 -c 'import time; print(time.time())')
-  xcrun simctl launch "$udid" "$bundle" -demo YES -screen today >/dev/null
-  for i in $(seq 1 40); do
-    xcrun simctl io "$udid" screenshot --type=png "$here/build/launch.png" >/dev/null 2>&1
-    [ "$(stat -f %z "$here/build/launch.png")" -gt 150000 ] && break
-  done
-  echo "  launch to first frame: $(python3 -c "import time; print(round(time.time() - $start, 1))") s"
-done
-
-for look in light dark; do
-  for screen in today pet dex dex-items friends data settings; do shot zh-Hans "$look" "$screen"; done
-  for step in egg health reading name; do suffix="-$step" shot zh-Hans "$look" onboarding -onboardingStep "$step"; done
-  for p in 0 1 2 3 4; do suffix="-$p" shot zh-Hans "$look" story -storyPage "$p"; done
-done
-for screen in today pet; do shot en light "$screen"; done
-
-# The boss fight: before, mid-fight (a frozen beat), and the result.
-for screen in battle-prep battle-skills battle battle-result friends-add friends-spar; do shot zh-Hans light "$screen"; done
-
-# Larger text (Dynamic Type) on the busiest screen.
-xcrun simctl ui "$udid" content_size accessibility-large
-suffix="-largetext" shot zh-Hans light today
-xcrun simctl ui "$udid" content_size large
-
-# The watch app: its three pages and the watch-face complications, on the newest watchOS simulator.
+# The newest Apple Watch, preferring an Ultra.
 wudid=$(xcrun simctl list devices available -j | jq -r '
   [.devices | to_entries[] | select(.key | test("watchOS"))
    | {v: (.key | capture("watchOS-(?<a>[0-9]+)-(?<b>[0-9]+)") | [(.a|tonumber), (.b|tonumber)]), d: .value[]}
    | select(.d.name | test("^Apple Watch"))]
   | sort_by(.v) | reverse | (map(select(.d.name | test("Ultra"))) + .) | .[0].d.udid')
-if [ -n "$wudid" ] && [ "$wudid" != "null" ]; then
-  echo "Watch simulator: $(xcrun simctl list devices -j | jq -r --arg u "$wudid" '.devices[][] | select(.udid == $u) | .name')"
-  phase "build watch app"
-  xcodebuild build -project Pulseling.xcodeproj -scheme PulselingWatch     -destination "id=$wudid" -derivedDataPath "$derived" -skipMacroValidation     CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO | xcbeautify --renderer github-actions
-  xcrun simctl boot "$wudid" 2>/dev/null || true
-  phase "watch screenshots"
-  xcrun simctl bootstatus "$wudid" -b
-  xcrun simctl install "$wudid" "$derived/Build/Products/Debug-watchsimulator/PulselingWatch.app"
-  for screen in pet morning wish boss friends dimmed faces; do
-    xcrun simctl terminate "$wudid" "$bundle.watchkitapp" 2>/dev/null || true
-    xcrun simctl launch "$wudid" "$bundle.watchkitapp" -demo YES -screen "$screen" -AppleLanguages "(zh-Hans)" -AppleLocale zh-Hans >/dev/null
+app="$derived/Build/Products/Debug-iphonesimulator/Pulseling.app"
+watchapp="$derived/Build/Products/Debug-watchsimulator/PulselingWatch.app"
+has_watch() { [ -n "$wudid" ] && [ "$wudid" != "null" ]; }
+
+boot() { # device
+  xcrun simctl boot "$1" 2>/dev/null || true
+  limit 300 xcrun simctl bootstatus "$1" -b >/dev/null
+}
+# Only one simulator at a time: two running plus screen recording starved the hosted runner before.
+only() { # device to keep running
+  for d in "$udid" "$wudid"; do [ "$d" != "$1" ] && [ -n "$d" ] && [ "$d" != "null" ] && xcrun simctl shutdown "$d" 2>/dev/null || true; done
+  boot "$1"
+}
+
+do_build() {
+  note "build iPhone app (with the watch app and widgets)"
+  echo "Simulator: $(xcrun simctl list devices -j | jq -r --arg u "$udid" '.devices[][] | select(.udid == $u) | .name')"
+  xcodebuild build -project Pulseling.xcodeproj -scheme Pulseling \
+    -destination "id=$udid" -derivedDataPath "$derived" -skipMacroValidation \
+    CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO | xcbeautify --renderer github-actions
+  if has_watch; then
+    note "build watch app"
+    xcodebuild build -project Pulseling.xcodeproj -scheme PulselingWatch \
+      -destination "id=$wudid" -derivedDataPath "$derived" -skipMacroValidation \
+      CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO | xcbeautify --renderer github-actions
+  fi
+}
+
+# One screenshot of the phone app on `screen`; retried while the frame hasn't drawn (a near-empty PNG).
+shot() { # out lang appearance screen [extra args...]
+  local out=$1 lang=$2 look=$3 screen=$4; shift 4
+  xcrun simctl ui "$udid" appearance "$look"
+  xcrun simctl terminate "$udid" "$bundle" 2>/dev/null || true
+  limit 60 xcrun simctl launch "$udid" "$bundle" -demo YES -screen "$screen" -AppleLanguages "($lang)" -AppleLocale "$lang" "$@" >/dev/null || true
+  local file="$out/$lang-$look-$screen${suffix:-}.png" try
+  for try in 1 2 3 4; do
     sleep 4
-    xcrun simctl io "$wudid" screenshot --type=png "$out/watch-$screen.png" >/dev/null
+    limit 30 xcrun simctl io "$udid" screenshot --type=png "$file" >/dev/null 2>&1 || continue
+    [ "$(stat -f %z "$file")" -gt 150000 ] && break
+  done
+  echo "  $lang $look $screen${suffix:-} (try $try)"
+}
+
+do_phone() {
+  local out="$here/build/screenshots/phone"
+  rm -rf "$out" && mkdir -p "$out"
+  note "phone screenshots"
+  only "$udid"
+  xcrun simctl status_bar "$udid" override --time "9:41" --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3
+  limit 120 xcrun simctl install "$udid" "$app"
+  # Warm-up: the first launch after install compiles shaders and would be captured half-drawn.
+  limit 60 xcrun simctl launch "$udid" "$bundle" -demo YES -screen pet >/dev/null || true
+  sleep 12
+
+  # Launch time: from launch to the first fully drawn frame, warm, 3 times.
+  for n in 1 2 3; do
+    xcrun simctl terminate "$udid" "$bundle" 2>/dev/null || true
+    sleep 1
+    local start; start=$(python3 -c 'import time; print(time.time())')
+    limit 60 xcrun simctl launch "$udid" "$bundle" -demo YES -screen today >/dev/null || true
+    for i in $(seq 1 40); do
+      limit 30 xcrun simctl io "$udid" screenshot --type=png "$here/build/launch.png" >/dev/null 2>&1 || continue
+      [ "$(stat -f %z "$here/build/launch.png")" -gt 150000 ] && break
+    done
+    echo "  launch to first frame: $(python3 -c "import time; print(round(time.time() - $start, 1))") s"
+  done
+
+  for screen in today pet dex dex-items friends data settings; do shot "$out" zh-Hans light "$screen"; done
+  for step in egg health reading name; do suffix="-$step" shot "$out" zh-Hans light onboarding -onboardingStep "$step"; done
+  for p in 0 1 2 3 4; do suffix="-$p" shot "$out" zh-Hans light story -storyPage "$p"; done
+  for screen in battle-prep battle-skills battle battle-result friends-add friends-spar; do shot "$out" zh-Hans light "$screen"; done
+  # Dark mode on the main screens, English on two, larger text on the busiest.
+  for screen in today pet dex friends; do shot "$out" zh-Hans dark "$screen"; done
+  suffix="-2" shot "$out" zh-Hans dark story -storyPage 2
+  for screen in today friends; do shot "$out" en light "$screen"; done
+  xcrun simctl ui "$udid" content_size accessibility-large
+  suffix="-largetext" shot "$out" zh-Hans light today
+  xcrun simctl ui "$udid" content_size large
+  echo "Saved $(ls "$out" | wc -l | tr -d ' ') phone screenshots"
+}
+
+do_watch() {
+  has_watch || { echo "No watch simulator found"; return; }
+  local out="$here/build/screenshots/watch"
+  rm -rf "$out" && mkdir -p "$out"
+  note "watch screenshots"
+  only "$wudid"
+  limit 120 xcrun simctl install "$wudid" "$watchapp"
+  for screen in pet morning wish boss friends dimmed faces cheer; do
+    xcrun simctl terminate "$wudid" "$bundle.watchkitapp" 2>/dev/null || true
+    limit 60 xcrun simctl launch "$wudid" "$bundle.watchkitapp" -demo YES -screen "$screen" -AppleLanguages "(zh-Hans)" -AppleLocale zh-Hans >/dev/null || true
+    sleep 4
+    limit 30 xcrun simctl io "$wudid" screenshot --type=png "$out/watch-$screen.png" >/dev/null 2>&1 || true
     echo "  watch $screen"
   done
-else
-  echo "No watch simulator found; skipping watch screenshots"
-fi
+}
 
-# Short recordings of the big moments and effects (evolution, capture, petting, the watch cheer).
-clip() { # device bundle name seconds [args...]
-  local dev=$1 bid=$2 name=$3 secs=$4; shift 4
-  # Warm-up run first: the effects compile their Metal shaders and particle textures on first use, and a cold first
-  # launch would be recorded as a white screen.
+# A short recording; a warm-up run first so shaders and particle textures are compiled and it doesn't start white.
+clip() { # out device bundle name seconds [args...]
+  local out=$1 dev=$2 bid=$3 name=$4 secs=$5; shift 5
   xcrun simctl terminate "$dev" "$bid" 2>/dev/null || true
-  xcrun simctl launch "$dev" "$bid" -demo YES -AppleLanguages "(zh-Hans)" -AppleLocale zh-Hans "$@" >/dev/null
+  limit 60 xcrun simctl launch "$dev" "$bid" -demo YES -AppleLanguages "(zh-Hans)" -AppleLocale zh-Hans "$@" >/dev/null || true
   sleep 10
   xcrun simctl terminate "$dev" "$bid" 2>/dev/null || true
   sleep 1
   xcrun simctl io "$dev" recordVideo --codec=h264 --force "$out/fx-$name.mp4" 2>/dev/null &
   local rec=$!
   sleep 2
-  xcrun simctl launch "$dev" "$bid" -demo YES -AppleLanguages "(zh-Hans)" -AppleLocale zh-Hans "$@" >/dev/null
+  limit 60 xcrun simctl launch "$dev" "$bid" -demo YES -AppleLanguages "(zh-Hans)" -AppleLocale zh-Hans "$@" >/dev/null || true
   sleep "$secs"
-  kill -INT "$rec"; wait "$rec" || true
+  kill -INT "$rec" 2>/dev/null || true
+  # Give the recorder 20 s to write the file, then stop waiting.
+  ( sleep 20; kill -9 "$rec" 2>/dev/null ) & local guard=$!
+  wait "$rec" 2>/dev/null || true
+  kill "$guard" 2>/dev/null || true
   echo "  clip $name"
 }
-phase "clips"
-xcrun simctl ui "$udid" appearance light
-clip "$udid" "$bundle" evolve 9 -screen evolve
-clip "$udid" "$bundle" capture 6 -screen capture
-clip "$udid" "$bundle" pet 9 -screen pet -autoTap YES
-clip "$udid" "$bundle" battle 24 -screen battle-play
-if [ -n "${wudid:-}" ] && [ "$wudid" != "null" ]; then
-  clip "$wudid" "$bundle.watchkitapp" watch-cheer 6 -screen cheer
-  clip "$wudid" "$bundle.watchkitapp" watch-boss 9 -screen boss-fight
-  xcrun simctl launch "$wudid" "$bundle.watchkitapp" -demo YES -screen cheer >/dev/null; sleep 3
-  xcrun simctl io "$wudid" screenshot --type=png "$out/watch-cheer.png" >/dev/null
-fi
 
-# A screen recording of the demo tour (the app plays itself: egg, hatch, morning card, every tab, settings).
-record() { # lang appearance
-  local lang=$1 look=$2
-  xcrun simctl ui "$udid" appearance "$look"
+do_clips() {
+  local out="$here/build/screenshots/clips"
+  rm -rf "$out" && mkdir -p "$out"
+  note "phone clips"
+  only "$udid"
+  limit 120 xcrun simctl install "$udid" "$app"
+  xcrun simctl ui "$udid" appearance light
+  clip "$out" "$udid" "$bundle" evolve 9 -screen evolve
+  clip "$out" "$udid" "$bundle" pet 9 -screen pet -autoTap YES
+  clip "$out" "$udid" "$bundle" battle 24 -screen battle-play
+  # The demo tour: the app plays itself (egg, hatch, naming, morning, every tab, settings).
   xcrun simctl terminate "$udid" "$bundle" 2>/dev/null || true
-  xcrun simctl uninstall "$udid" "$bundle" && xcrun simctl install "$udid" "$app"
-  xcrun simctl io "$udid" recordVideo --codec=h264 --force "$out/tour-$lang-$look.mp4" 2>/dev/null &
+  xcrun simctl uninstall "$udid" "$bundle" && limit 120 xcrun simctl install "$udid" "$app"
+  xcrun simctl io "$udid" recordVideo --codec=h264 --force "$out/tour.mp4" 2>/dev/null &
   local rec=$!
   sleep 2
-  xcrun simctl launch "$udid" "$bundle" -demo YES -tour YES -AppleLanguages "($lang)" -AppleLocale "$lang" >/dev/null
-  sleep 46
-  kill -INT "$rec"
-  wait "$rec" || true
-  echo "  tour $lang $look"
+  limit 60 xcrun simctl launch "$udid" "$bundle" -demo YES -tour YES -AppleLanguages "(zh-Hans)" -AppleLocale zh-Hans >/dev/null || true
+  sleep 50
+  kill -INT "$rec" 2>/dev/null || true
+  ( sleep 20; kill -9 "$rec" 2>/dev/null ) & local guard=$!
+  wait "$rec" 2>/dev/null || true
+  kill "$guard" 2>/dev/null || true
+  echo "  tour"
+  if has_watch; then
+    note "watch clips"
+    only "$wudid"
+    limit 120 xcrun simctl install "$wudid" "$watchapp"
+    clip "$out" "$wudid" "$bundle.watchkitapp" watch-cheer 6 -screen cheer
+    clip "$out" "$wudid" "$bundle.watchkitapp" watch-boss 9 -screen boss-fight
+  fi
 }
-phase "tour"
-record zh-Hans light
-record zh-Hans dark
 
-echo "Saved $(ls "$out" | wc -l | tr -d ' ') files to $out"
+case "$phase" in
+  build) do_build ;;
+  phone) do_phone ;;
+  watch) do_watch ;;
+  clips) do_clips ;;
+  all) do_build; do_phone; do_watch; do_clips ;;
+  *) echo "usage: $0 [build|phone|watch|clips]"; exit 2 ;;
+esac
