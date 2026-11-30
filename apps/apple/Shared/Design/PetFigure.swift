@@ -216,14 +216,10 @@ struct LivePet: View {
             .allowsHitTesting(false)
         #else
         ZStack {
-            Particles(style: .hearts(), trigger: hearts)
-                .frame(width: size * 1.4, height: size * 1.4)
-            if stroking {
-                Particles(style: { var s = Particles.Style.hearts(); s.stream = true; s.count = 6; return s }())
-                    .frame(width: size * 1.4, height: size * 1.4)
-                    .transition(.opacity)
-            }
+            HeartBurst(trigger: hearts)
+            HeartBurst(trigger: purr, count: 2)
         }
+        .frame(width: size * 1.4, height: size * 1.4)
         .allowsHitTesting(false)
         #endif
     }

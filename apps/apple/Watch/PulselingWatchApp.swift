@@ -16,6 +16,8 @@ struct PulselingWatchApp: App {
                     CheerBurst(look: .pet(starter: model.glance.starter, stage: model.glance.stage, variant: model.glance.variant, shiny: false))
                     VStack { Spacer(); Text("跑完啦！").font(.headline.weight(.heavy)) }.padding(.bottom, 6)
                 }
+            } else if model.screen == "boss-fight", let view = model.view {
+                WatchBossPage(view: view, autoplay: true)
             } else {
                 WatchHome(model: model)
             }
@@ -35,7 +37,7 @@ final class WatchModel {
 
     init(defaults: UserDefaults = .standard) {
         screen = defaults.string(forKey: "screen")
-        page = ["pet": 0, "morning": 1, "wish": 2][defaults.string(forKey: "screen") ?? ""] ?? 0
+        page = ["pet": 0, "morning": 1, "wish": 2, "boss": 3][defaults.string(forKey: "screen") ?? ""] ?? 0
         let language = Locale.preferredLanguages.first?.hasPrefix("zh") == true ? "zh" : "en"
         if defaults.bool(forKey: "demo"),
            let url = Bundle.main.url(forResource: "pet-\(language)", withExtension: "json"),
@@ -68,6 +70,9 @@ struct WatchHome: View {
             if let wish = model.view?.wish {
                 WishPage(label: wish.label, short: wish.short, target: wish.target, soFar: wish.target * 0.68).tag(2)
             }
+            if let view = model.view, view.battle != nil {
+                WatchBossPage(view: view, startCharge: model.screen == "boss" ? 0.8 : 0).tag(3)
+            }
         }
         .tabViewStyle(.verticalPage)
     }
@@ -76,7 +81,12 @@ struct WatchHome: View {
 /// The pet, its line for right now, and how close the next evolution is. Tap it and it's happy for a moment.
 struct PetPage: View {
     let glance: Glance
-    @State private var happy = false
+
+    /// Asleep late at night, otherwise awake (its full mood needs the day's data, which comes with S4).
+    private var mood: PetFigure.Action {
+        let h = Calendar.current.component(.hour, from: .now)
+        return h < 6 || h >= 23 ? .sleep : .idle
+    }
 
     var body: some View {
         VStack(spacing: 4) {
@@ -86,17 +96,9 @@ struct PetPage: View {
                     .trim(from: 0, to: glance.progress)
                     .stroke(Palette.good, style: StrokeStyle(lineWidth: 5, lineCap: .round))
                     .rotationEffect(.degrees(-90))
-                PetFigure(look: .pet(starter: glance.starter, stage: glance.stage, variant: glance.variant, shiny: false), size: 92, action: happy ? .happy : .idle)
+                LivePet(look: .pet(starter: glance.starter, stage: glance.stage, variant: glance.variant, shiny: false), size: 92, mood: mood, greet: true)
             }
             .frame(width: 116, height: 116)
-            .onTapGesture {
-                happy = true
-                Task {
-                    try? await Task.sleep(for: .seconds(2))
-                    happy = false
-                }
-            }
-            .sensoryFeedback(.success, trigger: happy) { _, new in new }
             if let short = glance.short {
                 Text(short).font(.footnote.weight(.medium)).multilineTextAlignment(.center).lineLimit(2)
                     .padding(.horizontal, 10).padding(.vertical, 5)

@@ -90,7 +90,7 @@ if [ -n "$wudid" ] && [ "$wudid" != "null" ]; then
   xcrun simctl boot "$wudid" 2>/dev/null || true
   xcrun simctl bootstatus "$wudid" -b
   xcrun simctl install "$wudid" "$derived/Build/Products/Debug-watchsimulator/PulselingWatch.app"
-  for screen in pet morning wish faces; do
+  for screen in pet morning wish boss faces; do
     xcrun simctl terminate "$wudid" "$bundle.watchkitapp" 2>/dev/null || true
     xcrun simctl launch "$wudid" "$bundle.watchkitapp" -demo YES -screen "$screen" -AppleLanguages "(zh-Hans)" -AppleLocale zh-Hans >/dev/null
     sleep 4
@@ -126,6 +126,7 @@ clip "$udid" "$bundle" pet 9 -screen pet -autoTap YES
 clip "$udid" "$bundle" battle 24 -screen battle-play
 if [ -n "${wudid:-}" ] && [ "$wudid" != "null" ]; then
   clip "$wudid" "$bundle.watchkitapp" watch-cheer 6 -screen cheer
+  clip "$wudid" "$bundle.watchkitapp" watch-boss 9 -screen boss-fight
   xcrun simctl launch "$wudid" "$bundle.watchkitapp" -demo YES -screen cheer >/dev/null; sleep 3
   xcrun simctl io "$wudid" screenshot --type=png "$out/watch-cheer.png" >/dev/null
 fi

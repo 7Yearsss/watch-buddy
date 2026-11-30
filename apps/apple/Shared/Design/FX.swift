@@ -97,6 +97,49 @@ struct HitSparks: View {
     #endif
 }
 
+/// Hearts floating up from the pet when it's petted (Vortex; the watch, where Pow isn't available).
+struct HeartBurst: View {
+    var trigger: Int
+    var count = 7
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        #if canImport(Vortex)
+        if !reduceMotion {
+            VortexViewReader { proxy in
+                VortexView(system) {
+                    Image(systemName: "heart.fill").font(.system(size: 14)).foregroundStyle(.pink).tag("heart")
+                }
+                .onChange(of: trigger) { proxy.burst() }
+            }
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+        }
+        #endif
+    }
+
+    #if canImport(Vortex)
+    private var system: VortexSystem {
+        VortexSystem(
+            tags: ["heart"],
+            position: [0.5, 0.45],
+            birthRate: 0,
+            burstCount: count,
+            lifespan: 1.2,
+            speed: 0.35,
+            speedVariation: 0.2,
+            angle: .degrees(0),
+            angleRange: .degrees(70),
+            acceleration: [0, -0.4],
+            dampingFactor: 2,
+            size: 1,
+            sizeVariation: 0.4,
+            sizeMultiplierAtDeath: 0.4
+        )
+    }
+    #endif
+}
+
 /// Fireflies drifting up: night scenes.
 struct Fireflies: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
