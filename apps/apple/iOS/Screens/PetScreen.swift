@@ -21,6 +21,7 @@ struct PetScreen: View {
                 if let battle = view.battle { lastBattle(battle).padding(.horizontal, 16) }
                 stats.padding(.horizontal, 16)
                 rarity.padding(.horizontal, 16)
+                badgeGrid.padding(.horizontal, 16)
                 if !view.memories.isEmpty { memories.padding(.horizontal, 16) }
             }
             .padding(.bottom, 32)
@@ -98,6 +99,38 @@ struct PetScreen: View {
         .padding(.vertical, 8)
         .surface()
         .conditionalEffect(.repeat(.glow(color: .yellow, radius: 18), every: 2.5), condition: true)
+    }
+
+    /// Milestones: earned ones in colour, the rest as a ring filling around a faint symbol.
+    private var badgeGrid: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            SectionHeader(title: "徽章", trailing: "\(view.badges.filter { $0.progress >= 1 }.count)/\(view.badges.count)")
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 84), spacing: 12)], spacing: 16) {
+                ForEach(view.badges, id: \.id) { b in
+                    let earned = b.progress >= 1
+                    VStack(spacing: 6) {
+                        ZStack {
+                            Circle().stroke(Palette.faint.opacity(0.35), lineWidth: 4)
+                            Circle().trim(from: 0, to: statsShown ? b.progress : 0)
+                                .stroke(earned ? Color.yellow : Palette.accent, style: StrokeStyle(lineWidth: 4, lineCap: .round))
+                                .rotationEffect(.degrees(-90))
+                            Image(systemName: BadgeLook.symbol(b.id))
+                                .font(.system(size: 22, weight: .bold))
+                                .foregroundStyle(earned ? AnyShapeStyle(.white) : AnyShapeStyle(Palette.faint))
+                                .frame(width: 50, height: 50)
+                                .background { if earned { Circle().fill(Color.orange.gradient) } }
+                                .symbolEffect(.bounce, options: .nonRepeating, value: statsShown && earned)
+                        }
+                        .frame(width: 62, height: 62)
+                        .animation(.smooth(duration: 0.9), value: statsShown)
+                        Text(b.name).font(.caption2.weight(.semibold)).foregroundStyle(earned ? Palette.ink : Palette.muted).lineLimit(1).minimumScaleFactor(0.8)
+                        if !earned { Text("\(b.have)/\(b.need)").font(.caption2.monospacedDigit()).foregroundStyle(Palette.faint) }
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+            }
+            .surface()
+        }
     }
 
     /// Things it remembers, newest first: a quiet timeline.
@@ -328,5 +361,15 @@ private struct DayDots: View {
                     .animation(.smooth(duration: 0.3).delay(Double(i) * 0.04), value: shown)
             }
         }
+    }
+}
+
+enum BadgeLook {
+    static func symbol(_ id: String) -> String {
+        [
+            "place.wind-hill": "wind", "place.rock-camp": "tent.fill", "place.thunder-peak": "cloud.bolt.fill",
+            "treasure": "map.fill", "challenges": "flag.checkered", "dex": "book.closed.fill", "boss": "bolt.shield.fill",
+            "spar": "figure.boxing", "squad": "person.3.fill", "active": "calendar", "adult": "sparkles",
+        ][id] ?? "star.fill"
     }
 }

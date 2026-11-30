@@ -203,6 +203,9 @@ export const PetView = z
       .openapi({ description: "The second companion, growing on the same days (swap to put it out front)" }),
     partnerChoices: z.array(z.string()).openapi({ description: "Starters you can adopt as a second companion now (empty until 30 active days, and after)" }),
     partnerDaysNeeded: z.number().int().openapi({ description: "Active days needed to adopt one" }),
+    badges: z
+      .array(z.object({ id: z.string(), name: z.string(), have: z.number().int(), need: z.number().int(), progress: z.number() }))
+      .openapi({ description: "Milestones with progress (earned at progress 1)" }),
     petName: z.string().nullable().openapi({ description: "What its owner calls it (friends see this); null until named" }),
     defence: SparTactic.openapi({ description: "The standing tactic friends meet when they spar with this pet" }),
     chatsLeft: z.number().int(),

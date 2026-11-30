@@ -118,6 +118,9 @@ export const en: Record<string, string> = {
   "memory.raid": "Beat the big boss with the squad",
   "feed.partner": "A second companion hatched!",
   "memory.partner": "Got a new companion",
+  "badge.place.wind-hill": "Hill Regular", "badge.place.rock-camp": "Camp Veteran", "badge.place.thunder-peak": "Peak Climber",
+  "badge.treasure": "Treasure Hunter", "badge.challenges": "Challenger", "badge.dex": "Collector", "badge.boss": "Boss Breaker",
+  "badge.spar": "Sparring Ace", "badge.squad": "Team Player", "badge.active": "100 Days Together", "badge.adult": "All Grown Up",
   "card.treasure": "The chest opened! Found “{item}”, growth +{n}",
 
   // ───── chat ─────

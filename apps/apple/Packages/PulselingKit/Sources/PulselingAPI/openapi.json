@@ -544,6 +544,37 @@
             "type": "integer",
             "description": "Active days needed to adopt one"
           },
+          "badges": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "have": {
+                  "type": "integer"
+                },
+                "need": {
+                  "type": "integer"
+                },
+                "progress": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "have",
+                "need",
+                "progress"
+              ]
+            },
+            "description": "Milestones with progress (earned at progress 1)"
+          },
           "petName": {
             "type": [
               "string",
@@ -614,6 +645,7 @@
           "partner",
           "partnerChoices",
           "partnerDaysNeeded",
+          "badges",
           "petName",
           "defence",
           "chatsLeft",

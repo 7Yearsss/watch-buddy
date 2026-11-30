@@ -6,6 +6,7 @@ export * from "./talk";
 export * from "./surprise";
 export * from "./expedition";
 export * from "./challenge";
+export * from "./badges";
 export * from "./wish";
 export * from "./card";
 export * from "./glance";
