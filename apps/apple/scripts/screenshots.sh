@@ -67,7 +67,7 @@ for n in 1 2 3; do
 done
 
 for look in light dark; do
-  for screen in today pet dex friends data settings; do shot zh-Hans "$look" "$screen"; done
+  for screen in today pet dex dex-items friends data settings; do shot zh-Hans "$look" "$screen"; done
   for step in egg health reading; do suffix="-$step" shot zh-Hans "$look" onboarding -onboardingStep "$step"; done
   for p in 0 1 2 3; do suffix="-$p" shot zh-Hans "$look" story -storyPage "$p"; done
 done

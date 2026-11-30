@@ -19,6 +19,7 @@ struct PetScreen: View {
                 if let battle = view.battle { lastBattle(battle).padding(.horizontal, 16) }
                 stats.padding(.horizontal, 16)
                 rarity.padding(.horizontal, 16)
+                if !view.memories.isEmpty { memories.padding(.horizontal, 16) }
             }
             .padding(.bottom, 32)
         }
@@ -38,11 +39,12 @@ struct PetScreen: View {
                     .background {
                         if d.evolution.ready { MagicRing().frame(width: 260, height: 260) }
                     }
-                Text(title).font(.largeTitle.weight(.bold))
+                Text(view.petName ?? title).font(.largeTitle.weight(.bold))
                 HStack(spacing: 6) {
                     ForEach(Array(d.typeNames.enumerated()), id: \.offset) { i, name in
                         Pill(text: name, color: Palette.type(d.types[i]))
                     }
+                    if view.petName != nil { Pill(text: title) }
                     Pill(text: d.personalityName.localizedCapitalized)
                     if d.shiny { Pill(text: String(localized: "闪光"), color: .orange) }
                 }
@@ -50,6 +52,37 @@ struct PetScreen: View {
             .padding(.bottom, 4)
         }
         .frame(height: 420)
+        .overlay(alignment: .topTrailing) {
+            ShareCardButton(view: view, kind: .pet)
+                .foregroundStyle(.white)
+                .glassCircle()
+                .padding(.trailing, 16)
+                .safeAreaPadding(.top)
+                .padding(.top, 8)
+        }
+    }
+
+    /// Things it remembers, newest first: a quiet timeline.
+    private var memories: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            SectionHeader(title: "回忆")
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(Array(view.memories.prefix(12).enumerated()), id: \.offset) { i, m in
+                    HStack(alignment: .top, spacing: 12) {
+                        VStack(spacing: 0) {
+                            Circle().fill(i == 0 ? Palette.accent : Palette.faint).frame(width: 9, height: 9).padding(.top, 5)
+                            if i < min(12, view.memories.count) - 1 { Rectangle().fill(Palette.line).frame(width: 2).frame(maxHeight: .infinity) }
+                        }
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(m.date.dropFirst(5).replacingOccurrences(of: "-", with: "/")).font(.caption.weight(.semibold).monospacedDigit()).foregroundStyle(Palette.muted)
+                            Text(m.text).font(.subheadline)
+                        }
+                        .padding(.bottom, 14)
+                    }
+                }
+            }
+            .surface()
+        }
     }
 
     private var title: String {

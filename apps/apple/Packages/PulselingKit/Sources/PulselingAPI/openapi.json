@@ -392,6 +392,34 @@
               ]
             }
           },
+          "itemBook": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string",
+                  "description": "Element, or \"treasure\""
+                },
+                "count": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "kind",
+                "count"
+              ]
+            },
+            "description": "Every collectible in book order, count 0 = not found yet (shown as a silhouette)"
+          },
           "battle": {
             "$ref": "#/components/schemas/BattleReplay"
           },
@@ -490,6 +518,7 @@
           "roster",
           "dexNames",
           "collection",
+          "itemBook",
           "battle",
           "loadout",
           "tactic",

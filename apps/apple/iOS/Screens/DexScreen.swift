@@ -2,19 +2,59 @@ import Pow
 import PulselingKit
 import SwiftUI
 
-/// 图鉴: every wild species. Unknown ones are a question mark, seen-but-not-caught ones a shadow. Tapping one zooms
-/// its page out of the tile.
+/// 图鉴: every wild species, and the collection book (things it found). Unknown ones are a question mark,
+/// seen-but-not-caught ones a shadow. Tapping a monster zooms its page out of the tile.
 struct DexScreen: View {
     let view: PetView
     @Namespace private var zoom
+    @Namespace private var tabs
     @State private var filled = false
+    @State private var page = UserDefaults.standard.string(forKey: "screen") == "dex-items" ? 1 : 0
 
     private let columns = [GridItem(.adaptive(minimum: 100), spacing: 12)]
 
     var body: some View {
-        let captured = view.roster.filter(\.captured).count
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
+                switcher
+                if page == 0 { monsters.transition(.opacity) } else { CollectionBook(view: view).transition(.opacity) }
+            }
+            .padding(16)
+            .animation(Motion.base, value: page)
+        }
+        .background(Palette.bg)
+        .navigationTitle("图鉴")
+        .onAppear { withAnimation(.smooth(duration: 0.9).delay(0.1)) { filled = true } }
+    }
+
+    /// Monsters / collection: two icons in one glass control.
+    private var switcher: some View {
+        HStack(spacing: 0) {
+            ForEach([(0, "pawprint.fill"), (1, "sparkles")], id: \.0) { i, symbol in
+                Button { page = i } label: {
+                    Image(systemName: symbol)
+                        .font(.headline)
+                        .frame(maxWidth: .infinity, minHeight: 36)
+                        .foregroundStyle(page == i ? Palette.ink : Palette.muted)
+                        .background {
+                            if page == i { Capsule().fill(Palette.card).matchedGeometryEffect(id: "on", in: tabs) }
+                        }
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(i == 0 ? Text("野怪") : Text("收藏"))
+                .accessibilityAddTraits(page == i ? .isSelected : [])
+            }
+        }
+        .padding(4)
+        .background(Palette.chip, in: .capsule)
+        .animation(Motion.pop, value: page)
+        .sensoryFeedback(.selection, trigger: page)
+    }
+
+    @ViewBuilder
+    private var monsters: some View {
+        let captured = view.roster.filter(\.captured).count
+        VStack(alignment: .leading, spacing: 16) {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Text("\(filled ? captured : 0)").font(.system(size: 44, weight: .heavy, design: .rounded).monospacedDigit())
                         .contentTransition(.numericText(value: Double(filled ? captured : 0)))
@@ -35,12 +75,7 @@ struct DexScreen: View {
                         .matchedTransitionSource(id: sp.id, in: zoom)
                     }
                 }
-            }
-            .padding(16)
         }
-        .background(Palette.bg)
-        .navigationTitle("图鉴")
-        .onAppear { withAnimation(.smooth(duration: 0.9).delay(0.1)) { filled = true } }
     }
 
     private func tile(_ id: String, name: String?, element: String, stars: Int, seen: Bool, caught: Bool) -> some View {
@@ -51,7 +86,7 @@ struct DexScreen: View {
             } else {
                 Image(systemName: "questionmark").font(.title2.weight(.semibold)).foregroundStyle(Palette.faint).frame(width: 68, height: 68)
             }
-            Text(caught ? (name ?? "") : seen ? String(localized: "剪影") : "？？？")
+            Text(caught ? (name ?? "") : "？？？")
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(caught ? Palette.ink : Palette.muted)
                 .lineLimit(1)
@@ -109,5 +144,99 @@ struct PressScale: ButtonStyle {
         configuration.label
             .scaleEffect(configuration.isPressed ? 0.96 : 1)
             .animation(configuration.isPressed ? Motion.press : Motion.pop, value: configuration.isPressed)
+    }
+}
+
+/// The collection book: everything it can find, by type; found ones in colour with a count, the rest an outline.
+struct CollectionBook: View {
+    let view: PetView
+    @State private var shown = false
+
+    private struct Item { let id: String; let name: String; let count: Int }
+    private struct Group { let type: String; let items: [Item] }
+
+    private var groups: [Group] {
+        var order: [String] = []
+        var by: [String: [Item]] = [:]
+        for item in view.itemBook {
+            if by[item.kind] == nil { order.append(item.kind) }
+            by[item.kind, default: []].append(Item(id: item.id, name: item.name, count: item.count))
+        }
+        return order.map { Group(type: $0, items: by[$0] ?? []) }
+    }
+
+    var body: some View {
+        let found = view.itemBook.filter { $0.count > 0 }.count
+        VStack(alignment: .leading, spacing: 18) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text("\(shown ? found : 0)").font(.system(size: 44, weight: .heavy, design: .rounded).monospacedDigit())
+                    .contentTransition(.numericText(value: Double(shown ? found : 0)))
+                Text("/ \(view.itemBook.count)").font(.headline).foregroundStyle(Palette.muted)
+            }
+            ForEach(groups, id: \.type) { group in
+                HStack(spacing: 10) {
+                    ForEach(group.items, id: \.id) { item in
+                        ItemTile(id: item.id, name: item.name, type: group.type, count: item.count)
+                    }
+                    Spacer(minLength: 0)
+                }
+            }
+        }
+        .onAppear { withAnimation(.smooth(duration: 0.9).delay(0.1)) { shown = true } }
+    }
+}
+
+private struct ItemTile: View {
+    let id: String
+    let name: String
+    let type: String
+    let count: Int
+
+    private var tint: Color { type == "treasure" ? Color(red: 0.95, green: 0.72, blue: 0.2) : Palette.type(type) }
+
+    var body: some View {
+        VStack(spacing: 6) {
+            ZStack(alignment: .topTrailing) {
+                Image(systemName: ItemLook.symbol(id))
+                    .font(.system(size: 26, weight: .semibold))
+                    .foregroundStyle(count > 0 ? AnyShapeStyle(.white) : AnyShapeStyle(Palette.faint))
+                    .frame(width: 64, height: 64)
+                    .background {
+                        if count > 0 {
+                            Circle().fill(tint.gradient)
+                        } else {
+                            Circle().strokeBorder(style: StrokeStyle(lineWidth: 1.5, dash: [4, 4])).foregroundStyle(Palette.faint)
+                        }
+                    }
+                    .shimmer(count > 0 && type == "treasure")
+                if count > 1 {
+                    Text("\(count)").font(.caption2.weight(.heavy).monospacedDigit())
+                        .padding(.horizontal, 6).padding(.vertical, 2)
+                        .background(Palette.ink, in: .capsule)
+                        .foregroundStyle(Palette.bg)
+                        .offset(x: 4, y: -4)
+                }
+            }
+            Text(count > 0 ? name : "？？？").font(.caption2.weight(.semibold)).foregroundStyle(count > 0 ? Palette.ink : Palette.muted).lineLimit(1)
+        }
+        .frame(width: 76)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// One SF Symbol per collectible.
+enum ItemLook {
+    static func symbol(_ id: String) -> String {
+        [
+            "clover": "leaf.fill", "acorn": "tree.fill", "bud": "camera.macro",
+            "shell": "fossil.shell.fill", "dewdrop": "drop.fill", "blue-pebble": "circle.hexagongrid.fill",
+            "moonstone": "moon.fill", "night-jasmine": "camera.filters", "star-shard": "sparkle",
+            "flint": "flame", "warm-ember": "flame.fill", "maple-leaf": "leaf",
+            "wristband": "bandage.fill", "tiny-dumbbell": "dumbbell.fill", "glove-buckle": "figure.boxing",
+            "white-feather": "wind", "dandelion": "sun.dust.fill", "pinwheel": "fan.fill",
+            "battery-stone": "battery.100.bolt", "copper-wire": "bolt.horizontal.fill", "storm-cloud": "cloud.bolt.fill",
+            "fossil": "fossil.shell", "pottery-shard": "cup.and.saucer.fill", "gold-sand": "hourglass",
+            "map-piece": "map.fill", "golden-acorn": "crown.fill", "rainbow-shell": "rainbow", "star-sand": "sparkles", "glowing-stone": "diamond.fill",
+        ][id] ?? "questionmark"
     }
 }

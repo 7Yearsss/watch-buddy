@@ -172,6 +172,9 @@ export const PetView = z
       .openapi({ description: "Every wild species in dex order; name is null until first seen" }),
     dexNames: z.record(z.string(), z.string()).openapi({ description: "Species id → name" }),
     collection: z.array(z.object({ id: z.string(), name: z.string(), count: z.number().int() })),
+    itemBook: z
+      .array(z.object({ id: z.string(), name: z.string(), kind: z.string().openapi({ description: "Element, or \"treasure\"" }), count: z.number().int() }))
+      .openapi({ description: "Every collectible in book order, count 0 = not found yet (shown as a silhouette)" }),
     battle: BattleReplay.nullable().openapi({ description: "The last boss fight, for the replay" }),
     loadout: z.array(z.string()),
     tactic: z.string(),

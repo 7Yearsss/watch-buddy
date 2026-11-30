@@ -65,6 +65,7 @@ final class AppModel {
         service = PulselingService(tokens: demo ? MemoryTokenStore() : KeychainTokenStore())
         if let screen = fixedScreen, let tab = Tab(rawValue: screen) { self.tab = tab }
         if fixedScreen?.hasPrefix("friends") == true { tab = .friends }
+        if fixedScreen == "dex-items" { tab = .dex }
         showSettings = fixedScreen == "settings"
         showBattle = fixedScreen?.hasPrefix("battle") == true
         if !demo { WatchLink.shared.activate() }
