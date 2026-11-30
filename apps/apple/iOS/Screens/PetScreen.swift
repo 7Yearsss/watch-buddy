@@ -75,8 +75,7 @@ struct PetScreen: View {
                 .foregroundStyle(.white)
                 .glassCircle()
                 .padding(.trailing, 16)
-                .safeAreaPadding(.top)
-                .padding(.top, 8)
+                .padding(.top, 58) // below the status bar: this page runs under it
         }
     }
 

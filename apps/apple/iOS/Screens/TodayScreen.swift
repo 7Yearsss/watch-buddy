@@ -24,7 +24,9 @@ struct TodayScreen: View {
                 SkyMesh(type: starter).ignoresSafeArea()
                 if isNight {
                     Stars().ignoresSafeArea()
+                    // Fireflies in the sky only, fading out before they reach the pet.
                     Fireflies().opacity(0.6).ignoresSafeArea()
+                        .mask(LinearGradient(colors: [.white, .white, .clear], startPoint: .top, endPoint: .center))
                 }
                 Particles(style: .ambient(Palette.type(starter).mix(with: .white, by: 0.5))).ignoresSafeArea()
                 // The hill sits inside the safe area (so the pet stands on its top); its colour carries on under the tab bar.
@@ -109,6 +111,9 @@ struct TodayScreen: View {
                 MorningStory(card: card, display: view.display, startPage: model.storyPage, autoplay: model.fixedScreen == nil) { showStory = false }
             }
         }
+        // At night the whole screen is the night: glass controls and the tab bar go dark with the sky.
+        .environment(\.colorScheme, isNight ? .dark : scheme)
+        .toolbarColorScheme(isNight ? .dark : nil, for: .tabBar)
         .task {
             // Away for more than a day and a half: it missed you, and says so.
             let now = Date.now.timeIntervalSince1970
