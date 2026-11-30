@@ -34,6 +34,9 @@ struct EvolutionCeremony: View {
                 .rotationEffect(.degrees(rays))
                 .opacity(step >= .silhouette ? 0.9 : 0.3)
                 .offset(y: -size * 0.3)
+            if step == .reveal {
+                Fireworks().transition(.opacity)
+            }
             if step < .reveal {
                 Particles(style: .gather(tint.mix(with: .white, by: 0.5)))
                     .frame(width: size * 2.4, height: size * 2.4)
@@ -76,6 +79,7 @@ struct EvolutionCeremony: View {
         PetFigure(look: look, size: size, action: step == .reveal ? .happy : .idle)
             .colorMultiply(white ? .black : .white)
             .colorInvert(white)
+            .shimmer(step == .reveal, period: 1.6)
     }
 
     @State private var showingNew = false
@@ -164,6 +168,7 @@ struct CaptureMoment: View {
                 PetFigure(look: .wild(id: wildID, caught: true), size: size)
                     .colorMultiply(lit ? .white : .black)
                     .opacity(lit ? 1 : 0.5)
+                    .shimmer(lit, period: 1.8)
                 Circle().fill(.white).frame(width: size, height: size).blur(radius: 30).opacity(flash)
                 Particles(style: .sparkles([.white, tint.mix(with: .white, by: 0.4)]), trigger: burst)
                     .frame(width: size * 2.2, height: size * 2.2)
@@ -201,7 +206,7 @@ struct CheerBurst: View {
 
     var body: some View {
         ZStack {
-            Particles(style: .confetti(), trigger: burst)
+            ConfettiBurst(trigger: burst)
             PetFigure(look: look, size: size, action: .happy)
                 .offset(y: jump ? -10 : 0)
                 .animation(.easeInOut(duration: 0.32).repeatForever(autoreverses: true), value: jump)

@@ -1,3 +1,4 @@
+import Pow
 import PulselingKit
 import SwiftUI
 
@@ -32,6 +33,10 @@ struct PetScreen: View {
             Hill().fill(Palette.bg).frame(height: 90)
             VStack(spacing: 10) {
                 LivePet(look: .init(d), size: 180)
+                    .shimmer(d.shiny || d.rarityStars >= 3)
+                    .background {
+                        if d.evolution.ready { MagicRing().frame(width: 260, height: 260) }
+                    }
                 Text(title).font(.largeTitle.weight(.bold))
                 HStack(spacing: 6) {
                     ForEach(Array(d.typeNames.enumerated()), id: \.offset) { i, name in
@@ -171,6 +176,7 @@ private struct FormCard: View {
                 .foregroundStyle(met ? Palette.good : Palette.muted)
             if canEvolve {
                 Button("现在进化", action: evolve).primaryButtonSmall().disabled(busy)
+                    .changeEffect(.shine(duration: 1.2).delay(0.4), value: canEvolve)
             } else {
                 Button {
                     setTarget(!isTarget)
@@ -195,6 +201,8 @@ private struct FormCard: View {
                 }
         }
         .animation(.snappy, value: isTarget)
+        .changeEffect(.spray(origin: .top) { Image(systemName: "sparkle").foregroundStyle(Palette.accent) }, value: isTarget, isEnabled: isTarget)
+        .changeEffect(.ping(shape: RoundedRectangle(cornerRadius: 24, style: .continuous), count: 2), value: isTarget, isEnabled: isTarget)
     }
 }
 

@@ -1,3 +1,4 @@
+import Pow
 import PulselingKit
 import SwiftUI
 
@@ -78,7 +79,10 @@ struct TodayScreen: View {
         let lift = max(0, offset)
         return ZStack(alignment: .bottom) {
             SkyMesh(type: view.display.starter.rawValue)
-            if isNight { Stars() }
+            if isNight {
+                Stars()
+                Fireflies().opacity(0.6)
+            }
             Particles(style: .ambient(Palette.type(view.display.starter.rawValue).mix(with: .white, by: 0.5)))
             Hill().fill(Palette.bg).frame(height: 120)
             VStack(spacing: 14) {
@@ -151,6 +155,7 @@ extension String: @retroactive Identifiable {
 struct MorningSummary: View {
     let card: MorningCard
     let open: () -> Void
+    @State private var appeared = false
 
     var body: some View {
         Button(action: open) {
@@ -172,6 +177,8 @@ struct MorningSummary: View {
             .surface(padding: 14)
         }
         .buttonStyle(PressScale())
+        .changeEffect(.shine(angle: .degrees(60), duration: 1.1).delay(0.5), value: appeared)
+        .onAppear { appeared = true }
         .accessibilityHint(Text("重看今天早上"))
     }
 }
@@ -318,6 +325,7 @@ struct ChatSection: View {
             }
         }
         .animation(.smooth, value: view.chat.count)
+        .changeEffect(.rise(origin: .center) { Image(systemName: "heart.fill").foregroundStyle(Palette.bad) }, value: view.chat.count)
         .sensoryFeedback(.selection, trigger: view.chat.count)
     }
 }

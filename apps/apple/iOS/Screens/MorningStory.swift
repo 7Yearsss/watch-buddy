@@ -1,3 +1,4 @@
+import Pow
 import PulselingKit
 import SwiftUI
 
@@ -105,6 +106,7 @@ struct MorningStory: View {
                     }
                 }
                 .frame(width: 220, height: 220)
+                .changeEffect(.spray(origin: .center) { Image(systemName: "star.fill").foregroundStyle(.yellow) }, value: gain == Int(card.gain) && gain > 0)
                 (display.evolution.nextStage == nil ? Text("已经是成熟体") : Text("离下一次进化 \(Int((card.to * 100).rounded()))%"))
                     .font(.title3.weight(.semibold))
             }

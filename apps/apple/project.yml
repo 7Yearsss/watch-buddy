@@ -23,6 +23,16 @@ settings:
 packages:
   PulselingKit:
     path: Packages/PulselingKit
+  # Open-source effects (MIT): particles on phone and watch, change effects and transitions, Metal shaders.
+  Vortex:
+    url: https://github.com/twostraws/Vortex
+    from: 1.0.6
+  Pow:
+    url: https://github.com/EmergeTools/Pow
+    from: 1.0.6
+  Inferno:
+    url: https://github.com/twostraws/Inferno
+    from: 1.1.0
 
 targets:
   Pulseling:
@@ -33,6 +43,9 @@ targets:
       - Shared
     dependencies:
       - package: PulselingKit
+      - package: Vortex
+      - package: Pow
+      - package: Inferno
       - target: PulselingWatch
     info:
       path: iOS/Info.plist
@@ -68,6 +81,7 @@ targets:
       - Shared
     dependencies:
       - package: PulselingKit
+      - package: Vortex
       - target: PulselingWatchWidgets
     info:
       path: Watch/Info.plist
@@ -97,6 +111,7 @@ targets:
       - Shared
     dependencies:
       - package: PulselingKit
+      - package: Vortex
       - sdk: WidgetKit.framework
       - sdk: SwiftUI.framework
     info:

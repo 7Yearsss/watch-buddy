@@ -1,3 +1,4 @@
+import Pow
 import PulselingKit
 import SwiftUI
 
@@ -17,6 +18,7 @@ struct DexScreen: View {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Text("\(filled ? captured : 0)").font(.system(size: 44, weight: .heavy, design: .rounded).monospacedDigit())
                         .contentTransition(.numericText(value: Double(filled ? captured : 0)))
+                        .changeEffect(.rise(origin: .top) { Image(systemName: "sparkle").foregroundStyle(Palette.good) }, value: filled)
                     Text("/ \(view.roster.count) 已收服").font(.headline).foregroundStyle(Palette.muted)
                 }
                 ProgressBar(value: filled ? Double(captured) / Double(max(1, view.roster.count)) : 0, color: Palette.good, height: 10)
@@ -45,6 +47,7 @@ struct DexScreen: View {
         VStack(spacing: 6) {
             if seen {
                 PetFigure(look: .wild(id: id, caught: caught), size: 68)
+                    .shimmer(caught && stars >= 3)
             } else {
                 Image(systemName: "questionmark").font(.title2.weight(.semibold)).foregroundStyle(Palette.faint).frame(width: 68, height: 68)
             }
