@@ -16,6 +16,7 @@ struct PetScreen: View {
             VStack(spacing: 28) {
                 hero
                 evolution.padding(.horizontal, 16)
+                if let battle = view.battle { lastBattle(battle).padding(.horizontal, 16) }
                 stats.padding(.horizontal, 16)
                 rarity.padding(.horizontal, 16)
             }
@@ -131,6 +132,26 @@ struct PetScreen: View {
             }
             .surface()
         }
+    }
+
+/// The last boss fight in one row; tap to replay it.
+    private func lastBattle(_ b: BattleReplay) -> some View {
+        Button { model.showBattle = true } label: {
+            HStack(spacing: 14) {
+                PetFigure(look: .wild(id: view.roster.first { $0.element == b.opponentType }?.id ?? "pebble", caught: true), size: 52)
+                    .scaleEffect(x: -1)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(b.opponentName).font(.subheadline.weight(.bold))
+                    (b.won ? Text("赢了 · \(b.turns) 回合") : Text("差一点 · \(b.turns) 回合"))
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(b.won ? Palette.good : Palette.muted)
+                }
+                Spacer()
+                Label("回放", systemImage: "play.fill").font(.subheadline.weight(.semibold)).foregroundStyle(Palette.accent)
+            }
+            .surface(padding: 14)
+        }
+        .buttonStyle(PressScale())
     }
 
     private var rarity: some View {

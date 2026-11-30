@@ -102,6 +102,35 @@ const PetDisplay = z
   })
   .openapi("PetDisplay");
 
+/** The last boss fight, ready to replay turn by turn: who acted, with what, and both HP bars after each action. */
+export const BattleReplay = z
+  .object({
+    date,
+    opponentName: z.string(),
+    opponentType: z.string(),
+    opponentTypeName: z.string(),
+    matchup: z.enum(["petAdvantage", "neutral", "bossAdvantage"]),
+    won: z.boolean(),
+    turns: z.number().int(),
+    maxHp: z.array(z.number()).openapi({ description: "[pet, boss]" }),
+    log: z.array(
+      z.object({
+        turn: z.number().int(),
+        side: z.enum(["pet", "boss"]),
+        skill: z.string(),
+        skillName: z.string(),
+        kind: z.string(),
+        damage: z.number(),
+        heal: z.number(),
+        dodged: z.boolean(),
+        crit: z.boolean(),
+        effectiveness: z.number(),
+        hp: z.array(z.number()).openapi({ description: "[pet, boss] after this action" }),
+      }),
+    ),
+  })
+  .openapi("BattleReplay");
+
 /**
  * What the phone, watch and widgets render. All game text is already sentences in the request's language (?lang= or
  * Accept-Language; see `locale`). Fixed UI words (buttons, titles) are the app's own String Catalog.
@@ -137,8 +166,12 @@ export const PetView = z
       .openapi({ description: "Every wild species in dex order; name is null until first seen" }),
     dexNames: z.record(z.string(), z.string()).openapi({ description: "Species id → name" }),
     collection: z.array(z.object({ id: z.string(), name: z.string(), count: z.number().int() })),
+    battle: BattleReplay.nullable().openapi({ description: "The last boss fight, for the replay" }),
     loadout: z.array(z.string()),
     tactic: z.string(),
+    knownSkills: z.array(z.string()).openapi({ description: "Skills it can take into a fight (PUT /v1/loadout)" }),
+    skillNames: z.record(z.string(), z.string()).openapi({ description: "Skill id → name, for every known skill" }),
+    tacticNames: z.record(z.string(), z.string()).openapi({ description: "aggressive / balanced / cautious → name" }),
     chatsLeft: z.number().int(),
     trial: z.enum(["none", "active"]),
     invite: z.enum(["talk", "letter", "evolve"]).nullable().openapi({ description: "Show a soft Plus invitation today (never blocks play)" }),

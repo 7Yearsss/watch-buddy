@@ -8,6 +8,7 @@ public typealias PetView = Components.Schemas.PetView
 public typealias DayResponse = Components.Schemas.DayResponse
 public typealias PetDisplay = Components.Schemas.PetDisplay
 public typealias MorningCard = Components.Schemas.MorningCard
+public typealias BattleReplay = Components.Schemas.BattleReplay
 
 public enum PulselingServer {
     public static let production = URL(string: "https://api.pulseling.workers.dev")!
@@ -115,6 +116,27 @@ public struct PulselingService: Sendable {
     public func evolve(_ variant: String) async throws -> PetView {
         let body: Components.Schemas.Evolve = try Self.decode(JSONEncoder().encode(["variant": variant]))
         switch try await client.evolve(body: .json(body)) {
+        case .ok(let r): return try r.body.json
+        case .undocumented(let status, _): throw PulselingError.server(status: status)
+        case let other: throw PulselingError.rejected("\(other)")
+        }
+    }
+
+    /// Fights today's boss. `charge` (0–1) is how far the watch's crown was wound up; the phone sends 0.
+    public func fightBoss(charge: Double) async throws -> PetView {
+        let body: Components.Schemas.Charge = try Self.decode(JSONEncoder().encode(["charge": max(0, min(1, charge))]))
+        switch try await client.fightBoss(body: .json(body)) {
+        case .ok(let r): return try r.body.json
+        case .undocumented(let status, _): throw PulselingError.server(status: status)
+        case let other: throw PulselingError.rejected("\(other)")
+        }
+    }
+
+    /// The four skills to fight with and the tactic (aggressive, balanced or cautious).
+    public func setLoadout(skills: [String], tactic: String) async throws -> PetView {
+        struct Body: Encodable { let skills: [String]; let tactic: String }
+        let body: Components.Schemas.Loadout = try Self.decode(JSONEncoder().encode(Body(skills: skills, tactic: tactic)))
+        switch try await client.setLoadout(body: .json(body)) {
         case .ok(let r): return try r.body.json
         case .undocumented(let status, _): throw PulselingError.server(status: status)
         case let other: throw PulselingError.rejected("\(other)")

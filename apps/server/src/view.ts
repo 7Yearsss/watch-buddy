@@ -7,6 +7,7 @@ import {
   morningCard,
   msg,
   replyLabel,
+  skillMsg,
   speciesMsg,
   status,
   t,
@@ -15,10 +16,40 @@ import {
   type Locale,
   type ReplyId,
 } from "@pulseling/game";
-import { petStats, petTypes, RARITIES, WILD_ROSTER } from "@pulseling/engine";
+import { knownSkills, petStats, petTypes, RARITIES, WILD_ROSTER } from "@pulseling/engine";
 
 const REPLY_IDS: ReplyId[] = ["pet", "cheer", "sleep-early", "move", "tired"];
 const STAT_IDS = ["hp", "recovery", "attack", "speed", "defense"] as const;
+const TACTICS = ["aggressive", "balanced", "cautious"] as const;
+
+/** The last boss fight as a replay the client can play turn by turn (side "a" in the engine is always the pet). */
+function battle(s: GameState, T: (x: Parameters<typeof t>[0]) => string) {
+  const b = s.boss;
+  if (!b) return null;
+  return {
+    date: b.date,
+    opponentName: T(speciesMsg(b.opponentName)),
+    opponentType: b.opponentType as string,
+    opponentTypeName: T(msg(`type.${b.opponentType}`)),
+    matchup: b.matchup,
+    won: b.result.winner === "a",
+    turns: b.result.turns,
+    maxHp: [...b.result.maxHp],
+    log: b.result.log.map((e) => ({
+      turn: e.turn,
+      side: e.actor === "a" ? ("pet" as const) : ("boss" as const),
+      skill: e.skill,
+      skillName: T(skillMsg(e.skill)),
+      kind: e.kind as string,
+      damage: e.damage ?? 0,
+      heal: e.heal ?? 0,
+      dodged: !!e.dodged,
+      crit: !!e.crit,
+      effectiveness: e.effectiveness ?? 1,
+      hp: [...e.hp],
+    })),
+  };
+}
 
 /** Everything the pet page shows, typed and already in `locale` (the raw `pet` and `evolution` stay for debugging). */
 function display(s: GameState, T: (x: Parameters<typeof t>[0]) => string) {
@@ -93,8 +124,12 @@ export function petView(s: GameState, locale: Locale = "zh") {
     }),
     dexNames: Object.fromEntries(Object.keys(s.dex).map((id) => [id, T(speciesMsg(id))])),
     collection: Object.entries(s.collection).map(([id, count]) => ({ id, name: T(itemMsg(id)), count })),
+    battle: battle(s, T),
     loadout: currentLoadout(s) as string[],
     tactic: s.tactic as string,
+    knownSkills: knownSkills(s.pet, s.learned) as string[],
+    skillNames: Object.fromEntries(knownSkills(s.pet, s.learned).map((id) => [id, T(skillMsg(id))])),
+    tacticNames: Object.fromEntries(TACTICS.map((x) => [x, T(msg(`tactic.${x}`))])),
     chatsLeft: chatsLeft(s),
     trial: s.trial,
     invite: trialInvite(s),

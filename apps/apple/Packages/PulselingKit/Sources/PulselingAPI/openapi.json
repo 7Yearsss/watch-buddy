@@ -392,6 +392,9 @@
               ]
             }
           },
+          "battle": {
+            "$ref": "#/components/schemas/BattleReplay"
+          },
           "loadout": {
             "type": "array",
             "items": {
@@ -400,6 +403,27 @@
           },
           "tactic": {
             "type": "string"
+          },
+          "knownSkills": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Skills it can take into a fight (PUT /v1/loadout)"
+          },
+          "skillNames": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Skill id → name, for every known skill"
+          },
+          "tacticNames": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "aggressive / balanced / cautious → name"
           },
           "chatsLeft": {
             "type": "integer"
@@ -449,8 +473,12 @@
           "roster",
           "dexNames",
           "collection",
+          "battle",
           "loadout",
           "tactic",
+          "knownSkills",
+          "skillNames",
+          "tacticNames",
           "chatsLeft",
           "trial",
           "invite"
@@ -793,6 +821,123 @@
           "evolution"
         ],
         "description": "The pet page, typed and in `locale`"
+      },
+      "BattleReplay": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "date": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "example": "2026-11-24"
+          },
+          "opponentName": {
+            "type": "string"
+          },
+          "opponentType": {
+            "type": "string"
+          },
+          "opponentTypeName": {
+            "type": "string"
+          },
+          "matchup": {
+            "type": "string",
+            "enum": [
+              "petAdvantage",
+              "neutral",
+              "bossAdvantage"
+            ]
+          },
+          "won": {
+            "type": "boolean"
+          },
+          "turns": {
+            "type": "integer"
+          },
+          "maxHp": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "description": "[pet, boss]"
+          },
+          "log": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "turn": {
+                  "type": "integer"
+                },
+                "side": {
+                  "type": "string",
+                  "enum": [
+                    "pet",
+                    "boss"
+                  ]
+                },
+                "skill": {
+                  "type": "string"
+                },
+                "skillName": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "damage": {
+                  "type": "number"
+                },
+                "heal": {
+                  "type": "number"
+                },
+                "dodged": {
+                  "type": "boolean"
+                },
+                "crit": {
+                  "type": "boolean"
+                },
+                "effectiveness": {
+                  "type": "number"
+                },
+                "hp": {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  },
+                  "description": "[pet, boss] after this action"
+                }
+              },
+              "required": [
+                "turn",
+                "side",
+                "skill",
+                "skillName",
+                "kind",
+                "damage",
+                "heal",
+                "dodged",
+                "crit",
+                "effectiveness",
+                "hp"
+              ]
+            }
+          }
+        },
+        "required": [
+          "date",
+          "opponentName",
+          "opponentType",
+          "opponentTypeName",
+          "matchup",
+          "won",
+          "turns",
+          "maxHp",
+          "log"
+        ],
+        "description": "The last boss fight, for the replay"
       },
       "NewGame": {
         "type": "object",

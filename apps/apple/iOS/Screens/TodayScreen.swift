@@ -204,7 +204,8 @@ struct TodayScreen: View {
 
     private func act(_ p: Primary) {
         switch p {
-        case .evolve, .boss: model.tab = .pet
+        case .evolve: model.tab = .pet
+        case .boss: model.showBattle = true
         case .morning:
             if let card = view.card { storySeen = card.date }
             showStory = true

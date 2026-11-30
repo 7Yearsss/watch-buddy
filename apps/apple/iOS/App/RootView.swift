@@ -67,6 +67,12 @@ struct MainTabs: View {
         .fullScreenCover(isPresented: Binding(get: { model.ceremony != nil }, set: { if !$0 { model.ceremony = nil } })) {
             CeremonyView(ceremony: model.ceremony) { model.ceremony = nil }
         }
+        .background {
+            // A second full-screen cover can't share the view with the ceremony's, so it hangs off the background.
+            Color.clear.fullScreenCover(isPresented: $model.showBattle) {
+                BattleScreen(model: model, view: model.view ?? view) { model.showBattle = false }
+            }
+        }
         .sheet(isPresented: $model.showSettings) {
             SettingsScreen(model: model, check: check)
         }

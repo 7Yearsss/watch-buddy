@@ -70,6 +70,9 @@ for look in light dark; do
 done
 for screen in today pet; do shot en light "$screen"; done
 
+# The boss fight: before, mid-fight (a frozen beat), and the result.
+for screen in battle-prep battle battle-result; do shot zh-Hans light "$screen"; done
+
 # Larger text (Dynamic Type) on the busiest screen.
 xcrun simctl ui "$udid" content_size accessibility-large
 suffix="-largetext" shot zh-Hans light today
@@ -120,6 +123,7 @@ xcrun simctl ui "$udid" appearance light
 clip "$udid" "$bundle" evolve 9 -screen evolve
 clip "$udid" "$bundle" capture 6 -screen capture
 clip "$udid" "$bundle" pet 9 -screen pet -autoTap YES
+clip "$udid" "$bundle" battle 24 -screen battle-play
 if [ -n "${wudid:-}" ] && [ "$wudid" != "null" ]; then
   clip "$wudid" "$bundle.watchkitapp" watch-cheer 6 -screen cheer
   xcrun simctl launch "$wudid" "$bundle.watchkitapp" -demo YES -screen cheer >/dev/null; sleep 3

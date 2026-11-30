@@ -54,6 +54,49 @@ struct Fireworks: View {
     }
 }
 
+/// A burst of sparks where a hit lands, fired every time `trigger` changes (Vortex, a one-shot cousin of `.spark`).
+struct HitSparks: View {
+    var trigger: Int
+    /// Cool blue-white sparks (the pet is hit) instead of warm gold (the pet lands a hit).
+    var cool = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        #if canImport(Vortex)
+        if !reduceMotion {
+            VortexViewReader { proxy in
+                VortexView(system) {
+                    Circle().fill(.white).frame(width: 16).blendMode(.plusLighter).tag("circle")
+                }
+                .onChange(of: trigger) { proxy.burst() }
+            }
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+        }
+        #endif
+    }
+
+    #if canImport(Vortex)
+    private var system: VortexSystem {
+        VortexSystem(
+            tags: ["circle"],
+            birthRate: 0,
+            burstCount: 40,
+            lifespan: 0.7,
+            speed: 1.3,
+            speedVariation: 0.6,
+            angleRange: .degrees(360),
+            dampingFactor: 5,
+            colors: cool ? .ramp(.white, .cyan, .blue.opacity(0)) : .ramp(.white, .yellow, .orange.opacity(0)),
+            size: 0.5,
+            sizeVariation: 0.3,
+            sizeMultiplierAtDeath: 0,
+            stretchFactor: 3
+        )
+    }
+    #endif
+}
+
 /// Fireflies drifting up: night scenes.
 struct Fireflies: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion

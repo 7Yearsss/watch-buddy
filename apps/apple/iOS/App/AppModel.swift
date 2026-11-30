@@ -17,6 +17,8 @@ final class AppModel {
     var view: PetView?
     var tab: Tab = .today
     var showSettings = false
+    /// The boss fight, full screen (before, replay, result).
+    var showBattle = false
     /// Work in progress for one control at a time, so the right button shows a spinner.
     var busy: String?
     var error: String?
@@ -47,6 +49,7 @@ final class AppModel {
         service = PulselingService(tokens: demo ? MemoryTokenStore() : KeychainTokenStore())
         if let screen = fixedScreen, let tab = Tab(rawValue: screen) { self.tab = tab }
         showSettings = fixedScreen == "settings"
+        showBattle = fixedScreen?.hasPrefix("battle") == true
     }
 
     var language: String {
@@ -59,6 +62,10 @@ final class AppModel {
             view = Self.demoView(language)
             if fixedScreen == "evolve", let d = view?.display {
                 ceremony = .evolution(from: .init(d), to: .pet(starter: d.starter.rawValue, stage: "adult", variant: "flying", shiny: false), tint: "flying", title: String(localized: "成熟体 · 飞行"))
+            }
+            if fixedScreen == "battle-prep", let v = view, v.bossPending == nil, let bossType = v.battle?.opponentType {
+                // Demo: put this week's boss back so the screen before the fight can be shown.
+                view = Self.withBossPending(v, type: bossType)
             }
             if fixedScreen == "capture" { ceremony = .capture(id: "knuckle", name: String(localized: "拳拳"), tint: "fighting") }
             stepsSoFar = view?.wish.map { $0.target * 0.68 }
@@ -131,6 +138,19 @@ final class AppModel {
         }
     }
 
+    func fightBoss() async {
+        await act("boss") {
+            if self.demo { return self.view! }
+            return try await self.service.fightBoss(charge: 0)
+        }
+    }
+
+    func setTactic(_ tactic: String) async {
+        guard let v = view, v.tactic != tactic else { return }
+        if demo { view?.tactic = tactic; return }
+        await act("tactic") { try await self.service.setLoadout(skills: v.loadout, tactic: tactic) }
+    }
+
     func deleteEverything() async {
         await act("delete") {
             if !self.demo { try await self.service.deleteAccount() }
@@ -180,6 +200,17 @@ final class AppModel {
             assertionFailure("Demo view doesn't decode: \(error)")
             return nil
         }
+    }
+
+    /// Demo only: the same view with a boss waiting today (round-trips through JSON, so it doesn't depend on the
+    /// generator's name for the nested type).
+    static func withBossPending(_ view: PetView, type: String) -> PetView {
+        guard let data = try? JSONEncoder().encode(view),
+              var json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return view }
+        json["bossPending"] = ["date": view.today, "type": type]
+        guard let patched = try? JSONSerialization.data(withJSONObject: json),
+              let next = try? JSONDecoder().decode(PetView.self, from: patched) else { return view }
+        return next
     }
 
     static func describe(_ error: Error) -> String {
