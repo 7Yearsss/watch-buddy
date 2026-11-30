@@ -609,16 +609,19 @@ struct SparPlayback: View {
 
     var body: some View {
         ZStack {
-            if done {
-                BattleResult(replay: spar.replay, display: display, foe: foe, replayAgain: {
-                    withAnimation(Motion.base) { done = false }
-                }, close: close)
-                .transition(.opacity)
-            } else {
-                BattleReplayView(replay: spar.replay, display: display, foe: foe, startAt: nil, close: close) {
-                    withAnimation(Motion.base) { done = true }
+            // The generated client types every BattleReplay as optional (the schema is shared with PetView.battle).
+            if let replay = spar.replay {
+                if done {
+                    BattleResult(replay: replay, display: display, foe: foe, replayAgain: {
+                        withAnimation(Motion.base) { done = false }
+                    }, close: close)
+                    .transition(.opacity)
+                } else {
+                    BattleReplayView(replay: replay, display: display, foe: foe, startAt: nil, close: close) {
+                        withAnimation(Motion.base) { done = true }
+                    }
+                    .transition(.opacity)
                 }
-                .transition(.opacity)
             }
         }
         .statusBarHidden()

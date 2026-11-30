@@ -1416,14 +1416,7 @@
             "description": "Your friend code"
           },
           "defence": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/SparTactic"
-              },
-              {
-                "description": "assault beats ambush beats guard beats assault"
-              }
-            ]
+            "$ref": "#/components/schemas/SparTactic"
           },
           "sparsLeft": {
             "type": "integer",
@@ -1512,14 +1505,7 @@
           "defenceHistory": {
             "type": "array",
             "items": {
-              "allOf": [
-                {
-                  "$ref": "#/components/schemas/SparTactic"
-                },
-                {
-                  "description": "assault beats ambush beats guard beats assault"
-                }
-              ]
+              "$ref": "#/components/schemas/SparTactic"
             },
             "description": "Their defence tactic in their last spars as defender, newest first (up to 5)"
           },
@@ -1573,24 +1559,10 @@
             "description": "null for a draw"
           },
           "attack": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/SparTactic"
-              },
-              {
-                "description": "assault beats ambush beats guard beats assault"
-              }
-            ]
+            "$ref": "#/components/schemas/SparTactic"
           },
           "defence": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/SparTactic"
-              },
-              {
-                "description": "assault beats ambush beats guard beats assault"
-              }
-            ]
+            "$ref": "#/components/schemas/SparTactic"
           },
           "guess": {
             "type": [
@@ -1652,14 +1624,7 @@
         "type": "object",
         "properties": {
           "tactic": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/SparTactic"
-              },
-              {
-                "description": "assault beats ambush beats guard beats assault"
-              }
-            ]
+            "$ref": "#/components/schemas/SparTactic"
           }
         },
         "required": [
@@ -1685,14 +1650,7 @@
         "type": "object",
         "properties": {
           "attack": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/SparTactic"
-              },
-              {
-                "description": "assault beats ambush beats guard beats assault"
-              }
-            ]
+            "$ref": "#/components/schemas/SparTactic"
           },
           "charge": {
             "type": "number",

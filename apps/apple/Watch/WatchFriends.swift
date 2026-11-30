@@ -51,8 +51,8 @@ private struct WatchSpar: View {
             case .pick: pick
             case .charge: wind
             case .fight, .result:
-                if let spar {
-                    WatchFight(replay: spar.replay, pet: model.petLook, foe: .pet(starter: friend.starter, stage: friend.stage, variant: friend.variant, shiny: false)) {
+                if let spar, let replay = spar.replay {
+                    WatchFight(replay: replay, pet: model.petLook, foe: .pet(starter: friend.starter, stage: friend.stage, variant: friend.variant, shiny: false)) {
                         withAnimation(.spring(duration: 0.5, bounce: 0.3)) { stage = .result }
                     }
                     .opacity(stage == .fight ? 1 : 0)
