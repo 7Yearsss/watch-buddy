@@ -75,6 +75,21 @@ export type SparTactic = "assault" | "ambush" | "guard";
 export const SPAR_TACTICS: SparTactic[] = ["assault", "ambush", "guard"];
 const BEATS: Record<SparTactic, SparTactic> = { assault: "ambush", ambush: "guard", guard: "assault" };
 export const SPAR_GUESS_BONUS = 0.1;
+/** The friend-battle type chart (1.6× → ~1.18×). */
+export const SPAR_TYPE_SCALE = 0.35;
+/**
+ * How much of each pet's stat spread a spar keeps. Equal totals alone aren't enough: in the battle sim an attack- and
+ * defence-heavy spread beats an HP- and speed-heavy one ~85% of the time by day 90. Keeping half the spread (each stat
+ * pulled halfway to the pet's own mean) keeps the style visible without deciding the result (sim: apps/sim friends.ts).
+ */
+export const SPAR_STYLE_KEPT = 0.5;
+
+/** Pull each stat toward the combatant's own mean, keeping `kept` of its distance (total unchanged). */
+export function softenStyle(c: Combatant, kept: number): Combatant {
+  const values = Object.values(c.stats);
+  const mean = values.reduce((x, y) => x + y, 0) / values.length;
+  return { ...c, stats: Object.fromEntries(Object.entries(c.stats).map(([k, v]) => [k, mean + (v - mean) * kept])) as Combatant["stats"] };
+}
 export const SPAR_LEAD_TURNS = 3;
 export const SPAR_GRUDGE_STEP = 0.05;
 export const SPAR_GRUDGE_MAX = 3;
@@ -106,9 +121,9 @@ export function runSpar(
   const guess = sparGuess(opts.attack, friend.defence);
   if (guess === "a") me.damageBonus *= 1 + SPAR_GUESS_BONUS;
   if (guess === "b") them.damageBonus = (them.damageBonus ?? 1) * (1 + SPAR_GUESS_BONUS);
-  const [a, b] = levelPair(me, them, 0);
+  const [a, b] = levelPair(me, them, 0).map((c) => softenStyle(c, Number(globalThis.process?.env?.SPAR_STYLE_KEPT ?? SPAR_STYLE_KEPT))) as [Combatant, Combatant];
   const result = simulateBattle(a, b, `${opts.userId}:${opts.date}:spar:${friend.friendId}`, {
-    typeScale: FRIEND_TYPE_SCALE,
+    typeScale: Number(globalThis.process?.env?.SPAR_TYPE_SCALE ?? SPAR_TYPE_SCALE),
     lead: guess ? { side: guess, turns: SPAR_LEAD_TURNS } : undefined,
   });
   return { ...result, guess };
