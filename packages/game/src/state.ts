@@ -572,6 +572,8 @@ function resolveBoss(s: GameState, charge: number) {
       bossAdvantage: s.boss.matchup,
       nextBossType: bossTypeForWeek(s.userId, addDays(date, 1)),
       counterHint: counter ?? null,
+      places: [...new Set(s.history.filter((d) => d.date >= weekStart && d.date < date).map((d) => expeditionFor(d)?.place).filter((p): p is NonNullable<typeof p> => !!p))],
+      sparWins: s.friendBattles.filter((b) => b.won && b.date >= weekStart && b.date < date).length,
     }),
   });
   s.feed.unshift({ date, text: msg("feed.letter"), kind: "info" });

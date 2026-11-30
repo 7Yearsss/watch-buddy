@@ -121,6 +121,8 @@ export const zh: Record<string, string> = {
   "badge.place.wind-hill": "风之丘常客", "badge.place.rock-camp": "营地老手", "badge.place.thunder-peak": "雷云登顶",
   "badge.treasure": "寻宝人", "badge.challenges": "挑战者", "badge.dex": "图鉴收集家", "badge.boss": "Boss 克星",
   "badge.spar": "切磋高手", "badge.squad": "好队友", "badge.active": "百日陪伴", "badge.adult": "长大啦",
+  "letter.places": "这周还去了{list}探险！",
+  "letter.spars": "跟朋友切磋赢了 {n} 场。",
   "card.treasure": "宝箱打开了！得到「{item}」，成长值 +{n}",
 
   // ───── chat ─────

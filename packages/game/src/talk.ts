@@ -40,6 +40,10 @@ export interface LetterInput {
   nextBossType: EchoType;
   /** A known skill that beats the boss type. */
   counterHint: string | null;
+  /** Expedition places it went to this week. */
+  places?: string[];
+  /** Spars won this week. */
+  sparWins?: number;
 }
 
 /** A weekly letter that tells the causal story: what you did → how I grew → how the boss went → what to do next. */
@@ -64,7 +68,10 @@ export function weeklyLetter(x: LetterInput): Msg {
     ? msg("letter.week.sleep", { h: Math.floor(sleep / 60), m: sleep % 60, steps, workouts: workouts.length })
     : msg("letter.week", { steps, workouts: workouts.length });
   const g = Math.round(x.growth);
-  const growth = x.captures.length ? msg("letter.growth.captures", { g, list: x.captures.map((id) => msg(`species.${id}`)) }) : msg("letter.growth", { g });
+  let growth = x.captures.length ? msg("letter.growth.captures", { g, list: x.captures.map((id) => msg(`species.${id}`)) }) : msg("letter.growth", { g });
+  // The week's adventures: where it went after your workouts, and spars won.
+  if (x.places?.length) growth = cat(growth, msg("letter.places", { list: x.places.map((p) => msg(`place.${p}`)) }));
+  if (x.sparWins) growth = cat(growth, msg("letter.spars", { n: x.sparWins }));
 
   const type = typeMsg(x.bossType);
   let boss: Msg;
