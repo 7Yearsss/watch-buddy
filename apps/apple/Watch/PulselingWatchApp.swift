@@ -237,11 +237,9 @@ struct PetPage: View {
                     .stroke(dimmed ? Palette.good.opacity(0.45) : Palette.good, style: StrokeStyle(lineWidth: 5, lineCap: .round))
                     .rotationEffect(.degrees(-90))
                 if dimmed {
+                    // The sleep sprite draws its own z's.
                     PetFigure(look: look, size: 92, action: .sleep)
                         .opacity(0.55)
-                        .overlay(alignment: .topTrailing) {
-                            Text(verbatim: "z").font(.system(size: 15, weight: .heavy, design: .rounded)).foregroundStyle(.secondary).offset(x: -6, y: 8)
-                        }
                 } else {
                     LivePet(look: look, size: 92, mood: mood, greet: true)
                 }
