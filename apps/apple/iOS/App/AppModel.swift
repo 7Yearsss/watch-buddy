@@ -19,6 +19,7 @@ final class AppModel {
         didSet {
             // Every answer from the server goes on to the watch too (its face, and the token so it can fight).
             guard !demo, let view, view != oldValue else { return }
+            Self.cache(view)
             // Its rarity went up with this answer: play it (unless a bigger moment is already on screen).
             if let before = oldValue?.display.rarityStars, view.display.rarityStars > before, ceremony == nil {
                 ceremony = .rarity(look: .init(view.display), from: before, to: view.display.rarityStars)
@@ -113,6 +114,11 @@ final class AppModel {
             phase = .ready
             return
         }
+        // The last game this phone saw, on screen at once (and all there is offline); the server's copy replaces it.
+        if view == nil, service.hasAccount, let cached = Self.cached() {
+            view = cached
+            phase = .ready
+        }
         do {
             try await service.signUpIfNeeded()
             if let v = try await service.pet() {
@@ -129,8 +135,26 @@ final class AppModel {
                 phase = .onboarding
             }
         } catch {
-            phase = .failed(Self.describe(error))
+            // Offline with a saved game: keep showing it, say so quietly. Only a first launch has nothing to show.
+            if phase == .ready { self.error = Self.describe(error) } else { phase = .failed(Self.describe(error)) }
         }
+    }
+
+    // MARK: The saved copy
+
+    private static var cacheURL: URL? {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?.appendingPathComponent("pet.json")
+    }
+
+    static func cache(_ view: PetView) {
+        guard let url = cacheURL, let data = try? JSONEncoder().encode(view) else { return }
+        try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? data.write(to: url, options: .atomic)
+    }
+
+    static func cached() -> PetView? {
+        guard let url = cacheURL, let data = try? Data(contentsOf: url) else { return nil }
+        return try? JSONDecoder().decode(PetView.self, from: data)
     }
 
     // MARK: Onboarding
@@ -333,6 +357,7 @@ final class AppModel {
             return nil
         }
         if error == nil {
+            if let url = Self.cacheURL { try? FileManager.default.removeItem(at: url) }
             view = nil
             phase = .onboarding
             showSettings = false
