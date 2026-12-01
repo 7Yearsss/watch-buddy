@@ -18,6 +18,10 @@ struct TodayScreen: View {
     @Environment(\.colorScheme) private var scheme
     @AppStorage(Decor.key) private var decor = ""
     @AppStorage("celebrated") private var celebrated = 0
+    /// Where the pet is on screen (snacks are dropped on it), and a tick per snack eaten.
+    @State private var petFrame: CGRect = .zero
+    @State private var ate = 0
+    @State private var munching = false
     /// Days together worth celebrating (packages/game MILESTONES).
     static let milestones = [7, 30, 100, 200, 365, 500, 730, 1000]
 
@@ -40,6 +44,23 @@ struct TodayScreen: View {
                     .fill(LinearGradient(colors: [ground.mix(with: .white, by: scheme == .dark ? 0.08 : 0.25), ground], startPoint: .top, endPoint: .bottom))
                     .frame(height: hill)
 
+                // Fruit from the watch game: drag one onto the pet to feed it.
+                if view.snacks > 0 {
+                    SnackBasket(count: view.snacks, canEat: view.feedsLeft > 0, target: petFrame) {
+                        ate += 1
+                        munching = true
+                        Task {
+                            await model.feedSnack()
+                            try? await Task.sleep(for: .seconds(1.6))
+                            munching = false
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.leading, 26)
+                    .padding(.bottom, hill * 0.6)
+                    .transition(.scale.combined(with: .opacity))
+                }
+
                 // The keepsakes set out on the hill, around its feet.
                 HillDecor(ids: Decor.ids(decor), kinds: Dictionary(view.itemBook.map { ($0.id, $0.kind) }, uniquingKeysWith: { a, _ in a }), width: geo.size.width)
                     .padding(.bottom, hill * 0.72)
@@ -55,7 +76,14 @@ struct TodayScreen: View {
                         .id(line)
                         .transition(AnyTransition(.blurReplace).combined(with: .scale(scale: 0.9, anchor: .bottom)))
                     }
-                    LivePet(look: .init(view.display), size: min(240, geo.size.width * 0.6), mood: mood.action, greet: true, moves: view.moves)
+                    LivePet(look: .init(view.display), size: min(240, geo.size.width * 0.6), mood: munching ? .happy : mood.action, greet: true, moves: view.moves)
+                        .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("today")) } action: { petFrame = $0 }
+                        .overlay { Particles(style: .hearts(), trigger: ate).allowsHitTesting(false) }
+                        .keyframeAnimator(initialValue: 1.0, trigger: ate) { content, s in content.scaleEffect(x: 1 / s, y: s, anchor: .bottom) } keyframes: { _ in
+                            SpringKeyframe(0.92, duration: 0.1)
+                            SpringKeyframe(1.06, duration: 0.14)
+                            SpringKeyframe(1.0, duration: 0.25)
+                        }
                 }
                 .padding(.horizontal, 24)
                 .padding(.bottom, hill * 0.8)
@@ -82,7 +110,10 @@ struct TodayScreen: View {
                 .animation(Motion.base, value: primary?.title)
             }
             .overlay(alignment: .top) { hud }
+            .coordinateSpace(.named("today"))
         }
+        .sensoryFeedback(.impact(weight: .medium), trigger: ate)
+        .sound(.soft, trigger: ate)
         .toolbar(.hidden, for: .navigationBar)
         .sheet(item: $openLetter) { date in
             if let letter = view.letters.first(where: { $0.date == date }) {
@@ -682,5 +713,72 @@ struct HillDecor: View {
 enum SkyLook {
     static func symbol(_ kind: String) -> String {
         ["clear": "sun.max.fill", "cloudy": "cloud.fill", "rain": "cloud.rain.fill", "snow": "cloud.snow.fill", "storm": "cloud.bolt.rain.fill"][kind] ?? "cloud.sun.fill"
+    }
+}
+
+/// The fruit saved from the watch game, in a little pile with its count. Pick one up and drop it on the pet: it shrinks
+/// into its mouth. Too full for today, the pile is dimmed and won't come off.
+struct SnackBasket: View {
+    let count: Int
+    let canEat: Bool
+    /// The pet's frame in the "today" coordinate space.
+    let target: CGRect
+    let eat: () -> Void
+
+    @State private var drag: CGSize = .zero
+    @State private var start: CGPoint?
+    @State private var eaten = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        ZStack(alignment: .topTrailing) {
+            ZStack {
+                Text("🍎").font(.system(size: 30)).offset(x: -9, y: 4).opacity(count > 1 ? 1 : 0)
+                Text("🍊").font(.system(size: 30)).offset(x: 9, y: 4).opacity(count > 2 ? 1 : 0)
+            }
+            .opacity(canEat ? 1 : 0.4)
+            Text(verbatim: "\(count)")
+                .font(.caption2.weight(.heavy).monospacedDigit())
+                .padding(.horizontal, 6).padding(.vertical, 2)
+                .background(Palette.ink, in: .capsule)
+                .foregroundStyle(Palette.bg)
+                .contentTransition(.numericText(value: Double(count)))
+                .offset(x: 10, y: -8)
+        }
+        .frame(width: 64, height: 52)
+        // The one you pick up.
+        .overlay {
+            Text("🍎").font(.system(size: 34))
+                .scaleEffect(eaten ? 0.1 : drag == .zero ? 1 : 1.25)
+                .opacity(eaten ? 0 : 1)
+                .offset(drag)
+                .gesture(
+                    DragGesture(coordinateSpace: .named("today"))
+                        .onChanged { v in
+                            guard canEat else { return }
+                            drag = v.translation
+                        }
+                        .onEnded { v in
+                            guard canEat else { return }
+                            if target.insetBy(dx: -24, dy: -24).contains(v.location) {
+                                withAnimation(.easeIn(duration: 0.18)) { eaten = true }
+                                eat()
+                                Task {
+                                    try? await Task.sleep(for: .milliseconds(250))
+                                    drag = .zero
+                                    withAnimation(Motion.pop) { eaten = false }
+                                }
+                            } else {
+                                withAnimation(.spring(duration: 0.35, bounce: 0.35)) { drag = .zero }
+                            }
+                        }
+                )
+                .animation(reduceMotion ? nil : .interactiveSpring, value: drag)
+        }
+        .animation(Motion.pop, value: count)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: "🍎 \(count)"))
+        .accessibilityAction { if canEat { eat() } }
+        .accessibilityAddTraits(canEat ? .isButton : [])
     }
 }

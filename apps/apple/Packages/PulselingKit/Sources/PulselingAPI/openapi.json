@@ -604,6 +604,14 @@
             "type": "integer",
             "description": "Cheers from friends, all time"
           },
+          "snacks": {
+            "type": "integer",
+            "description": "Fruit saved from the watch game"
+          },
+          "feedsLeft": {
+            "type": "integer",
+            "description": "Snacks it can still eat today"
+          },
           "playedToday": {
             "type": "boolean",
             "description": "Today's fruit game is done"
@@ -715,6 +723,8 @@
           "title",
           "sky",
           "cheers",
+          "snacks",
+          "feedsLeft",
           "playedToday",
           "bestCatch",
           "calendar",
@@ -3027,6 +3037,59 @@
           },
           "404": {
             "description": "No pet yet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/snack": {
+      "post": {
+        "operationId": "feedSnack",
+        "summary": "Feed it one snack (a few a day)",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Fed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PetView"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or unknown token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No pet yet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "No snacks, or full for today",
             "content": {
               "application/json": {
                 "schema": {

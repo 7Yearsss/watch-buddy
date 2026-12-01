@@ -209,6 +209,8 @@ export const PetView = z
     title: z.string().nullable().openapi({ description: "The badge worn as a title (id)" }),
     sky: z.enum(["clear", "cloudy", "rain", "snow", "storm"]).nullable().openapi({ description: "This morning's real sky, if the phone sent it" }),
     cheers: z.number().int().openapi({ description: "Cheers from friends, all time" }),
+    snacks: z.number().int().openapi({ description: "Fruit saved from the watch game" }),
+    feedsLeft: z.number().int().openapi({ description: "Snacks it can still eat today" }),
     playedToday: z.boolean().openapi({ description: "Today's fruit game is done" }),
     bestCatch: z.number().int().openapi({ description: "Most fruit ever caught in one round" }),
     calendar: z

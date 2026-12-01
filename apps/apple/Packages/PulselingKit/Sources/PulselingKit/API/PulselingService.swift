@@ -189,6 +189,15 @@ public struct PulselingService: Sendable {
         }
     }
 
+    /// Feed it one snack saved from the watch game.
+    public func feedSnack() async throws -> PetView {
+        switch try await client.feedSnack() {
+        case .ok(let r): return try r.body.json
+        case .undocumented(let status, _): throw PulselingError.server(status: status)
+        case let other: throw PulselingError.rejected("\(other)")
+        }
+    }
+
     /// Today's fruit-catching round (once a day).
     public func playCatch(caught: Int) async throws -> Components.Schemas.CatchOutcome {
         let body: Components.Schemas.Catch = try Self.decode(JSONEncoder().encode(["caught": caught]))

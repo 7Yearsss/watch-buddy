@@ -426,6 +426,15 @@ final class AppModel {
         }
     }
 
+    /// Feed one snack; the count drops at once.
+    func feedSnack() async {
+        guard let v = view, v.feedsLeft > 0 else { return }
+        view?.snacks -= 1
+        view?.feedsLeft -= 1
+        if demo { return }
+        await act("snack") { try await self.service.feedSnack() }
+    }
+
     /// Steps so far today, for the wish's progress. Local only.
     func refreshToday() async {
         guard !demo, HealthReader.isAvailable, let input = try? await reader.dayInput(for: Self.dayString(.now)) else { return }

@@ -148,6 +148,9 @@ export interface GameState {
   partner: PetState | null;
   /** An earned badge worn as a title (friends see it). */
   title: string | null;
+  /** Fruit saved from the watch game, to feed on the phone; and today's feeds. */
+  snacks: number;
+  fed: { date: string; n: number };
   /** Friends' news this player has cheered (keys), and cheers this pet has had. */
   cheered: string[];
   cheers: number;
@@ -228,6 +231,8 @@ export function createGame(input: { userId: string; starter: Starter; installDat
     togetherClaims: [],
     cheered: [],
     cheers: 0,
+    snacks: 0,
+    fed: { date: installDate, n: 0 },
     bossPending: null,
     wishes: [firstWish(installDate)],
     tomorrow: null,
@@ -800,6 +805,24 @@ export function setSky(prev: GameState, kind: SkyKind): GameState {
   return s;
 }
 
+export const SNACKS_PER_ROUND = 5;
+export const SNACKS_MAX = 15;
+export const FEEDS_PER_DAY = 3;
+export const SNACK_GROWTH = 1;
+
+/** Feeds left today (each takes a snack). */
+export const feedsLeft = (s: GameState) => (s.snacks > 0 ? Math.min(s.snacks, FEEDS_PER_DAY - (s.fed?.date === s.today ? s.fed.n : 0)) : 0);
+
+/** Feed it one snack: a bite of growth, a few times a day. */
+export function feedSnack(prev: GameState): GameState {
+  if (feedsLeft(prev) <= 0) return prev;
+  const s: GameState = structuredClone(prev);
+  s.snacks -= 1;
+  s.fed = { date: s.today, n: (s.fed?.date === s.today ? s.fed.n : 0) + 1 };
+  addGrowth(s, SNACK_GROWTH);
+  return s;
+}
+
 /** The fruit game: one 10-second round a day. Catch at least CATCH_GOAL for a find of its type. */
 export const CATCH_GOAL = 8;
 /** More than a 10-second round can drop. */
@@ -821,6 +844,8 @@ export function playCatch(prev: GameState, caught: number): { state: GameState; 
   if (best) s.bestCatch = n;
   const growth = Math.floor(n / 2);
   if (growth) addGrowth(s, growth);
+  // Some of the catch is kept as snacks for the phone.
+  s.snacks = Math.min(SNACKS_MAX, (s.snacks ?? 0) + Math.min(SNACKS_PER_ROUND, n));
   let item: string | null = null;
   if (n >= CATCH_GOAL) {
     const type = (petTypes(s.pet)[0] ?? s.pet.starter) as keyof typeof ITEMS;
@@ -855,6 +880,8 @@ export function migrate(s: GameState): GameState {
   s.togetherClaims ??= [];
   s.cheered ??= [];
   s.cheers ??= 0;
+  s.snacks ??= 0;
+  s.fed ??= { date: s.today, n: 0 };
   s.bestCatch ??= 0;
   s.moves ??= [];
   s.friendBattles ??= [];

@@ -11,6 +11,8 @@ import {
   migrate,
   giftFor,
   playCatch,
+  feedSnack,
+  feedsLeft,
   claimTogether,
   noteCheer,
   receiveCheer,
@@ -396,6 +398,20 @@ export function createApp(deps: Deps) {
   app.openapi(
     createRoute({ method: "put", path: "/v1/sky", operationId: "setSky", summary: "The sky where you are now (kind only, no location): it leans the next morning's wild monsters", ...authed, request: body(SkyBody), responses: { 200: json(PetView, "Saved"), 401: errors[401], 404: errors[404] } }),
     async (c) => c.json(await viewAfter(c.get("locale"), c.get("userId"), (s) => setSky(s, c.req.valid("json").kind)), 200),
+  );
+
+  // ───── snacks (fruit from the watch game, fed on the phone) ─────
+
+  app.openapi(
+    createRoute({ method: "post", path: "/v1/snack", operationId: "feedSnack", summary: "Feed it one snack (a few a day)", ...authed, responses: { 200: json(PetView, "Fed"), 401: errors[401], 404: errors[404], 409: err("No snacks, or full for today") } }),
+    async (c) =>
+      c.json(
+        await viewAfter(c.get("locale"), c.get("userId"), (s) => {
+          if (feedsLeft(s) <= 0) throw new ApiFailure(409, "full", "No snacks, or full for today");
+          return feedSnack(s);
+        }),
+        200,
+      ),
   );
 
   // ───── fruit game (docs/design/12, 表冠小游戏) ─────

@@ -22,5 +22,12 @@ describe("fruit game", () => {
     expect(out.body.pet.bestCatch).toBe(11);
     expect(out.body.pet.collection.some((c: { id: string }) => c.id === out.body.item)).toBe(true);
     expect((await call("POST", "/v1/catch", { caught: 15 })).status).toBe(409);
+
+    // Five of the eleven are kept as snacks; it eats three today.
+    expect(out.body.pet).toMatchObject({ snacks: 5, feedsLeft: 3 });
+    for (let i = 0; i < 3; i++) expect((await call("POST", "/v1/snack")).status).toBe(200);
+    const full = await call("POST", "/v1/snack");
+    expect(full.status).toBe(409);
+    expect((await call("GET", "/v1/game")).body).toMatchObject({ snacks: 2, feedsLeft: 0 });
   });
 });
