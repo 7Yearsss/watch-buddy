@@ -1,6 +1,20 @@
+import AppIntents
 import PulselingKit
 import SwiftUI
 import WidgetKit
+
+/// Tap the pet on the Home Screen: it's happy and hearts float up, without opening the app.
+struct PetFromWidget: AppIntent {
+    static let title: LocalizedStringResource = "摸摸它"
+    static let isDiscoverable = false
+
+    func perform() async throws -> some IntentResult {
+        let d = WidgetPets.defaults
+        d.set(Date.now.timeIntervalSince1970, forKey: WidgetPets.atKey)
+        d.set(d.integer(forKey: WidgetPets.countKey) + 1, forKey: WidgetPets.countKey)
+        return .result()
+    }
+}
 
 @main
 struct PulselingPhoneWidgets: WidgetBundle {
@@ -53,7 +67,7 @@ struct PhoneGlanceView: View {
                 Text("第 \(entry.glance.dayNumber) 天").font(.caption.weight(.heavy))
                 Spacer()
             }
-            PetFigure(look: entry.look, size: 72, action: entry.action)
+            petButton(size: 72)
                 .frame(maxHeight: .infinity)
             ProgressView(value: entry.glance.progress).tint(Palette.good)
         }
@@ -62,7 +76,7 @@ struct PhoneGlanceView: View {
 
     private var medium: some View {
         HStack(spacing: 14) {
-            PetFigure(look: entry.look, size: 104, action: entry.action)
+            petButton(size: 104)
             VStack(alignment: .leading, spacing: 6) {
                 Text("第 \(entry.glance.dayNumber) 天").font(.caption.weight(.heavy)).opacity(0.7)
                 Text(entry.line).font(.headline).lineLimit(3).minimumScaleFactor(0.8)
@@ -72,5 +86,27 @@ struct PhoneGlanceView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .foregroundStyle(entry.asleep ? .white : .primary)
+    }
+
+    /// The pet is a button: a tap makes it happy and sends hearts up (asleep, it just sleeps on).
+    private func petButton(size: CGFloat) -> some View {
+        Button(intent: PetFromWidget()) {
+            PetFigure(look: entry.look, size: size, action: entry.action)
+                .overlay(alignment: .top) {
+                    if entry.petted {
+                        HStack(spacing: 2) {
+                            Image(systemName: "heart.fill").font(.caption2).offset(y: 6)
+                            Image(systemName: "heart.fill").font(.caption)
+                            Image(systemName: "heart.fill").font(.caption2).offset(y: 4)
+                        }
+                        .foregroundStyle(.pink)
+                        .offset(y: -8)
+                        .transition(.push(from: .bottom).combined(with: .opacity))
+                    }
+                }
+                .scaleEffect(entry.petted ? 1.06 : 1)
+        }
+        .buttonStyle(.plain)
+        .disabled(entry.asleep)
     }
 }

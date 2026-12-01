@@ -11,6 +11,10 @@ struct GlanceEntry: TimelineEntry {
     /// Night (23:00–6:00): the pet on the face is asleep too.
     var asleep = false
     var relevance: TimelineEntryRelevance?
+    /// Just petted from the Home Screen widget: happy, with hearts, for a few seconds.
+    var petted = false
+    /// Pets from the widget so far.
+    var pets = 0
     /// The weekly boss waits today: a bolt on the face.
     var boss: Bool { relevance?.score == 0.95 }
 }
@@ -31,6 +35,9 @@ struct GlanceProvider: TimelineProvider {
         let glance = load()
         let cal = Calendar.current
         var dates: [Date] = [.now]
+        // Back to idle a few seconds after a pet from the widget.
+        let pettedAt = Date(timeIntervalSince1970: WidgetPets.defaults.double(forKey: WidgetPets.atKey))
+        if pettedAt.addingTimeInterval(WidgetPets.happyFor) > .now { dates.append(pettedAt.addingTimeInterval(WidgetPets.happyFor)) }
         for hour in [23, 6] {
             if let next = cal.nextDate(after: .now, matching: DateComponents(hour: hour, minute: 0), matchingPolicy: .nextTime) {
                 dates.append(next)
@@ -50,7 +57,9 @@ struct GlanceProvider: TimelineProvider {
         if glance.progress >= 0.9 && glance.stage != "adult" { score = 0.9 }
         if bossDay(glance, date) { score = 0.95 }
         if asleep { score = 0.05 }
-        return GlanceEntry(date: date, glance: glance, asleep: asleep, relevance: TimelineEntryRelevance(score: score))
+        let pettedAt = Date(timeIntervalSince1970: WidgetPets.defaults.double(forKey: WidgetPets.atKey))
+        let petted = !asleep && date >= pettedAt && date < pettedAt.addingTimeInterval(WidgetPets.happyFor)
+        return GlanceEntry(date: date, glance: glance, asleep: asleep, relevance: TimelineEntryRelevance(score: score), petted: petted, pets: WidgetPets.defaults.integer(forKey: WidgetPets.countKey))
     }
 
     private func bossDay(_ g: Glance, _ date: Date) -> Bool {
@@ -66,6 +75,16 @@ struct GlanceProvider: TimelineProvider {
     }
 }
 
+/// Petting from the Home Screen: when and how often, kept in the app group so the app can see it too.
+enum WidgetPets {
+    static let atKey = "widget.pettedAt"
+    static let countKey = "widget.pets"
+    static let happyFor: TimeInterval = 6
+    static var defaults: UserDefaults {
+        UserDefaults(suiteName: Bundle.main.object(forInfoDictionaryKey: "PulselingAppGroup") as? String ?? "") ?? .standard
+    }
+}
+
 extension Glance {
     /// For the widget gallery before there's a pet.
     static let preview = Glance(dayNumber: 12, short: String(localized: "今天想多走走"), progress: 0.62, starter: "water", stage: "child", updatedAt: .now)
@@ -73,7 +92,7 @@ extension Glance {
 
 extension GlanceEntry {
     var look: PetFigure.Look { .pet(starter: glance.starter, stage: glance.stage, variant: glance.variant, shiny: false) }
-    var action: PetFigure.Action { asleep ? .sleep : .idle }
+    var action: PetFigure.Action { asleep ? .sleep : petted ? .happy : .idle }
     /// The line under the pet: what it says, or that it's asleep.
     var line: String { asleep ? String(localized: "睡着了") : glance.short ?? "Pulseling" }
 }
