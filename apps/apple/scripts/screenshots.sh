@@ -121,7 +121,7 @@ do_watch() {
   note "watch screenshots"
   only "$wudid"
   limit 120 xcrun simctl install "$wudid" "$watchapp"
-  for screen in pet morning wish boss friends dimmed faces cheer; do
+  for screen in pet morning wish boss friends squad dimmed faces cheer; do
     limit 20 xcrun simctl terminate "$wudid" "$bundle.watchkitapp" 2>/dev/null || true
     limit 60 xcrun simctl launch "$wudid" "$bundle.watchkitapp" -demo YES -screen "$screen" -AppleLanguages "(zh-Hans)" -AppleLocale zh-Hans >/dev/null || true
     sleep 4

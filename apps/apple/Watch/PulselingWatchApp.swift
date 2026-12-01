@@ -64,6 +64,8 @@ final class WatchModel {
     var cheer: WorkoutCheer.Info?
     /// Friends to spar with (GET /v1/friends).
     var friends: FriendsView?
+    /// The squad and this week's big boss (GET /v1/squad).
+    var squad: SquadView?
     /// A call in flight (the fight button shows a spinner).
     var busy = false
     /// Steps since midnight, read on the watch (the wish's progress; never uploaded).
@@ -75,7 +77,7 @@ final class WatchModel {
     init(defaults: UserDefaults = .standard) {
         screen = defaults.string(forKey: "screen")
         demo = defaults.bool(forKey: "demo")
-        page = ["morning": 1, "wish": 2, "boss": 3, "friends": 4][defaults.string(forKey: "screen") ?? ""] ?? 0
+        page = ["morning": 1, "wish": 2, "boss": 3, "friends": 4, "squad": 5][defaults.string(forKey: "screen") ?? ""] ?? 0
         let language = Locale.preferredLanguages.first?.hasPrefix("zh") == true ? "zh" : "en"
         if demo,
            let url = Bundle.main.url(forResource: "pet-\(language)", withExtension: "json"),
@@ -145,6 +147,18 @@ final class WatchModel {
         return out.spar
     }
 
+    func loadSquad() async {
+        if demo {
+            if squad == nil, let url = Bundle.main.url(forResource: "squad-\(language)", withExtension: "json"),
+               let data = try? Data(contentsOf: url) {
+                squad = try? JSONDecoder().decode(SquadView.self, from: data)
+            }
+            return
+        }
+        guard service.hasAccount, let next = try? await service.squad() else { return }
+        squad = next
+    }
+
     private var language: String { Locale.preferredLanguages.first?.hasPrefix("zh") == true ? "zh" : "en" }
 
     func refreshSteps() async {
@@ -202,9 +216,15 @@ struct WatchHome: View {
             if model.friends?.friends.isEmpty == false {
                 WatchFriendsPage(model: model).tag(4)
             }
+            if let squad = model.squad, squad.squad != nil {
+                WatchSquadPage(squad: squad).tag(5)
+            }
         }
         .tabViewStyle(.verticalPage)
-        .task { await model.loadFriends() }
+        .task {
+            await model.loadFriends()
+            await model.loadSquad()
+        }
     }
 }
 
