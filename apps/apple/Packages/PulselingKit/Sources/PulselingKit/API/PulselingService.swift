@@ -189,6 +189,15 @@ public struct PulselingService: Sendable {
         }
     }
 
+    /// Say goodnight: a promise to sleep well tonight.
+    public func goodnight() async throws -> PetView {
+        switch try await client.goodnight() {
+        case .ok(let r): return try r.body.json
+        case .undocumented(let status, _): throw PulselingError.server(status: status)
+        case let other: throw PulselingError.rejected("\(other)")
+        }
+    }
+
     /// Feed it one snack saved from the watch game.
     public func feedSnack() async throws -> PetView {
         switch try await client.feedSnack() {

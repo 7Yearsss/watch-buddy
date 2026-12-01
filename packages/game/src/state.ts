@@ -290,7 +290,10 @@ export function liveDay(prev: GameState, input: DayInput): GameState {
     p.kept = promiseKept(p.kind, day);
     s.pendingLine = promiseLine(s.pet.personality, p.kind, p.kept);
     s.pendingShort = msg(p.kept ? "promise.kept.short" : "promise.missed.short");
-    if (p.kept) remember(s, msg(`memory.${p.kind}`));
+    if (p.kept) {
+      remember(s, msg(`memory.${p.kind}`));
+      addGrowth(s, PROMISE_GROWTH);
+    }
   }
   s.pet = settled.pet;
   s.results.push(settled.result);
@@ -806,6 +809,19 @@ export function setSky(prev: GameState, kind: SkyKind): GameState {
   const morning = addDays(s.today, 1);
   s.sky = { date: morning, kind };
   if (!(s.tomorrow?.date === morning && s.tomorrow.weather)) queueFor(s, morning, { weather: SKY_TYPE[kind] });
+  return s;
+}
+
+/** A kept promise (sleep early, move tomorrow) is worth a little growth. */
+export const PROMISE_GROWTH = 2;
+
+/** Said goodnight tonight: a promise to sleep well, checked against tonight's data like the chat one. */
+export const saidGoodnight = (s: GameState) => s.promises.some((p) => p.kind === "sleep" && p.due === s.today);
+
+export function goodnight(prev: GameState): GameState {
+  if (saidGoodnight(prev)) return prev;
+  const s: GameState = structuredClone(prev);
+  s.promises = [...s.promises, { kind: "sleep" as const, due: s.today }].slice(-10);
   return s;
 }
 

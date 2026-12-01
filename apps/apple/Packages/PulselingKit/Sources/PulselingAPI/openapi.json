@@ -608,6 +608,10 @@
             "type": "integer",
             "description": "Fruit saved from the watch game"
           },
+          "saidGoodnight": {
+            "type": "boolean",
+            "description": "Tonight's goodnight is said (a promise to sleep well)"
+          },
           "usualBedtime": {
             "type": [
               "integer",
@@ -759,6 +763,7 @@
           "sky",
           "cheers",
           "snacks",
+          "saidGoodnight",
           "usualBedtime",
           "album",
           "feedsLeft",
@@ -3054,6 +3059,49 @@
         "responses": {
           "200": {
             "description": "Saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PetView"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or unknown token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No pet yet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/goodnight": {
+      "post": {
+        "operationId": "goodnight",
+        "summary": "Say goodnight: a promise to sleep well, checked against tonight's data",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Said",
             "content": {
               "application/json": {
                 "schema": {

@@ -22,6 +22,8 @@ struct TodayScreen: View {
     @State private var petFrame: CGRect = .zero
     @State private var ate = 0
     @State private var munching = false
+    /// Goodnight said: the lights are down and it sleeps (a tap brings them back up).
+    @State private var lightsOff = false
     /// Days together worth celebrating (packages/game MILESTONES).
     static let milestones = [7, 30, 100, 200, 365, 500, 730, 1000]
 
@@ -76,7 +78,7 @@ struct TodayScreen: View {
                         .id(line)
                         .transition(AnyTransition(.blurReplace).combined(with: .scale(scale: 0.9, anchor: .bottom)))
                     }
-                    LivePet(look: .init(view.display), size: min(240, geo.size.width * 0.6), mood: munching ? .happy : mood.action, greet: true, moves: view.moves)
+                    LivePet(look: .init(view.display), size: min(240, geo.size.width * 0.6), mood: lightsOff ? .sleep : munching ? .happy : mood.action, greet: true, moves: view.moves)
                         .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("today")) } action: { petFrame = $0 }
                         .overlay { Particles(style: .hearts(), trigger: ate).allowsHitTesting(false) }
                         .keyframeAnimator(initialValue: 1.0, trigger: ate) { content, s in content.scaleEffect(x: 1 / s, y: s, anchor: .bottom) } keyframes: { _ in
@@ -110,6 +112,15 @@ struct TodayScreen: View {
                 .animation(Motion.base, value: primary?.title)
             }
             .overlay(alignment: .top) { hud }
+            // Lights down after goodnight: the room dims, only the stars and the sleeping pet; a tap lifts it.
+            .overlay {
+                if lightsOff {
+                    Color.black.opacity(0.55).ignoresSafeArea()
+                        .onTapGesture { withAnimation(.easeInOut(duration: 0.6)) { lightsOff = false } }
+                        .transition(.opacity)
+                }
+            }
+            .sensoryFeedback(.impact(flexibility: .soft), trigger: lightsOff)
             .coordinateSpace(.named("today"))
         }
         .sensoryFeedback(.impact(weight: .medium), trigger: ate)
@@ -225,7 +236,7 @@ struct TodayScreen: View {
     // MARK: The one button
 
     private enum Primary: Equatable {
-        case evolve, boss, morning(Int), egg, squad, letter(String), chat
+        case evolve, boss, morning(Int), egg, squad, letter(String), goodnight, chat
 
         var title: String {
             switch self {
@@ -235,6 +246,7 @@ struct TodayScreen: View {
             case .egg: String(localized: "新的蛋")
             case .squad: String(localized: "小队宝箱")
             case .letter: String(localized: "读来信")
+            case .goodnight: String(localized: "晚安")
             case .chat: String(localized: "跟它说句话")
             }
         }
@@ -247,6 +259,7 @@ struct TodayScreen: View {
             case .egg: "oval.portrait.fill"
             case .squad: "gift.fill"
             case .letter: "envelope.fill"
+            case .goodnight: "moon.zzz.fill"
             case .chat: "bubble.left.fill"
             }
         }
@@ -260,6 +273,7 @@ struct TodayScreen: View {
         if !view.partnerChoices.isEmpty { return .egg }
         if let s = model.squad?.squad, s.cleared, !s.claimed { return .squad }
         if let letter = view.letters.first(where: { !$0.read }) { return .letter(letter.date) }
+        if isNight, Calendar.current.component(.hour, from: .now) >= 20, !view.saidGoodnight { return .goodnight }
         if view.chatsLeft > 0 { return .chat }
         return nil
     }
@@ -274,6 +288,9 @@ struct TodayScreen: View {
         case .egg: model.tab = .pet
         case .squad: model.tab = .friends
         case .letter(let date): openLetter = date
+        case .goodnight:
+            withAnimation(.easeInOut(duration: 1.6)) { lightsOff = true }
+            Task { await model.goodnight() }
         case .chat: showChat = true
         }
     }

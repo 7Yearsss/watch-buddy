@@ -429,6 +429,14 @@ final class AppModel {
         }
     }
 
+    /// Goodnight: the promise is kept on the server; the lights go down on Today right away.
+    func goodnight() async {
+        guard view?.saidGoodnight == false else { return }
+        view?.saidGoodnight = true
+        if demo { return }
+        await act("goodnight") { try await self.service.goodnight() }
+    }
+
     /// Feed one snack; the count drops at once.
     func feedSnack() async {
         guard let v = view, v.feedsLeft > 0 else { return }

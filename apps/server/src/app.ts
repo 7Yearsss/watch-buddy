@@ -12,6 +12,7 @@ import {
   giftFor,
   playCatch,
   feedSnack,
+  goodnight,
   feedsLeft,
   claimTogether,
   noteCheer,
@@ -398,6 +399,13 @@ export function createApp(deps: Deps) {
   app.openapi(
     createRoute({ method: "put", path: "/v1/sky", operationId: "setSky", summary: "The sky where you are now (kind only, no location): it leans the next morning's wild monsters", ...authed, request: body(SkyBody), responses: { 200: json(PetView, "Saved"), 401: errors[401], 404: errors[404] } }),
     async (c) => c.json(await viewAfter(c.get("locale"), c.get("userId"), (s) => setSky(s, c.req.valid("json").kind)), 200),
+  );
+
+  // ───── goodnight (a promise to sleep well tonight) ─────
+
+  app.openapi(
+    createRoute({ method: "post", path: "/v1/goodnight", operationId: "goodnight", summary: "Say goodnight: a promise to sleep well, checked against tonight's data", ...authed, responses: { 200: json(PetView, "Said"), 401: errors[401], 404: errors[404] } }),
+    async (c) => c.json(await viewAfter(c.get("locale"), c.get("userId"), goodnight), 200),
   );
 
   // ───── snacks (fruit from the watch game, fed on the phone) ─────

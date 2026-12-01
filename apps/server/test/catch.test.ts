@@ -29,5 +29,9 @@ describe("fruit game", () => {
     const full = await call("POST", "/v1/snack");
     expect(full.status).toBe(409);
     expect((await call("GET", "/v1/game")).body).toMatchObject({ snacks: 2, feedsLeft: 0 });
+
+    // Goodnight: said once, a promise to sleep well tonight.
+    expect((await call("POST", "/v1/goodnight")).body.saidGoodnight).toBe(true);
+    expect((await call("POST", "/v1/goodnight")).status).toBe(200);
   });
 });
