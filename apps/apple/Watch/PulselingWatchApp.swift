@@ -77,7 +77,7 @@ final class WatchModel {
     init(defaults: UserDefaults = .standard) {
         screen = defaults.string(forKey: "screen")
         demo = defaults.bool(forKey: "demo")
-        page = ["morning": 1, "wish": 2, "boss": 3, "friends": 4, "squad": 5, "catch": 6, "catch-play": 6][defaults.string(forKey: "screen") ?? ""] ?? 0
+        page = ["morning": 1, "wish": 2, "boss": 3, "friends": 4, "squad": 5, "catch": 6, "catch-play": 6, "fish-play": 6][defaults.string(forKey: "screen") ?? ""] ?? 0
         let language = Locale.preferredLanguages.first?.hasPrefix("zh") == true ? "zh" : "en"
         if demo,
            let url = Bundle.main.url(forResource: "pet-\(language)", withExtension: "json"),
