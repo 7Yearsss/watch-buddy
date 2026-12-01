@@ -17,6 +17,8 @@ export interface GameEvent {
     encounterChance?: number;
     /** Wild monsters lean towards this type, like the weather surprise. */
     weather?: EchoType;
+    /** Multiplies the chance a wild monster is shiny (2 = twice as often). */
+    shinyBoost?: number;
   };
 }
 

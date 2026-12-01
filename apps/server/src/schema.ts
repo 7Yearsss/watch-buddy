@@ -233,6 +233,7 @@ const eventSchema = z.object({
   effect: z.object({
     encounterChance: z.number().min(0.5).max(3).optional(),
     weather: z.enum(["grass", "water", "fire", "electric", "ground", "fighting", "flying", "shadow"]).optional(),
+    shinyBoost: z.number().min(1).max(8).optional().openapi({ description: "Shiny wild monsters this many times as often" }),
   }),
 });
 

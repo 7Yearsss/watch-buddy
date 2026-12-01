@@ -307,7 +307,11 @@ export function liveDay(prev: GameState, input: DayInput): GameState {
   const guest = fx?.guest ? WILD_ROSTER.find((sp) => sp.id === fx.guest) : undefined;
   const events = eventsOn(morning);
   const chanceBoost = (fx?.luck ? 2 : 1) * events.reduce((m, e) => m * (e.effect.encounterChance ?? 1), 1);
-  const rollCfg = chanceBoost !== 1 ? { ...E(), encounter: { ...E().encounter, chance: Math.min(0.9, E().encounter.chance * chanceBoost) } } : E();
+  const shinyBoost = events.reduce((m, e) => m * Math.max(1, e.effect.shinyBoost ?? 1), 1);
+  const rollCfg =
+    chanceBoost !== 1 || shinyBoost !== 1
+      ? { ...E(), encounter: { ...E().encounter, chance: Math.min(0.9, E().encounter.chance * chanceBoost), shinyOdds: Math.max(4, E().encounter.shinyOdds / shinyBoost) } }
+      : E();
   const affinity = { ...aff7 };
   for (const t of [fx?.weather, ...events.map((e) => e.effect.weather)]) if (t) affinity[t] = (affinity[t] ?? 0) + 1.5;
   const encounter = guest
