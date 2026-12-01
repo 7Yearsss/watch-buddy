@@ -10,6 +10,7 @@ struct FriendsScreen: View {
     let view: PetView
     @State private var adding = UserDefaults.standard.string(forKey: "screen") == "friends-add"
     @State private var sparring: Friend?
+    @State private var profile: String?
     @State private var naming = false
     @State private var name = ""
 
@@ -64,6 +65,18 @@ struct FriendsScreen: View {
                 me: .init(id: model.friends?.code ?? "", name: view.petName ?? view.display.stageName, starter: view.display.starter.rawValue, stage: view.display.stage.rawValue, variant: view.display.adultVariant)
             )
             .presentationDetents([.large])
+        }
+        .sheet(item: Binding(get: { profile.map { ProfileID(id: $0) } }, set: { profile = $0?.id })) { p in
+            if let friend = model.friends?.friends.first(where: { $0.id == p.id }) {
+                FriendProfile(friend: friend, canSpar: !friend.sparredToday && (model.friends?.sparsLeft ?? 0) > 0) {
+                    profile = nil
+                    Task { try? await Task.sleep(for: .milliseconds(350)); sparring = friend }
+                } gift: {
+                    Task { await model.sendGift(friend.id) }
+                }
+                .presentationDetents([.medium])
+                .presentationDragIndicator(.visible)
+            }
         }
         .sheet(item: $sparring) { friend in
             SparSheet(model: model, view: view, friend: friend)
@@ -143,6 +156,8 @@ struct FriendsScreen: View {
                     Task { await model.claimTogether(friend.id) }
                 }
                 .transition(.scale(scale: 0.92).combined(with: .opacity))
+                .contentShape(.rect)
+                .onTapGesture { profile = friend.id }
                 .contextMenu {
                     Button("删除好友", systemImage: "person.badge.minus", role: .destructive) {
                         Task { await model.removeFriend(friend.id) }
@@ -811,5 +826,80 @@ private struct Radar: View {
         .frame(height: 190)
         .animation(Motion.pop, value: players)
         .sensoryFeedback(.impact(weight: .light), trigger: players.count)
+    }
+}
+
+private struct ProfileID: Identifiable { let id: String }
+
+/// A friend up close: their pet big (with its topper), name and title, how long it's been around, the record between
+/// you, this week's walk together, their best fruit round; a gift and a spar one tap away.
+private struct FriendProfile: View {
+    let friend: Friend
+    let canSpar: Bool
+    let spar: () -> Void
+    let gift: () -> Void
+    @State private var shown = false
+
+    var body: some View {
+        VStack(spacing: 16) {
+            PetFigure(look: friend.look, size: 120, action: shown ? .happy : .idle)
+                .topper(friend.topper, size: 120)
+                .scaleEffect(shown ? 1 : 0.7)
+                .padding(.top, 20)
+            VStack(spacing: 6) {
+                Text(friend.name).font(.title2.weight(.heavy))
+                HStack(spacing: 6) {
+                    if let title = friend.title {
+                        Label(title, systemImage: "crown.fill").font(.caption.weight(.bold))
+                            .padding(.horizontal, 8).padding(.vertical, 3)
+                            .background(Color.yellow.opacity(0.22), in: .capsule)
+                            .foregroundStyle(.orange)
+                    }
+                    Text("第 \(friend.dayNumber) 天").font(.caption.weight(.semibold)).foregroundStyle(Palette.muted)
+                }
+            }
+            HStack(spacing: 22) {
+                stat(Text(verbatim: "\(friend.wins)–\(friend.losses)"), "figure.boxing")
+                ZStack {
+                    Circle().stroke(Palette.chip, lineWidth: 5)
+                    Circle().trim(from: 0, to: shown ? min(1, Double(friend.togetherSteps) / Double(max(1, friend.togetherGoal))) : 0)
+                        .stroke(friend.togetherSteps >= friend.togetherGoal ? Color.yellow : Palette.good, style: StrokeStyle(lineWidth: 5, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                    Image(systemName: "figure.2").font(.caption.weight(.bold)).foregroundStyle(Palette.good)
+                }
+                .frame(width: 46, height: 46)
+                stat(Text(verbatim: "\(friend.bestCatch)"), "basket.fill")
+            }
+            HStack(spacing: 12) {
+                Button(action: gift) {
+                    Image(systemName: friend.giftedToday ? "gift.fill" : "gift").font(.title3.weight(.bold)).frame(width: 56, height: 56)
+                        .contentTransition(.symbolEffect(.replace))
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(friend.giftedToday ? AnyShapeStyle(Palette.faint) : AnyShapeStyle(Color.pink))
+                .background(Palette.chip, in: .circle)
+                .disabled(friend.giftedToday)
+                .accessibilityLabel(Text("送礼物"))
+                Button(action: spar) {
+                    Label("切磋", systemImage: "figure.boxing").frame(maxWidth: .infinity)
+                }
+                .primaryButton()
+                .disabled(!canSpar)
+                .opacity(canSpar ? 1 : 0.4)
+            }
+            .padding(.horizontal, 24)
+            Spacer(minLength: 0)
+        }
+        .animation(.spring(duration: 0.5, bounce: 0.35), value: shown)
+        .animation(.smooth(duration: 0.9), value: shown)
+        .onAppear { shown = true }
+    }
+
+    private func stat(_ value: Text, _ icon: String) -> some View {
+        VStack(spacing: 4) {
+            Image(systemName: icon).font(.caption.weight(.bold)).foregroundStyle(Palette.accent)
+            value.font(.headline.monospacedDigit())
+        }
+        .frame(minWidth: 56)
     }
 }
