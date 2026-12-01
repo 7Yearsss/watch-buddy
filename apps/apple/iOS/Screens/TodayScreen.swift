@@ -67,6 +67,15 @@ struct TodayScreen: View {
                     .transition(.scale.combined(with: .opacity))
                 }
 
+                // Friends whose gifts wait unopened come to visit: their pets on the hill, a box bobbing over each.
+                if !visitors.isEmpty {
+                    Visitors(friends: visitors) { model.tab = .friends }
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                        .padding(.trailing, 22)
+                        .padding(.bottom, hill * 0.62)
+                        .transition(.move(edge: .trailing).combined(with: .opacity))
+                }
+
                 // The keepsakes set out on the hill, around its feet.
                 HillDecor(ids: Decor.ids(decor), kinds: Dictionary(view.itemBook.map { ($0.id, $0.kind) }, uniquingKeysWith: { a, _ in a }), width: geo.size.width)
                     .padding(.bottom, hill * 0.72)
@@ -184,6 +193,7 @@ struct TodayScreen: View {
         // At night the whole screen is the night: glass controls and the tab bar go dark with the sky.
         .environment(\.colorScheme, isNight ? .dark : scheme)
         .toolbarColorScheme(isNight ? .dark : nil, for: .tabBar)
+        .task { if model.friends == nil { await model.loadFriends() } }
         .task {
             // Away for more than a day and a half: it missed you, and says so.
             let now = Date.now.timeIntervalSince1970
@@ -332,6 +342,19 @@ struct TodayScreen: View {
         .foregroundStyle(onSky)
         .glassCircle()
         .accessibilityLabel(label)
+    }
+
+    /// Up to two friends with a gift waiting, one each.
+    private var visitors: [Friend] {
+        guard let f = model.friends else { return [] }
+        var seen = Set<String>()
+        return f.gifts.compactMap { g in
+            guard !seen.contains(g.fromId), let friend = f.friends.first(where: { $0.id == g.fromId }) else { return nil }
+            seen.insert(g.fromId)
+            return friend
+        }
+        .prefix(2)
+        .map { $0 }
     }
 
     private var onSky: Color { isNight || scheme == .dark ? .white : Palette.ink }
@@ -1010,5 +1033,35 @@ struct StepChart: View {
             hours = await load()
             shown = true
         }
+    }
+}
+
+/// Friends' pets come over with their gift: small, standing on the hill, a box bobbing over each. A tap goes to the
+/// friends page to open it.
+struct Visitors: View {
+    let friends: [Friend]
+    let open: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        Button(action: open) {
+            HStack(spacing: -6) {
+                ForEach(Array(friends.enumerated()), id: \.element.id) { i, f in
+                    VStack(spacing: 0) {
+                        Image(systemName: "gift.fill")
+                            .font(.caption.weight(.bold))
+                            .foregroundStyle(.pink)
+                            .phaseAnimator([0.0, -5.0]) { content, y in content.offset(y: reduceMotion ? 0 : y) } animation: { _ in
+                                .easeInOut(duration: 0.8).delay(Double(i) * 0.3)
+                            }
+                        PetFigure(look: f.look, size: 54)
+                            .topper(f.topper, size: 54)
+                            .scaleEffect(x: -1)
+                    }
+                }
+            }
+        }
+        .buttonStyle(PressScale())
+        .accessibilityLabel(Text(friends.map(\.name).joined(separator: "、")))
     }
 }
