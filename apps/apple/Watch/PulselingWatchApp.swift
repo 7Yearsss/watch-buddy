@@ -346,7 +346,7 @@ struct PetPage: View {
                         .opacity(0.55)
                 } else {
                     LivePet(look: look, size: 92, mood: mood, greet: true, moves: moves, showOff: sitting ? "stretch" : nil)
-                        .topper(glance.topper, size: 92)
+                        .topper(glance.topper, size: 92, drop: 0.3)
                         .keyframeAnimator(initialValue: 0.0, trigger: ate) { content, y in content.offset(y: y) } keyframes: { _ in
                             SpringKeyframe(-12, duration: 0.15)
                             SpringKeyframe(0, duration: 0.3)

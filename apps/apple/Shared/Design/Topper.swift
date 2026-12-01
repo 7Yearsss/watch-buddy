@@ -46,11 +46,12 @@ struct Topper: View {
 
 extension View {
     /// A topper on the pet's head: centred above the sprite, sitting just into its top edge.
-    func topper(_ id: String?, size: CGFloat) -> some View {
+    /// `drop`: how far down (in pet sizes) the topper sits; the watch's smaller sprites sit lower in their frame.
+    func topper(_ id: String?, size: CGFloat, drop: CGFloat = 0.12) -> some View {
         overlay(alignment: .top) {
             if let id {
                 Topper(id: id, size: size)
-                    .offset(y: size * 0.12)
+                    .offset(y: size * drop)
                     .id(id)
                     .transition(.scale(scale: 0.3, anchor: .bottom).combined(with: .opacity))
             }
