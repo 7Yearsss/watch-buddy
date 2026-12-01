@@ -200,7 +200,7 @@ struct WatchHome: View {
                 MorningPage(card: card).tag(1)
             }
             if let wish = model.view?.wish {
-                WishPage(label: wish.label, short: wish.short, target: wish.target, soFar: model.stepsSoFar ?? 0)
+                WishPage(label: wish.label, short: wish.short, target: wish.target, soFar: model.stepsSoFar ?? 0, week: model.view?.challenge?.week ?? [])
                     .task { await model.refreshSteps() }
                     .tag(2)
             }
@@ -312,6 +312,8 @@ struct WishPage: View {
     let short: String
     let target: Double
     let soFar: Double
+    /// This week's challenge, Monday to Sunday (seven dots at the bottom).
+    var week: [Bool] = []
 
     var body: some View {
         VStack(spacing: 8) {
@@ -326,6 +328,14 @@ struct WishPage: View {
             .padding(.vertical, 14)
             Text(short).font(.headline).multilineTextAlignment(.center)
             Text("还差 \(Int(max(0, target - soFar))) 步").font(.footnote).foregroundStyle(.secondary)
+            if week.count == 7 {
+                HStack(spacing: 4) {
+                    ForEach(0..<7, id: \.self) { i in
+                        Circle().fill(week[i] ? Color.yellow : Color.white.opacity(0.2)).frame(width: 6, height: 6)
+                    }
+                }
+                .accessibilityHidden(true)
+            }
         }
         .navigationTitle(Text(label))
     }
