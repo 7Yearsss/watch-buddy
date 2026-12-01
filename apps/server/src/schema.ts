@@ -194,6 +194,9 @@ export const PetView = z
         goal: z.number().int(),
         week: z.array(z.boolean()).openapi({ description: "Monday to Sunday: did that day count" }),
         done: z.boolean(),
+        item: z.string().openapi({ description: "The keepsake in this week's chest" }),
+        itemName: z.string(),
+        today: z.number().int().openapi({ description: "Index of today in week (0 = Monday)" }),
       })
       .nullable()
       .openapi({ description: "This week's challenge: one theme for everyone, four days beating your own usual open a chest" }),

@@ -484,6 +484,17 @@
               },
               "done": {
                 "type": "boolean"
+              },
+              "item": {
+                "type": "string",
+                "description": "The keepsake in this week's chest"
+              },
+              "itemName": {
+                "type": "string"
+              },
+              "today": {
+                "type": "integer",
+                "description": "Index of today in week (0 = Monday)"
               }
             },
             "required": [
@@ -491,7 +502,10 @@
               "name",
               "goal",
               "week",
-              "done"
+              "done",
+              "item",
+              "itemName",
+              "today"
             ],
             "description": "This week's challenge: one theme for everyone, four days beating your own usual open a chest"
           },

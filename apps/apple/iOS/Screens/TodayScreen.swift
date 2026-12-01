@@ -24,6 +24,7 @@ struct TodayScreen: View {
     @State private var munching = false
     /// Goodnight said: the lights are down and it sleeps (a tap brings them back up).
     @State private var lightsOff = false
+    @State private var showChallenge = false
     /// Days together worth celebrating (packages/game MILESTONES).
     static let milestones = [7, 30, 100, 200, 365, 500, 730, 1000]
 
@@ -341,7 +342,13 @@ struct TodayScreen: View {
                 .glassCapsule()
                 .layoutPriority(1)
                 .shimmer(Self.milestones.contains(view.dayNumber))
-            if let c = view.challenge { ChallengeChip(name: c.name, week: c.week, goal: c.goal, done: c.done) }
+            if let c = view.challenge {
+                Button { showChallenge = true } label: { ChallengeChip(name: c.name, week: c.week, goal: c.goal, done: c.done) }
+                    .buttonStyle(.plain)
+                    .popover(isPresented: $showChallenge) {
+                        ChallengeCard(challenge: .init(kind: c.kind, name: c.name, goal: c.goal, week: c.week, done: c.done, item: c.item, itemName: c.itemName, today: c.today)).presentationCompactAdaptation(.popover)
+                    }
+            }
             Spacer()
             // This morning's real sky, when the phone sent it: the weather that's bringing its monsters out.
             if let sky = view.sky?.rawValue {
@@ -797,5 +804,83 @@ struct SnackBasket: View {
         .accessibilityLabel(Text(verbatim: "🍎 \(count)"))
         .accessibilityAction { if canEat { eat() } }
         .accessibilityAddTraits(canEat ? .isButton : [])
+    }
+}
+
+/// This week's challenge, opened from its chip: the theme's icon, the week as seven tiles (filled where a day counted,
+/// today outlined), a ring for the goal, and the chest with what's inside.
+struct ChallengeCard: View {
+    struct Info {
+        let kind: String
+        let name: String
+        let goal: Int
+        let week: [Bool]
+        let done: Bool
+        let item: String
+        let itemName: String
+        let today: Int
+    }
+
+    let challenge: Info
+    @State private var shown = false
+
+    private static let days = ["一", "二", "三", "四", "五", "六", "日"]
+    private var count: Int { challenge.week.filter { $0 }.count }
+
+    private var icon: String {
+        ["steps": "figure.walk", "stairs": "figure.stairs", "early": "moon.stars.fill", "stand": "figure.stand", "move": "flame.fill", "sleep": "bed.double.fill"][challenge.kind] ?? "star.fill"
+    }
+
+    var body: some View {
+        VStack(spacing: 16) {
+            HStack(spacing: 10) {
+                Image(systemName: icon).font(.title2.weight(.semibold)).foregroundStyle(.yellow)
+                Text(challenge.name).font(.headline)
+            }
+            HStack(spacing: 6) {
+                ForEach(0..<7, id: \.self) { i in
+                    let on = challenge.week[safe: i] ?? false
+                    VStack(spacing: 4) {
+                        RoundedRectangle(cornerRadius: 8)
+                            .fill(on ? Color.yellow : Palette.chip)
+                            .overlay {
+                                if on { Image(systemName: "checkmark").font(.caption.weight(.heavy)).foregroundStyle(.white) }
+                            }
+                            .overlay {
+                                if i == challenge.today { RoundedRectangle(cornerRadius: 8).strokeBorder(Palette.accent, lineWidth: 2) }
+                            }
+                            .frame(width: 30, height: 30)
+                            .scaleEffect(shown ? 1 : 0.4)
+                            .animation(Motion.pop.delay(Double(i) * 0.04), value: shown)
+                        Text(Self.days[i]).font(.caption2.weight(.semibold)).foregroundStyle(i == challenge.today ? Palette.accent : Palette.muted)
+                    }
+                }
+            }
+            HStack(spacing: 18) {
+                ZStack {
+                    Circle().stroke(Palette.chip, lineWidth: 6)
+                    Circle().trim(from: 0, to: shown ? min(1, Double(count) / Double(max(1, challenge.goal))) : 0)
+                        .stroke(Color.yellow, style: StrokeStyle(lineWidth: 6, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                    Text(verbatim: "\(count)/\(challenge.goal)").font(.subheadline.weight(.heavy).monospacedDigit())
+                }
+                .frame(width: 58, height: 58)
+                .animation(.smooth(duration: 0.8), value: shown)
+                Image(systemName: "arrow.right").foregroundStyle(Palette.faint)
+                VStack(spacing: 4) {
+                    Image(systemName: challenge.done ? "gift.fill" : "shippingbox.fill")
+                        .font(.title)
+                        .foregroundStyle(challenge.done ? Color.pink : Color.orange)
+                        .symbolEffect(.bounce, value: shown)
+                    HStack(spacing: 4) {
+                        Image(systemName: ItemLook.symbol(challenge.item)).font(.caption)
+                        Text(challenge.itemName).font(.caption.weight(.semibold))
+                    }
+                    .foregroundStyle(Palette.muted)
+                }
+            }
+        }
+        .padding(20)
+        .onAppear { shown = true }
     }
 }

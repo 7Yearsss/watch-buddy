@@ -157,7 +157,17 @@ export function petView(s: GameState, locale: Locale = "zh") {
     challenge: (() => {
       const week = weekOf(s.today);
       const c = s.challenge?.week === week ? s.challenge : { week, kind: challengeKind(week), days: [] as string[], done: false };
-      return { kind: c.kind, name: T(msg(`challenge.${c.kind}`)), goal: CHALLENGE_GOAL, week: [0, 1, 2, 3, 4, 5, 6].map((i) => c.days.includes(addDays(week, i))), done: c.done };
+      const item = CHALLENGE_ITEMS[c.kind as keyof typeof CHALLENGE_ITEMS];
+      return {
+        kind: c.kind,
+        name: T(msg(`challenge.${c.kind}`)),
+        goal: CHALLENGE_GOAL,
+        week: [0, 1, 2, 3, 4, 5, 6].map((i) => c.days.includes(addDays(week, i))),
+        done: c.done,
+        item,
+        itemName: T(itemMsg(item)),
+        today: Math.max(0, Math.min(6, Math.round((Date.parse(s.today) - Date.parse(week)) / 86400000))),
+      };
     })(),
     partner: s.partner
       ? {
