@@ -281,7 +281,9 @@ struct TodayScreen: View {
     /// The day count and settings. Evolution progress lives on the pet page, where you act on it.
     private var hud: some View {
         HStack {
-            Text("第 \(view.dayNumber) 天").font(.subheadline.weight(.bold))
+            ((view.petName.map { Text("\($0) · ") } ?? Text(verbatim: "")) + Text("第 \(view.dayNumber) 天"))
+                .font(.subheadline.weight(.bold))
+                .lineLimit(1)
                 .padding(.horizontal, 14).frame(height: 40)
                 .glassCapsule()
                 .shimmer(Self.milestones.contains(view.dayNumber))

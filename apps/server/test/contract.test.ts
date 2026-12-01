@@ -38,6 +38,7 @@ describe("contract with the Apple apps", () => {
       token = (await call("POST", "/v1/accounts")).token;
       const user = makeUser(2, "demo");
       await call("POST", "/v1/game", { starter: "water", installDate: clock, history: makeDays(user, addDays(clock, -28), 28, "demo") });
+      await call("PUT", "/v1/name", { name: lang === "zh" ? "泡泡" : "Bubble" });
       let view: any;
       // At least 24 days, then until a day opens with a walk wish, so the Today screen shows its daytime progress.
       for (const [i, day] of makeDays(user, clock, 60, "demo").entries()) {
