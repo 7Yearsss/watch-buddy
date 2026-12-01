@@ -83,7 +83,7 @@ export const SPAR_TYPE_SCALE = 0.35;
  */
 export const SPAR_STYLE_KEPT = 0.6;
 /** Spars weigh defence and recovery more than wild and boss fights do (see docs/design/04, 再查). */
-export const SPAR_DEFENSE_OFFSET = 50;
+export const SPAR_DEFENSE_OFFSET = 20;
 export const SPAR_REGEN_SCALE = 1;
 /** Share of the speed gap a spar keeps (docs/design/04, 再查). */
 export const SPAR_SPEED_KEPT = 0.6;
