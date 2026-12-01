@@ -275,6 +275,7 @@ export const Friend = z
     defenceHistory: z.array(SparTactic).openapi({ description: "Their defence tactic in their last spars as defender, newest first (up to 5)" }),
     sparredToday: z.boolean(),
     giftedToday: z.boolean().openapi({ description: "You already sent this friend today's gift" }),
+    bestCatch: z.number().int().openapi({ description: "Their best fruit-game round" }),
   })
   .openapi("Friend");
 

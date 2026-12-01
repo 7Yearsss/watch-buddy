@@ -21,7 +21,15 @@ struct WatchCatch: View {
 
     let look: PetFigure.Look
     let best: Int
+    /** Friends' best rounds, to line up against when it's over. */
+    var rivals: [Rival] = []
     let play: (Int) async -> Outcome?
+
+    struct Rival: Identifiable {
+        let id: String
+        let look: PetFigure.Look
+        let best: Int
+    }
 
     private enum Stage { case ready, playing, done }
     @State private var stage = Stage.ready
@@ -137,12 +145,30 @@ struct WatchCatch: View {
             } else {
                 ProgressView()
             }
+            if !rivals.isEmpty { board }
             Button { dismiss() } label: { Image(systemName: "checkmark") }
                 .buttonStyle(.bordered)
         }
         .padding(10)
         .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 20))
         .animation(.spring(duration: 0.4, bounce: 0.35), value: outcome?.growth)
+    }
+
+    /// You and your friends' best rounds side by side, tallest first: a little podium of pets.
+    private var board: some View {
+        let me = Rival(id: "me", look: look, best: max(best, caught))
+        let all = (rivals + [me]).sorted { $0.best > $1.best }.prefix(4)
+        return HStack(alignment: .bottom, spacing: 6) {
+            ForEach(Array(all)) { r in
+                VStack(spacing: 1) {
+                    PetFigure(look: r.look, size: 22)
+                    Text("\(r.best)").font(.system(size: 10, weight: .heavy).monospacedDigit())
+                    RoundedRectangle(cornerRadius: 3)
+                        .fill(r.id == "me" ? Color.green : Color.white.opacity(0.25))
+                        .frame(width: 18, height: 6 + 22 * Double(r.best) / Double(max(1, all.first?.best ?? 1)))
+                }
+            }
+        }
     }
 
     /// The round: drop fruit every half second or so (a little faster as it goes), catch what lands on the pet.
@@ -207,7 +233,13 @@ struct CatchPage: View {
         }
         .containerBackground(Color.green.opacity(0.25).gradient, for: .tabView)
         .fullScreenCover(isPresented: $playing) {
-            WatchCatch(look: model.petLook, best: model.view?.bestCatch ?? 0) { await model.playCatch($0) }
+            WatchCatch(
+                look: model.petLook,
+                best: model.view?.bestCatch ?? 0,
+                rivals: (model.friends?.friends ?? []).filter { $0.bestCatch > 0 }.map {
+                    .init(id: $0.id, look: .pet(starter: $0.starter, stage: $0.stage, variant: $0.variant, shiny: false), best: $0.bestCatch)
+                }
+            ) { await model.playCatch($0) }
         }
         .onAppear { if model.screen == "catch-play", !played { playing = true } }
     }

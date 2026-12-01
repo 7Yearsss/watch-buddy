@@ -1746,6 +1746,10 @@
           "giftedToday": {
             "type": "boolean",
             "description": "You already sent this friend today's gift"
+          },
+          "bestCatch": {
+            "type": "integer",
+            "description": "Their best fruit-game round"
           }
         },
         "required": [
@@ -1764,7 +1768,8 @@
           "rival",
           "defenceHistory",
           "sparredToday",
-          "giftedToday"
+          "giftedToday",
+          "bestCatch"
         ]
       },
       "SparSummary": {

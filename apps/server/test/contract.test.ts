@@ -140,6 +140,8 @@ describe("contract with the Apple apps", () => {
       if (process.env.UPDATE_OPENAPI) writeFileSync(squadFile, JSON.stringify(squad, null, 2) + "\n");
       expect(SquadView.safeParse(JSON.parse(readFileSync(squadFile, "utf8"))).success).toBe(true);
 
+      // Friends played today's fruit game; "me" hasn't yet.
+      for (const [i, p] of players.slice(1).entries()) await call(p.token, "POST", "/v1/catch", { caught: [12, 7, 15][i] });
       // Two friends' gifts wait wrapped; "me" has already sent one back today.
       for (const p of players.slice(1, 3)) await call(p.token, "POST", `/v1/friends/${me.userId}/gift`);
       await call(me.token, "POST", `/v1/friends/${players[1].userId}/gift`);

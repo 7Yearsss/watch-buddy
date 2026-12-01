@@ -297,6 +297,9 @@ private struct FriendCard: View {
                     if friend.streak >= 2 {
                         Label("\(friend.streak)", systemImage: "flame.fill").font(.caption.weight(.bold)).foregroundStyle(.orange)
                     }
+                    if friend.bestCatch > 0 {
+                        Label("\(friend.bestCatch)", systemImage: "basket.fill").font(.caption.weight(.bold).monospacedDigit()).foregroundStyle(.green)
+                    }
                     if friend.grudge > 0 {
                         HStack(spacing: 1) {
                             ForEach(0..<friend.grudge, id: \.self) { _ in Image(systemName: "bolt.fill") }

@@ -144,6 +144,7 @@ export async function friendsView(store: Store, userId: string, me: GameState, l
       defenceHistory,
       sparredToday: between.some((r) => r.challenger === userId && r.date === today),
       giftedToday: gifted.has(id),
+      bestCatch: s.bestCatch ?? 0,
     });
   }
   const waiting = (await store.giftsWaiting(userId)).filter((g) => names.has(g.sender));
