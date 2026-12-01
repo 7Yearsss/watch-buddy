@@ -30,7 +30,7 @@ struct OnboardingView: View {
                 case .health: healthStep
                 case .reading: readingStep
                 case .hatch:
-                    HatchCeremony(egg: starter.rawValue, pet: hatchedLook, stars: model.view?.display.rarityStars ?? 1) {
+                    HatchCeremony(egg: starter.rawValue, pet: hatchedLook, stars: model.view?.display.rarityStars ?? 1, size: 250) {
                         withAnimation(Motion.slow) { step = .name }
                     }
                 case .name: nameStep
