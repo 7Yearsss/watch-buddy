@@ -6,6 +6,7 @@ import WidgetKit
 struct PulselingPhoneWidgets: WidgetBundle {
     var body: some Widget {
         PhonePetWidget()
+        BossLiveActivity()
     }
 }
 

@@ -42,6 +42,7 @@ targets:
       - iOS
       - Shared
       - Link  # phone <-> watch (not in the widget extension)
+      - path: WidgetKitShared/BossActivity.swift
     dependencies:
       - package: PulselingKit
       - package: Vortex
@@ -57,6 +58,7 @@ targets:
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         UIBackgroundModes: [remote-notification, fetch]
         BGTaskSchedulerPermittedIdentifiers: [$(PRODUCT_BUNDLE_IDENTIFIER).sync]
+        NSSupportsLiveActivities: true
         # pulseling://f/CODE (invite links open straight into adding the friend)
         CFBundleURLTypes:
           - CFBundleURLName: $(PRODUCT_BUNDLE_IDENTIFIER)

@@ -1,3 +1,4 @@
+import ActivityKit
 import Foundation
 import Observation
 import PulselingKit
@@ -25,6 +26,7 @@ final class AppModel {
                 ceremony = .rarity(look: .init(view.display), from: before, to: view.display.rarityStars)
             }
             DaySync.note(view)
+            BossLive.update(view)
             let glance = Glance(view)
             // The phone's own widgets read the same glance from the App Group.
             try? GlanceStore(appGroup: AppInfo.appGroup).save(glance)
@@ -49,8 +51,13 @@ final class AppModel {
     /// Free talk with the pet, answered on the device (docs/design/05).
     let talk = PetTalk()
 
-    /// Invite links: pulseling://f/CODE or https://…/f/CODE.
+    /// Invite links: pulseling://f/CODE or https://…/f/CODE; the boss Live Activity: pulseling://boss.
     func open(_ url: URL) {
+        if url.host == "boss" {
+            tab = .today
+            if view?.bossPending != nil || view?.battle != nil { showBattle = true }
+            return
+        }
         let parts = (url.host.map { [$0] } ?? []) + url.pathComponents.filter { $0 != "/" }
         guard let i = parts.firstIndex(of: "f"), parts.indices.contains(i + 1) else { return }
         invite = parts[i + 1].uppercased()
@@ -425,5 +432,31 @@ final class AppModel {
         }
         if (error as? URLError) != nil { return String(localized: "连不上网络，检查一下网络再试") }
         return error.localizedDescription
+    }
+}
+
+/// Starts the boss Live Activity when a boss arrives and puts the result on it after the fight (then it leaves by itself).
+@MainActor
+enum BossLive {
+    static func update(_ view: PetView) {
+        guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
+        let running = Activity<BossActivityAttributes>.activities
+        if view.bossPending != nil {
+            guard running.isEmpty, let type = BattleScreen.pendingType(view) else { return }
+            let species = view.roster.first { $0.element == type }?.id ?? "pebble"
+            let d = view.display
+            let attributes = BossActivityAttributes(
+                bossSpecies: species, bossType: type,
+                bossName: String(localized: "\(view.roster.first { $0.element == type }?.typeName ?? "")系 Boss"),
+                petStarter: d.starter.rawValue, petStage: d.stage.rawValue, petVariant: d.adultVariant
+            )
+            _ = try? Activity.request(attributes: attributes, content: .init(state: .init(won: nil), staleDate: nil))
+        } else if let battle = view.battle {
+            for activity in running where activity.content.state.won == nil {
+                Task {
+                    await activity.end(.init(state: .init(won: battle.won), staleDate: nil), dismissalPolicy: .after(.now.addingTimeInterval(3600)))
+                }
+            }
+        }
     }
 }
