@@ -210,6 +210,7 @@ export const PetView = z
     sky: z.enum(["clear", "cloudy", "rain", "snow", "storm"]).nullable().openapi({ description: "This morning's real sky, if the phone sent it" }),
     cheers: z.number().int().openapi({ description: "Cheers from friends, all time" }),
     snacks: z.number().int().openapi({ description: "Fruit saved from the watch game" }),
+    usualBedtime: z.number().int().nullable().openapi({ description: "Usual bedtime, minutes from midnight (negative = before), from the last two weeks; null with too few nights" }),
     album: z.array(z.object({ stage: z.string(), variant: z.string().nullable(), date })).openapi({ description: "Each form it has had and when, oldest first" }),
     feedsLeft: z.number().int().openapi({ description: "Snacks it can still eat today" }),
     playedToday: z.boolean().openapi({ description: "Today's fruit game is done" }),

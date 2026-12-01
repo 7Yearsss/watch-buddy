@@ -179,6 +179,7 @@ export function petView(s: GameState, locale: Locale = "zh") {
     sky: s.sky && s.sky.date === s.today ? s.sky.kind : null,
     cheers: s.cheers ?? 0,
     snacks: s.snacks ?? 0,
+    usualBedtime: usualBedtime(s.history),
     album: s.album ?? [],
     feedsLeft: feedsLeft(s),
     playedToday: s.played === s.today,
@@ -194,3 +195,9 @@ export function petView(s: GameState, locale: Locale = "zh") {
 }
 
 export type PetView = ReturnType<typeof petView>;
+
+/** The middle bedtime of the last 14 worn nights that have one (at least 4), for the bedtime nudge. */
+function usualBedtime(history: { worn: boolean; bedtimeMinutes?: number }[]): number | null {
+  const beds = history.slice(-14).filter((d) => d.worn && typeof d.bedtimeMinutes === "number").map((d) => d.bedtimeMinutes!).sort((a, b) => a - b);
+  return beds.length >= 4 ? Math.round(beds[Math.floor(beds.length / 2)]!) : null;
+}

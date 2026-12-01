@@ -1,0 +1,36 @@
+import Foundation
+import PulselingKit
+import UserNotifications
+
+/// Half an hour before the usual bedtime (from the last two weeks of sleep), the pet says it's getting sleepy: one
+/// repeating notification, moved whenever the usual time moves, gone when it's switched off or there's no usual time.
+enum BedtimeNudge {
+    static let enabledKey = "notify.bedtime"
+    private static let id = "bedtime"
+
+    static var enabled: Bool { UserDefaults.standard.object(forKey: enabledKey) as? Bool ?? true }
+
+    static func update(_ view: PetView) async {
+        let center = UNUserNotificationCenter.current()
+        guard enabled, let usual = view.usualBedtime else {
+            center.removePendingNotificationRequests(withIdentifiers: [id])
+            return
+        }
+        let at = ((usual - 30) % 1440 + 1440) % 1440
+        let key = "\(at)|\(view.petName ?? "")"
+        // Only re-schedule when the time (or the name) changed.
+        guard UserDefaults.standard.string(forKey: "bedtime.scheduled") != key || (await center.pendingNotificationRequests()).allSatisfy({ $0.identifier != id }) else { return }
+        let content = UNMutableNotificationContent()
+        content.title = view.petName ?? view.display.stageName
+        content.body = String(localized: "困了……一起睡吧 🌙")
+        content.sound = .default
+        let trigger = UNCalendarNotificationTrigger(dateMatching: DateComponents(hour: at / 60, minute: at % 60), repeats: true)
+        try? await center.add(UNNotificationRequest(identifier: id, content: content, trigger: trigger))
+        UserDefaults.standard.set(key, forKey: "bedtime.scheduled")
+    }
+
+    static func cancel() {
+        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [id])
+        UserDefaults.standard.removeObject(forKey: "bedtime.scheduled")
+    }
+}

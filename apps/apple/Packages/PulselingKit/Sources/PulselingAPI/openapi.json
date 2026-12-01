@@ -608,6 +608,13 @@
             "type": "integer",
             "description": "Fruit saved from the watch game"
           },
+          "usualBedtime": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Usual bedtime, minutes from midnight (negative = before), from the last two weeks; null with too few nights"
+          },
           "album": {
             "type": "array",
             "items": {
@@ -752,6 +759,7 @@
           "sky",
           "cheers",
           "snacks",
+          "usualBedtime",
           "album",
           "feedsLeft",
           "playedToday",

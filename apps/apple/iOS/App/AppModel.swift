@@ -21,6 +21,9 @@ final class AppModel {
             // Every answer from the server goes on to the watch too (its face, and the token so it can fight).
             guard !demo, let view, view != oldValue else { return }
             Self.cache(view)
+            if view.usualBedtime != oldValue?.usualBedtime || view.petName != oldValue?.petName {
+                Task { await BedtimeNudge.update(view) }
+            }
             // Its rarity went up with this answer: play it (unless a bigger moment is already on screen).
             if let before = oldValue?.display.rarityStars, view.display.rarityStars > before, ceremony == nil {
                 ceremony = .rarity(look: .init(view.display), from: before, to: view.display.rarityStars)
