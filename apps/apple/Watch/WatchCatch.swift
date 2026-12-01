@@ -60,6 +60,8 @@ struct WatchCatch: View {
         Group {
             if mode == .fish { pond } else { orchard }
         }
+        // An opaque backdrop: the page underneath (its bobbing fruit) shouldn't glow through the cover.
+        .background(Color.black.ignoresSafeArea())
         .overlay(alignment: .top) { if stage == .playing { hud } }
         .overlay { if stage == .ready { ready } }
         .overlay { if stage == .done { done.transition(.scale(scale: 0.85).combined(with: .opacity)) } }
