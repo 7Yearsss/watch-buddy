@@ -76,6 +76,8 @@ struct WatchCatch: View {
         .task(id: stage == .playing) { if stage == .playing { await loop() } }
         .animation(.spring(duration: 0.4, bounce: 0.3), value: stage)
         .toolbar(.hidden, for: .navigationBar)
+        // Screenshots: straight into a round.
+        .onAppear { if UserDefaults.standard.string(forKey: "screen") == "catch-play" { stage = .playing } }
     }
 
     private func y(_ f: Fruit) -> Double { -0.06 + (t - f.born) * f.speed }
