@@ -15,9 +15,12 @@ public struct Glance: Codable, Equatable, Sendable {
     public var updatedAt: Date
     /// The weekly boss is waiting today (the Smart Stack puts the pet on top, docs/design/04).
     public var bossDate: String?
+    /// What the owner named it (older saves have none).
+    public var petName: String?
 
-    public init(dayNumber: Int, short: String?, progress: Double = 0, starter: String = "water", stage: String = "baby", variant: String? = nil, updatedAt: Date = .now, bossDate: String? = nil) {
+    public init(dayNumber: Int, short: String?, progress: Double = 0, starter: String = "water", stage: String = "baby", variant: String? = nil, updatedAt: Date = .now, bossDate: String? = nil, petName: String? = nil) {
         self.bossDate = bossDate
+        self.petName = petName
         self.dayNumber = dayNumber
         self.short = short
         self.progress = progress
@@ -33,7 +36,8 @@ public struct Glance: Codable, Equatable, Sendable {
             dayNumber: view.dayNumber, short: view.short ?? view.wish?.short ?? view.card?.headline,
             progress: d.evolution.nextStage == nil ? 1 : d.evolution.progress,
             starter: d.starter.rawValue, stage: d.stage.rawValue, variant: d.adultVariant, updatedAt: date,
-            bossDate: view.bossPending == nil ? nil : view.today
+            bossDate: view.bossPending == nil ? nil : view.today,
+            petName: view.petName
         )
     }
 

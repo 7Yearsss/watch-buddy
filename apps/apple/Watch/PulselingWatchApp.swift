@@ -307,6 +307,10 @@ struct PetPage: View {
                 }
             }
             .frame(width: 116, height: 116)
+            // Named: the name is the title, the day count sits under the ring.
+            if glance.petName != nil, !dimmed {
+                Text("第 \(glance.dayNumber) 天").font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
+            }
             if let short = glance.short, !dimmed {
                 Text(short).font(.footnote.weight(.medium)).multilineTextAlignment(.center).lineLimit(2)
                     .padding(.horizontal, 10).padding(.vertical, 5)
@@ -315,7 +319,7 @@ struct PetPage: View {
             }
         }
         .animation(.smooth(duration: 0.4), value: dimmed)
-        .navigationTitle(Text("第 \(glance.dayNumber) 天"))
+        .navigationTitle(glance.petName.map { Text(verbatim: $0) } ?? Text("第 \(glance.dayNumber) 天"))
         .containerBackground(Palette.type(glance.starter).opacity(dimmed ? 0.12 : 0.35).gradient, for: .tabView)
     }
 }
