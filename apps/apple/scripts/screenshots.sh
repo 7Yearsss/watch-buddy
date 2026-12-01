@@ -36,7 +36,7 @@ has_watch() { [ -n "$wudid" ] && [ "$wudid" != "null" ]; }
 
 boot() { # device
   xcrun simctl boot "$1" 2>/dev/null || true
-  limit 300 xcrun simctl bootstatus "$1" -b >/dev/null
+  limit 600 xcrun simctl bootstatus "$1" -b >/dev/null || echo "::warning::$1 still booting after 10 min"
 }
 # Only one simulator at a time: two running plus screen recording starved the hosted runner before.
 only() { # device to keep running
