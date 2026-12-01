@@ -270,10 +270,25 @@ private struct FriendCard: View {
     let spar: () -> Void
     let gift: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var ringShown = false
 
     var body: some View {
         HStack(spacing: 12) {
-            PetFigure(look: friend.look, size: 60)
+            PetFigure(look: friend.look, size: 52)
+                .frame(width: 64, height: 64)
+                // This week's walk together: your steps and theirs filling one ring; gold once it closes.
+                .background {
+                    let p = min(1, Double(friend.togetherSteps) / Double(max(1, friend.togetherGoal)))
+                    ZStack {
+                        Circle().stroke(Palette.line, lineWidth: 4)
+                        Circle().trim(from: 0, to: ringShown ? p : 0)
+                            .stroke(p >= 1 ? Color.yellow : Palette.good, style: StrokeStyle(lineWidth: 4, lineCap: .round))
+                            .rotationEffect(.degrees(-90))
+                    }
+                    .shimmer(p >= 1)
+                    .accessibilityLabel(Text("\(friend.togetherSteps.formatted()) / \(friend.togetherGoal.formatted())"))
+                }
+                .onAppear { withAnimation(.smooth(duration: 1).delay(0.2)) { ringShown = true } }
                 .overlay(alignment: .bottomTrailing) {
                     if friend.rival {
                         Image(systemName: "bolt.circle.fill").font(.title3).foregroundStyle(.yellow, .black.opacity(0.7))

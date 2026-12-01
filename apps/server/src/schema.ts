@@ -277,6 +277,8 @@ export const Friend = z
     sparredToday: z.boolean(),
     giftedToday: z.boolean().openapi({ description: "You already sent this friend today's gift" }),
     bestCatch: z.number().int().openapi({ description: "Their best fruit-game round" }),
+    togetherSteps: z.number().int().openapi({ description: "Your steps and theirs this week (settled days since Monday), added up" }),
+    togetherGoal: z.number().int(),
   })
   .openapi("Friend");
 

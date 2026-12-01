@@ -1784,6 +1784,13 @@
           "bestCatch": {
             "type": "integer",
             "description": "Their best fruit-game round"
+          },
+          "togetherSteps": {
+            "type": "integer",
+            "description": "Your steps and theirs this week (settled days since Monday), added up"
+          },
+          "togetherGoal": {
+            "type": "integer"
           }
         },
         "required": [
@@ -1803,7 +1810,9 @@
           "defenceHistory",
           "sparredToday",
           "giftedToday",
-          "bestCatch"
+          "bestCatch",
+          "togetherSteps",
+          "togetherGoal"
         ]
       },
       "SparSummary": {

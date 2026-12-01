@@ -1,4 +1,4 @@
-import { addDays, petTypes, SPARS_PER_DAY, SPAR_GRUDGE_MAX, type BattleResult, type SparTactic } from "@pulseling/engine";
+import { addDays, petTypes, weekStart, SPARS_PER_DAY, SPAR_GRUDGE_MAX, type BattleResult, type SparTactic } from "@pulseling/engine";
 import { dayNumber, msg, skillMsg, t, type GameState, type Locale } from "@pulseling/game";
 import type { SparRow, Store } from "./store";
 
@@ -114,6 +114,12 @@ export function isRival(rows: SparRow[], today: string): boolean {
   return true;
 }
 
+/** This week's walk with each friend: both players' steps since Monday, toward one shared goal. */
+export const TOGETHER_GOAL = 120_000;
+
+const weekSteps = (s: GameState, monday = weekStart(s.today)) =>
+  s.history.filter((d) => d.date >= monday && d.worn).reduce((a, d) => a + (d.steps ?? 0), 0);
+
 /** Everything the friends page shows. */
 export async function friendsView(store: Store, userId: string, me: GameState, locale: Locale) {
   const code = await friendCodeFor(store, userId);
@@ -145,6 +151,8 @@ export async function friendsView(store: Store, userId: string, me: GameState, l
       sparredToday: between.some((r) => r.challenger === userId && r.date === today),
       giftedToday: gifted.has(id),
       bestCatch: s.bestCatch ?? 0,
+      togetherSteps: Math.round(weekSteps(me) + weekSteps(s, weekStart(today))),
+      togetherGoal: TOGETHER_GOAL,
     });
   }
   const waiting = (await store.giftsWaiting(userId)).filter((g) => names.has(g.sender));
