@@ -171,9 +171,11 @@ struct QualityCalendar: View {
         guard let lastDay = days.last?.date, let d = Self.parse(lastDay) else { return [] }
         let weekday = (Calendar(identifier: .gregorian).component(.weekday, from: d) + 5) % 7 // Monday = 0
         let total = 12 * 7
-        let before = total - (7 - weekday - 1) - days.count // empty squares ahead of the first day
+        let after = 6 - weekday // the rest of the latest day's week
+        let shown = Array(days.suffix(total - after))
+        let before = total - after - shown.count // empty squares ahead of the first day
         var cells: [Cell] = (0..<max(0, before)).map { Cell(id: -1000 - $0, quality: nil, last: false) }
-        for (i, day) in days.suffix(total).enumerated() { cells.append(Cell(id: i, quality: day.quality, last: i == min(days.count, total) - 1)) }
+        for (i, day) in shown.enumerated() { cells.append(Cell(id: i, quality: day.quality, last: i == shown.count - 1)) }
         while cells.count < total { cells.append(Cell(id: -2000 - cells.count, quality: nil, last: false)) }
         return stride(from: 0, to: total, by: 7).map { Array(cells[$0..<$0 + 7]) }
     }
