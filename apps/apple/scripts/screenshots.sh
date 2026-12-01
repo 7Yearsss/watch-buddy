@@ -16,7 +16,21 @@ note() { echo "::notice::$(date +%H:%M:%S) $*"; }
 trap 'echo "::error::screenshots.sh line $LINENO: $BASH_COMMAND (exit $?)"; [ -n "${out:-}" ] && echo "line $LINENO: $BASH_COMMAND" >> "$out/FAILED.txt"' ERR
 # A stuck simulator call must not hang the job: every simctl call that can block gets a time limit (perl's alarm,
 # since macOS has no `timeout`).
-limit() { local secs=$1; shift; perl -e 'alarm shift; exec @ARGV' "$secs" "$@"; }
+limit() {
+  local secs=$1; shift
+  local rc=0
+  perl -e 'alarm shift; exec @ARGV' "$secs" "$@" || rc=$?
+  [ "$rc" = 142 ] && echo "::warning::timed out after ${secs}s: $*"
+  return "$rc"
+}
+# Install, and if it doesn't go through (a simulator still waking up), boot it again and try once more.
+install() { # device app
+  limit 300 xcrun simctl install "$1" "$2" && return 0
+  echo "::warning::install failed, rebooting $1"
+  xcrun simctl shutdown "$1" 2>/dev/null || true
+  boot "$1"
+  limit 300 xcrun simctl install "$1" "$2"
+}
 
 # An iPhone on the newest iOS runtime installed (so Liquid Glass shows), preferring a Pro model.
 udid=$(xcrun simctl list devices available -j | jq -r '
@@ -79,7 +93,7 @@ do_phone() {
   exec > >(tee -a "$out/log.txt") 2>&1
   note "phone screenshots"
   only "$udid"
-  limit 120 xcrun simctl install "$udid" "$app"
+  install "$udid" "$app"
   # Warm-up: the first launch after install compiles shaders and would be captured half-drawn.
   limit 60 xcrun simctl launch "$udid" "$bundle" -demo YES -screen pet >/dev/null || true
   sleep 12
@@ -120,7 +134,7 @@ do_watch() {
   exec > >(tee -a "$out/log.txt") 2>&1
   note "watch screenshots"
   only "$wudid"
-  limit 120 xcrun simctl install "$wudid" "$watchapp"
+  install "$wudid" "$watchapp"
   for screen in pet morning wish boss friends squad dimmed faces cheer; do
     limit 20 xcrun simctl terminate "$wudid" "$bundle.watchkitapp" 2>/dev/null || true
     limit 60 xcrun simctl launch "$wudid" "$bundle.watchkitapp" -demo YES -screen "$screen" -AppleLanguages "(zh-Hans)" -AppleLocale zh-Hans >/dev/null || true
@@ -157,7 +171,7 @@ do_clips() {
   exec > >(tee -a "$out/log.txt") 2>&1
   note "phone clips"
   only "$udid"
-  limit 120 xcrun simctl install "$udid" "$app"
+  install "$udid" "$app"
   limit 60 xcrun simctl ui "$udid" appearance light || true
   clip "$out" "$udid" "$bundle" evolve 9 -screen evolve
   clip "$out" "$udid" "$bundle" hatch 9 -screen onboarding -onboardingStep hatch
@@ -166,7 +180,7 @@ do_clips() {
   clip "$out" "$udid" "$bundle" battle 24 -screen battle-play
   # The demo tour: the app plays itself (egg, hatch, naming, morning, every tab, settings).
   limit 20 xcrun simctl terminate "$udid" "$bundle" 2>/dev/null || true
-  xcrun simctl uninstall "$udid" "$bundle" && limit 120 xcrun simctl install "$udid" "$app"
+  xcrun simctl uninstall "$udid" "$bundle" && install "$udid" "$app"
   xcrun simctl io "$udid" recordVideo --codec=h264 --force "$out/tour.mp4" 2>/dev/null &
   local rec=$!
   sleep 2
@@ -180,7 +194,7 @@ do_clips() {
   if has_watch; then
     note "watch clips"
     only "$wudid"
-    limit 120 xcrun simctl install "$wudid" "$watchapp"
+    install "$wudid" "$watchapp"
     clip "$out" "$wudid" "$bundle.watchkitapp" watch-cheer 6 -screen cheer
     clip "$out" "$wudid" "$bundle.watchkitapp" watch-boss 9 -screen boss-fight
   fi
