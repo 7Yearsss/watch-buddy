@@ -145,6 +145,14 @@ final class DaySync {
                 if !first { await post("gift-\(gift.id)", title: gift.fromName, body: gift.rare ? String(localized: "🎁 金色的礼物") : String(localized: "🎁 送来一份礼物")) }
             }
         }
+        // Cheers since last time: one quiet line with the count.
+        if let pet = try? await service.pet() {
+            let had = defaults.object(forKey: "social.cheers") as? Int
+            if let had, pet.cheers > had {
+                await post("cheers-\(pet.cheers)", title: pet.petName ?? pet.display.stageName, body: "❤️ +\(pet.cheers - had)")
+            }
+            defaults.set(pet.cheers, forKey: "social.cheers")
+        }
         if let s = try? await service.squad() {
             for inv in s.invites where !seen.contains("squad-\(inv.squadId)") {
                 seen.insert("squad-\(inv.squadId)")

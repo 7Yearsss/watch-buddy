@@ -600,6 +600,10 @@
             ],
             "description": "This morning's real sky, if the phone sent it"
           },
+          "cheers": {
+            "type": "integer",
+            "description": "Cheers from friends, all time"
+          },
           "playedToday": {
             "type": "boolean",
             "description": "Today's fruit game is done"
@@ -710,6 +714,7 @@
           "badges",
           "title",
           "sky",
+          "cheers",
           "playedToday",
           "bestCatch",
           "calendar",

@@ -208,6 +208,7 @@ export const PetView = z
       .openapi({ description: "Milestones with progress (earned at progress 1); hidden ones are secret until earned" }),
     title: z.string().nullable().openapi({ description: "The badge worn as a title (id)" }),
     sky: z.enum(["clear", "cloudy", "rain", "snow", "storm"]).nullable().openapi({ description: "This morning's real sky, if the phone sent it" }),
+    cheers: z.number().int().openapi({ description: "Cheers from friends, all time" }),
     playedToday: z.boolean().openapi({ description: "Today's fruit game is done" }),
     bestCatch: z.number().int().openapi({ description: "Most fruit ever caught in one round" }),
     calendar: z
