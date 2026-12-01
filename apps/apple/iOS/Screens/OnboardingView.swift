@@ -5,7 +5,7 @@ import SwiftUI
 /// The Health sheet is the system's own; this page is what makes "Allow" an informed tap.
 struct OnboardingView: View {
     @Bindable var model: AppModel
-    enum Step: String { case egg, health, reading, name }
+    enum Step: String { case egg, health, reading, hatch, name }
 
     @State private var step: Step
     @State private var starter: Starter = .water
@@ -29,6 +29,10 @@ struct OnboardingView: View {
                 case .egg: eggStep
                 case .health: healthStep
                 case .reading: readingStep
+                case .hatch:
+                    HatchCeremony(egg: starter.rawValue, pet: hatchedLook, stars: model.view?.display.rarityStars ?? 1) {
+                        withAnimation(Motion.slow) { step = .name }
+                    }
                 case .name: nameStep
                 }
             }
@@ -63,7 +67,7 @@ struct OnboardingView: View {
 
     private var dots: some View {
         HStack(spacing: 6) {
-            ForEach([Step.egg, .health, .reading, .name], id: \.self) { s in
+            ForEach([Step.egg, .health, .reading, .hatch, .name], id: \.self) { s in
                 Capsule().fill(s == step ? Palette.ink : Palette.faint)
                     .frame(width: s == step ? 18 : 6, height: 6)
             }
@@ -305,9 +309,9 @@ struct OnboardingView: View {
             }
             do {
                 try await hatching.value
-                withAnimation(Motion.slow) { step = .name }
+                withAnimation(Motion.slow) { step = .hatch }
                 if model.tour {
-                    try? await Task.sleep(for: .seconds(1.6))
+                    try? await Task.sleep(for: .seconds(8))
                     name = suggestions.first ?? ""
                     try? await Task.sleep(for: .seconds(0.8))
                     finish()

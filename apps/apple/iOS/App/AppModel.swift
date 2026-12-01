@@ -19,6 +19,10 @@ final class AppModel {
         didSet {
             // Every answer from the server goes on to the watch too (its face, and the token so it can fight).
             guard !demo, let view, view != oldValue else { return }
+            // Its rarity went up with this answer: play it (unless a bigger moment is already on screen).
+            if let before = oldValue?.display.rarityStars, view.display.rarityStars > before, ceremony == nil {
+                ceremony = .rarity(look: .init(view.display), from: before, to: view.display.rarityStars)
+            }
             DaySync.note(view)
             let glance = Glance(view)
             // The phone's own widgets read the same glance from the App Group.
@@ -48,6 +52,7 @@ final class AppModel {
     enum Ceremony: Equatable {
         case evolution(from: PetFigure.Look, to: PetFigure.Look, tint: String, title: String)
         case capture(id: String, name: String, tint: String)
+        case rarity(look: PetFigure.Look, from: Int, to: Int)
     }
     /// Today so far, read on the phone (docs/design/11, "白天这层"); never uploaded.
     var stepsSoFar: Double?
@@ -91,6 +96,7 @@ final class AppModel {
                 view = Self.withBossPending(v, type: bossType)
             }
             if fixedScreen == "capture" { ceremony = .capture(id: "knuckle", name: String(localized: "拳拳"), tint: "fighting") }
+            if fixedScreen == "rarity", let d = view?.display { ceremony = .rarity(look: .init(d), from: max(1, d.rarityStars), to: max(1, d.rarityStars) + 1) }
             stepsSoFar = view?.wish.map { $0.target * 0.68 }
             let today = Self.dayString(.now)
             events = [GameEvent(id: "demo", text: String(localized: "流星雨周末"), start: today, end: today)]

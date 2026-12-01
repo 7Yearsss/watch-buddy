@@ -100,7 +100,7 @@ do_phone() {
   done
 
   for screen in today pet dex dex-items friends data settings; do shot "$out" zh-Hans light "$screen"; done
-  for step in egg health reading name; do suffix="-$step" shot "$out" zh-Hans light onboarding -onboardingStep "$step"; done
+  for step in egg health reading hatch name; do suffix="-$step" shot "$out" zh-Hans light onboarding -onboardingStep "$step"; done
   for p in 0 1 2 3 4; do suffix="-$p" shot "$out" zh-Hans light story -storyPage "$p"; done
   for screen in battle-prep battle-skills battle battle-result friends-add friends-spar; do shot "$out" zh-Hans light "$screen"; done
   # Dark mode on the main screens, English on two, larger text on the busiest.
@@ -160,6 +160,8 @@ do_clips() {
   limit 120 xcrun simctl install "$udid" "$app"
   limit 60 xcrun simctl ui "$udid" appearance light || true
   clip "$out" "$udid" "$bundle" evolve 9 -screen evolve
+  clip "$out" "$udid" "$bundle" hatch 9 -screen onboarding -onboardingStep hatch
+  clip "$out" "$udid" "$bundle" rarity 6 -screen rarity
   clip "$out" "$udid" "$bundle" pet 9 -screen pet -autoTap YES
   clip "$out" "$udid" "$bundle" battle 24 -screen battle-play
   # The demo tour: the app plays itself (egg, hatch, naming, morning, every tab, settings).

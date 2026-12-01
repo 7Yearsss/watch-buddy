@@ -177,6 +177,8 @@ struct CeremonyView: View {
             }
             .contentShape(.rect)
             .onTapGesture(perform: done)
+        case .rarity(let look, let from, let to):
+            RarityCeremony(pet: look, from: from, to: to, done: done)
         case nil:
             Color.clear
         }
