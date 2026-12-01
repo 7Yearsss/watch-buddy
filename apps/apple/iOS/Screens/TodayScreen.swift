@@ -200,7 +200,7 @@ struct TodayScreen: View {
             switch self {
             case .evolve: String(localized: "可以进化了")
             case .boss: String(localized: "去打 Boss")
-            case .morning(let gain): String(localized: "看今天早上 +\(gain)")
+            case .morning(let gain): gain > 0 ? String(localized: "看今天早上 +\(gain)") : String(localized: "看今天早上")
             case .egg: String(localized: "新的蛋")
             case .squad: String(localized: "小队宝箱")
             case .letter: String(localized: "读来信")
@@ -281,11 +281,17 @@ struct TodayScreen: View {
     /// The day count and settings. Evolution progress lives on the pet page, where you act on it.
     private var hud: some View {
         HStack {
-            ((view.petName.map { Text("\($0) · ") } ?? Text(verbatim: "")) + Text("第 \(view.dayNumber) 天"))
+            // Name and day; when it doesn't fit (big text, long names) the name goes first, then the words.
+            ViewThatFits(in: .horizontal) {
+                if let name = view.petName { Text("\(name) · ") + Text("第 \(view.dayNumber) 天") }
+                Text("第 \(view.dayNumber) 天")
+                Text(verbatim: "\(view.dayNumber)")
+            }
                 .font(.subheadline.weight(.bold))
                 .lineLimit(1)
-                .padding(.horizontal, 14).frame(height: 40)
+                .padding(.horizontal, 14).frame(minHeight: 40)
                 .glassCapsule()
+                .layoutPriority(1)
                 .shimmer(Self.milestones.contains(view.dayNumber))
             if let c = view.challenge { ChallengeChip(name: c.name, week: c.week, goal: c.goal, done: c.done) }
             Spacer()
@@ -337,13 +343,16 @@ struct StepLine: View {
                 }
                 .frame(height: 6)
             }
-            Group {
+            ViewThatFits(in: .horizontal) {
                 if let target {
                     Text("\(Int(steps).formatted()) / \(Int(target).formatted()) 步")
+                    Text(verbatim: "\(Int(steps).formatted()) / \(Int(target).formatted())")
                 } else {
                     Text("今天 \(Int(steps).formatted()) 步")
                 }
+                Text(verbatim: Int(steps).formatted())
             }
+            .fixedSize(horizontal: false, vertical: true)
             .font(.footnote.weight(.semibold).monospacedDigit())
             .lineLimit(1)
             .minimumScaleFactor(0.6)
@@ -591,8 +600,22 @@ struct ChallengeChip: View {
     let done: Bool
 
     var body: some View {
+        // Name, dots and count; short of room the name goes, then the count: the dots carry it.
+        ViewThatFits(in: .horizontal) {
+            content(name: true, count: true)
+            content(name: false, count: true)
+            content(name: false, count: false)
+        }
+        .padding(.horizontal, 12).frame(minHeight: 40)
+        .glassCapsule()
+        .animation(Motion.pop, value: week)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("\(name) \(week.filter { $0 }.count)/\(goal)"))
+    }
+
+    private func content(name showName: Bool, count: Bool) -> some View {
         HStack(spacing: 8) {
-            Text(name).font(.caption.weight(.heavy)).lineLimit(1)
+            if showName || done { Text(name).font(.caption.weight(.heavy)).lineLimit(1) }
             if done {
                 Image(systemName: "gift.fill").foregroundStyle(.yellow)
                     .symbolEffect(.bounce, options: .nonRepeating, value: done)
@@ -606,14 +629,11 @@ struct ChallengeChip: View {
                             .frame(width: 6, height: 6)
                     }
                 }
-                Text("\(week.filter { $0 }.count)/\(goal)").font(.caption2.weight(.bold).monospacedDigit()).opacity(0.75)
+                if count {
+                    Text(verbatim: "\(week.filter { $0 }.count)/\(goal)").font(.caption2.weight(.bold).monospacedDigit()).opacity(0.75)
+                }
             }
         }
-        .padding(.horizontal, 12).frame(height: 40)
-        .glassCapsule()
-        .animation(Motion.pop, value: week)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text("\(name) \(week.filter { $0 }.count)/\(goal)"))
     }
 }
 
