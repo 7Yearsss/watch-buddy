@@ -824,7 +824,11 @@ struct ChallengeCard: View {
     let challenge: Info
     @State private var shown = false
 
-    private static let days = ["一", "二", "三", "四", "五", "六", "日"]
+    /// Monday first, in the phone's language.
+    private static let days: [String] = {
+        let d = Calendar.current.veryShortStandaloneWeekdaySymbols
+        return Array(d[1...]) + [d[0]]
+    }()
     private var count: Int { challenge.week.filter { $0 }.count }
 
     private var icon: String {
