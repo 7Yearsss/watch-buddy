@@ -119,7 +119,7 @@ struct MorningStory: View {
                 CaptureMoment(wildID: species, name: card.surprise.text, badge: card.surprise.label, tint: .white)
             } else {
             VStack(spacing: 18) {
-                LivePet(look: .init(display), size: 170)
+                LivePet(look: .init(display), size: 170, showOff: card.surprise.move)
                     .keyframeAnimator(initialValue: 0.0, trigger: page) { content, v in
                         content.scaleEffect(1 + v * 0.12).offset(y: -v * 18)
                     } keyframes: { _ in

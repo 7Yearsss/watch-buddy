@@ -71,7 +71,7 @@ const MorningCard = z
     gain: z.number(),
     from: z.number().openapi({ description: "Evolution bar before, 0–1" }),
     to: z.number().openapi({ description: "Evolution bar after, 0–1" }),
-    surprise: z.object({ kind: z.enum(["capture", "seen", "escaped", "small"]), label: z.string(), text: z.string(), short: z.string(), species: z.string().optional() }),
+    surprise: z.object({ kind: z.enum(["capture", "seen", "escaped", "small"]), label: z.string(), text: z.string(), short: z.string(), species: z.string().optional(), move: z.string().optional().openapi({ description: "A move it just learned (stretch, hop, spin, wave, dance)" }) }),
     extras: z.array(z.object({ text: z.string(), good: z.boolean() })),
     wish: z.object({ label: z.string(), text: z.string(), short: z.string() }).optional(),
     expedition: z

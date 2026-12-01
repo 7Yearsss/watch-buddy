@@ -743,6 +743,10 @@
               },
               "species": {
                 "type": "string"
+              },
+              "move": {
+                "type": "string",
+                "description": "A move it just learned (stretch, hop, spin, wave, dance)"
               }
             },
             "required": [

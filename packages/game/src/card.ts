@@ -18,7 +18,7 @@ export interface MorningCard {
   from: number;
   to: number;
   /** `species`: the wild monster's id when there was an encounter (for its sprite). */
-  surprise: { kind: "capture" | "seen" | "escaped" | "small"; label: string; text: string; short: string; species?: string };
+  surprise: { kind: "capture" | "seen" | "escaped" | "small"; label: string; text: string; short: string; species?: string; move?: string };
   /** Extra news lines: yesterday's wish, an opened treasure chest, why the encounter was different. */
   extras: { text: string; good: boolean }[];
   /** Today's optional wish. */
@@ -74,7 +74,7 @@ export function morningCard(s: GameState, progress: number, threshold: number, l
   const wild = T(msg("card.wild"));
   const surprise: MorningCard["surprise"] = !m.encounter
     ? sp
-      ? { kind: "small", label: `${SURPRISE_ICON[sp.kind]} ${T(msg(`surprise.${sp.kind}`))}`, text: T(sp.text), short: T(sp.short) }
+      ? { kind: "small", label: `${SURPRISE_ICON[sp.kind]} ${T(msg(`surprise.${sp.kind}`))}`, text: T(sp.text), short: T(sp.short), ...(sp.move ? { move: sp.move } : {}) }
       : { kind: "small", label: T(msg("card.quiet.label")), text: T(msg("card.quiet")), short: T(msg("card.quiet")) }
     : m.newSpecies
       ? { kind: "capture", label: wild, text: T(msg("card.captured", { name })), short: T(msg("card.captured", { name })), species: m.trial.opponentName }

@@ -154,6 +154,8 @@ struct LivePet: View {
     var greet = false
     /// Idle moves it has learned (stretch, hop, spin, wave, dance): now and then, left alone, it does one.
     var moves: [String] = []
+    /// A move to show off as soon as it appears (just learned).
+    var showOff: String?
     @State private var happy = false
     @State private var sx: CGFloat = 1
     @State private var sy: CGFloat = 1
@@ -207,6 +209,11 @@ struct LivePet: View {
             withAnimation(.spring(duration: 0.28, bounce: 0.5)) { hop = true }
             try? await Task.sleep(for: .milliseconds(260))
             withAnimation(.spring(duration: 0.4, bounce: 0.4)) { hop = false }
+        }
+        .task {
+            guard let showOff, !reduceMotion else { return }
+            try? await Task.sleep(for: .milliseconds(700))
+            await perform(showOff)
         }
         .task(id: moves) {
             // Left alone, every so often it does one of the moves it has learned.
