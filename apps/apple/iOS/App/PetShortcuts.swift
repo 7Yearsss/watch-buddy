@@ -35,7 +35,7 @@ struct PulselingShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
         AppShortcut(
             intent: PetStatusIntent(),
-            phrases: ["\(.applicationName) 今天怎么样", "How is my \(.applicationName)", "\(.applicationName)"],
+            phrases: ["\(.applicationName) 今天怎么样", "How is my \(.applicationName)"],
             shortTitle: "它今天怎么样",
             systemImageName: "pawprint.fill"
         )
