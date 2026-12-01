@@ -13,6 +13,13 @@ struct DataScreen: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 28) {
+                if view.calendar.count >= 7 {
+                    VStack(alignment: .leading, spacing: 12) {
+                        SectionHeader(title: "12 周")
+                        QualityCalendar(days: view.calendar.map { ($0.date, $0.quality) }, tint: Palette.type(view.display.starter.rawValue))
+                            .surface()
+                    }
+                }
                 VStack(alignment: .leading, spacing: 12) {
                     SectionHeader(title: "最近 14 天的成长", trailing: String(localized: "合计 \(view.growth.reduce(0) { $0 + $1.gain })"))
                     GrowthChart(days: view.growth.map { .init(date: $0.date, gain: $0.gain, worn: $0.worn) })
@@ -145,5 +152,65 @@ struct GrowthChart: View {
         }
         .sensoryFeedback(.selection, trigger: selected)
         .onAppear { withAnimation(.smooth(duration: 0.9)) { shown = true } }
+    }
+}
+
+/// Twelve weeks as a grid, a column per week, Monday on top: the deeper the colour, the better the day went against
+/// its own usual; a day without the watch is an outline; today's square has a ring. The squares fill in column by
+/// column when the page opens.
+struct QualityCalendar: View {
+    let days: [(date: String, quality: Int)]
+    let tint: Color
+    @State private var shown = false
+
+    private struct Cell: Identifiable { let id: Int; let quality: Int?; let last: Bool }
+
+    /// Columns of 7, the first padded so each column starts on a Monday.
+    private var columns: [[Cell]] {
+        guard let first = days.first?.date, let d = Self.parse(first) else { return [] }
+        let weekday = (Calendar(identifier: .gregorian).component(.weekday, from: d) + 5) % 7 // Monday = 0
+        var cells: [Cell] = (0..<weekday).map { Cell(id: -1 - $0, quality: nil, last: false) }
+        for (i, day) in days.enumerated() { cells.append(Cell(id: i, quality: day.quality, last: i == days.count - 1)) }
+        return stride(from: 0, to: cells.count, by: 7).map { Array(cells[$0..<min($0 + 7, cells.count)]) }
+    }
+
+    var body: some View {
+        let cols = columns
+        HStack(alignment: .top, spacing: 4) {
+            ForEach(Array(cols.enumerated()), id: \.offset) { c, column in
+                VStack(spacing: 4) {
+                    ForEach(column) { cell in
+                        RoundedRectangle(cornerRadius: 4, style: .continuous)
+                            .fill(fill(cell))
+                            .overlay {
+                                if cell.quality == -1 { RoundedRectangle(cornerRadius: 4).strokeBorder(Palette.faint, lineWidth: 1) }
+                                if cell.last { RoundedRectangle(cornerRadius: 4).strokeBorder(Palette.ink, lineWidth: 1.5) }
+                            }
+                            .aspectRatio(1, contentMode: .fit)
+                            .opacity(cell.id < 0 ? 0 : 1)
+                            .scaleEffect(shown ? 1 : 0.4)
+                            .opacity(shown ? 1 : 0)
+                            .animation(.spring(duration: 0.4, bounce: 0.3).delay(Double(c) * 0.03), value: shown)
+                    }
+                }
+                .frame(maxWidth: .infinity)
+            }
+        }
+        .onAppear { shown = true }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("\(days.filter { $0.quality >= 0 }.count)/\(days.count)"))
+    }
+
+    private func fill(_ cell: Cell) -> Color {
+        guard let q = cell.quality, q >= 0 else { return .clear }
+        return tint.opacity(0.15 + 0.85 * Double(q) / 100)
+    }
+
+    static func parse(_ s: String) -> Date? {
+        let f = DateFormatter()
+        f.calendar = Calendar(identifier: .gregorian)
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "yyyy-MM-dd"
+        return f.date(from: s)
     }
 }
