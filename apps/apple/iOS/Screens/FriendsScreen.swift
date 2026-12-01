@@ -598,6 +598,7 @@ private struct Faceoff: View {
         }
         .onAppear { withAnimation(.spring(duration: 0.45, bounce: 0.35).delay(0.1)) { met = true } }
         .sensoryFeedback(.impact(weight: .heavy), trigger: met)
+        .sound(.crit, trigger: met)
     }
 
     private func bubble(_ t: String, wins: Bool, side: CGFloat) -> some View {

@@ -202,6 +202,7 @@ struct WatchFight: View {
             }
         }
         .sensoryFeedback(.impact(weight: .heavy), trigger: foeHit)
+        .sound(.hit, trigger: foeHit)
         .sensoryFeedback(.impact(weight: .light), trigger: petHit)
         .task { await play() }
     }

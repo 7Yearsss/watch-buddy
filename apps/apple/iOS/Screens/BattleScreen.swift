@@ -589,8 +589,10 @@ struct BattleReplayView: View {
         try? await Task.sleep(for: .seconds(0.22 * pace))
         if b.damage > 0 {
             if b.pet { bossHit += 1; bossFloat += 1 } else { petHit += 1; petFloat += 1 }
+            (b.crit || b.kind == "ultimate" ? Sound.crit : Sound.hit).play(volume: b.pet ? 0.6 : 0.45)
         } else if b.dodged {
             if b.pet { bossFloat += 1 } else { petFloat += 1 }
+            Sound.dodge.play(volume: 0.4)
         } else if b.heal > 0 {
             if b.pet { petFloat += 1 } else { bossFloat += 1 }
         }
@@ -680,6 +682,7 @@ struct BattleResult: View {
             .foregroundStyle(replay.won ? Color(red: 0.23, green: 0.1, blue: 0.02) : .white)
         }
         .sensoryFeedback(replay.won ? .success : .warning, trigger: shown == 1)
+        .sound(replay.won ? .win : .soft, trigger: shown == 1)
         .task {
             for k in 1...3 {
                 try? await Task.sleep(for: .milliseconds(k == 1 ? 200 : 260))

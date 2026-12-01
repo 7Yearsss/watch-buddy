@@ -100,6 +100,7 @@ struct SquadCard: View {
                 .tint(Color(red: 0.96, green: 0.72, blue: 0.25))
                 .disabled(s.claimed || model.busy == "squad-claim")
                 .changeEffect(.spray(origin: .center) { Image(systemName: "star.fill").foregroundStyle(.yellow) }, value: s.claimed)
+                .sound(.chest, trigger: s.claimed)
                 .accessibilityLabel(s.claimed ? Text("已领取") : Text("领取"))
             }
         }

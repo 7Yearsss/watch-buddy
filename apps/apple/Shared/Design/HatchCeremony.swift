@@ -69,6 +69,9 @@ struct HatchCeremony: View {
         .sensoryFeedback(.impact(weight: .light), trigger: wobble)
         .sensoryFeedback(.success, trigger: step == .colour)
         .sensoryFeedback(.impact(weight: .medium), trigger: lit)
+        .sound(.crack, trigger: step == .flash)
+        .sound(.reveal, trigger: step == .colour)
+        .sound(.star, trigger: lit, volume: 0.45)
         .task { await play() }
         .accessibilityElement()
         .accessibilityLabel(Text("孵化"))
@@ -154,6 +157,8 @@ struct RarityCeremony: View {
         .onTapGesture { if landed { done() } }
         .sensoryFeedback(.impact(weight: .light), trigger: lit)
         .sensoryFeedback(.success, trigger: landed)
+        .sound(.star, trigger: lit, volume: 0.45)
+        .sound(.win, trigger: landed)
         .hidingStatusBar()
         .task {
             if reduceMotion { lit = to; landed = true; return }

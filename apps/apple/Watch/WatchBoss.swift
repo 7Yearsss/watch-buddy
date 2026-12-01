@@ -119,6 +119,7 @@ struct WatchBossPage: View {
         .digitalCrownRotation($charge, from: 0, through: 1, by: 0.05, sensitivity: .low, isContinuous: false, isHapticFeedbackEnabled: true)
         .sensoryFeedback(.success, trigger: charge >= 1) { _, full in full }
         .sensoryFeedback(.impact(weight: .heavy), trigger: bossHit)
+        .sound(.hit, trigger: bossHit)
         .sensoryFeedback(.impact(weight: .light), trigger: petHit)
         .sensoryFeedback(.error, trigger: failures)
     }

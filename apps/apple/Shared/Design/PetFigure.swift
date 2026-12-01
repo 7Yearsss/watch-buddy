@@ -194,6 +194,7 @@ struct LivePet: View {
             if !pressing && stroking { release() }
         }
         .sensoryFeedback(.impact(weight: .light), trigger: hearts)
+        .sound(.tap, trigger: hearts, volume: 0.4)
         .sensoryFeedback(.impact(weight: .light, intensity: 0.45), trigger: purr)
         .accessibilityElement()
         .accessibilityLabel(Text("摸摸它"))

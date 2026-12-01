@@ -109,6 +109,7 @@ struct WorkoutCheer: View {
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isButton)
         .task {
+            Sound.win.play()
             withAnimation(.smooth(duration: 0.4).delay(0.3)) { shown = true }
             try? await Task.sleep(for: .seconds(7))
             done()

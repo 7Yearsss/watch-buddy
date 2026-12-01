@@ -11,6 +11,7 @@ struct SettingsScreen: View {
     @AppStorage("notify.boss") private var boss = true
     @AppStorage("notify.letter") private var letter = true
     @AppStorage("notify.friends") private var friends = true
+    @AppStorage(Sound.enabledKey) private var sound = true
     @State private var confirmDelete = false
 
     var body: some View {
@@ -23,6 +24,10 @@ struct SettingsScreen: View {
                     Toggle("好友切磋", isOn: $friends)
                 } header: {
                     Text("通知")
+                }
+
+                Section {
+                    Toggle(isOn: $sound) { Label("音效", systemImage: "speaker.wave.2") }
                 }
 
                 Section("健康数据") {
