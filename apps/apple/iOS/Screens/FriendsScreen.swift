@@ -132,6 +132,8 @@ struct FriendsScreen: View {
                     sparring = friend
                 } gift: {
                     Task { await model.sendGift(friend.id) }
+                } together: {
+                    Task { await model.claimTogether(friend.id) }
                 }
                 .transition(.scale(scale: 0.92).combined(with: .opacity))
                 .contextMenu {
@@ -269,8 +271,10 @@ private struct FriendCard: View {
     let canSpar: Bool
     let spar: () -> Void
     let gift: () -> Void
+    let together: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var ringShown = false
+    private var ringReady: Bool { friend.togetherSteps >= friend.togetherGoal && !friend.togetherClaimed }
 
     var body: some View {
         HStack(spacing: 12) {
@@ -289,6 +293,12 @@ private struct FriendCard: View {
                     .accessibilityLabel(Text("\(friend.togetherSteps.formatted()) / \(friend.togetherGoal.formatted())"))
                 }
                 .onAppear { withAnimation(.smooth(duration: 1).delay(0.2)) { ringShown = true } }
+                // Closed and not yet taken: the ring glows; tap the pet to take the band.
+                .conditionalEffect(.repeat(.glow(color: .yellow, radius: 14), every: 1.4), condition: ringReady && !reduceMotion)
+                .changeEffect(.spray(origin: .center) { Image(systemName: "heart.fill").foregroundStyle(.yellow) }, value: friend.togetherClaimed, isEnabled: friend.togetherClaimed && !reduceMotion)
+                .onTapGesture { if ringReady { together() } }
+                .sensoryFeedback(.success, trigger: friend.togetherClaimed)
+                .accessibilityAddTraits(ringReady ? .isButton : [])
                 .overlay(alignment: .bottomTrailing) {
                     if friend.rival {
                         Image(systemName: "bolt.circle.fill").font(.title3).foregroundStyle(.yellow, .black.opacity(0.7))

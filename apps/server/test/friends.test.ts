@@ -101,6 +101,9 @@ describe("gifts", () => {
     expect(sent.status).toBe(200);
     expect(sent.body.friends[0].giftedToday).toBe(true);
     expect((await t.call("POST", `/v1/friends/${b}/gift`)).status).toBe(409);
+    // A brand-new pair has walked nothing together this week: no reward yet.
+    expect((await t.call("POST", `/v1/friends/${b}/together`)).status).toBe(409);
+    expect(sent.body.friends[0]).toMatchObject({ togetherSteps: 0, togetherClaimed: false });
 
     t.as(1);
     const view = (await t.call("GET", "/v1/friends")).body;

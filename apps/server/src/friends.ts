@@ -117,7 +117,9 @@ export function isRival(rows: SparRow[], today: string): boolean {
 /** This week's walk with each friend: both players' steps since Monday, toward one shared goal. */
 export const TOGETHER_GOAL = 120_000;
 
-const weekSteps = (s: GameState, monday = weekStart(s.today)) =>
+export const togetherKey = (friendId: string, today: string) => `${friendId}:${weekStart(today)}`;
+
+export const weekSteps = (s: GameState, monday = weekStart(s.today)) =>
   s.history.filter((d) => d.date >= monday && d.worn).reduce((a, d) => a + (d.steps ?? 0), 0);
 
 /** Everything the friends page shows. */
@@ -153,6 +155,7 @@ export async function friendsView(store: Store, userId: string, me: GameState, l
       bestCatch: s.bestCatch ?? 0,
       togetherSteps: Math.round(weekSteps(me) + weekSteps(s, weekStart(today))),
       togetherGoal: TOGETHER_GOAL,
+      togetherClaimed: me.togetherClaims?.includes(togetherKey(id, today)) ?? false,
     });
   }
   const waiting = (await store.giftsWaiting(userId)).filter((g) => names.has(g.sender));

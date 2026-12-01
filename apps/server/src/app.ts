@@ -1,6 +1,6 @@
 import { OpenAPIHono, createRoute, z } from "@hono/zod-openapi";
 import { cors } from "hono/cors";
-import { addDays, daysBetween, knownSkills, petTypes, validateLoadout, SPARS_PER_DAY, SPARS_PER_FRIEND_PER_DAY, type DailyHealth, type SkillId } from "@pulseling/engine";
+import { addDays, daysBetween, knownSkills, petTypes, validateLoadout, weekStart, SPARS_PER_DAY, SPARS_PER_FRIEND_PER_DAY, type DailyHealth, type SkillId } from "@pulseling/engine";
 import {
   chat,
   chatsLeft,
@@ -11,6 +11,7 @@ import {
   migrate,
   giftFor,
   playCatch,
+  claimTogether,
   setSky,
   openGift,
   itemMsg,
@@ -43,7 +44,7 @@ import {
 } from "@pulseling/game";
 import { hashToken, newToken } from "./auth";
 import { Account, ApiError, ConfigBody, PublicConfig, Charge, ChatBody, DayResponse, DayUpload, EvolveBody, LoadoutBody, NewGame, PetView, TargetBody, AddFriendBody, DefenceBody, FriendsView, NameBody, ReactBody, SparBody, SparOutcome } from "./schema";
-import { friendsView, nameOf, record, sparSummary, type StoredSpar } from "./friends";
+import { friendsView, nameOf, TOGETHER_GOAL, togetherKey, weekSteps, record, sparSummary, type StoredSpar } from "./friends";
 import { squadView, SQUAD_MAX } from "./squads";
 import { SkyBody, CatchBody, CatchOutcome, GiftOpened, PartnerBody, SquadInviteBody, SquadJoinBody, SquadView, TitleBody } from "./schema";
 import type { DayRow, Store } from "./store";
@@ -539,6 +540,25 @@ export function createApp(deps: Deps) {
       const userId = c.get("userId");
       const row = await store.react(c.req.valid("param").id, userId, c.req.valid("json").emoji);
       if (!row || (row.challenger !== userId && row.defender !== userId)) throw new ApiFailure(404, "no_spar", "No such spar");
+      return c.json(await friendsFor(userId, c.get("locale")), 200);
+    },
+  );
+
+  // ───── walk together (a ring of both players' steps this week) ─────
+
+  app.openapi(
+    createRoute({ method: "post", path: "/v1/friends/{id}/together", operationId: "claimTogether", summary: "Take this week's reward once your steps and theirs close the ring", ...authed, request: { params: z.object({ id: z.string() }) }, responses: { 200: json(FriendsView, "Taken"), 401: errors[401], 404: err("Not a friend"), 409: err("The ring isn't closed yet") } }),
+    async (c) => {
+      const userId = c.get("userId");
+      const friendId = c.req.valid("param").id;
+      if (!(await store.friendIds(userId)).includes(friendId)) throw new ApiFailure(404, "not_friend", "Not on your friends list");
+      const theirs = await store.getGame(friendId);
+      if (!theirs) throw new ApiFailure(404, "no_game", "They have no pet");
+      const other = migrate(theirs.state);
+      await mutate(userId, (s) => {
+        if (weekSteps(s) + weekSteps(other, weekStart(s.today)) < TOGETHER_GOAL) throw new ApiFailure(409, "not_closed", "The ring isn't closed yet");
+        return { state: claimTogether(s, togetherKey(friendId, s.today), { zh: nameOf(other, "zh"), en: nameOf(other, "en") }), result: null };
+      });
       return c.json(await friendsFor(userId, c.get("locale")), 200);
     },
   );

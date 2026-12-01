@@ -251,12 +251,14 @@ enum ItemLook {
     static func tint(_ kind: String) -> Color {
         if kind == "treasure" { return Color(red: 0.95, green: 0.72, blue: 0.2) }
         if kind == "challenge" { return Color(red: 0.86, green: 0.36, blue: 0.62) }
+        if kind == "friends" { return Color(red: 0.95, green: 0.45, blue: 0.55) }
         if PlaceLook.isPlace(kind) { return PlaceLook.color(kind) }
         return Palette.type(kind)
     }
 
     static func symbol(_ id: String) -> String {
         [
+            "squad-banner": "flag.fill", "friend-band": "heart.circle.fill",
             "clover": "leaf.fill", "acorn": "tree.fill", "bud": "camera.macro",
             "shell": "fossil.shell.fill", "dewdrop": "drop.fill", "blue-pebble": "circle.hexagongrid.fill",
             "moonstone": "moon.fill", "night-jasmine": "camera.filters", "star-shard": "sparkle",

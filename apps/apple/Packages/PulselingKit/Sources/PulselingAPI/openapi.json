@@ -1791,6 +1791,10 @@
           },
           "togetherGoal": {
             "type": "integer"
+          },
+          "togetherClaimed": {
+            "type": "boolean",
+            "description": "You took this week's reward for the ring with them"
           }
         },
         "required": [
@@ -1812,7 +1816,8 @@
           "giftedToday",
           "bestCatch",
           "togetherSteps",
-          "togetherGoal"
+          "togetherGoal",
+          "togetherClaimed"
         ]
       },
       "SparSummary": {
@@ -3564,6 +3569,69 @@
           },
           "404": {
             "description": "No such spar",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/friends/{id}/together": {
+      "post": {
+        "operationId": "claimTogether",
+        "summary": "Take this week's reward once your steps and theirs close the ring",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Taken",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FriendsView"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or unknown token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not a friend",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The ring isn't closed yet",
             "content": {
               "application/json": {
                 "schema": {

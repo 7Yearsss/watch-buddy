@@ -294,6 +294,19 @@ final class AppModel {
         }
     }
 
+    /// Take the walk-together reward with a friend; the ring settles at once, back if it didn't go through.
+    func claimTogether(_ friendID: String) async {
+        guard let i = friends?.friends.firstIndex(where: { $0.id == friendID }), friends?.friends[i].togetherClaimed == false else { return }
+        friends?.friends[i].togetherClaimed = true
+        if demo { return }
+        if let next = try? await service.claimTogether(with: friendID) {
+            friends = next
+            if let v = try? await service.pet() { view = v }
+        } else if let j = friends?.friends.firstIndex(where: { $0.id == friendID }) {
+            friends?.friends[j].togetherClaimed = false
+        }
+    }
+
     /// Today's gift to a friend; the button flips to a check at once and flips back if it didn't go through.
     func sendGift(_ friendID: String) async {
         guard let i = friends?.friends.firstIndex(where: { $0.id == friendID }), friends?.friends[i].giftedToday == false else { return }

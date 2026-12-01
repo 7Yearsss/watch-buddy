@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createGame, liveDay, setSky, type GameState } from "../src";
+import { claimTogether, createGame, liveDay, setSky, TOGETHER_ITEM, type GameState } from "../src";
 
 const day = { worn: true, steps: 8000, sleepMinutes: 450, cardioMinutes: 20, standHours: 10 };
 
@@ -18,5 +18,15 @@ describe("real sky", () => {
     let s: GameState = createGame({ userId: "sky2", starter: "fire", installDate: "2026-03-01", history: [] });
     s = { ...s, tomorrow: { date: "2026-03-02", weather: "electric" } };
     expect(setSky(s, "clear").tomorrow?.weather).toBe("electric");
+  });
+});
+
+describe("walk together", () => {
+  it("the reward comes once per friend per week", () => {
+    const s = createGame({ userId: "t", starter: "grass", installDate: "2026-03-01", history: [] });
+    const once = claimTogether(s, "f:2026-02-23", "阿跑");
+    expect(once.collection[TOGETHER_ITEM]).toBe(1);
+    expect(claimTogether(once, "f:2026-02-23", "阿跑")).toBe(once);
+    expect(claimTogether(once, "f:2026-03-02", "阿跑").collection[TOGETHER_ITEM]).toBe(2);
   });
 });

@@ -148,6 +148,8 @@ export interface GameState {
   partner: PetState | null;
   /** An earned badge worn as a title (friends see it). */
   title: string | null;
+  /** "friendId:monday" for each week's walk-together ring this player has taken the reward from. */
+  togetherClaims: string[];
   /** The real sky where the player is, sent by the phone for the coming morning (no location, just the kind). */
   sky: { date: string; kind: SkyKind } | null;
   /** The day of the last fruit-catching game (once a day, on the watch) and the most ever caught. */
@@ -220,6 +222,7 @@ export function createGame(input: { userId: string; starter: Starter; installDat
     played: null,
     bestCatch: 0,
     sky: null,
+    togetherClaims: [],
     bossPending: null,
     wishes: [firstWish(installDate)],
     tomorrow: null,
@@ -747,6 +750,21 @@ export function openGift(prev: GameState, gift: { item: string; from: Parameters
   return s;
 }
 
+/** The keepsake for closing a walk-together ring with a friend. */
+export const TOGETHER_ITEM = "friend-band";
+export const TOGETHER_GROWTH = 10;
+
+/** Take this week's walk-together reward with one friend (once per friend per week): a band and some growth. */
+export function claimTogether(prev: GameState, key: string, friendName: Parameters<typeof raw>[0]): GameState {
+  if (prev.togetherClaims.includes(key)) return prev;
+  const s: GameState = structuredClone(prev);
+  s.togetherClaims = [key, ...s.togetherClaims].slice(0, 60);
+  s.collection[TOGETHER_ITEM] = (s.collection[TOGETHER_ITEM] ?? 0) + 1;
+  addGrowth(s, TOGETHER_GROWTH);
+  s.feed.unshift({ date: s.today, text: msg("feed.together", { name: raw(friendName) }), kind: "info" });
+  return s;
+}
+
 /** Real weather (docs/design/12, 真实天气): the phone sends only what kind of sky it is. */
 export type SkyKind = "clear" | "cloudy" | "rain" | "snow" | "storm";
 export const SKY_KINDS: SkyKind[] = ["clear", "cloudy", "rain", "snow", "storm"];
@@ -814,6 +832,7 @@ export function migrate(s: GameState): GameState {
   s.collection ??= {};
   s.played ??= null;
   s.sky ??= null;
+  s.togetherClaims ??= [];
   s.bestCatch ??= 0;
   s.moves ??= [];
   s.friendBattles ??= [];
