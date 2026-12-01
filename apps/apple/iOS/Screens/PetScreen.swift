@@ -19,6 +19,7 @@ struct PetScreen: View {
                 evolution.padding(.horizontal, 16)
                 if !view.partnerChoices.isEmpty { partnerEggs.padding(.horizontal, 16) }
                 if let battle = view.battle { lastBattle(battle).padding(.horizontal, 16) }
+                if view.album.count > 1 || d.stage != .adult { album.padding(.horizontal, 16) }
                 stats.padding(.horizontal, 16)
                 rarity.padding(.horizontal, 16)
                 badgeGrid.padding(.horizontal, 16)
@@ -152,6 +153,44 @@ struct PetScreen: View {
     }
 
     /// Things it remembers, newest first: a quiet timeline.
+    /// Every form so far, left to right with the day it came; the next one waits as a shadow.
+    private var album: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            SectionHeader(title: "相册")
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(alignment: .bottom, spacing: 10) {
+                    ForEach(Array(view.album.enumerated()), id: \.offset) { i, page in
+                        if i > 0 {
+                            Image(systemName: "chevron.right").font(.caption.weight(.bold)).foregroundStyle(Palette.faint).padding(.bottom, 34)
+                        }
+                        VStack(spacing: 6) {
+                            PetFigure(look: .pet(starter: d.starter.rawValue, stage: page.stage, variant: page.variant, shiny: false), size: 64)
+                                .frame(width: 76, height: 76)
+                                .background(Palette.chip, in: .rect(cornerRadius: 18))
+                            Text(page.date.dropFirst(5).replacingOccurrences(of: "-", with: "/"))
+                                .font(.caption.weight(.semibold).monospacedDigit())
+                                .foregroundStyle(Palette.muted)
+                        }
+                        .scaleEffect(statsShown ? 1 : 0.6)
+                        .opacity(statsShown ? 1 : 0)
+                        .animation(Motion.pop.delay(Double(i) * 0.08), value: statsShown)
+                    }
+                    if let next = d.evolution.nextStage {
+                        Image(systemName: "chevron.right").font(.caption.weight(.bold)).foregroundStyle(Palette.faint).padding(.bottom, 34)
+                        VStack(spacing: 6) {
+                            PetFigure(look: .pet(starter: d.starter.rawValue, stage: next.rawValue, variant: next == .adult ? "pure" : nil, shiny: false), size: 64, dim: true)
+                                .frame(width: 76, height: 76)
+                                .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(style: StrokeStyle(lineWidth: 1.5, dash: [4, 4])).foregroundStyle(Palette.faint))
+                            Text(verbatim: "?").font(.caption.weight(.heavy)).foregroundStyle(Palette.faint)
+                        }
+                    }
+                }
+                .padding(.vertical, 4)
+            }
+            .surface()
+        }
+    }
+
     private var memories: some View {
         VStack(alignment: .leading, spacing: 14) {
             SectionHeader(title: "回忆")

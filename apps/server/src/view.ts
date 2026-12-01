@@ -179,6 +179,7 @@ export function petView(s: GameState, locale: Locale = "zh") {
     sky: s.sky && s.sky.date === s.today ? s.sky.kind : null,
     cheers: s.cheers ?? 0,
     snacks: s.snacks ?? 0,
+    album: s.album ?? [],
     feedsLeft: feedsLeft(s),
     playedToday: s.played === s.today,
     bestCatch: s.bestCatch ?? 0,

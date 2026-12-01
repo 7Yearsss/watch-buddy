@@ -148,6 +148,8 @@ export interface GameState {
   partner: PetState | null;
   /** An earned badge worn as a title (friends see it). */
   title: string | null;
+  /** Each form it has had and the day it got there, oldest first (the pet page's album). */
+  album: { stage: string; variant: string | null; date: string }[];
   /** Fruit saved from the watch game, to feed on the phone; and today's feeds. */
   snacks: number;
   fed: { date: string; n: number };
@@ -233,6 +235,7 @@ export function createGame(input: { userId: string; starter: Starter; installDat
     cheers: 0,
     snacks: 0,
     fed: { date: installDate, n: 0 },
+    album: [{ stage: "baby", variant: null, date: installDate }],
     bossPending: null,
     wishes: [firstWish(installDate)],
     tomorrow: null,
@@ -258,6 +261,7 @@ export function currentLoadout(s: GameState): SkillId[] {
 export const condition = (s: GameState) => conditionMultiplier(s.qualities.slice(-3), E());
 
 function bump(s: GameState, before: PetState) {
+  if (s.pet.stage !== before.stage) s.album = [...(s.album ?? []), { stage: s.pet.stage, variant: s.pet.adultVariant ?? null, date: s.today }];
   if (s.pet.stage !== before.stage)
     s.feed.unshift({ date: s.today, text: s.pet.stage === "juvenile" ? msg("feed.evolve.juvenile") : msg("feed.evolve.adult", { variant: msg(`variant.${s.pet.adultVariant ?? "pure"}`) }), kind: "evolve" });
   if (s.pet.rarity !== before.rarity) s.feed.unshift({ date: s.today, text: msg("feed.rarity", { rarity: msg(`rarity.${s.pet.rarity}`) }), kind: "rarity" });
@@ -881,6 +885,18 @@ export function migrate(s: GameState): GameState {
   s.cheered ??= [];
   s.cheers ??= 0;
   s.snacks ??= 0;
+  // Saves from before the album: rebuilt from the hatch day and the evolutions still in the feed.
+  s.album ??= [
+    { stage: "baby", variant: null, date: s.installDate },
+    ...s.feed
+      .filter((f) => f.kind === "evolve")
+      .reverse()
+      .map((f) => {
+        const m = f.text as { k?: string; p?: { variant?: { k?: string } } };
+        const adult = m.k === "feed.evolve.adult";
+        return { stage: adult ? "adult" : "juvenile", variant: adult ? (m.p?.variant?.k?.replace("variant.", "") ?? null) : null, date: f.date };
+      }),
+  ];
   s.fed ??= { date: s.today, n: 0 };
   s.bestCatch ??= 0;
   s.moves ??= [];

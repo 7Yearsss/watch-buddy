@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { claimTogether, createGame, liveDay, setSky, TOGETHER_ITEM, type GameState } from "../src";
+import { claimTogether, createGame, liveDay, migrate, msg, setSky, TOGETHER_ITEM, type GameState } from "../src";
 
 const day = { worn: true, steps: 8000, sleepMinutes: 450, cardioMinutes: 20, standHours: 10 };
 
@@ -28,5 +28,16 @@ describe("walk together", () => {
     expect(once.collection[TOGETHER_ITEM]).toBe(1);
     expect(claimTogether(once, "f:2026-02-23", "阿跑")).toBe(once);
     expect(claimTogether(once, "f:2026-03-02", "阿跑").collection[TOGETHER_ITEM]).toBe(2);
+  });
+});
+
+describe("album", () => {
+  it("old saves rebuild it from the evolutions still in the feed", () => {
+    let s: GameState = createGame({ userId: "al", starter: "water", installDate: "2026-03-01", history: [] });
+    s = { ...s, album: undefined as never, feed: [{ date: "2026-03-12", text: msg("feed.evolve.juvenile"), kind: "evolve" }, ...s.feed] };
+    expect(migrate(s).album).toEqual([
+      { stage: "baby", variant: null, date: "2026-03-01" },
+      { stage: "juvenile", variant: null, date: "2026-03-12" },
+    ]);
   });
 });
