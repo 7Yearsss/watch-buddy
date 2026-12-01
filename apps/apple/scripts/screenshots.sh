@@ -175,7 +175,7 @@ do_clips() {
   limit 60 xcrun simctl ui "$udid" appearance light || true
   clip "$out" "$udid" "$bundle" evolve 9 -screen evolve
   clip "$out" "$udid" "$bundle" hatch 9 -screen onboarding -onboardingStep hatch
-  clip "$out" "$udid" "$bundle" rarity 6 -screen rarity
+  clip "$out" "$udid" "$bundle" rarity 28 -screen rarity
   clip "$out" "$udid" "$bundle" pet 9 -screen pet -autoTap YES
   clip "$out" "$udid" "$bundle" battle 24 -screen battle-play
   # The demo tour: the app plays itself (egg, hatch, naming, morning, every tab, settings).
