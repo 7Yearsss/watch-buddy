@@ -411,27 +411,52 @@ struct LetterSheet: View {
 struct ChatSection: View {
     @Bindable var model: AppModel
     let view: PetView
+    @State private var typed = ""
+    @FocusState private var typing: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            SectionHeader(title: "跟它说句话", trailing: view.chatsLeft > 0 ? String(localized: "今天还能说 \(view.chatsLeft) 句") : nil)
-            VStack(alignment: .leading, spacing: 8) {
-                if view.chat.isEmpty {
-                    Text("每天可以说 3 句。说出口的承诺它会记得，第二天对照你的数据。")
-                        .font(.subheadline).foregroundStyle(Palette.muted)
+            HStack {
+                SectionHeader(title: "跟它说句话")
+                // What's left today, as dots.
+                HStack(spacing: 4) {
+                    ForEach(0..<3, id: \.self) { i in
+                        Circle().fill(i < view.chatsLeft ? Palette.accent : Palette.faint.opacity(0.4)).frame(width: 7, height: 7)
+                    }
                 }
+                .accessibilityLabel(Text("\(view.chatsLeft)"))
+            }
+            VStack(alignment: .leading, spacing: 8) {
                 ForEach(Array(view.chat.enumerated()), id: \.offset) { _, line in
-                    let mine = line.from == .me
-                    Text(line.text)
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 9)
-                        .background(mine ? Palette.accent : Palette.chip, in: .rect(cornerRadius: 18, style: .continuous))
-                        .foregroundStyle(mine ? .white : Palette.ink)
-                        .frame(maxWidth: .infinity, alignment: mine ? .trailing : .leading)
-                        .transition(.asymmetric(insertion: .push(from: .bottom).combined(with: .opacity), removal: .opacity))
+                    bubble(line.text, mine: line.from == .me)
+                }
+                ForEach(model.talk.lines) { line in
+                    bubble(line.text, mine: line.mine)
+                }
+                if model.talk.thinking {
+                    TypingDots().frame(maxWidth: .infinity, alignment: .leading).transition(.opacity)
                 }
             }
             .surface()
+            // Free talk on the device's own model, when this phone has it.
+            if model.talk.available && model.talk.left > 0 {
+                HStack(spacing: 8) {
+                    TextField("", text: $typed, prompt: Text(Image(systemName: "bubble.left")))
+                        .focused($typing)
+                        .submitLabel(.send)
+                        .onSubmit(send)
+                        .padding(.horizontal, 14).frame(height: 40)
+                        .background(Palette.chip, in: .capsule)
+                    Button(action: send) {
+                        Image(systemName: "arrow.up").font(.headline.weight(.bold)).frame(width: 40, height: 40)
+                    }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(.white)
+                    .background(typed.isEmpty ? Palette.faint : Palette.accent, in: .circle)
+                    .disabled(typed.isEmpty || model.talk.thinking)
+                    .accessibilityLabel(Text("发送"))
+                }
+            }
             if view.chatsLeft > 0 {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
@@ -448,8 +473,47 @@ struct ChatSection: View {
             }
         }
         .animation(.smooth, value: view.chat.count)
+        .animation(.smooth, value: model.talk.lines.count)
+        .animation(.smooth, value: model.talk.thinking)
         .changeEffect(.rise(origin: .center) { Image(systemName: "heart.fill").foregroundStyle(Palette.bad) }, value: view.chat.count)
         .sensoryFeedback(.selection, trigger: view.chat.count)
+    }
+}
+
+extension ChatSection {
+    private func bubble(_ text: String, mine: Bool) -> some View {
+        Text(text)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 9)
+            .background(mine ? Palette.accent : Palette.chip, in: .rect(cornerRadius: 18, style: .continuous))
+            .foregroundStyle(mine ? .white : Palette.ink)
+            .frame(maxWidth: .infinity, alignment: mine ? .trailing : .leading)
+            .transition(.asymmetric(insertion: .push(from: .bottom).combined(with: .opacity), removal: .opacity))
+    }
+
+    private func send() {
+        let words = typed
+        typed = ""
+        Task { await model.talk.say(words, view: view) }
+    }
+}
+
+/// Three dots bouncing in turn: it is thinking of what to say.
+struct TypingDots: View {
+    @State private var on = false
+
+    var body: some View {
+        HStack(spacing: 5) {
+            ForEach(0..<3, id: \.self) { i in
+                Circle().fill(Palette.muted).frame(width: 7, height: 7)
+                    .offset(y: on ? -4 : 0)
+                    .animation(.easeInOut(duration: 0.4).repeatForever().delay(Double(i) * 0.15), value: on)
+            }
+        }
+        .padding(.horizontal, 14).padding(.vertical, 12)
+        .background(Palette.chip, in: .rect(cornerRadius: 18, style: .continuous))
+        .onAppear { on = true }
+        .accessibilityHidden(true)
     }
 }
 

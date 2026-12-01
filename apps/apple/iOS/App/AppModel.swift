@@ -46,6 +46,8 @@ final class AppModel {
     var events: [GameEvent] = []
     /// A friend code from an invite link (pulseling://f/CODE), waiting for the friends page to add it.
     var invite: String?
+    /// Free talk with the pet, answered on the device (docs/design/05).
+    let talk = PetTalk()
 
     /// Invite links: pulseling://f/CODE or https://…/f/CODE.
     func open(_ url: URL) {

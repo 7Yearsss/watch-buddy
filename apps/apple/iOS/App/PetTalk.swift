@@ -1,0 +1,135 @@
+import Foundation
+import Observation
+import PulselingKit
+#if canImport(FoundationModels)
+import FoundationModels
+#endif
+
+/// Free talk with the pet (docs/design/05): a few lines a day, typed, answered in its personality's voice by Apple's
+/// on-device model (Foundation Models: free, private, nothing leaves the phone). The model only ever puts known facts
+/// into words — the rules engine decides everything. Every answer is checked against the rules in docs/design/05
+/// (first person, never judging, no medical talk, no invented numbers, short); one that fails, or a phone without
+/// Apple Intelligence, gets a line from the templates instead.
+@MainActor
+@Observable
+final class PetTalk {
+    struct Line: Codable, Equatable, Identifiable {
+        var id = UUID()
+        let mine: Bool
+        let text: String
+    }
+
+    static let perDay = 3
+
+    private(set) var lines: [Line] = []
+    private(set) var thinking = false
+    private var day = ""
+
+    var left: Int { max(0, Self.perDay - lines.filter(\.mine).count) }
+
+    /// The on-device model can talk on this phone (iOS 26, Apple Intelligence on and ready).
+    var available: Bool {
+        #if canImport(FoundationModels)
+        if #available(iOS 26, *) { return SystemLanguageModel.default.isAvailable }
+        #endif
+        return false
+    }
+
+    init() { load() }
+
+    func say(_ text: String, view: PetView) async {
+        let words = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !words.isEmpty, left > 0, !thinking else { return }
+        load()
+        lines.append(Line(mine: true, text: String(words.prefix(80))))
+        save()
+        thinking = true
+        defer { thinking = false }
+        let answer = await answer(to: words, view: view)
+        lines.append(Line(mine: false, text: answer))
+        save()
+    }
+
+    // MARK: The answer
+
+    private func answer(to words: String, view: PetView) async -> String {
+        let facts = Self.facts(view)
+        #if canImport(FoundationModels)
+        if #available(iOS 26, *), SystemLanguageModel.default.isAvailable {
+            let session = LanguageModelSession(instructions: Self.instructions(view))
+            if let reply = try? await session.respond(to: "事实（只能引用这些）：\(facts)\n主人说：\(words)"),
+               let line = Self.checked(reply.content, facts: facts) {
+                return line
+            }
+        }
+        #endif
+        return Self.template(view)
+    }
+
+    /// The facts the model may use, as one line of JSON-ish text.
+    static func facts(_ view: PetView) -> String {
+        var f: [String] = ["第\(view.dayNumber)天", "性格：\(view.display.personalityName)", "形态：\(view.display.stageName)"]
+        if let card = view.card {
+            f.append("昨晚：\(card.night.text)")
+            f.append(contentsOf: card.highlights.prefix(2))
+        }
+        if let wish = view.wish { f.append("今天的心愿：\(wish.text)") }
+        if let short = view.short { f.append("我现在：\(short)") }
+        return f.joined(separator: "；")
+    }
+
+    private static func instructions(_ view: PetView) -> String {
+        """
+        你是一只叫\(view.petName ?? view.display.stageName)的像素宠物，性格是「\(view.display.personalityName)」，用这种性格的口吻说话。
+        规则：只用第一人称说"我"的感受，不评价主人；不说任何疾病、医疗、诊断、减肥的话；不制造焦虑或羞耻；
+        只能引用给你的事实里的数字，不能编数字；一两句话，不超过 40 个字；不用表情符号以外的特殊格式。
+        """
+    }
+
+    /// The rules again, in code: short, no numbers that aren't in the facts, nothing medical or judging.
+    static func checked(_ raw: String, facts: String) -> String? {
+        let line = raw.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: "\n", with: " ")
+        guard !line.isEmpty, line.count <= 60 else { return nil }
+        let banned = ["病", "医", "诊断", "药", "减肥", "胖", "懒", "你应该", "你太", "焦虑"]
+        guard !banned.contains(where: { line.contains($0) }) else { return nil }
+        let numbers = line.split(whereSeparator: { !$0.isNumber }).map(String.init)
+        guard numbers.allSatisfy({ facts.contains($0) }) else { return nil }
+        return line
+    }
+
+    /// The fallback: a line in its voice from the templates.
+    static func template(_ view: PetView) -> String {
+        let byPersonality: [String: [String]] = [
+            "genki": ["收到！我也元气满满！", "嘿嘿，跟你说话我就有精神了！", "那我们一起加油吧！"],
+            "tsundere": ["……哼，听到了啦。", "才、才没有很开心呢。", "本大人记住了。"],
+            "gentle": ["嗯，我在听呢。", "谢谢你跟我说这些。", "我会一直陪着你的。"],
+            "chuuni": ["吾已知晓。", "此言已刻入吾之记忆。", "封印……似乎松动了一点。"],
+            "chill": ["嗯……好呀。", "慢慢来，不着急。", "我先晒会儿太阳。"],
+        ]
+        let set = byPersonality[view.display.personality] ?? byPersonality["gentle"]!
+        return set.randomElement()!
+    }
+
+    // MARK: Today's lines, kept on the phone
+
+    private static var today: String {
+        let f = DateFormatter()
+        f.dateFormat = "yyyy-MM-dd"
+        return f.string(from: .now)
+    }
+
+    private func load() {
+        let d = Self.today
+        guard d != day else { return }
+        day = d
+        if let data = UserDefaults.standard.data(forKey: "talk.\(d)"), let saved = try? JSONDecoder().decode([Line].self, from: data) {
+            lines = saved
+        } else {
+            lines = []
+        }
+    }
+
+    private func save() {
+        UserDefaults.standard.set(try? JSONEncoder().encode(lines), forKey: "talk.\(day)")
+    }
+}
