@@ -172,6 +172,7 @@ export function petView(s: GameState, locale: Locale = "zh") {
     // Secret badges travel without their name or progress until they're earned.
     badges: badges(s).map((b, i) => (b.hidden && b.progress < 1 ? { id: `secret-${i}`, name: "", have: 0, need: 1, progress: 0, hidden: true } : { ...b, name: T(msg(`badge.${b.id}`)) })),
     title: s.title,
+    sky: s.sky && s.sky.date === s.today ? s.sky.kind : null,
     playedToday: s.played === s.today,
     bestCatch: s.bestCatch ?? 0,
     moves: s.moves as string[],

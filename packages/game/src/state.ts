@@ -148,6 +148,8 @@ export interface GameState {
   partner: PetState | null;
   /** An earned badge worn as a title (friends see it). */
   title: string | null;
+  /** The real sky where the player is, sent by the phone for the coming morning (no location, just the kind). */
+  sky: { date: string; kind: SkyKind } | null;
   /** The day of the last fruit-catching game (once a day, on the watch) and the most ever caught. */
   played: string | null;
   bestCatch: number;
@@ -217,6 +219,7 @@ export function createGame(input: { userId: string; starter: Starter; installDat
     title: null,
     played: null,
     bestCatch: 0,
+    sky: null,
     bossPending: null,
     wishes: [firstWish(installDate)],
     tomorrow: null,
@@ -744,6 +747,21 @@ export function openGift(prev: GameState, gift: { item: string; from: Parameters
   return s;
 }
 
+/** Real weather (docs/design/12, 真实天气): the phone sends only what kind of sky it is. */
+export type SkyKind = "clear" | "cloudy" | "rain" | "snow" | "storm";
+export const SKY_KINDS: SkyKind[] = ["clear", "cloudy", "rain", "snow", "storm"];
+/** Which wild type the sky brings out, like the weather surprise. */
+export const SKY_TYPE: Record<SkyKind, EchoType> = { clear: "fire", cloudy: "flying", rain: "water", snow: "shadow", storm: "electric" };
+
+/** The sky for the coming morning (the one the next settled day opens). A weather surprise already queued wins. */
+export function setSky(prev: GameState, kind: SkyKind): GameState {
+  const s: GameState = structuredClone(prev);
+  const morning = addDays(s.today, 1);
+  s.sky = { date: morning, kind };
+  if (!(s.tomorrow?.date === morning && s.tomorrow.weather)) queueFor(s, morning, { weather: SKY_TYPE[kind] });
+  return s;
+}
+
 /** The fruit game: one 10-second round a day. Catch at least CATCH_GOAL for a find of its type. */
 export const CATCH_GOAL = 8;
 /** More than a 10-second round can drop. */
@@ -795,6 +813,7 @@ export function migrate(s: GameState): GameState {
   s.surprises ??= [];
   s.collection ??= {};
   s.played ??= null;
+  s.sky ??= null;
   s.bestCatch ??= 0;
   s.moves ??= [];
   s.friendBattles ??= [];

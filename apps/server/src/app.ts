@@ -11,6 +11,7 @@ import {
   migrate,
   giftFor,
   playCatch,
+  setSky,
   openGift,
   itemMsg,
   readLetter,
@@ -44,7 +45,7 @@ import { hashToken, newToken } from "./auth";
 import { Account, ApiError, ConfigBody, PublicConfig, Charge, ChatBody, DayResponse, DayUpload, EvolveBody, LoadoutBody, NewGame, PetView, TargetBody, AddFriendBody, DefenceBody, FriendsView, NameBody, ReactBody, SparBody, SparOutcome } from "./schema";
 import { friendsView, nameOf, record, sparSummary, type StoredSpar } from "./friends";
 import { squadView, SQUAD_MAX } from "./squads";
-import { CatchBody, CatchOutcome, GiftOpened, PartnerBody, SquadInviteBody, SquadJoinBody, SquadView, TitleBody } from "./schema";
+import { SkyBody, CatchBody, CatchOutcome, GiftOpened, PartnerBody, SquadInviteBody, SquadJoinBody, SquadView, TitleBody } from "./schema";
 import type { DayRow, Store } from "./store";
 import { petView } from "./view";
 
@@ -385,6 +386,13 @@ export function createApp(deps: Deps) {
       const { id } = c.req.valid("json");
       return c.json(await viewAfter(c.get("locale"), c.get("userId"), (s) => setTitle(s, id)), 200);
     },
+  );
+
+  // ───── real weather (docs/design/12, 真实天气) ─────
+
+  app.openapi(
+    createRoute({ method: "put", path: "/v1/sky", operationId: "setSky", summary: "The sky where you are now (kind only, no location): it leans the next morning's wild monsters", ...authed, request: body(SkyBody), responses: { 200: json(PetView, "Saved"), 401: errors[401], 404: errors[404] } }),
+    async (c) => c.json(await viewAfter(c.get("locale"), c.get("userId"), (s) => setSky(s, c.req.valid("json").kind)), 200),
   );
 
   // ───── fruit game (docs/design/12, 表冠小游戏) ─────

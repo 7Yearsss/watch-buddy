@@ -44,6 +44,8 @@ final class DaySync {
             scheduleRefresh()
         }
 
+        // The sky right now leans the morning about to open (off unless switched on in Settings).
+        if let sky = await SkyReader.shared.kind() { try? await service.setSky(sky) }
         guard let before = try? await service.pet() else { return nil }
         Self.note(before)
         var next = before.today

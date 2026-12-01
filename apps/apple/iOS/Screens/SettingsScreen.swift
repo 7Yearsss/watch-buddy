@@ -12,6 +12,7 @@ struct SettingsScreen: View {
     @AppStorage("notify.letter") private var letter = true
     @AppStorage("notify.friends") private var friends = true
     @AppStorage(Sound.enabledKey) private var sound = true
+    @AppStorage(SkyReader.enabledKey) private var sky = false
     @State private var confirmDelete = false
 
     var body: some View {
@@ -28,6 +29,8 @@ struct SettingsScreen: View {
 
                 Section {
                     Toggle(isOn: $sound) { Label("音效", systemImage: "speaker.wave.2") }
+                    Toggle(isOn: $sky) { Label("真实天气", systemImage: "cloud.sun") }
+                        .onChange(of: sky) { _, on in if on { SkyReader.shared.requestAccess() } }
                 }
 
                 Section("健康数据") {

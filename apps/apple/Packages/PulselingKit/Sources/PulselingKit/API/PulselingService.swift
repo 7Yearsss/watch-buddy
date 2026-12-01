@@ -177,6 +177,17 @@ public struct PulselingService: Sendable {
         }
     }
 
+    /// The sky where you are (clear, cloudy, rain, snow, storm), for the next morning's wild monsters.
+    @discardableResult
+    public func setSky(_ kind: String) async throws -> PetView {
+        let body: Components.Schemas.Sky = try Self.decode(JSONEncoder().encode(["kind": kind]))
+        switch try await client.setSky(body: .json(body)) {
+        case .ok(let r): return try r.body.json
+        case .undocumented(let status, _): throw PulselingError.server(status: status)
+        case let other: throw PulselingError.rejected("\(other)")
+        }
+    }
+
     /// Today's fruit-catching round (once a day).
     public func playCatch(caught: Int) async throws -> Components.Schemas.CatchOutcome {
         let body: Components.Schemas.Catch = try Self.decode(JSONEncoder().encode(["caught": caught]))

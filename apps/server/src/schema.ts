@@ -207,6 +207,7 @@ export const PetView = z
       .array(z.object({ id: z.string(), name: z.string(), have: z.number().int(), need: z.number().int(), progress: z.number(), hidden: z.boolean().optional() }))
       .openapi({ description: "Milestones with progress (earned at progress 1); hidden ones are secret until earned" }),
     title: z.string().nullable().openapi({ description: "The badge worn as a title (id)" }),
+    sky: z.enum(["clear", "cloudy", "rain", "snow", "storm"]).nullable().openapi({ description: "This morning's real sky, if the phone sent it" }),
     playedToday: z.boolean().openapi({ description: "Today's fruit game is done" }),
     bestCatch: z.number().int().openapi({ description: "Most fruit ever caught in one round" }),
     calendar: z
@@ -354,6 +355,7 @@ export const SquadView = z
 
 export const TitleBody = z.object({ id: z.string().nullable() }).openapi("Title");
 export const PartnerBody = z.object({ starter: z.enum(["grass", "water", "fire"]) }).openapi("Partner");
+export const SkyBody = z.object({ kind: z.enum(["clear", "cloudy", "rain", "snow", "storm"]) }).openapi("Sky");
 export const CatchBody = z.object({ caught: z.number().int().min(0).max(100) }).openapi("Catch");
 export const SquadInviteBody = z.object({ friendId: z.string() }).openapi("SquadInvite");
 export const SquadJoinBody = z.object({ squadId: z.string() }).openapi("SquadJoin");

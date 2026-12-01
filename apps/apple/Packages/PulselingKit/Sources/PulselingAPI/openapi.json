@@ -585,6 +585,21 @@
             ],
             "description": "The badge worn as a title (id)"
           },
+          "sky": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "clear",
+              "cloudy",
+              "rain",
+              "snow",
+              "storm",
+              null
+            ],
+            "description": "This morning's real sky, if the phone sent it"
+          },
           "playedToday": {
             "type": "boolean",
             "description": "Today's fruit game is done"
@@ -694,6 +709,7 @@
           "partnerDaysNeeded",
           "badges",
           "title",
+          "sky",
           "playedToday",
           "bestCatch",
           "calendar",
@@ -1548,6 +1564,24 @@
         },
         "required": [
           "id"
+        ]
+      },
+      "Sky": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "clear",
+              "cloudy",
+              "rain",
+              "snow",
+              "storm"
+            ]
+          }
+        },
+        "required": [
+          "kind"
         ]
       },
       "CatchOutcome": {
@@ -2853,6 +2887,59 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/Title"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PetView"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or unknown token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No pet yet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/sky": {
+      "put": {
+        "operationId": "setSky",
+        "summary": "The sky where you are now (kind only, no location): it leans the next morning's wild monsters",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Sky"
               }
             }
           }

@@ -65,6 +65,8 @@ targets:
             CFBundleURLSchemes: [pulseling]
         NSHealthShareUsageDescription: "Pulseling 只读取步数、睡眠、心率和运动记录，用来养你的宠物。不会写入，也不会上传原始记录。"
         NSHealthUpdateUsageDescription: "Pulseling 不会写入健康数据。"
+        NSLocationWhenInUseUsageDescription: "只用来看你那里是晴天还是下雨，位置不会上传。"
+        NSLocationDefaultAccuracyReduced: true
         PulselingAppGroup: group.$(BUNDLE_PREFIX).shared
     entitlements:
       path: iOS/Pulseling.entitlements

@@ -295,6 +295,16 @@ struct TodayScreen: View {
                 .shimmer(Self.milestones.contains(view.dayNumber))
             if let c = view.challenge { ChallengeChip(name: c.name, week: c.week, goal: c.goal, done: c.done) }
             Spacer()
+            // This morning's real sky, when the phone sent it: the weather that's bringing its monsters out.
+            if let sky = view.sky?.rawValue {
+                Image(systemName: SkyLook.symbol(sky))
+                    .symbolRenderingMode(.multicolor)
+                    .font(.body.weight(.semibold))
+                    .symbolEffect(.breathe, options: .repeating)
+                    .frame(width: 40, height: 40)
+                    .glassCircle()
+                    .transition(.scale.combined(with: .opacity))
+            }
             Button { model.showSettings = true } label: {
                 Image(systemName: "gearshape.fill").font(.body.weight(.semibold)).frame(width: 40, height: 40)
             }
@@ -666,5 +676,11 @@ struct HillDecor: View {
         .animation(Motion.pop, value: ids)
         .onAppear { bob = true }
         .allowsHitTesting(false)
+    }
+}
+
+enum SkyLook {
+    static func symbol(_ kind: String) -> String {
+        ["clear": "sun.max.fill", "cloudy": "cloud.fill", "rain": "cloud.rain.fill", "snow": "cloud.snow.fill", "storm": "cloud.bolt.rain.fill"][kind] ?? "cloud.sun.fill"
     }
 }

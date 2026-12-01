@@ -43,6 +43,8 @@ describe("contract with the Apple apps", () => {
       // At least 24 days, then until a day opens with a walk wish, so the Today screen shows its daytime progress.
       for (const [i, day] of makeDays(user, clock, 60, "demo").entries()) {
         if (i >= 24 && view?.wish?.kind === "walk") break;
+        // The phone has sent the sky for a few days now: rain.
+        if (i >= 20) await call("PUT", "/v1/sky", { kind: "rain" });
         const { date: _d, ...health } = day;
         // The last days have a proper workout, so the demo morning shows an expedition.
         if (i >= 20 && health.worn) health.cardioMinutes = Math.max(health.cardioMinutes ?? 0, 35);
