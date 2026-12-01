@@ -33,6 +33,21 @@ struct WatchFriendsPage: View {
                     }
                     .listRowBackground(RoundedRectangle(cornerRadius: 14).fill((gift.rare ? Color.yellow : Color.pink).opacity(0.18)))
                 }
+                // Friends' big moments: tap to cheer.
+                ForEach(f.news.prefix(3), id: \.key) { n in
+                    Button { Task { await model.cheer(n.key) } } label: {
+                        HStack(spacing: 8) {
+                            Image(systemName: n.cheered ? "heart.fill" : "heart")
+                                .foregroundStyle(.pink)
+                                .contentTransition(.symbolEffect(.replace))
+                                .symbolEffect(.bounce, value: n.cheered)
+                                .frame(width: 38)
+                            Text(n.text).font(.footnote).lineLimit(2)
+                        }
+                    }
+                    .disabled(n.cheered)
+                    .sensoryFeedback(.success, trigger: n.cheered)
+                }
                 ForEach(f.friends, id: \.id) { friend in
                     NavigationLink {
                         WatchSpar(model: model, friend: friend, names: f.tacticNames.additionalProperties)
