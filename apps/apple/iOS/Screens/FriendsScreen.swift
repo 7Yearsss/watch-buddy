@@ -27,6 +27,7 @@ struct FriendsScreen: View {
                         empty(f)
                     } else {
                         list(f)
+                        if !f.news.isEmpty { news(f) }
                         if !f.recent.isEmpty { recent(f) }
                     }
                 } else {
@@ -142,6 +143,22 @@ struct FriendsScreen: View {
                     }
                 }
             }
+        }
+    }
+
+    /// Friends' big moments: their pet, what happened, and a heart to cheer.
+    private func news(_ f: FriendsView) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            SectionHeader(title: "动态")
+            VStack(spacing: 0) {
+                ForEach(f.news, id: \.key) { n in
+                    NewsRow(news: n, look: look(n.friendId, in: f)) {
+                        Task { await model.cheer(n.key) }
+                    }
+                    if n.key != f.news.last?.key { Divider().padding(.leading, 60) }
+                }
+            }
+            .surface(padding: 8)
         }
     }
 
@@ -691,5 +708,49 @@ struct SparPlayback: View {
             }
         }
         .statusBarHidden()
+    }
+}
+
+private struct NewsRow: View {
+    let news: FriendNews
+    let look: PetFigure.Look
+    let cheer: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var icon: String {
+        switch news.kind {
+        case "evolve": "sparkles"
+        case "capture": "circle.circle.fill"
+        default: "star.fill"
+        }
+    }
+
+    var body: some View {
+        HStack(spacing: 12) {
+            PetFigure(look: look, size: 40)
+                .overlay(alignment: .bottomTrailing) {
+                    Image(systemName: icon).font(.system(size: 11, weight: .bold)).foregroundStyle(.white)
+                        .padding(4).background(Color.orange.gradient, in: .circle).offset(x: 4, y: 4)
+                }
+            VStack(alignment: .leading, spacing: 2) {
+                Text(news.text).font(.subheadline.weight(.semibold)).lineLimit(2)
+                Text(news.date.dropFirst(5).replacingOccurrences(of: "-", with: "/")).font(.caption.monospacedDigit()).foregroundStyle(Palette.muted)
+            }
+            Spacer(minLength: 0)
+            Button(action: cheer) {
+                Image(systemName: news.cheered ? "heart.fill" : "heart")
+                    .font(.title3.weight(.semibold))
+                    .foregroundStyle(news.cheered ? AnyShapeStyle(Color.pink) : AnyShapeStyle(Palette.muted))
+                    .contentTransition(.symbolEffect(.replace))
+                    .frame(width: 44, height: 44)
+            }
+            .buttonStyle(.plain)
+            .disabled(news.cheered)
+            .changeEffect(.spray(origin: .center) { Image(systemName: "heart.fill").foregroundStyle(.pink) }, value: news.cheered, isEnabled: news.cheered && !reduceMotion)
+            .sensoryFeedback(.impact(weight: .light), trigger: news.cheered)
+            .accessibilityLabel(Text("喝彩"))
+        }
+        .padding(.vertical, 6)
+        .padding(.horizontal, 6)
     }
 }

@@ -1698,6 +1698,13 @@
               "$ref": "#/components/schemas/Gift"
             },
             "description": "Unopened gifts from friends, newest first"
+          },
+          "news": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FriendNews"
+            },
+            "description": "Friends' big moments in the last 3 days, newest first"
           }
         },
         "required": [
@@ -1707,7 +1714,8 @@
           "tacticNames",
           "friends",
           "recent",
-          "gifts"
+          "gifts",
+          "news"
         ]
       },
       "Friend": {
@@ -1925,6 +1933,39 @@
           "fromName",
           "date",
           "rare"
+        ]
+      },
+      "FriendNews": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "friendId": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "example": "2026-11-24"
+          },
+          "text": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "cheered": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "key",
+          "friendId",
+          "date",
+          "text",
+          "kind",
+          "cheered"
         ]
       },
       "AddFriend": {
@@ -3569,6 +3610,59 @@
           },
           "404": {
             "description": "No such spar",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/news/{key}/cheer": {
+      "post": {
+        "operationId": "cheerNews",
+        "summary": "Cheer a friend's big moment (once each); their pet hears about it",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "key",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Cheered",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FriendsView"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or unknown token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not a friend's news",
             "content": {
               "application/json": {
                 "schema": {

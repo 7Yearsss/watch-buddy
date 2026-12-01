@@ -148,6 +148,17 @@ describe("contract with the Apple apps", () => {
       for (const p of players.slice(1, 3)) await call(p.token, "POST", `/v1/friends/${me.userId}/gift`);
       await call(me.token, "POST", `/v1/friends/${players[1].userId}/gift`);
 
+      // Friends' news: cheer the first one; the friend's pet hears about it, and a second cheer changes nothing.
+      const before = await call(me.token, "GET", "/v1/friends");
+      expect(before.news.length).toBeGreaterThan(0);
+      const first = before.news[0];
+      const cheered = await call(me.token, "POST", `/v1/news/${encodeURIComponent(first.key)}/cheer`);
+      expect(cheered.news.find((n: { key: string }) => n.key === first.key).cheered).toBe(true);
+      await call(me.token, "POST", `/v1/news/${encodeURIComponent(first.key)}/cheer`);
+      const friend = players.find((p) => p.userId === first.friendId)!;
+      const theirs = await call(friend.token, "GET", "/v1/game");
+      expect(theirs.feed.filter((f: { text: string }) => f.text.includes(lang === "zh" ? "喝彩" : "cheered"))).toHaveLength(1);
+
       const view = await call(me.token, "GET", "/v1/friends");
       const file = new URL(`../../apple/Shared/Demo/friends-${lang}.json`, import.meta.url);
       if (process.env.UPDATE_OPENAPI) writeFileSync(file, JSON.stringify(view, null, 2) + "\n");

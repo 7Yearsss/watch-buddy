@@ -312,6 +312,18 @@ export const SparSummary = z
   })
   .openapi("SparSummary");
 
+/** Something a friend's pet did lately (evolved, caught a monster, rarer), for a cheer. */
+export const FriendNews = z
+  .object({
+    key: z.string(),
+    friendId: z.string(),
+    date,
+    text: z.string(),
+    kind: z.string(),
+    cheered: z.boolean(),
+  })
+  .openapi("FriendNews");
+
 export const FriendsView = z
   .object({
     code: z.string().openapi({ description: "Your friend code" }),
@@ -321,6 +333,7 @@ export const FriendsView = z
     friends: z.array(Friend),
     recent: z.array(SparSummary).openapi({ description: "Spars in the last 3 days, both directions, newest first" }),
     gifts: z.array(Gift).openapi({ description: "Unopened gifts from friends, newest first" }),
+    news: z.array(FriendNews).openapi({ description: "Friends' big moments in the last 3 days, newest first" }),
   })
   .openapi("FriendsView");
 

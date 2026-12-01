@@ -148,6 +148,9 @@ export interface GameState {
   partner: PetState | null;
   /** An earned badge worn as a title (friends see it). */
   title: string | null;
+  /** Friends' news this player has cheered (keys), and cheers this pet has had. */
+  cheered: string[];
+  cheers: number;
   /** "friendId:monday" for each week's walk-together ring this player has taken the reward from. */
   togetherClaims: string[];
   /** The real sky where the player is, sent by the phone for the coming morning (no location, just the kind). */
@@ -223,6 +226,8 @@ export function createGame(input: { userId: string; starter: Starter; installDat
     bestCatch: 0,
     sky: null,
     togetherClaims: [],
+    cheered: [],
+    cheers: 0,
     bossPending: null,
     wishes: [firstWish(installDate)],
     tomorrow: null,
@@ -750,6 +755,21 @@ export function openGift(prev: GameState, gift: { item: string; from: Parameters
   return s;
 }
 
+/** Remember a cheer this player sent, so each piece of news is cheered once. */
+export function noteCheer(prev: GameState, key: string): GameState {
+  if (prev.cheered.includes(key)) return prev;
+  return { ...prev, cheered: [key, ...prev.cheered].slice(0, 100) };
+}
+
+/** A friend cheered this pet's news: counted, and a line in the feed. */
+export function receiveCheer(prev: GameState, from: Parameters<typeof raw>[0]): GameState {
+  const s: GameState = structuredClone(prev);
+  s.cheers = (s.cheers ?? 0) + 1;
+  s.feed.unshift({ date: s.today, text: msg("feed.cheer", { name: raw(from) }), kind: "info" });
+  s.feed = s.feed.slice(0, 200);
+  return s;
+}
+
 /** The keepsake for closing a walk-together ring with a friend. */
 export const TOGETHER_ITEM = "friend-band";
 export const TOGETHER_GROWTH = 10;
@@ -833,6 +853,8 @@ export function migrate(s: GameState): GameState {
   s.played ??= null;
   s.sky ??= null;
   s.togetherClaims ??= [];
+  s.cheered ??= [];
+  s.cheers ??= 0;
   s.bestCatch ??= 0;
   s.moves ??= [];
   s.friendBattles ??= [];

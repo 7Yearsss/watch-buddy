@@ -12,6 +12,8 @@ import {
   giftFor,
   playCatch,
   claimTogether,
+  noteCheer,
+  receiveCheer,
   setSky,
   openGift,
   itemMsg,
@@ -540,6 +542,24 @@ export function createApp(deps: Deps) {
       const userId = c.get("userId");
       const row = await store.react(c.req.valid("param").id, userId, c.req.valid("json").emoji);
       if (!row || (row.challenger !== userId && row.defender !== userId)) throw new ApiFailure(404, "no_spar", "No such spar");
+      return c.json(await friendsFor(userId, c.get("locale")), 200);
+    },
+  );
+
+  // ───── cheers on friends' news ─────
+
+  app.openapi(
+    createRoute({ method: "post", path: "/v1/news/{key}/cheer", operationId: "cheerNews", summary: "Cheer a friend's big moment (once each); their pet hears about it", ...authed, request: { params: z.object({ key: z.string() }) }, responses: { 200: json(FriendsView, "Cheered"), 401: errors[401], 404: err("Not a friend's news") } }),
+    async (c) => {
+      const userId = c.get("userId");
+      const key = c.req.valid("param").key;
+      const friendId = key.split(":")[0]!;
+      if (!(await store.friendIds(userId)).includes(friendId)) throw new ApiFailure(404, "not_friend", "Not on your friends list");
+      const first = await mutate(userId, (s) => (s.cheered.includes(key) ? { done: false } : { state: noteCheer(s, key), result: true }));
+      if (first) {
+        const me = (await load(userId)).state;
+        await mutate(friendId, (s) => ({ state: receiveCheer(s, { zh: nameOf(me, "zh"), en: nameOf(me, "en") }), result: null }));
+      }
       return c.json(await friendsFor(userId, c.get("locale")), 200);
     },
   );

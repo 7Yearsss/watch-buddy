@@ -16,6 +16,7 @@ public typealias SparOutcome = Components.Schemas.SparOutcome
 public typealias SparTactic = Components.Schemas.SparTactic
 public typealias SquadView = Components.Schemas.SquadView
 public typealias Gift = Components.Schemas.Gift
+public typealias FriendNews = Components.Schemas.FriendNews
 public typealias GiftOpened = Components.Schemas.GiftOpened
 
 public enum PulselingServer {
@@ -258,6 +259,15 @@ public struct PulselingService: Sendable {
     /// This week's reward for closing the walk-together ring with a friend.
     public func claimTogether(with id: String) async throws -> FriendsView {
         switch try await client.claimTogether(path: .init(id: id)) {
+        case .ok(let r): return try r.body.json
+        case .undocumented(let status, _): throw PulselingError.server(status: status)
+        case let other: throw PulselingError.rejected("\(other)")
+        }
+    }
+
+    /// Cheer a friend's big moment (once each).
+    public func cheer(_ key: String) async throws -> FriendsView {
+        switch try await client.cheerNews(path: .init(key: key)) {
         case .ok(let r): return try r.body.json
         case .undocumented(let status, _): throw PulselingError.server(status: status)
         case let other: throw PulselingError.rejected("\(other)")

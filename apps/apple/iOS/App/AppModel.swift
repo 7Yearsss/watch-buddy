@@ -294,6 +294,18 @@ final class AppModel {
         }
     }
 
+    /// Cheer a friend's news; the heart fills at once, empties again if it didn't go through.
+    func cheer(_ key: String) async {
+        guard let i = friends?.news.firstIndex(where: { $0.key == key }), friends?.news[i].cheered == false else { return }
+        friends?.news[i].cheered = true
+        if demo { return }
+        if let next = try? await service.cheer(key) {
+            friends = next
+        } else if let j = friends?.news.firstIndex(where: { $0.key == key }) {
+            friends?.news[j].cheered = false
+        }
+    }
+
     /// Take the walk-together reward with a friend; the ring settles at once, back if it didn't go through.
     func claimTogether(_ friendID: String) async {
         guard let i = friends?.friends.firstIndex(where: { $0.id == friendID }), friends?.friends[i].togetherClaimed == false else { return }

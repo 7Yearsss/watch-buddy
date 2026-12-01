@@ -114,6 +114,9 @@ export function isRival(rows: SparRow[], today: string): boolean {
   return true;
 }
 
+/** Feed kinds worth a cheer. */
+const NEWS_KINDS = ["evolve", "capture", "rarity"];
+
 /** This week's walk with each friend: both players' steps since Monday, toward one shared goal. */
 export const TOGETHER_GOAL = 120_000;
 
@@ -130,12 +133,18 @@ export async function friendsView(store: Store, userId: string, me: GameState, l
   const gifted = new Set(await store.giftedOn(userId, today));
   const names = new Map<string, string>();
   const friends = [];
+  const news: { key: string; friendId: string; date: string; text: string; kind: string; cheered: boolean }[] = [];
   for (const id of ids) {
     const g = await store.getGame(id);
     if (!g) continue;
     const s = g.state;
     const name = nameOf(s, locale);
     names.set(id, name);
+    for (const f of s.feed.filter((x) => NEWS_KINDS.includes(x.kind) && x.date >= addDays(today, -3)).slice(0, 3)) {
+      const key = `${id}:${f.date}:${f.kind}`;
+      if (news.some((n) => n.key === key)) continue;
+      news.push({ key, friendId: id, date: f.date, text: t(f.text, locale), kind: f.kind, cheered: me.cheered?.includes(key) ?? false });
+    }
     const between = await store.sparsBetween(userId, id, 60);
     const defenceHistory = between.filter((r) => r.defender === id).slice(0, 5).map((r) => r.defence as SparTactic);
     friends.push({
@@ -171,6 +180,7 @@ export async function friendsView(store: Store, userId: string, me: GameState, l
       .filter((r) => names.has(r.challenger === userId ? r.defender : r.challenger))
       .slice(0, 10)
       .map((r) => sparSummary(r, userId, names.get(r.challenger === userId ? r.defender : r.challenger)!, locale)),
+    news: news.sort((a, b) => b.date.localeCompare(a.date)).slice(0, 12),
     gifts: waiting.map((g) => ({ id: g.id, fromId: g.sender, fromName: names.get(g.sender)!, date: g.date, rare: g.rare })),
   };
 }
