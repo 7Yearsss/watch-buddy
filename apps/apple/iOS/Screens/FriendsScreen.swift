@@ -81,6 +81,7 @@ struct FriendsScreen: View {
     private func me(_ f: FriendsView) -> some View {
         HStack(spacing: 14) {
             PetFigure(look: .init(view.display), size: 72)
+                .topper(view.topper, size: 72)
             VStack(alignment: .leading, spacing: 8) {
                 Button {
                     name = view.petName ?? ""
