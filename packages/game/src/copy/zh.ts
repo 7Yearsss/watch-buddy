@@ -115,6 +115,8 @@ export const zh: Record<string, string> = {
   "card.challenge": "这周的挑战完成了！得到「{item}」，成长值 +{n}",
   "item.squad-banner": "小队旗",
   "feed.gift": "{name}送来一份礼物：「{item}」",
+  "feed.catch": "接住了 {n} 个果子",
+  "feed.catch.item": "接住了 {n} 个果子，还捡到「{item}」",
   "feed.raid": "小队一起打倒了这周的大 Boss！",
   "memory.raid": "和小队一起打倒了大 Boss",
   "feed.partner": "第二只伙伴孵出来了！",

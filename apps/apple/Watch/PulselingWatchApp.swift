@@ -77,7 +77,7 @@ final class WatchModel {
     init(defaults: UserDefaults = .standard) {
         screen = defaults.string(forKey: "screen")
         demo = defaults.bool(forKey: "demo")
-        page = ["morning": 1, "wish": 2, "boss": 3, "friends": 4, "squad": 5][defaults.string(forKey: "screen") ?? ""] ?? 0
+        page = ["morning": 1, "wish": 2, "boss": 3, "friends": 4, "squad": 5, "catch": 6, "catch-play": 6][defaults.string(forKey: "screen") ?? ""] ?? 0
         let language = Locale.preferredLanguages.first?.hasPrefix("zh") == true ? "zh" : "en"
         if demo,
            let url = Bundle.main.url(forResource: "pet-\(language)", withExtension: "json"),
@@ -145,6 +145,19 @@ final class WatchModel {
         guard let out = try? await service.spar(friend: friendID, attack: attack, charge: charge) else { return nil }
         friends = out.friends
         return out.spar
+    }
+
+    /// Score today's fruit round. Demo: a made-up find so the result screen can be seen.
+    func playCatch(_ caught: Int) async -> WatchCatch.Outcome? {
+        if demo {
+            view?.playedToday = true
+            let best = caught > (view?.bestCatch ?? 0)
+            if best { view?.bestCatch = caught }
+            return .init(itemName: caught >= 8 ? "🐚" : nil, growth: caught / 2, best: best)
+        }
+        guard let out = try? await service.playCatch(caught: caught) else { return nil }
+        apply(out.pet)
+        return .init(itemName: out.itemName, growth: out.growth, best: out.best)
     }
 
     /// Today's gift to a friend; flips at once, back again if it didn't go through.
@@ -242,6 +255,9 @@ struct WatchHome: View {
             }
             if let squad = model.squad, squad.squad != nil {
                 WatchSquadPage(squad: squad).tag(5)
+            }
+            if model.view != nil {
+                CatchPage(model: model).tag(6)
             }
         }
         .tabViewStyle(.verticalPage)

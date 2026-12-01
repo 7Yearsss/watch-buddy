@@ -171,6 +171,8 @@ export function petView(s: GameState, locale: Locale = "zh") {
     partnerDaysNeeded: PARTNER_ACTIVE_DAYS,
     badges: badges(s).map((b) => ({ ...b, name: T(msg(`badge.${b.id}`)) })),
     title: s.title,
+    playedToday: s.played === s.today,
+    bestCatch: s.bestCatch ?? 0,
     moves: s.moves as string[],
     calendar: s.results.slice(-84).map((r) => ({ date: r.date, quality: r.worn ? Math.round(Math.max(0, Math.min(1, r.quality)) * 100) : -1 })),
     petName: s.petName,

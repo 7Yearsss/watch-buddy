@@ -10,6 +10,7 @@ import {
   liveDay,
   migrate,
   giftFor,
+  playCatch,
   openGift,
   itemMsg,
   readLetter,
@@ -43,7 +44,7 @@ import { hashToken, newToken } from "./auth";
 import { Account, ApiError, ConfigBody, PublicConfig, Charge, ChatBody, DayResponse, DayUpload, EvolveBody, LoadoutBody, NewGame, PetView, TargetBody, AddFriendBody, DefenceBody, FriendsView, NameBody, ReactBody, SparBody, SparOutcome } from "./schema";
 import { friendsView, nameOf, record, sparSummary, type StoredSpar } from "./friends";
 import { squadView, SQUAD_MAX } from "./squads";
-import { GiftOpened, PartnerBody, SquadInviteBody, SquadJoinBody, SquadView, TitleBody } from "./schema";
+import { CatchBody, CatchOutcome, GiftOpened, PartnerBody, SquadInviteBody, SquadJoinBody, SquadView, TitleBody } from "./schema";
 import type { DayRow, Store } from "./store";
 import { petView } from "./view";
 
@@ -383,6 +384,22 @@ export function createApp(deps: Deps) {
     async (c) => {
       const { id } = c.req.valid("json");
       return c.json(await viewAfter(c.get("locale"), c.get("userId"), (s) => setTitle(s, id)), 200);
+    },
+  );
+
+  // ───── fruit game (docs/design/12, 表冠小游戏) ─────
+
+  app.openapi(
+    createRoute({ method: "post", path: "/v1/catch", operationId: "playCatch", summary: "Today's fruit-catching round (once a day)", ...authed, request: body(CatchBody), responses: { 200: json(CatchOutcome, "Scored"), 401: errors[401], 404: errors[404], 409: err("Already played today") } }),
+    async (c) => {
+      const locale = c.get("locale");
+      const { caught } = c.req.valid("json");
+      const out = await mutate(c.get("userId"), (s) => {
+        if (s.played === s.today) throw new ApiFailure(409, "played_today", "Already played today");
+        const { state, result } = playCatch(s, caught);
+        return { state, result: { ...result, itemName: result.item ? t(itemMsg(result.item), locale) : null, pet: petView(state, locale) } };
+      });
+      return c.json(out, 200);
     },
   );
 

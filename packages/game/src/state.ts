@@ -148,6 +148,9 @@ export interface GameState {
   partner: PetState | null;
   /** An earned badge worn as a title (friends see it). */
   title: string | null;
+  /** The day of the last fruit-catching game (once a day, on the watch) and the most ever caught. */
+  played: string | null;
+  bestCatch: number;
   /** The standing tactic friends meet when they spar with this pet (set on the phone; stays until changed). */
   defence: SparTactic;
   /** What its owner calls it; friends see this. Null until named (then the stage name stands in). */
@@ -212,6 +215,8 @@ export function createGame(input: { userId: string; starter: Starter; installDat
     raidClaims: [],
     partner: null,
     title: null,
+    played: null,
+    bestCatch: 0,
     bossPending: null,
     wishes: [firstWish(installDate)],
     tomorrow: null,
@@ -735,6 +740,38 @@ export function openGift(prev: GameState, gift: { item: string; from: Parameters
   return s;
 }
 
+/** The fruit game: one 10-second round a day. Catch at least CATCH_GOAL for a find of its type. */
+export const CATCH_GOAL = 8;
+/** More than a 10-second round can drop. */
+export const CATCH_MAX = 20;
+
+export interface CatchResult {
+  item: string | null;
+  growth: number;
+  best: boolean;
+}
+
+/** Score today's round: a little growth for every two caught, a find at the goal, a new best remembered. */
+export function playCatch(prev: GameState, caught: number): { state: GameState; result: CatchResult } {
+  if (prev.played === prev.today) return { state: prev, result: { item: null, growth: 0, best: false } };
+  const s: GameState = structuredClone(prev);
+  const n = Math.max(0, Math.min(CATCH_MAX, Math.round(caught)));
+  s.played = s.today;
+  const best = n > s.bestCatch;
+  if (best) s.bestCatch = n;
+  const growth = Math.floor(n / 2);
+  if (growth) addGrowth(s, growth);
+  let item: string | null = null;
+  if (n >= CATCH_GOAL) {
+    const type = (petTypes(s.pet)[0] ?? s.pet.starter) as keyof typeof ITEMS;
+    const list = ITEMS[type] ?? ITEMS.grass;
+    item = list[hashStr(`${s.userId}:${s.today}:catch`) % list.length]!;
+    s.collection[item] = (s.collection[item] ?? 0) + 1;
+  }
+  s.feed.unshift({ date: s.today, text: item ? msg("feed.catch.item", { n, item: itemMsg(item) }) : msg("feed.catch", { n }), kind: "info" });
+  return { state: s, result: { item, growth, best } };
+}
+
 /** 1–12 characters, trimmed; the owner's own text, shown to friends as is. */
 export function setPetName(prev: GameState, name: string): GameState {
   const clean = name.trim().replace(/\s+/g, " ").slice(0, 12);
@@ -753,6 +790,8 @@ export function migrate(s: GameState): GameState {
   s.pendingShort ??= null;
   s.surprises ??= [];
   s.collection ??= {};
+  s.played ??= null;
+  s.bestCatch ??= 0;
   s.moves ??= [];
   s.friendBattles ??= [];
   s.defence ??= "guard";

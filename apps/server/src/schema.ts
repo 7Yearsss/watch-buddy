@@ -207,6 +207,8 @@ export const PetView = z
       .array(z.object({ id: z.string(), name: z.string(), have: z.number().int(), need: z.number().int(), progress: z.number() }))
       .openapi({ description: "Milestones with progress (earned at progress 1)" }),
     title: z.string().nullable().openapi({ description: "The badge worn as a title (id)" }),
+    playedToday: z.boolean().openapi({ description: "Today's fruit game is done" }),
+    bestCatch: z.number().int().openapi({ description: "Most fruit ever caught in one round" }),
     calendar: z
       .array(z.object({ date, quality: z.number().int().openapi({ description: "0–100 against its own usual; -1 = watch not worn" }) }))
       .openapi({ description: "The last 84 settled days, oldest first (the Data page's calendar)" }),
@@ -350,5 +352,10 @@ export const SquadView = z
 
 export const TitleBody = z.object({ id: z.string().nullable() }).openapi("Title");
 export const PartnerBody = z.object({ starter: z.enum(["grass", "water", "fire"]) }).openapi("Partner");
+export const CatchBody = z.object({ caught: z.number().int().min(0).max(100) }).openapi("Catch");
 export const SquadInviteBody = z.object({ friendId: z.string() }).openapi("SquadInvite");
 export const SquadJoinBody = z.object({ squadId: z.string() }).openapi("SquadJoin");
+
+export const CatchOutcome = z
+  .object({ item: z.string().nullable(), itemName: z.string().nullable(), growth: z.number().int(), best: z.boolean(), pet: PetView })
+  .openapi("CatchOutcome");

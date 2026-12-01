@@ -582,6 +582,14 @@
             ],
             "description": "The badge worn as a title (id)"
           },
+          "playedToday": {
+            "type": "boolean",
+            "description": "Today's fruit game is done"
+          },
+          "bestCatch": {
+            "type": "integer",
+            "description": "Most fruit ever caught in one round"
+          },
           "calendar": {
             "type": "array",
             "items": {
@@ -683,6 +691,8 @@
           "partnerDaysNeeded",
           "badges",
           "title",
+          "playedToday",
+          "bestCatch",
           "calendar",
           "moves",
           "petName",
@@ -1535,6 +1545,52 @@
         },
         "required": [
           "id"
+        ]
+      },
+      "CatchOutcome": {
+        "type": "object",
+        "properties": {
+          "item": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "itemName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "growth": {
+            "type": "integer"
+          },
+          "best": {
+            "type": "boolean"
+          },
+          "pet": {
+            "$ref": "#/components/schemas/PetView"
+          }
+        },
+        "required": [
+          "item",
+          "itemName",
+          "growth",
+          "best",
+          "pet"
+        ]
+      },
+      "Catch": {
+        "type": "object",
+        "properties": {
+          "caught": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+          }
+        },
+        "required": [
+          "caught"
         ]
       },
       "Partner": {
@@ -2816,6 +2872,69 @@
           },
           "404": {
             "description": "No pet yet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/catch": {
+      "post": {
+        "operationId": "playCatch",
+        "summary": "Today's fruit-catching round (once a day)",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Catch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Scored",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatchOutcome"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or unknown token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No pet yet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Already played today",
             "content": {
               "application/json": {
                 "schema": {

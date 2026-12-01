@@ -177,6 +177,16 @@ public struct PulselingService: Sendable {
         }
     }
 
+    /// Today's fruit-catching round (once a day).
+    public func playCatch(caught: Int) async throws -> Components.Schemas.CatchOutcome {
+        let body: Components.Schemas.Catch = try Self.decode(JSONEncoder().encode(["caught": caught]))
+        switch try await client.playCatch(body: .json(body)) {
+        case .ok(let r): return try r.body.json
+        case .undocumented(let status, _): throw PulselingError.server(status: status)
+        case let other: throw PulselingError.rejected("\(other)")
+        }
+    }
+
     public func friends() async throws -> FriendsView {
         switch try await client.getFriends() {
         case .ok(let r): return try r.body.json
