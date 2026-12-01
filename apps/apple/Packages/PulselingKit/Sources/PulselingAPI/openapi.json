@@ -563,6 +563,9 @@
                 },
                 "progress": {
                   "type": "number"
+                },
+                "hidden": {
+                  "type": "boolean"
                 }
               },
               "required": [
@@ -573,7 +576,7 @@
                 "progress"
               ]
             },
-            "description": "Milestones with progress (earned at progress 1)"
+            "description": "Milestones with progress (earned at progress 1); hidden ones are secret until earned"
           },
           "title": {
             "type": [

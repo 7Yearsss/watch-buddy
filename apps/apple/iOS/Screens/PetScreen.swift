@@ -107,19 +107,21 @@ struct PetScreen: View {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 84), spacing: 12)], spacing: 16) {
                 ForEach(view.badges, id: \.id) { b in
                     let earned = b.progress >= 1
+                    let secret = b.hidden == true && !earned
                     let worn = view.title == b.id
                     VStack(spacing: 6) {
                         ZStack {
-                            Circle().stroke(Palette.faint.opacity(0.35), lineWidth: 4)
+                            Circle().stroke(Palette.faint.opacity(0.35), style: StrokeStyle(lineWidth: secret ? 2 : 4, dash: secret ? [4, 5] : []))
                             Circle().trim(from: 0, to: statsShown ? b.progress : 0)
                                 .stroke(earned ? Color.yellow : Palette.accent, style: StrokeStyle(lineWidth: 4, lineCap: .round))
                                 .rotationEffect(.degrees(-90))
-                            Image(systemName: BadgeLook.symbol(b.id))
+                            Image(systemName: secret ? "questionmark" : BadgeLook.symbol(b.id))
                                 .font(.system(size: 22, weight: .bold))
                                 .foregroundStyle(earned ? AnyShapeStyle(.white) : AnyShapeStyle(Palette.faint))
                                 .frame(width: 50, height: 50)
                                 .background { if earned { Circle().fill(Color.orange.gradient) } }
                                 .symbolEffect(.bounce, options: .nonRepeating, value: statsShown && earned)
+                                .shimmer(b.hidden == true && earned)
                         }
                         .frame(width: 62, height: 62)
                         .animation(.smooth(duration: 0.9), value: statsShown)
@@ -131,8 +133,8 @@ struct PetScreen: View {
                                     .transition(.scale.combined(with: .opacity))
                             }
                         }
-                        Text(b.name).font(.caption2.weight(.semibold)).foregroundStyle(earned ? Palette.ink : Palette.muted).lineLimit(1).minimumScaleFactor(0.8)
-                        if !earned { Text("\(b.have)/\(b.need)").font(.caption2.monospacedDigit()).foregroundStyle(Palette.faint) }
+                        Text(secret ? "？？？" : b.name).font(.caption2.weight(.semibold)).foregroundStyle(earned ? Palette.ink : Palette.muted).lineLimit(1).minimumScaleFactor(0.8)
+                        if !earned && !secret { Text("\(b.have)/\(b.need)").font(.caption2.monospacedDigit()).foregroundStyle(Palette.faint) }
                     }
                     .accessibilityElement(children: .combine)
                     .contentShape(.rect)
@@ -387,6 +389,8 @@ enum BadgeLook {
             "place.wind-hill": "wind", "place.rock-camp": "tent.fill", "place.thunder-peak": "cloud.bolt.fill",
             "treasure": "map.fill", "challenges": "flag.checkered", "dex": "book.closed.fill", "boss": "bolt.shield.fill",
             "spar": "figure.boxing", "squad": "person.3.fill", "active": "calendar", "adult": "sparkles",
+            "climber": "figure.stairs", "half-marathon": "figure.run", "twenty-k": "shoeprints.fill",
+            "good-sleep-week": "moon.zzz.fill", "stand-tall": "figure.stand", "fruit": "basket.fill",
         ][id] ?? "star.fill"
     }
 }

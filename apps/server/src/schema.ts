@@ -204,8 +204,8 @@ export const PetView = z
     partnerChoices: z.array(z.string()).openapi({ description: "Starters you can adopt as a second companion now (empty until 30 active days, and after)" }),
     partnerDaysNeeded: z.number().int().openapi({ description: "Active days needed to adopt one" }),
     badges: z
-      .array(z.object({ id: z.string(), name: z.string(), have: z.number().int(), need: z.number().int(), progress: z.number() }))
-      .openapi({ description: "Milestones with progress (earned at progress 1)" }),
+      .array(z.object({ id: z.string(), name: z.string(), have: z.number().int(), need: z.number().int(), progress: z.number(), hidden: z.boolean().optional() }))
+      .openapi({ description: "Milestones with progress (earned at progress 1); hidden ones are secret until earned" }),
     title: z.string().nullable().openapi({ description: "The badge worn as a title (id)" }),
     playedToday: z.boolean().openapi({ description: "Today's fruit game is done" }),
     bestCatch: z.number().int().openapi({ description: "Most fruit ever caught in one round" }),

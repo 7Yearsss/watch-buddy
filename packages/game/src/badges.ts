@@ -15,6 +15,8 @@ export interface Badge {
   /** Count so far and the goal, for the ring's label. */
   have: number;
   need: number;
+  /** A secret one: a question mark until it's earned (docs/design/12, 隐藏成就). */
+  hidden?: boolean;
 }
 
 const has = (s: GameState, id: string) => (s.collection[id] ?? 0) > 0;
@@ -33,5 +35,28 @@ export function badges(s: GameState): Badge[] {
   add("squad", s.raidClaims.length, 3);
   add("active", s.pet.activeDays, 100);
   add("adult", s.pet.stage === "adult" ? 1 : 0, 1);
+
+  // Secret ones, found by doing them.
+  const worn = s.history.filter((d) => d.worn);
+  const secret = (id: string, have: number, need: number) => out.push({ id, have: Math.min(have, need), need, progress: Math.min(1, have / need), hidden: true });
+  secret("climber", worn.reduce((a, d) => a + (d.flightsClimbed ?? 0), 0), 100);
+  secret("half-marathon", worn.some((d) => (d.distanceKm ?? 0) >= 21.1) ? 1 : 0, 1);
+  secret("twenty-k", worn.some((d) => (d.steps ?? 0) >= 20000) ? 1 : 0, 1);
+  secret("good-sleep-week", longestRun(worn, (d) => (d.sleepMinutes ?? 0) >= 450), 7);
+  secret("stand-tall", worn.filter((d) => (d.standHours ?? 0) >= 12).length, 30);
+  secret("fruit", s.bestCatch ?? 0, 15);
   return out;
+}
+
+/** The most days in a row (by date) that pass `ok`. */
+function longestRun(days: { date: string }[], ok: (d: any) => boolean): number {
+  let best = 0, run = 0, prev = "";
+  for (const d of [...days].sort((a, b) => a.date.localeCompare(b.date))) {
+    const next = prev && new Date(`${prev}T00:00:00Z`).getTime() + 86400000 === new Date(`${d.date}T00:00:00Z`).getTime();
+    run = ok(d) ? (next ? run + 1 : 1) : 0;
+    if (!ok(d)) prev = "";
+    else prev = d.date;
+    best = Math.max(best, run);
+  }
+  return best;
 }

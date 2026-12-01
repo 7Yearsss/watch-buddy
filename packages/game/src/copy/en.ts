@@ -123,6 +123,8 @@ export const en: Record<string, string> = {
   "memory.partner": "Got a new companion",
   "badge.place.wind-hill": "Hill Regular", "badge.place.rock-camp": "Camp Veteran", "badge.place.thunder-peak": "Peak Climber",
   "badge.treasure": "Treasure Hunter", "badge.challenges": "Challenger", "badge.dex": "Collector", "badge.boss": "Boss Breaker",
+  "badge.climber": "Climber", "badge.half-marathon": "Half Marathoner", "badge.twenty-k": "20K Day", "badge.good-sleep-week": "Week of Good Sleep",
+  "badge.stand-tall": "Stand Tall", "badge.fruit": "Fruit Catcher",
   "badge.spar": "Sparring Ace", "badge.squad": "Team Player", "badge.active": "100 Days Together", "badge.adult": "All Grown Up",
   "letter.capsule.intro": "Remember? {n} days ago, we met for the first time.",
   "letter.capsule.steps": "In those {n} days you walked {steps} steps and worked out {workouts} times.",
