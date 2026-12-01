@@ -86,6 +86,13 @@ public final class HealthReader: @unchecked Sendable { // HKHealthStore is docum
         return try await sum(.stepCount, .count(), p) ?? 0
     }
 
+    /// Whether the watch has counted a stand in the current hour (the pet nudges you when it hasn't).
+    public func stoodThisHour() async throws -> Bool {
+        guard let start = calendar.dateInterval(of: .hour, for: .now)?.start else { return true }
+        let p = HKQuery.predicateForSamples(withStart: start, end: nil)
+        return try await categorySamples(.appleStandHour, p).contains { $0.value == HKCategoryValueAppleStandHour.stood.rawValue }
+    }
+
     /// When the last stretch of sleep since `since` ended, if any: the night is over once this is a little while ago.
     public func lastSleepEnd(since: Date) async throws -> Date? {
         let p = HKQuery.predicateForSamples(withStart: since, end: .now)

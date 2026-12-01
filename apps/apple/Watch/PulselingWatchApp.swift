@@ -68,6 +68,8 @@ final class WatchModel {
     var squad: SquadView?
     /// A call in flight (the fight button shows a spinner).
     var busy = false
+    /// Sat all this hour so far (after :40, 9:00–21:00): the pet stretches and asks you up.
+    var sitting = false
     /// Steps since midnight, read on the watch (the wish's progress; never uploaded).
     var stepsSoFar: Double?
     private let reader = HealthReader()
@@ -90,6 +92,7 @@ final class WatchModel {
             glance = GlanceStore(appGroup: AppInfo.appGroup).load() ?? .placeholder
         }
         if screen == "cheer" { cheer = .init(kind: .run, minutes: 32) }
+        if screen == "stand" { sitting = true }
     }
 
     func start() async {
@@ -112,12 +115,20 @@ final class WatchModel {
         guard !demo else { return }
         if let saved = store.load(), saved.updatedAt > glance.updatedAt { glance = saved }
         await refreshSteps()
+        await refreshStand()
         if service.hasAccount, let fresh = try? await service.pet() {
             apply(fresh)
         }
         if cheer == nil, let info = await WorkoutWatcher.shared.recentlyFinished() {
             withAnimation(.smooth) { cheer = info }
         }
+    }
+
+    private func refreshStand() async {
+        let now = Calendar.current.dateComponents([.hour, .minute], from: .now)
+        guard let h = now.hour, let m = now.minute, (9..<21).contains(h), m >= 40 else { sitting = false; return }
+        let stood = (try? await reader.stoodThisHour()) ?? true
+        withAnimation(.smooth) { sitting = !stood }
     }
 
     var petLook: PetFigure.Look {
@@ -244,7 +255,7 @@ struct WatchHome: View {
 
     private var pages: some View {
         TabView(selection: $model.page) {
-            PetPage(glance: model.glance, ready: model.view?.display.evolution.ready == true, forceDimmed: model.screen == "dimmed", moves: model.view?.moves ?? []).tag(0)
+            PetPage(glance: model.glance, ready: model.view?.display.evolution.ready == true, forceDimmed: model.screen == "dimmed", moves: model.view?.moves ?? [], sitting: model.sitting).tag(0)
             if let card = model.view?.card {
                 MorningPage(card: card).tag(1)
             }
@@ -289,6 +300,8 @@ struct PetPage: View {
     var forceDimmed = false
     /// Moves it has learned; it does one now and then.
     var moves: [String] = []
+    /// Sat all hour: it stretches and a little standing figure bobs over it.
+    var sitting = false
     /// Always On, wrist down: the screen dims and the pet dozes, the ring goes quiet, no words.
     @Environment(\.isLuminanceReduced) private var luminanceReduced
     private var dimmed: Bool { luminanceReduced || forceDimmed }
@@ -315,7 +328,18 @@ struct PetPage: View {
                     PetFigure(look: look, size: 92, action: .sleep)
                         .opacity(0.55)
                 } else {
-                    LivePet(look: look, size: 92, mood: mood, greet: true, moves: moves)
+                    LivePet(look: look, size: 92, mood: mood, greet: true, moves: moves, showOff: sitting ? "stretch" : nil)
+                        .id(sitting)
+                        .overlay(alignment: .topTrailing) {
+                            if sitting {
+                                Image(systemName: "figure.stand")
+                                    .font(.title3.weight(.bold))
+                                    .foregroundStyle(.green)
+                                    .symbolEffect(.bounce, options: .repeating)
+                                    .offset(x: 6, y: -6)
+                                    .transition(.scale.combined(with: .opacity))
+                            }
+                        }
                 }
             }
             .frame(width: 116, height: 116)
