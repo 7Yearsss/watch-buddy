@@ -11,6 +11,8 @@ struct GlanceEntry: TimelineEntry {
     /// Night (23:00–6:00): the pet on the face is asleep too.
     var asleep = false
     var relevance: TimelineEntryRelevance?
+    /// The weekly boss waits today: a bolt on the face.
+    var boss: Bool { relevance?.score == 0.95 }
 }
 
 /// What the face shows comes from the glance the app saves (from the server, or on the watch from the phone over
@@ -46,8 +48,16 @@ struct GlanceProvider: TimelineProvider {
         var score: Float = 0.2
         if (6..<10).contains(hour) { score = 0.6 }
         if glance.progress >= 0.9 && glance.stage != "adult" { score = 0.9 }
+        if bossDay(glance, date) { score = 0.95 }
         if asleep { score = 0.05 }
         return GlanceEntry(date: date, glance: glance, asleep: asleep, relevance: TimelineEntryRelevance(score: score))
+    }
+
+    private func bossDay(_ g: Glance, _ date: Date) -> Bool {
+        guard let d = g.bossDate else { return false }
+        let f = DateFormatter()
+        f.dateFormat = "yyyy-MM-dd"
+        return f.string(from: date) == d
     }
 
     private func load() -> Glance {
@@ -80,7 +90,10 @@ struct AccessoryGlanceView: View {
             HStack(spacing: 6) {
                 PetFigure(look: entry.look, size: 40, action: entry.action)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text("第 \(g.dayNumber) 天").font(.headline).widgetAccentable()
+                    HStack(spacing: 4) {
+                        Text("第 \(g.dayNumber) 天").font(.headline).widgetAccentable()
+                        if entry.boss { Image(systemName: "bolt.shield.fill").font(.caption).widgetAccentable() }
+                    }
                     Text(entry.line).font(.caption).lineLimit(2)
                     ProgressView(value: g.progress).tint(Palette.good).widgetAccentable()
                 }
