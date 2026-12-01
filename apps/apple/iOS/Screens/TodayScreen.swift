@@ -16,6 +16,7 @@ struct TodayScreen: View {
     @AppStorage("storySeen") private var storySeen = ""
     @AppStorage("lastOpened") private var lastOpened = 0.0
     @Environment(\.colorScheme) private var scheme
+    @AppStorage(Decor.key) private var decor = ""
 
     var body: some View {
         GeometryReader { geo in
@@ -35,6 +36,10 @@ struct TodayScreen: View {
                 Hill()
                     .fill(LinearGradient(colors: [ground.mix(with: .white, by: scheme == .dark ? 0.08 : 0.25), ground], startPoint: .top, endPoint: .bottom))
                     .frame(height: hill)
+
+                // The keepsakes set out on the hill, around its feet.
+                HillDecor(ids: Decor.ids(decor), kinds: Dictionary(view.itemBook.map { ($0.id, $0.kind) }, uniquingKeysWith: { a, _ in a }), width: geo.size.width)
+                    .padding(.bottom, hill * 0.72)
 
                 VStack(spacing: 14) {
                     if let line = bubble {
@@ -593,5 +598,37 @@ struct ChallengeChip: View {
         .animation(Motion.pop, value: week)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("\(name) \(week.filter { $0 }.count)/\(goal)"))
+    }
+}
+
+/// The keepsakes on the hill: left, right and back, each bobbing gently on its own beat.
+struct HillDecor: View {
+    let ids: [String]
+    let kinds: [String: String]
+    let width: CGFloat
+    @State private var bob = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private let spots: [(x: CGFloat, y: CGFloat, size: CGFloat)] = [(-0.33, 0, 46), (0.33, 0, 46), (-0.2, -40, 36)]
+
+    var body: some View {
+        ZStack {
+            ForEach(Array(ids.prefix(3).enumerated()), id: \.element) { i, id in
+                let spot = spots[i]
+                Image(systemName: ItemLook.symbol(id))
+                    .font(.system(size: spot.size * 0.45, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: spot.size, height: spot.size)
+                    .background(ItemLook.tint(kinds[id] ?? "grass").gradient, in: .circle)
+                    .shadow(color: .black.opacity(0.18), radius: 4, y: 3)
+                    .offset(x: spot.x * width, y: spot.y + (bob && !reduceMotion ? -3 : 0))
+                    .animation(.easeInOut(duration: 1.6 + Double(i) * 0.3).repeatForever(autoreverses: true), value: bob)
+                    .transition(.scale(scale: 0.5).combined(with: .opacity))
+                    .accessibilityHidden(true)
+            }
+        }
+        .animation(Motion.pop, value: ids)
+        .onAppear { bob = true }
+        .allowsHitTesting(false)
     }
 }

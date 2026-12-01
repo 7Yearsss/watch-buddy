@@ -156,6 +156,7 @@ struct PressScale: ButtonStyle {
 struct CollectionBook: View {
     let view: PetView
     @State private var shown = false
+    @AppStorage(Decor.key) private var decor = ""
 
     private struct Item { let id: String; let name: String; let count: Int }
     private struct Group { let type: String; let items: [Item] }
@@ -181,7 +182,9 @@ struct CollectionBook: View {
             ForEach(groups, id: \.type) { group in
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 76, maximum: 90), spacing: 10)], alignment: .leading, spacing: 12) {
                     ForEach(group.items, id: \.id) { item in
-                        ItemTile(id: item.id, name: item.name, type: group.type, count: item.count)
+                        ItemTile(id: item.id, name: item.name, type: group.type, count: item.count, placed: Decor.ids(decor).contains(item.id)) {
+                            decor = Decor.toggled(decor, item.id)
+                        }
                     }
                 }
             }
@@ -196,12 +199,11 @@ private struct ItemTile: View {
     let type: String
     let count: Int
 
-    private var tint: Color {
-        if type == "treasure" { return Color(red: 0.95, green: 0.72, blue: 0.2) }
-        if type == "challenge" { return Color(red: 0.86, green: 0.36, blue: 0.62) }
-        if PlaceLook.isPlace(type) { return PlaceLook.color(type) }
-        return Palette.type(type)
-    }
+    /// On the hill on 今天 (tap a found one to put it there or take it back).
+    var placed = false
+    var toggle: () -> Void = {}
+
+    private var tint: Color { ItemLook.tint(type) }
 
     var body: some View {
         VStack(spacing: 6) {
@@ -218,7 +220,12 @@ private struct ItemTile: View {
                         }
                     }
                     .shimmer(count > 0 && type == "treasure")
-                if count > 1 {
+                if placed {
+                    Image(systemName: "house.fill").font(.caption2.weight(.bold))
+                        .padding(4).background(Palette.accent, in: .circle).foregroundStyle(.white)
+                        .offset(x: 4, y: -4)
+                        .transition(.scale.combined(with: .opacity))
+                } else if count > 1 {
                     Text("\(count)").font(.caption2.weight(.heavy).monospacedDigit())
                         .padding(.horizontal, 6).padding(.vertical, 2)
                         .background(Palette.ink, in: .capsule)
@@ -229,12 +236,25 @@ private struct ItemTile: View {
             Text(count > 0 ? name : "？？？").font(.caption2.weight(.semibold)).foregroundStyle(count > 0 ? Palette.ink : Palette.muted).lineLimit(1)
         }
         .frame(width: 76)
+        .contentShape(.rect)
+        .onTapGesture { if count > 0 { toggle() } }
+        .animation(Motion.pop, value: placed)
+        .sensoryFeedback(.selection, trigger: placed)
         .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(count > 0 ? .isButton : [])
+        .accessibilityValue(placed ? Text("在小山坡上") : Text(""))
     }
 }
 
 /// One SF Symbol per collectible.
 enum ItemLook {
+    static func tint(_ kind: String) -> Color {
+        if kind == "treasure" { return Color(red: 0.95, green: 0.72, blue: 0.2) }
+        if kind == "challenge" { return Color(red: 0.86, green: 0.36, blue: 0.62) }
+        if PlaceLook.isPlace(kind) { return PlaceLook.color(kind) }
+        return Palette.type(kind)
+    }
+
     static func symbol(_ id: String) -> String {
         [
             "clover": "leaf.fill", "acorn": "tree.fill", "bud": "camera.macro",
@@ -273,5 +293,20 @@ enum PlaceLook {
         case "rock-camp": "tent.fill"
         default: "cloud.bolt.fill"
         }
+    }
+}
+
+/// Up to three keepsakes set out on the hill on 今天, kept on the phone ("id,id,id"). Putting a fourth one out takes
+/// the oldest back in.
+enum Decor {
+    static let key = "decor"
+    static let max = 3
+
+    static func ids(_ stored: String) -> [String] { stored.split(separator: ",").map(String.init) }
+
+    static func toggled(_ stored: String, _ id: String) -> String {
+        var list = ids(stored)
+        if let i = list.firstIndex(of: id) { list.remove(at: i) } else { list.append(id) }
+        return list.suffix(max).joined(separator: ",")
     }
 }

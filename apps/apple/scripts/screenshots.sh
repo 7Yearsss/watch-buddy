@@ -117,6 +117,7 @@ do_phone() {
   for step in egg health reading hatch name; do suffix="-$step" shot "$out" zh-Hans light onboarding -onboardingStep "$step"; done
   for p in 0 1 2 3 4; do suffix="-$p" shot "$out" zh-Hans light story -storyPage "$p"; done
   for screen in battle-prep battle-skills battle battle-result friends-add friends-spar; do shot "$out" zh-Hans light "$screen"; done
+  suffix="-decor" shot "$out" zh-Hans light today -decor "shell,rainbow-shell,kite-string"
   # Dark mode on the main screens, English on two, larger text on the busiest.
   for screen in today pet dex friends; do shot "$out" zh-Hans dark "$screen"; done
   suffix="-2" shot "$out" zh-Hans dark story -storyPage 2
