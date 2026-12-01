@@ -67,6 +67,8 @@ targets:
         NSHealthUpdateUsageDescription: "Pulseling 不会写入健康数据。"
         NSLocationWhenInUseUsageDescription: "只用来看你那里是晴天还是下雨，位置不会上传。"
         NSLocationDefaultAccuracyReduced: true
+        NSLocalNetworkUsageDescription: "在身边的朋友打开加好友页时，互相看见对方的宠物。"
+        NSBonjourServices: [_pulseling-fr._tcp, _pulseling-fr._udp]
         PulselingAppGroup: group.$(BUNDLE_PREFIX).shared
     entitlements:
       path: iOS/Pulseling.entitlements

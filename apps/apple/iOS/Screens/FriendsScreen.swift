@@ -57,8 +57,13 @@ struct FriendsScreen: View {
             if code != nil { adding = true }
         }
         .sheet(isPresented: $adding, onDismiss: { model.invite = nil }) {
-            AddFriendSheet(model: model, code: model.friends?.code ?? "", prefill: model.invite ?? "")
-                .presentationDetents([.medium])
+            AddFriendSheet(
+                model: model,
+                code: model.friends?.code ?? "",
+                prefill: model.invite ?? "",
+                me: .init(id: model.friends?.code ?? "", name: view.petName ?? view.display.stageName, starter: view.display.starter.rawValue, stage: view.display.stage.rawValue, variant: view.display.adultVariant)
+            )
+            .presentationDetents([.large])
         }
         .sheet(item: $sparring) { friend in
             SparSheet(model: model, view: view, friend: friend)
@@ -452,6 +457,9 @@ private struct AddFriendSheet: View {
     let code: String
     /// From an invite link: typed in already, and sent.
     var prefill = ""
+    /// How this phone shows up on other phones nearby.
+    let me: NearbyPlayers.Player
+    @State private var nearby = NearbyPlayers()
     @Environment(\.dismiss) private var dismiss
     @State private var typed = ""
     @State private var wrong = 0
@@ -501,12 +509,22 @@ private struct AddFriendSheet: View {
                 .buttonStyle(.bordered)
                 .buttonBorderShape(.capsule)
             }
+            // Phones nearby on this same page: their pets show up on the radar, a tap adds them.
+            Radar(players: nearby.players) { code in
+                typed = code
+            }
             Spacer()
         }
         .padding(.horizontal, 24)
         .onAppear {
-            if prefill.isEmpty { focused = true } else { typed = prefill }
+            if prefill.isEmpty { focused = !model.demo } else { typed = prefill }
+            if model.demo {
+                nearby.demo(.init(id: "K7Q2PX", name: "小眠", starter: "grass", stage: "child", variant: nil))
+            } else if !me.id.isEmpty {
+                nearby.start(me: me)
+            }
         }
+        .onDisappear { nearby.stop() }
         .sensoryFeedback(.error, trigger: wrong)
         .animation(Motion.fast, value: typed)
     }
@@ -752,5 +770,44 @@ private struct NewsRow: View {
         }
         .padding(.vertical, 6)
         .padding(.horizontal, 6)
+    }
+}
+
+/// Rings spreading out from the middle while it looks; nearby pets pop in around them.
+private struct Radar: View {
+    let players: [NearbyPlayers.Player]
+    let add: (String) -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        ZStack {
+            ForEach(0..<3, id: \.self) { i in
+                Circle()
+                    .stroke(Palette.accent.opacity(0.35), lineWidth: 1.5)
+                    .phaseAnimator([0.0, 1.0]) { content, p in
+                        content.scaleEffect(0.25 + 0.75 * p).opacity(reduceMotion ? 0.3 : 1 - p)
+                    } animation: { p in
+                        p == 1 ? .easeOut(duration: 2.4).delay(Double(i) * 0.8) : .linear(duration: 0)
+                    }
+            }
+            Image(systemName: "dot.radiowaves.left.and.right")
+                .font(.title3.weight(.semibold))
+                .foregroundStyle(Palette.accent)
+            ForEach(Array(players.enumerated()), id: \.element.id) { i, p in
+                Button { add(p.id) } label: {
+                    VStack(spacing: 2) {
+                        PetFigure(look: .pet(starter: p.starter, stage: p.stage, variant: p.variant, shiny: false), size: 52)
+                        Text(p.name).font(.caption2.weight(.semibold)).lineLimit(1)
+                    }
+                }
+                .buttonStyle(PressScale())
+                .offset(x: cos(Double(i) * 2.4 - 0.6) * 78, y: sin(Double(i) * 2.4 - 0.6) * 62)
+                .transition(.scale(scale: 0.3).combined(with: .opacity))
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .frame(height: 190)
+        .animation(Motion.pop, value: players)
+        .sensoryFeedback(.impact(weight: .light), trigger: players.count)
     }
 }
