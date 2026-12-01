@@ -331,13 +331,13 @@ struct PetPage: View {
                     LivePet(look: look, size: 92, mood: mood, greet: true, moves: moves, showOff: sitting ? "stretch" : nil)
                         .topper(glance.topper, size: 92)
                         .id(sitting)
-                        .overlay(alignment: .topTrailing) {
+                        .overlay(alignment: .bottomTrailing) {
                             if sitting {
                                 Image(systemName: "figure.stand")
                                     .font(.title3.weight(.bold))
                                     .foregroundStyle(.green)
                                     .symbolEffect(.bounce, options: .repeating)
-                                    .offset(x: 6, y: -6)
+                                    .offset(x: 2, y: -4)
                                     .transition(.scale.combined(with: .opacity))
                             }
                         }
