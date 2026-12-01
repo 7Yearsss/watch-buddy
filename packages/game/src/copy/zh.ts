@@ -125,6 +125,9 @@ export const zh: Record<string, string> = {
   "letter.spars": "跟朋友切磋赢了 {n} 场。",
   "letter.challenge": "{name}也完成啦！",
   "letter.squad": "还和小队一起打倒了大 Boss！",
+  "memory.together": "我们在一起 {n} 天了",
+  "line.together": "今天是我们在一起的第 {n} 天！谢谢你一直陪着我。",
+  "short.together": "在一起 {n} 天啦！",
   "card.treasure": "宝箱打开了！得到「{item}」，成长值 +{n}",
 
   // ───── chat ─────

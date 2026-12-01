@@ -222,6 +222,9 @@ export function createGame(input: { userId: string; starter: Starter; installDat
 
 export const dayNumber = (s: GameState) => daysBetween(s.installDate, s.today);
 
+/** Days together worth celebrating. */
+export const MILESTONES = [7, 30, 100, 200, 365, 500, 730, 1000];
+
 export function status(s: GameState) {
   return evolutionStatus(s.pet, s.history, addDays(s.today, -1), E());
 }
@@ -396,6 +399,14 @@ export function liveDay(prev: GameState, input: DayInput): GameState {
     s.wishes.unshift(todayWish);
     s.wishes = s.wishes.slice(0, 30);
   }
+  // Days together: a few round numbers become memories and something it says first thing.
+  const together = daysBetween(s.installDate, morning);
+  if (MILESTONES.includes(together)) {
+    remember(s, msg("memory.together", { n: together }));
+    s.pendingLine = msg("line.together", { n: together });
+    s.pendingShort = msg("short.together", { n: together });
+  }
+
   s.morning = {
     surprise,
     expedition,

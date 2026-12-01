@@ -17,6 +17,9 @@ struct TodayScreen: View {
     @AppStorage("lastOpened") private var lastOpened = 0.0
     @Environment(\.colorScheme) private var scheme
     @AppStorage(Decor.key) private var decor = ""
+    @AppStorage("celebrated") private var celebrated = 0
+    /// Days together worth celebrating (packages/game MILESTONES).
+    static let milestones = [7, 30, 100, 200, 365, 500, 730, 1000]
 
     var body: some View {
         GeometryReader { geo in
@@ -114,6 +117,16 @@ struct TodayScreen: View {
         .fullScreenCover(isPresented: $showStory) {
             if let card = view.card {
                 MorningStory(card: card, display: view.display, startPage: model.storyPage, autoplay: model.fixedScreen == nil) { showStory = false }
+            }
+        }
+        // A milestone day: confetti, once.
+        .overlay {
+            if Self.milestones.contains(view.dayNumber) && celebrated != view.dayNumber {
+                ConfettiBurst().ignoresSafeArea()
+                    .task {
+                        try? await Task.sleep(for: .seconds(4))
+                        celebrated = view.dayNumber
+                    }
             }
         }
         // At night the whole screen is the night: glass controls and the tab bar go dark with the sky.
@@ -271,6 +284,7 @@ struct TodayScreen: View {
             Text("第 \(view.dayNumber) 天").font(.subheadline.weight(.bold))
                 .padding(.horizontal, 14).frame(height: 40)
                 .glassCapsule()
+                .shimmer(Self.milestones.contains(view.dayNumber))
             if let c = view.challenge { ChallengeChip(name: c.name, week: c.week, goal: c.goal, done: c.done) }
             Spacer()
             Button { model.showSettings = true } label: {

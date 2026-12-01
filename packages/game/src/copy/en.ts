@@ -125,6 +125,9 @@ export const en: Record<string, string> = {
   "letter.spars": " Won {n} spars with friends.",
   "letter.challenge": " And {name} is done!",
   "letter.squad": " The squad took down the big boss too!",
+  "memory.together": "{n} days together",
+  "line.together": "It's our {n}th day together! Thank you for being with me.",
+  "short.together": "{n} days together!",
   "card.treasure": "The chest opened! Found “{item}”, growth +{n}",
 
   // ───── chat ─────
