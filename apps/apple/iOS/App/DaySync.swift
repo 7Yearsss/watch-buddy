@@ -138,6 +138,10 @@ final class DaySync {
                     await post("spar-\(spar.id)", title: spar.friendName, body: spar.won == true ? String(localized: "来切磋，被你打赢了") : String(localized: "来切磋，赢了你一局"))
                 }
             }
+            for gift in f.gifts where !seen.contains("gift-\(gift.id)") {
+                seen.insert("gift-\(gift.id)")
+                if !first { await post("gift-\(gift.id)", title: gift.fromName, body: gift.rare ? String(localized: "🎁 金色的礼物") : String(localized: "🎁 送来一份礼物")) }
+            }
         }
         if let s = try? await service.squad() {
             for inv in s.invites where !seen.contains("squad-\(inv.squadId)") {

@@ -147,6 +147,30 @@ final class WatchModel {
         return out.spar
     }
 
+    /// Today's gift to a friend; flips at once, back again if it didn't go through.
+    func sendGift(_ friendID: String) async {
+        guard let i = friends?.friends.firstIndex(where: { $0.id == friendID }), friends?.friends[i].giftedToday == false else { return }
+        friends?.friends[i].giftedToday = true
+        if demo { return }
+        if let next = try? await service.sendGift(to: friendID) {
+            friends = next
+        } else if let j = friends?.friends.firstIndex(where: { $0.id == friendID }) {
+            friends?.friends[j].giftedToday = false
+        }
+    }
+
+    /// Unwrap a friend's gift; what was inside, or nil.
+    func openGift(_ gift: Gift) async -> GiftOpened? {
+        if demo, var f = friends {
+            f.gifts.removeAll { $0.id == gift.id }
+            friends = f
+            return GiftOpened(item: "clover", itemName: "🍀", rare: gift.rare, fromName: gift.fromName, friends: f)
+        }
+        guard let out = try? await service.openGift(gift.id) else { return nil }
+        friends = out.friends
+        return out
+    }
+
     func loadSquad() async {
         if demo {
             if squad == nil, let url = Bundle.main.url(forResource: "squad-\(language)", withExtension: "json"),

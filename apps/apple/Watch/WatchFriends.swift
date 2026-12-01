@@ -6,10 +6,33 @@ import SwiftUI
 /// result. The full replay is on the phone.
 struct WatchFriendsPage: View {
     @Bindable var model: WatchModel
+    @State private var opened: GiftOpened?
+    @State private var opening: String?
 
     var body: some View {
         List {
             if let f = model.friends {
+                // Friends' gifts, wrapped: tap to open.
+                ForEach(f.gifts, id: \.id) { gift in
+                    Button {
+                        guard opening == nil else { return }
+                        opening = gift.id
+                        Task {
+                            opened = await model.openGift(gift)
+                            opening = nil
+                        }
+                    } label: {
+                        HStack(spacing: 8) {
+                            Image(systemName: "gift.fill")
+                                .font(.title3)
+                                .foregroundStyle(gift.rare ? Color.yellow : Color.pink)
+                                .symbolEffect(.wiggle, options: .repeating, isActive: opening == gift.id)
+                                .frame(width: 38, height: 38)
+                            Text(gift.fromName).font(.headline).lineLimit(1)
+                        }
+                    }
+                    .listRowBackground(RoundedRectangle(cornerRadius: 14).fill((gift.rare ? Color.yellow : Color.pink).opacity(0.18)))
+                }
                 ForEach(f.friends, id: \.id) { friend in
                     NavigationLink {
                         WatchSpar(model: model, friend: friend, names: f.tacticNames.additionalProperties)
@@ -21,15 +44,24 @@ struct WatchFriendsPage: View {
                                 Text("\(friend.wins)–\(friend.losses)").font(.caption2.weight(.semibold).monospacedDigit()).foregroundStyle(.secondary)
                             }
                             Spacer(minLength: 0)
+                            if friend.giftedToday { Image(systemName: "gift.fill").font(.caption).foregroundStyle(.pink) }
                             if friend.sparredToday { Image(systemName: "checkmark").foregroundStyle(.secondary) }
                         }
                     }
                     .disabled(friend.sparredToday || f.sparsLeft == 0)
+                    .swipeActions(edge: .trailing) {
+                        if !friend.giftedToday {
+                            Button { Task { await model.sendGift(friend.id) } } label: { Image(systemName: "gift.fill") }
+                                .tint(.pink)
+                        }
+                    }
                 }
             }
         }
         .navigationTitle("切磋")
         .task { await model.loadFriends() }
+        .animation(.spring(duration: 0.4, bounce: 0.3), value: model.friends?.gifts.map(\.id))
+        .sheet(item: $opened) { o in WatchGiftReveal(opened: o) }
     }
 }
 
@@ -229,5 +261,30 @@ struct WatchFight: View {
             try? await Task.sleep(for: .seconds(1.2))
         }
         done()
+    }
+}
+
+extension GiftOpened: @retroactive Identifiable {
+    public var id: String { "\(item)-\(fromName)" }
+}
+
+/// What came out of the box: it pops in with a tap on the wrist.
+private struct WatchGiftReveal: View {
+    let opened: GiftOpened
+    @State private var shown = false
+
+    var body: some View {
+        VStack(spacing: 8) {
+            Image(systemName: opened.rare ? "sparkles" : "gift.fill")
+                .font(.system(size: 40, weight: .semibold))
+                .foregroundStyle(opened.rare ? Color.yellow : Color.pink)
+                .symbolEffect(.bounce, value: shown)
+                .scaleEffect(shown ? 1 : 0.3)
+            Text(opened.itemName).font(.title3.weight(.heavy)).multilineTextAlignment(.center)
+                .opacity(shown ? 1 : 0)
+            Text(opened.fromName).font(.footnote).foregroundStyle(.secondary)
+        }
+        .onAppear { withAnimation(.spring(duration: 0.45, bounce: 0.4)) { shown = true } }
+        .sensoryFeedback(.success, trigger: shown)
     }
 }
