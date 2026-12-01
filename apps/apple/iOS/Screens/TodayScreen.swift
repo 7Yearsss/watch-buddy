@@ -1,3 +1,4 @@
+import Charts
 import Pow
 import PulselingKit
 import SwiftUI
@@ -26,6 +27,7 @@ struct TodayScreen: View {
     @State private var lightsOff = false
     @State private var showChallenge = false
     @State private var showEvent = false
+    @State private var showSteps = false
     /// Days together worth celebrating (packages/game MILESTONES).
     static let milestones = [7, 30, 100, 200, 365, 500, 730, 1000]
 
@@ -95,7 +97,12 @@ struct TodayScreen: View {
 
                 VStack(spacing: 14) {
                     if let steps = model.stepsSoFar {
-                        StepLine(steps: steps, target: walkTarget)
+                        Button { showSteps = true } label: { StepLine(steps: steps, target: walkTarget) }
+                            .buttonStyle(.plain)
+                            .popover(isPresented: $showSteps) {
+                                StepChart(target: walkTarget) { await model.stepsByHour() }
+                                    .presentationCompactAdaptation(.popover)
+                            }
                     }
                     if let p = primary {
                         Button { act(p) } label: {
@@ -946,5 +953,61 @@ struct EventCard: View {
         }
         .padding(20)
         .onAppear { shown = true }
+    }
+}
+
+/// Today hour by hour, opened from the step line: a bar per hour, the walk wish's target as the running total's goal
+/// (the line climbs as the hours add up).
+struct StepChart: View {
+    let target: Double?
+    let load: () async -> [Double]
+    @State private var hours: [Double] = []
+    @State private var shown = false
+
+    private var running: [Double] {
+        var total = 0.0
+        return hours.map { total += $0; return total }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Chart {
+                ForEach(Array(hours.enumerated()), id: \.offset) { h, steps in
+                    BarMark(x: .value("h", h), y: .value("steps", shown ? steps : 0), width: .ratio(0.7))
+                        .foregroundStyle(Palette.accent.gradient)
+                        .cornerRadius(3)
+                }
+            }
+            .chartXScale(domain: 0...23)
+            .chartXAxis {
+                AxisMarks(values: [0, 6, 12, 18]) { v in
+                    AxisValueLabel { Text(verbatim: "\(v.as(Int.self) ?? 0)") }
+                }
+            }
+            .chartYAxis(.hidden)
+            .frame(width: 260, height: 120)
+            if let target {
+                // Running total against the wish: a thin bar filling toward a flag.
+                HStack(spacing: 8) {
+                    GeometryReader { g in
+                        ZStack(alignment: .leading) {
+                            Capsule().fill(Palette.chip)
+                            Capsule().fill(Palette.good.gradient)
+                                .frame(width: g.size.width * min(1, (shown ? running.last ?? 0 : 0) / max(1, target)))
+                        }
+                    }
+                    .frame(height: 6)
+                    Image(systemName: (running.last ?? 0) >= target ? "flag.checkered" : "flag.fill")
+                        .font(.caption)
+                        .foregroundStyle(Palette.good)
+                }
+            }
+        }
+        .padding(18)
+        .animation(.smooth(duration: 0.7), value: shown)
+        .task {
+            hours = await load()
+            shown = true
+        }
     }
 }

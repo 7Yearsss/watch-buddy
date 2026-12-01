@@ -86,6 +86,24 @@ public final class HealthReader: @unchecked Sendable { // HKHealthStore is docum
         return try await sum(.stepCount, .count(), p) ?? 0
     }
 
+    /// Steps in each hour since midnight (index 0 = 00:00–01:00), for the day's chart. Local only.
+    public func stepsByHourToday() async throws -> [Double] {
+        let midnight = calendar.startOfDay(for: .now)
+        let p = HKQuery.predicateForSamples(withStart: midnight, end: .now, options: .strictStartDate)
+        let q = HKStatisticsCollectionQueryDescriptor(
+            predicate: .quantitySample(type: HKQuantityType(.stepCount), predicate: notTyped(p)),
+            options: .cumulativeSum,
+            anchorDate: midnight,
+            intervalComponents: DateComponents(hour: 1)
+        )
+        let collection = try await q.result(for: store)
+        let hours = calendar.component(.hour, from: .now) + 1
+        return (0..<hours).map { h in
+            guard let start = calendar.date(byAdding: .hour, value: h, to: midnight) else { return 0 }
+            return collection.statistics(for: start)?.sumQuantity()?.doubleValue(for: .count()) ?? 0
+        }
+    }
+
     /// Whether the watch has counted a stand in the current hour (the pet nudges you when it hasn't).
     public func stoodThisHour() async throws -> Bool {
         guard let start = calendar.dateInterval(of: .hour, for: .now)?.start else { return true }

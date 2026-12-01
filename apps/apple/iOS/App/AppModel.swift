@@ -446,6 +446,12 @@ final class AppModel {
         await act("snack") { try await self.service.feedSnack() }
     }
 
+    /// Steps per hour today, for the chart behind the step line. Demo: a made-up day.
+    func stepsByHour() async -> [Double] {
+        if demo { return [0, 0, 0, 0, 0, 0, 0, 180, 620, 340, 220, 150, 480, 260, 90, 448] }
+        return (try? await reader.stepsByHourToday()) ?? []
+    }
+
     /// Steps so far today, for the wish's progress. Local only.
     func refreshToday() async {
         guard !demo, HealthReader.isAvailable, let input = try? await reader.dayInput(for: Self.dayString(.now)) else { return }
