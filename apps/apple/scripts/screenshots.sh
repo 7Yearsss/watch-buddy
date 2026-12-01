@@ -185,7 +185,7 @@ do_clips() {
   local rec=$!
   sleep 2
   limit 60 xcrun simctl launch "$udid" "$bundle" -demo YES -tour YES -AppleLanguages "(zh-Hans)" -AppleLocale zh-Hans >/dev/null || true
-  sleep 50
+  sleep 70
   kill -INT "$rec" 2>/dev/null || true
   ( sleep 20; kill -9 "$rec" 2>/dev/null ) & local guard=$!
   wait "$rec" 2>/dev/null || true
