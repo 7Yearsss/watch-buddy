@@ -92,6 +92,7 @@ struct PhoneGlanceView: View {
     private func petButton(size: CGFloat) -> some View {
         Button(intent: PetFromWidget()) {
             PetFigure(look: entry.look, size: size, action: entry.action)
+                .topper(entry.glance.topper, size: size)
                 .overlay(alignment: .top) {
                     if entry.petted {
                         HStack(spacing: 2) {

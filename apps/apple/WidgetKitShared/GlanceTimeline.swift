@@ -108,6 +108,7 @@ struct AccessoryGlanceView: View {
         case .accessoryRectangular:
             HStack(spacing: 6) {
                 PetFigure(look: entry.look, size: 40, action: entry.action)
+                    .topper(g.topper, size: 40, drop: 0.3)
                 VStack(alignment: .leading, spacing: 1) {
                     HStack(spacing: 4) {
                         Text("第 \(g.dayNumber) 天").font(.headline).widgetAccentable()
