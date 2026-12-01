@@ -451,12 +451,17 @@ enum BossLive {
                 petStarter: d.starter.rawValue, petStage: d.stage.rawValue, petVariant: d.adultVariant
             )
             _ = try? Activity.request(attributes: attributes, content: .init(state: .init(won: nil), staleDate: nil))
-        } else if let battle = view.battle {
-            for activity in running where activity.content.state.won == nil {
-                Task {
-                    await activity.end(.init(state: .init(won: battle.won), staleDate: nil), dismissalPolicy: .after(.now.addingTimeInterval(3600)))
-                }
-            }
+        } else if let battle = view.battle, running.contains(where: { $0.content.state.won == nil }) {
+            let won = battle.won
+            Task { await end(won: won) }
+        }
+    }
+
+    /// Puts the result on any boss activity still waiting; it stays an hour, then goes. Looks the activities up
+    /// itself, so nothing non-Sendable crosses into the task.
+    nonisolated static func end(won: Bool) async {
+        for activity in Activity<BossActivityAttributes>.activities where activity.content.state.won == nil {
+            await activity.end(.init(state: .init(won: won), staleDate: nil), dismissalPolicy: .after(.now.addingTimeInterval(3600)))
         }
     }
 }
