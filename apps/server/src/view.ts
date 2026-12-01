@@ -190,6 +190,7 @@ export function petView(s: GameState, locale: Locale = "zh") {
     sky: s.sky && s.sky.date === s.today ? s.sky.kind : null,
     cheers: s.cheers ?? 0,
     snacks: s.snacks ?? 0,
+    weeks: weeks(s.history),
     usualBedtime: usualBedtime(s.history),
     saidGoodnight: saidGoodnight(s),
     album: s.album ?? [],
@@ -212,4 +213,21 @@ export type PetView = ReturnType<typeof petView>;
 function usualBedtime(history: { worn: boolean; bedtimeMinutes?: number }[]): number | null {
   const beds = history.slice(-14).filter((d) => d.worn && typeof d.bedtimeMinutes === "number").map((d) => d.bedtimeMinutes!).sort((a, b) => a - b);
   return beds.length >= 4 ? Math.round(beds[Math.floor(beds.length / 2)]!) : null;
+}
+
+/** The last 7 settled days against the 7 before them, for the data page (worn days only; averages per worn day). */
+function weeks(history: { worn: boolean; steps?: number; sleepMinutes?: number; standHours?: number; cardioMinutes?: number; strengthMinutes?: number; highIntensityMinutes?: number }[]) {
+  const a = history.slice(-7).filter((d) => d.worn);
+  const b = history.slice(-14, -7).filter((d) => d.worn);
+  const avg = (days: typeof a, f: (d: (typeof a)[number]) => number | undefined) => {
+    const v = days.map(f).filter((n): n is number => typeof n === "number");
+    return v.length ? Math.round(v.reduce((x, y) => x + y, 0) / v.length) : 0;
+  };
+  const workouts = (days: typeof a) => days.filter((d) => (d.cardioMinutes ?? 0) + (d.strengthMinutes ?? 0) + (d.highIntensityMinutes ?? 0) >= 20).length;
+  return [
+    { metric: "steps" as const, thisWeek: avg(a, (d) => d.steps), lastWeek: avg(b, (d) => d.steps) },
+    { metric: "sleep" as const, thisWeek: avg(a, (d) => d.sleepMinutes), lastWeek: avg(b, (d) => d.sleepMinutes) },
+    { metric: "workouts" as const, thisWeek: workouts(a), lastWeek: workouts(b) },
+    { metric: "stand" as const, thisWeek: avg(a, (d) => d.standHours), lastWeek: avg(b, (d) => d.standHours) },
+  ];
 }

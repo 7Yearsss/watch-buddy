@@ -622,6 +622,35 @@
             "type": "integer",
             "description": "Fruit saved from the watch game"
           },
+          "weeks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "metric": {
+                  "type": "string",
+                  "enum": [
+                    "steps",
+                    "sleep",
+                    "workouts",
+                    "stand"
+                  ]
+                },
+                "thisWeek": {
+                  "type": "number"
+                },
+                "lastWeek": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "metric",
+                "thisWeek",
+                "lastWeek"
+              ]
+            },
+            "description": "The last 7 settled days against the 7 before: steps/day, sleep minutes/night, workouts, stand hours/day"
+          },
           "saidGoodnight": {
             "type": "boolean",
             "description": "Tonight's goodnight is said (a promise to sleep well)"
@@ -777,6 +806,7 @@
           "sky",
           "cheers",
           "snacks",
+          "weeks",
           "saidGoodnight",
           "usualBedtime",
           "album",

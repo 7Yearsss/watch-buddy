@@ -20,6 +20,13 @@ struct DataScreen: View {
                             .surface()
                     }
                 }
+                let weeks = view.weeks.filter { $0.thisWeek > 0 || $0.lastWeek > 0 }.map { WeekCompare.Row(metric: $0.metric.rawValue, now: $0.thisWeek, before: $0.lastWeek) }
+                if !weeks.isEmpty {
+                    VStack(alignment: .leading, spacing: 12) {
+                        SectionHeader(title: "这周 · 上周")
+                        WeekCompare(rows: weeks).surface()
+                    }
+                }
                 VStack(alignment: .leading, spacing: 12) {
                     SectionHeader(title: "最近 14 天的成长", trailing: String(localized: "合计 \(view.growth.reduce(0) { $0 + $1.gain })"))
                     GrowthChart(days: view.growth.map { .init(date: $0.date, gain: $0.gain, worn: $0.worn) })
@@ -218,5 +225,64 @@ struct QualityCalendar: View {
         f.locale = Locale(identifier: "en_US_POSIX")
         f.dateFormat = "yyyy-MM-dd"
         return f.date(from: s)
+    }
+}
+
+/// This week against last, one row per measure: an icon, two bars (this week bold, last week faint) and the change as
+/// an arrow. Up is green except nothing here goes the wrong way when it rises.
+struct WeekCompare: View {
+    struct Row: Hashable {
+        let metric: String
+        let now: Double
+        let before: Double
+    }
+
+    let rows: [Row]
+    @State private var shown = false
+
+    private func icon(_ m: String) -> String {
+        ["steps": "figure.walk", "sleep": "bed.double.fill", "workouts": "flame.fill", "stand": "figure.stand"][m] ?? "circle"
+    }
+
+    private func value(_ m: String, _ v: Double) -> String {
+        switch m {
+        case "sleep": String(format: "%d:%02d", Int(v) / 60, Int(v) % 60)
+        case "steps": Int(v).formatted()
+        default: "\(Int(v))"
+        }
+    }
+
+    var body: some View {
+        VStack(spacing: 14) {
+            ForEach(rows, id: \.self) { r in
+                let top = max(r.now, r.before, 1)
+                HStack(spacing: 12) {
+                    Image(systemName: icon(r.metric)).font(.body.weight(.semibold)).foregroundStyle(Palette.accent).frame(width: 26)
+                    VStack(alignment: .leading, spacing: 4) {
+                        bar(r.now / top, strong: true)
+                        bar(r.before / top, strong: false)
+                    }
+                    VStack(alignment: .trailing, spacing: 2) {
+                        Text(value(r.metric, r.now)).font(.subheadline.weight(.bold).monospacedDigit())
+                        Text(value(r.metric, r.before)).font(.caption.monospacedDigit()).foregroundStyle(Palette.muted)
+                    }
+                    .frame(width: 64, alignment: .trailing)
+                    Image(systemName: r.now > r.before ? "arrow.up.right" : r.now < r.before ? "arrow.down.right" : "equal")
+                        .font(.caption.weight(.heavy))
+                        .foregroundStyle(r.now > r.before ? Palette.good : r.now < r.before ? Palette.bad : Palette.muted)
+                        .frame(width: 18)
+                }
+                .accessibilityElement(children: .combine)
+            }
+        }
+        .onAppear { withAnimation(.smooth(duration: 0.8).delay(0.1)) { shown = true } }
+    }
+
+    private func bar(_ p: Double, strong: Bool) -> some View {
+        GeometryReader { g in
+            Capsule().fill(strong ? AnyShapeStyle(Palette.accent.gradient) : AnyShapeStyle(Palette.faint.opacity(0.6)))
+                .frame(width: max(6, g.size.width * (shown ? p : 0)))
+        }
+        .frame(height: strong ? 8 : 5)
     }
 }
