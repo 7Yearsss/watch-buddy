@@ -37,10 +37,17 @@ struct WatchFriendsPage: View {
                 ForEach(f.news.prefix(3), id: \.key) { n in
                     Button { Task { await model.cheer(n.key) } } label: {
                         HStack(spacing: 8) {
-                            Image(systemName: n.cheered ? "heart.fill" : "heart")
-                                .foregroundStyle(.pink)
-                                .contentTransition(.symbolEffect(.replace))
-                                .symbolEffect(.bounce, value: n.cheered)
+                            // Whose news: their pet, with the heart on its shoulder.
+                            let who = f.friends.first { $0.id == n.friendId }
+                            PetFigure(look: .pet(starter: who?.starter ?? "grass", stage: who?.stage ?? "baby", variant: who?.variant, shiny: false), size: 34)
+                                .overlay(alignment: .bottomTrailing) {
+                                    Image(systemName: n.cheered ? "heart.fill" : "heart")
+                                        .font(.caption2.weight(.bold))
+                                        .foregroundStyle(.pink)
+                                        .contentTransition(.symbolEffect(.replace))
+                                        .symbolEffect(.bounce, value: n.cheered)
+                                        .offset(x: 4, y: 2)
+                                }
                                 .frame(width: 38)
                             Text(n.text).font(.footnote).lineLimit(2)
                         }
