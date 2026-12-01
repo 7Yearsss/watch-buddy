@@ -51,8 +51,10 @@ extension View {
             if let id {
                 Topper(id: id, size: size)
                     .offset(y: size * 0.12)
+                    .id(id)
                     .transition(.scale(scale: 0.3, anchor: .bottom).combined(with: .opacity))
             }
         }
+        .animation(.spring(duration: 0.36, bounce: 0.3), value: id)
     }
 }
