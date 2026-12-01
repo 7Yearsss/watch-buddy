@@ -13,9 +13,13 @@ on:
   workflow_dispatch:
     inputs:
       shots:
-        description: "Also take screenshots and record the effect clips and tour (~30 min)"
+        description: "Also take screenshots (~30 min)"
         type: boolean
         default: true
+      clips:
+        description: "Also record the effect clips and the tour (slow; has hung hosted runners)"
+        type: boolean
+        default: false
       testflight:
         description: "Archive and upload to TestFlight"
         type: boolean
@@ -33,7 +37,9 @@ jobs:
     runs-on: xcode-27 # macOS 27 with Xcode 27 (iOS 27 / watchOS 27 SDKs and simulators)
     timeout-minutes: 90
     env:
-      SHOTS: ${{ (github.event_name == 'workflow_dispatch' && inputs.shots) || contains(github.event.head_commit.message, '[shots]') }}
+      SHOTS: ${{ (github.event_name == 'workflow_dispatch' && inputs.shots) || contains(github.event.head_commit.message, '[shots]') || contains(github.event.head_commit.message, '[clips]') }}
+      # Screen recordings load the hosted Mac enough that it has hung several times; only when asked for.
+      CLIPS: ${{ (github.event_name == 'workflow_dispatch' && inputs.clips) || contains(github.event.head_commit.message, '[clips]') }}
     steps:
       - uses: actions/checkout@v4
       - name: Xcode
@@ -100,11 +106,11 @@ jobs:
         uses: actions/upload-artifact@v4
         with: { name: watch, path: apps/apple/build/screenshots/watch, if-no-files-found: ignore }
       - name: Recordings
-        if: always() && env.SHOTS == 'true'
+        if: always() && env.CLIPS == 'true'
         timeout-minutes: 15
         run: apps/apple/scripts/screenshots.sh clips
       - name: Upload recordings
-        if: always() && env.SHOTS == 'true'
+        if: always() && env.CLIPS == 'true'
         uses: actions/upload-artifact@v4
         with: { name: clips, path: apps/apple/build/screenshots/clips, if-no-files-found: ignore }
 
