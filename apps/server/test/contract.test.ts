@@ -140,6 +140,10 @@ describe("contract with the Apple apps", () => {
       if (process.env.UPDATE_OPENAPI) writeFileSync(squadFile, JSON.stringify(squad, null, 2) + "\n");
       expect(SquadView.safeParse(JSON.parse(readFileSync(squadFile, "utf8"))).success).toBe(true);
 
+      // Two friends' gifts wait wrapped; "me" has already sent one back today.
+      for (const p of players.slice(1, 3)) await call(p.token, "POST", `/v1/friends/${me.userId}/gift`);
+      await call(me.token, "POST", `/v1/friends/${players[1].userId}/gift`);
+
       const view = await call(me.token, "GET", "/v1/friends");
       const file = new URL(`../../apple/Shared/Demo/friends-${lang}.json`, import.meta.url);
       if (process.env.UPDATE_OPENAPI) writeFileSync(file, JSON.stringify(view, null, 2) + "\n");

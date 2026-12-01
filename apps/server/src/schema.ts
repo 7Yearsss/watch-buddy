@@ -271,8 +271,20 @@ export const Friend = z
     rival: z.boolean().openapi({ description: "Sparred 7 days in a row" }),
     defenceHistory: z.array(SparTactic).openapi({ description: "Their defence tactic in their last spars as defender, newest first (up to 5)" }),
     sparredToday: z.boolean(),
+    giftedToday: z.boolean().openapi({ description: "You already sent this friend today's gift" }),
   })
   .openapi("Friend");
+
+/** A wrapped gift from a friend; what's inside shows once it's opened. */
+export const Gift = z
+  .object({
+    id: z.string(),
+    fromId: z.string(),
+    fromName: z.string(),
+    date,
+    rare: z.boolean().openapi({ description: "A treasure: the wrapping is gold" }),
+  })
+  .openapi("Gift");
 
 /** One spar, from the viewer's side: `replay.side` "pet" is always the viewer's pet. */
 export const SparSummary = z
@@ -300,8 +312,13 @@ export const FriendsView = z
     tacticNames: z.record(z.string(), z.string()).openapi({ description: "assault / ambush / guard → name" }),
     friends: z.array(Friend),
     recent: z.array(SparSummary).openapi({ description: "Spars in the last 3 days, both directions, newest first" }),
+    gifts: z.array(Gift).openapi({ description: "Unopened gifts from friends, newest first" }),
   })
   .openapi("FriendsView");
+
+export const GiftOpened = z
+  .object({ item: z.string(), itemName: z.string(), rare: z.boolean(), fromName: z.string(), friends: FriendsView })
+  .openapi("GiftOpened");
 
 export const SparOutcome = z.object({ spar: SparSummary, friends: FriendsView }).openapi("SparOutcome");
 

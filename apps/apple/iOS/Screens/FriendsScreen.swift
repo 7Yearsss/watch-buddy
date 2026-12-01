@@ -18,6 +18,7 @@ struct FriendsScreen: View {
             VStack(alignment: .leading, spacing: 28) {
                 if let f = model.friends {
                     me(f)
+                    if !f.gifts.isEmpty { GiftShelf(model: model, gifts: f.gifts, friends: f.friends) }
                     if let squad = model.squad, !f.friends.isEmpty || !squad.invites.isEmpty {
                         SquadCard(model: model, squad: squad, friends: f.friends)
                     }
@@ -129,6 +130,8 @@ struct FriendsScreen: View {
             ForEach(f.friends, id: \.id) { friend in
                 FriendCard(friend: friend, names: f.tacticNames.additionalProperties, canSpar: !friend.sparredToday && f.sparsLeft > 0) {
                     sparring = friend
+                } gift: {
+                    Task { await model.sendGift(friend.id) }
                 }
                 .transition(.scale(scale: 0.92).combined(with: .opacity))
                 .contextMenu {
@@ -265,6 +268,8 @@ private struct FriendCard: View {
     let names: [String: String]
     let canSpar: Bool
     let spar: () -> Void
+    let gift: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         HStack(spacing: 12) {
@@ -313,6 +318,21 @@ private struct FriendCard: View {
                 .accessibilityLabel(Text(friend.defenceHistory.map { names[$0.rawValue] ?? $0.rawValue }.joined(separator: "、")))
             }
             Spacer(minLength: 0)
+            // Today's gift: a box that bursts into hearts as it's sent, then sits there filled.
+            Button(action: gift) {
+                Image(systemName: friend.giftedToday ? "gift.fill" : "gift")
+                    .font(.headline.weight(.bold))
+                    .frame(width: 40, height: 40)
+                    .contentTransition(.symbolEffect(.replace))
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(friend.giftedToday ? AnyShapeStyle(Palette.faint) : AnyShapeStyle(Color.pink))
+            .background(Palette.chip, in: .circle)
+            .changeEffect(.spray(origin: .center) { Image(systemName: "heart.fill").foregroundStyle(.pink) }, value: friend.giftedToday, isEnabled: friend.giftedToday && !reduceMotion)
+            .disabled(friend.giftedToday)
+            .sensoryFeedback(.impact(weight: .light), trigger: friend.giftedToday)
+            .sound(.soft, trigger: friend.giftedToday)
+            .accessibilityLabel(Text("送礼物"))
             Button(action: spar) {
                 Image(systemName: friend.sparredToday ? "checkmark" : "figure.boxing")
                     .font(.headline.weight(.bold))

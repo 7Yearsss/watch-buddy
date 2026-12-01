@@ -119,6 +119,7 @@ export async function friendsView(store: Store, userId: string, me: GameState, l
   const code = await friendCodeFor(store, userId);
   const ids = await store.friendIds(userId);
   const today = me.today;
+  const gifted = new Set(await store.giftedOn(userId, today));
   const names = new Map<string, string>();
   const friends = [];
   for (const id of ids) {
@@ -142,8 +143,10 @@ export async function friendsView(store: Store, userId: string, me: GameState, l
       rival: isRival(between, today),
       defenceHistory,
       sparredToday: between.some((r) => r.challenger === userId && r.date === today),
+      giftedToday: gifted.has(id),
     });
   }
+  const waiting = (await store.giftsWaiting(userId)).filter((g) => names.has(g.sender));
   const recentRows = await store.sparsFor(userId, addDays(today, -3));
   const startedToday = recentRows.filter((r) => r.challenger === userId && r.date === today).length;
   return {
@@ -156,5 +159,6 @@ export async function friendsView(store: Store, userId: string, me: GameState, l
       .filter((r) => names.has(r.challenger === userId ? r.defender : r.challenger))
       .slice(0, 10)
       .map((r) => sparSummary(r, userId, names.get(r.challenger === userId ? r.defender : r.challenger)!, locale)),
+    gifts: waiting.map((g) => ({ id: g.id, fromId: g.sender, fromName: names.get(g.sender)!, date: g.date, rare: g.rare })),
   };
 }

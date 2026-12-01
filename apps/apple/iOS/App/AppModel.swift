@@ -294,6 +294,34 @@ final class AppModel {
         }
     }
 
+    /// Today's gift to a friend; the button flips to a check at once and flips back if it didn't go through.
+    func sendGift(_ friendID: String) async {
+        guard let i = friends?.friends.firstIndex(where: { $0.id == friendID }), friends?.friends[i].giftedToday == false else { return }
+        friends?.friends[i].giftedToday = true
+        if demo { return }
+        if let next = try? await service.sendGift(to: friendID) {
+            friends = next
+        } else if let j = friends?.friends.firstIndex(where: { $0.id == friendID }) {
+            friends?.friends[j].giftedToday = false
+        }
+    }
+
+    /// Unwrap a friend's gift; returns what was inside (nil if it didn't go through).
+    func openGift(_ gift: Gift) async -> GiftOpened? {
+        if demo, let f = friends {
+            let type = f.friends.first { $0.id == gift.fromId }?.types.first
+            let found = view?.itemBook.first { $0.kind == type } ?? view?.itemBook.first
+            var after = f
+            after.gifts.removeAll { $0.id == gift.id }
+            friends = after
+            return GiftOpened(item: found?.id ?? "clover", itemName: found?.name ?? "", rare: gift.rare, fromName: gift.fromName, friends: after)
+        }
+        guard let out = try? await service.openGift(gift.id) else { return nil }
+        friends = out.friends
+        if let v = try? await service.pet() { view = v }
+        return out
+    }
+
     func react(_ sparID: String, emoji: String) async {
         if demo { return }
         if let next = try? await service.react(spar: sparID, emoji: emoji) { friends = next }

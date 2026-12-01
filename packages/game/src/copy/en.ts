@@ -114,6 +114,7 @@ export const en: Record<string, string> = {
   "feed.challenge": "{name} done! The chest held “{item}”",
   "card.challenge": "This week's challenge is done! Found “{item}”, growth +{n}",
   "item.squad-banner": "Squad banner",
+  "feed.gift": "A gift from {name}: {item}",
   "feed.raid": "The squad took down this week's big boss!",
   "memory.raid": "Beat the big boss with the squad",
   "feed.partner": "A second companion hatched!",

@@ -46,7 +46,7 @@ import {
 } from "@pulseling/engine";
 import { activeConfig, eventsOn, flag } from "./config";
 import { speciesMsg, typeMsg } from "./text";
-import { itemIdFromName, itemMsg, pickSurprise, TREASURE_ITEMS, type IdleMove, type Surprise } from "./surprise";
+import { itemIdFromName, itemMsg, ITEMS, pickSurprise, TREASURE_ITEMS, type IdleMove, type Surprise } from "./surprise";
 import { expeditionFor, PLACE_ITEMS, type Expedition } from "./expedition";
 import { CHALLENGE_GROWTH, CHALLENGE_ITEMS, stepChallenge, type Challenge } from "./challenge";
 import { badges } from "./badges";
@@ -695,6 +695,26 @@ export function claimRaid(prev: GameState, week: string): GameState {
   addGrowth(s, RAID_GROWTH);
   s.feed.unshift({ date: s.today, text: msg("feed.raid"), kind: "boss" });
   remember(s, msg("memory.raid"));
+  return s;
+}
+
+/** One friend gift a day per friend; about one in GIFT_RARE_ODDS is a treasure instead of an everyday find. */
+export const GIFT_RARE_ODDS = 16;
+
+/** What `sender` gives `receiverId` on `date`: a find of the sender's own type, sometimes a treasure. Fixed per day. */
+export function giftFor(sender: GameState, receiverId: string, date: string): { item: string; rare: boolean } {
+  const h = hashStr(`${sender.userId}:${receiverId}:${date}:gift`);
+  if (h % GIFT_RARE_ODDS === 0) return { item: TREASURE_ITEMS[(h >>> 8) % TREASURE_ITEMS.length]!, rare: true };
+  const type = (petTypes(sender.pet)[0] ?? sender.pet.starter) as keyof typeof ITEMS;
+  const list = ITEMS[type] ?? ITEMS.grass;
+  return { item: list[(h >>> 8) % list.length]!, rare: false };
+}
+
+/** A friend's gift unwrapped: into the collection book, and a line in the feed. */
+export function openGift(prev: GameState, gift: { item: string; from: Parameters<typeof raw>[0] }): GameState {
+  const s: GameState = structuredClone(prev);
+  s.collection[gift.item] = (s.collection[gift.item] ?? 0) + 1;
+  s.feed.unshift({ date: s.today, text: msg("feed.gift", { name: raw(gift.from), item: itemMsg(gift.item) }), kind: "info" });
   return s;
 }
 

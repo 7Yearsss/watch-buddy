@@ -30,6 +30,18 @@ export interface SparRow {
   createdAt: string;
 }
 
+/** A gift from one friend to another: one per pair per day, unwrapped by the receiver. */
+export interface GiftRow {
+  id: string;
+  sender: string;
+  receiver: string;
+  date: string;
+  item: string;
+  rare: boolean;
+  openedAt: string | null;
+  createdAt: string;
+}
+
 /** Everything the API needs from storage. D1 in production, an in-memory map in tests. */
 export interface Store {
   createUser(id: string, tokenHash: string, now: string): Promise<void>;
@@ -62,6 +74,16 @@ export interface Store {
   /** Sets this player's reaction once; returns the row, or null if it isn't theirs or they already answered. */
   react(id: string, userId: string, emoji: string): Promise<SparRow | null>;
 
+  // Gifts
+  /** False if the sender already gave this friend something that day. */
+  addGift(row: GiftRow): Promise<boolean>;
+  /** Unopened gifts waiting for this player, newest first. */
+  giftsWaiting(receiver: string): Promise<GiftRow[]>;
+  /** Who this player has given a gift to on `date`. */
+  giftedOn(sender: string, date: string): Promise<string[]>;
+  /** Marks the gift opened; returns it, or null if it isn't theirs or was already opened. */
+  openGift(id: string, receiver: string, now: string): Promise<GiftRow | null>;
+
   // Squads
   squadOf(userId: string): Promise<string | null>;
   squadMembers(squadId: string): Promise<string[]>;
@@ -85,6 +107,17 @@ const sparRow = (r: Record<string, unknown>): SparRow => ({
   result: r.result as string,
   challengerReaction: (r.challenger_reaction as string | null) ?? null,
   defenderReaction: (r.defender_reaction as string | null) ?? null,
+  createdAt: r.created_at as string,
+});
+
+const giftRow = (r: Record<string, unknown>): GiftRow => ({
+  id: r.id as string,
+  sender: r.sender as string,
+  receiver: r.receiver as string,
+  date: r.date as string,
+  item: r.item as string,
+  rare: r.rare === 1,
+  openedAt: (r.opened_at as string | null) ?? null,
   createdAt: r.created_at as string,
 });
 
@@ -141,6 +174,7 @@ export function d1Store(db: D1Database): Store {
         db.prepare("DELETE FROM squad_invites WHERE from_id = ? OR to_id = ?").bind(userId, userId),
         db.prepare("DELETE FROM squad_members WHERE user_id = ?").bind(userId),
         db.prepare("DELETE FROM spars WHERE challenger = ? OR defender = ?").bind(userId, userId),
+        db.prepare("DELETE FROM gifts WHERE sender = ? OR receiver = ?").bind(userId, userId),
         db.prepare("DELETE FROM friends WHERE user_id = ? OR friend_id = ?").bind(userId, userId),
         db.prepare("DELETE FROM days WHERE user_id = ?").bind(userId),
         db.prepare("DELETE FROM games WHERE user_id = ?").bind(userId),
@@ -217,6 +251,27 @@ export function d1Store(db: D1Database): Store {
       const r = await db.prepare("SELECT * FROM spars WHERE id = ?").bind(id).first();
       return r ? sparRow(r) : null;
     },
+    async addGift(row) {
+      const r = await db
+        .prepare("INSERT OR IGNORE INTO gifts (id, sender, receiver, date, item, rare, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
+        .bind(row.id, row.sender, row.receiver, row.date, row.item, row.rare ? 1 : 0, row.createdAt)
+        .run();
+      return r.meta.changes === 1;
+    },
+    async giftsWaiting(receiver) {
+      const { results } = await db.prepare("SELECT * FROM gifts WHERE receiver = ? AND opened_at IS NULL ORDER BY created_at DESC LIMIT 30").bind(receiver).all();
+      return results.map(giftRow);
+    },
+    async giftedOn(sender, date) {
+      const { results } = await db.prepare("SELECT receiver FROM gifts WHERE sender = ? AND date = ?").bind(sender, date).all<{ receiver: string }>();
+      return results.map((r) => r.receiver);
+    },
+    async openGift(id, receiver, now) {
+      const r = await db.prepare("UPDATE gifts SET opened_at = ? WHERE id = ? AND receiver = ? AND opened_at IS NULL").bind(now, id, receiver).run();
+      if (r.meta.changes !== 1) return null;
+      const row = await db.prepare("SELECT * FROM gifts WHERE id = ?").bind(id).first();
+      return row ? giftRow(row) : null;
+    },
     async squadOf(userId) {
       return (await db.prepare("SELECT squad_id FROM squad_members WHERE user_id = ?").bind(userId).first<{ squad_id: string }>())?.squad_id ?? null;
     },
@@ -269,6 +324,7 @@ export function memoryStore(): Store {
   const codes = new Map<string, string>(); // user id → code
   const friendships = new Map<string, Map<string, string>>(); // user id → friend id → since
   const spars: SparRow[] = [];
+  const gifts: GiftRow[] = [];
   const members = new Map<string, { squad: string; at: string }>(); // user id → squad
   let invites: { squadId: string; from: string; to: string; at: string }[] = [];
   let active: string | null = null;
@@ -308,6 +364,7 @@ export function memoryStore(): Store {
       friendships.delete(userId);
       for (const m of friendships.values()) m.delete(userId);
       for (let i = spars.length - 1; i >= 0; i--) if (spars[i].challenger === userId || spars[i].defender === userId) spars.splice(i, 1);
+      for (let i = gifts.length - 1; i >= 0; i--) if (gifts[i].sender === userId || gifts[i].receiver === userId) gifts.splice(i, 1);
       members.delete(userId);
       invites = invites.filter((i) => i.from !== userId && i.to !== userId);
     },
@@ -366,6 +423,23 @@ export function memoryStore(): Store {
       if (r.challenger === userId && !r.challengerReaction) r.challengerReaction = emoji;
       if (r.defender === userId && !r.defenderReaction) r.defenderReaction = emoji;
       return copy(r);
+    },
+    async addGift(row) {
+      if (gifts.some((g) => g.sender === row.sender && g.receiver === row.receiver && g.date === row.date)) return false;
+      gifts.push(copy(row));
+      return true;
+    },
+    async giftsWaiting(receiver) {
+      return gifts.filter((g) => g.receiver === receiver && !g.openedAt).sort((x, y) => y.createdAt.localeCompare(x.createdAt)).slice(0, 30).map(copy);
+    },
+    async giftedOn(sender, date) {
+      return gifts.filter((g) => g.sender === sender && g.date === date).map((g) => g.receiver);
+    },
+    async openGift(id, receiver, now) {
+      const g = gifts.find((x) => x.id === id && x.receiver === receiver && !x.openedAt);
+      if (!g) return null;
+      g.openedAt = now;
+      return copy(g);
     },
     async squadOf(userId) {
       return members.get(userId)?.squad ?? null;

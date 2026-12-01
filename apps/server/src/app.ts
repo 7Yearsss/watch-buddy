@@ -9,6 +9,9 @@ import {
   fightBoss,
   liveDay,
   migrate,
+  giftFor,
+  openGift,
+  itemMsg,
   readLetter,
   setLoadout,
   setTarget,
@@ -40,7 +43,7 @@ import { hashToken, newToken } from "./auth";
 import { Account, ApiError, ConfigBody, PublicConfig, Charge, ChatBody, DayResponse, DayUpload, EvolveBody, LoadoutBody, NewGame, PetView, TargetBody, AddFriendBody, DefenceBody, FriendsView, NameBody, ReactBody, SparBody, SparOutcome } from "./schema";
 import { friendsView, nameOf, record, sparSummary, type StoredSpar } from "./friends";
 import { squadView, SQUAD_MAX } from "./squads";
-import { PartnerBody, SquadInviteBody, SquadJoinBody, SquadView, TitleBody } from "./schema";
+import { GiftOpened, PartnerBody, SquadInviteBody, SquadJoinBody, SquadView, TitleBody } from "./schema";
 import type { DayRow, Store } from "./store";
 import { petView } from "./view";
 
@@ -512,6 +515,36 @@ export function createApp(deps: Deps) {
       const row = await store.react(c.req.valid("param").id, userId, c.req.valid("json").emoji);
       if (!row || (row.challenger !== userId && row.defender !== userId)) throw new ApiFailure(404, "no_spar", "No such spar");
       return c.json(await friendsFor(userId, c.get("locale")), 200);
+    },
+  );
+
+  // ───── gifts (每天给好友送一件) ─────
+
+  app.openapi(
+    createRoute({ method: "post", path: "/v1/friends/{id}/gift", operationId: "sendGift", summary: "Send a friend today's gift (one per friend per day)", ...authed, request: { params: z.object({ id: z.string() }) }, responses: { 200: json(FriendsView, "Sent"), 401: errors[401], 404: err("Not a friend"), 409: err("Already sent them a gift today") } }),
+    async (c) => {
+      const userId = c.get("userId");
+      const friendId = c.req.valid("param").id;
+      if (!(await store.friendIds(userId)).includes(friendId)) throw new ApiFailure(404, "not_friend", "Not on your friends list");
+      const me = (await load(userId)).state;
+      const { item, rare } = giftFor(me, friendId, me.today);
+      const sent = await store.addGift({ id: crypto.randomUUID(), sender: userId, receiver: friendId, date: me.today, item, rare, openedAt: null, createdAt: now().toISOString() });
+      if (!sent) throw new ApiFailure(409, "gifted_today", "Already sent them a gift today");
+      return c.json(await friendsFor(userId, c.get("locale")), 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({ method: "post", path: "/v1/gifts/{id}/open", operationId: "openGift", summary: "Unwrap a gift from a friend: it goes into the collection book", ...authed, request: { params: z.object({ id: z.string() }) }, responses: { 200: json(GiftOpened, "Opened"), 401: errors[401], 404: err("No such gift, or already opened") } }),
+    async (c) => {
+      const userId = c.get("userId");
+      const locale = c.get("locale");
+      const gift = await store.openGift(c.req.valid("param").id, userId, now().toISOString());
+      if (!gift) throw new ApiFailure(404, "no_gift", "No such gift");
+      const sender = await store.getGame(gift.sender);
+      const fromName = sender ? nameOf(migrate(sender.state), locale) : "";
+      await mutate(userId, (s) => ({ state: openGift(s, { item: gift.item, from: sender ? { zh: nameOf(migrate(sender.state), "zh"), en: nameOf(migrate(sender.state), "en") } : "" }), result: null }));
+      return c.json({ item: gift.item, itemName: t(itemMsg(gift.item), locale), rare: gift.rare, fromName, friends: await friendsFor(userId, locale) }, 200);
     },
   );
 

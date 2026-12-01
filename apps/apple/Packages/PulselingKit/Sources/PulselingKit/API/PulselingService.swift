@@ -15,6 +15,8 @@ public typealias SparSummary = Components.Schemas.SparSummary
 public typealias SparOutcome = Components.Schemas.SparOutcome
 public typealias SparTactic = Components.Schemas.SparTactic
 public typealias SquadView = Components.Schemas.SquadView
+public typealias Gift = Components.Schemas.Gift
+public typealias GiftOpened = Components.Schemas.GiftOpened
 
 public enum PulselingServer {
     public static let production = URL(string: "https://api.pulseling.workers.dev")!
@@ -226,6 +228,24 @@ public struct PulselingService: Sendable {
     public func react(spar id: String, emoji: String) async throws -> FriendsView {
         let body: Components.Schemas.React = try Self.decode(JSONEncoder().encode(["emoji": emoji]))
         switch try await client.reactToSpar(path: .init(id: id), body: .json(body)) {
+        case .ok(let r): return try r.body.json
+        case .undocumented(let status, _): throw PulselingError.server(status: status)
+        case let other: throw PulselingError.rejected("\(other)")
+        }
+    }
+
+    /// Today's gift to a friend (one per friend per day).
+    public func sendGift(to id: String) async throws -> FriendsView {
+        switch try await client.sendGift(path: .init(id: id)) {
+        case .ok(let r): return try r.body.json
+        case .undocumented(let status, _): throw PulselingError.server(status: status)
+        case let other: throw PulselingError.rejected("\(other)")
+        }
+    }
+
+    /// Unwrap a friend's gift: what was inside, and the friends page after.
+    public func openGift(_ id: String) async throws -> GiftOpened {
+        switch try await client.openGift(path: .init(id: id)) {
         case .ok(let r): return try r.body.json
         case .undocumented(let status, _): throw PulselingError.server(status: status)
         case let other: throw PulselingError.rejected("\(other)")

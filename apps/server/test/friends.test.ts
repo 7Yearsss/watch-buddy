@@ -86,6 +86,37 @@ describe("friends", () => {
   });
 });
 
+describe("gifts", () => {
+  it("one a day per friend, wrapped until the friend opens it, then it's in their book", async () => {
+    const t = setup();
+    const a = await t.player("water");
+    const b = await t.player("fire");
+    t.as(1);
+    const code = (await t.call("GET", "/v1/friends")).body.code as string;
+    t.as(0);
+    expect((await t.call("POST", `/v1/friends/${b}/gift`)).status).toBe(404); // not friends yet
+    await t.call("POST", "/v1/friends", { code });
+
+    const sent = await t.call("POST", `/v1/friends/${b}/gift`);
+    expect(sent.status).toBe(200);
+    expect(sent.body.friends[0].giftedToday).toBe(true);
+    expect((await t.call("POST", `/v1/friends/${b}/gift`)).status).toBe(409);
+
+    t.as(1);
+    const view = (await t.call("GET", "/v1/friends")).body;
+    expect(view.friends[0].giftedToday).toBe(false);
+    expect(view.gifts).toHaveLength(1);
+    expect(view.gifts[0].fromId).toBe(a);
+    const opened = await t.call("POST", `/v1/gifts/${view.gifts[0].id}/open`);
+    expect(opened.status).toBe(200);
+    expect(opened.body.friends.gifts).toHaveLength(0);
+    expect(opened.body.itemName.length).toBeGreaterThan(0);
+    expect((await t.call("POST", `/v1/gifts/${view.gifts[0].id}/open`)).status).toBe(404);
+    const pet = (await t.call("GET", "/v1/game")).body;
+    expect(pet.feed[0].text).toContain(opened.body.itemName);
+  });
+});
+
 describe("invite page", () => {
   it("shows whose pet it is and opens the app", async () => {
     const store = memoryStore();

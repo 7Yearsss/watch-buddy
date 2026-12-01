@@ -1598,6 +1598,13 @@
               "$ref": "#/components/schemas/SparSummary"
             },
             "description": "Spars in the last 3 days, both directions, newest first"
+          },
+          "gifts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Gift"
+            },
+            "description": "Unopened gifts from friends, newest first"
           }
         },
         "required": [
@@ -1606,7 +1613,8 @@
           "sparsLeft",
           "tacticNames",
           "friends",
-          "recent"
+          "recent",
+          "gifts"
         ]
       },
       "Friend": {
@@ -1675,6 +1683,10 @@
           },
           "sparredToday": {
             "type": "boolean"
+          },
+          "giftedToday": {
+            "type": "boolean",
+            "description": "You already sent this friend today's gift"
           }
         },
         "required": [
@@ -1692,7 +1704,8 @@
           "grudge",
           "rival",
           "defenceHistory",
-          "sparredToday"
+          "sparredToday",
+          "giftedToday"
         ]
       },
       "SparSummary": {
@@ -1772,6 +1785,36 @@
           "replay"
         ]
       },
+      "Gift": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "fromId": {
+            "type": "string"
+          },
+          "fromName": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "example": "2026-11-24"
+          },
+          "rare": {
+            "type": "boolean",
+            "description": "A treasure: the wrapping is gold"
+          }
+        },
+        "required": [
+          "id",
+          "fromId",
+          "fromName",
+          "date",
+          "rare"
+        ]
+      },
       "AddFriend": {
         "type": "object",
         "properties": {
@@ -1842,6 +1885,33 @@
         },
         "required": [
           "emoji"
+        ]
+      },
+      "GiftOpened": {
+        "type": "object",
+        "properties": {
+          "item": {
+            "type": "string"
+          },
+          "itemName": {
+            "type": "string"
+          },
+          "rare": {
+            "type": "boolean"
+          },
+          "fromName": {
+            "type": "string"
+          },
+          "friends": {
+            "$ref": "#/components/schemas/FriendsView"
+          }
+        },
+        "required": [
+          "item",
+          "itemName",
+          "rare",
+          "fromName",
+          "friends"
         ]
       },
       "SquadView": {
@@ -3271,6 +3341,122 @@
           },
           "404": {
             "description": "No such spar",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/friends/{id}/gift": {
+      "post": {
+        "operationId": "sendGift",
+        "summary": "Send a friend today's gift (one per friend per day)",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FriendsView"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or unknown token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not a friend",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Already sent them a gift today",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/gifts/{id}/open": {
+      "post": {
+        "operationId": "openGift",
+        "summary": "Unwrap a gift from a friend: it goes into the collection book",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Opened",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GiftOpened"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or unknown token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such gift, or already opened",
             "content": {
               "application/json": {
                 "schema": {
