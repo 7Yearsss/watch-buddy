@@ -582,6 +582,13 @@
             ],
             "description": "The badge worn as a title (id)"
           },
+          "moves": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Idle moves it has learned (stretch, hop, spin, wave, dance), in order"
+          },
           "petName": {
             "type": [
               "string",
@@ -654,6 +661,7 @@
           "partnerDaysNeeded",
           "badges",
           "title",
+          "moves",
           "petName",
           "defence",
           "chatsLeft",

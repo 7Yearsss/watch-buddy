@@ -47,7 +47,7 @@ struct TodayScreen: View {
                         .id(line)
                         .transition(AnyTransition(.blurReplace).combined(with: .scale(scale: 0.9, anchor: .bottom)))
                     }
-                    LivePet(look: .init(view.display), size: min(240, geo.size.width * 0.6), mood: mood.action, greet: true)
+                    LivePet(look: .init(view.display), size: min(240, geo.size.width * 0.6), mood: mood.action, greet: true, moves: view.moves)
                 }
                 .padding(.horizontal, 24)
                 .padding(.bottom, hill * 0.8)

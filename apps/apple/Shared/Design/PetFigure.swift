@@ -152,7 +152,15 @@ struct LivePet: View {
     var mood: PetFigure.Action = .idle
     /// Jumps up to greet you when it appears.
     var greet = false
+    /// Idle moves it has learned (stretch, hop, spin, wave, dance): now and then, left alone, it does one.
+    var moves: [String] = []
     @State private var happy = false
+    @State private var sx: CGFloat = 1
+    @State private var sy: CGFloat = 1
+    @State private var tilt: Double = 0
+    @State private var spin: Double = 0
+    @State private var dx: CGFloat = 0
+    @State private var dy: CGFloat = 0
     @State private var stroking = false
     @State private var hearts = 0
     @State private var purr = 0
@@ -163,6 +171,10 @@ struct LivePet: View {
         ZStack {
             PetFigure(look: look, size: size, action: happy || stroking ? .happy : mood)
                 .scaleEffect(stroking ? 1.04 : 1, anchor: .bottom)
+                .scaleEffect(x: sx, y: sy, anchor: .bottom)
+                .rotationEffect(.degrees(tilt), anchor: .bottom)
+                .rotation3DEffect(.degrees(spin), axis: (x: 0, y: 1, z: 0))
+                .offset(x: dx, y: dy)
                 .offset(y: hop ? -size * 0.08 : 0)
                 .background(alignment: .bottom) {
                     Ellipse()
@@ -195,6 +207,15 @@ struct LivePet: View {
             try? await Task.sleep(for: .milliseconds(260))
             withAnimation(.spring(duration: 0.4, bounce: 0.4)) { hop = false }
         }
+        .task(id: moves) {
+            // Left alone, every so often it does one of the moves it has learned.
+            guard !moves.isEmpty, !reduceMotion else { return }
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(Double.random(in: 12...22)))
+                guard !stroking, !happy, mood != .sleep, let move = moves.randomElement() else { continue }
+                await perform(move)
+            }
+        }
         .task {
             // Demo recordings: pet it every few seconds so the reaction shows up on video.
             guard UserDefaults.standard.bool(forKey: "autoTap") else { return }
@@ -222,6 +243,38 @@ struct LivePet: View {
         .frame(width: size * 1.4, height: size * 1.4)
         .allowsHitTesting(false)
         #endif
+    }
+
+    /// One learned move, played with springs on the sprite (no new frames needed).
+    private func perform(_ move: String) async {
+        let s = { (seconds: Double) in try? await Task.sleep(for: .seconds(seconds)) }
+        switch move {
+        case "stretch":
+            withAnimation(.spring(duration: 0.5, bounce: 0.2)) { sx = 0.92; sy = 1.12 }
+            await s(0.6)
+            withAnimation(.spring(duration: 0.5, bounce: 0.5)) { sx = 1; sy = 1 }
+        case "hop":
+            for _ in 0..<2 {
+                withAnimation(.spring(duration: 0.22, bounce: 0.3)) { dy = -size * 0.14; sy = 1.05 }
+                await s(0.22)
+                withAnimation(.spring(duration: 0.3, bounce: 0.5)) { dy = 0; sy = 1 }
+                await s(0.3)
+            }
+        case "spin":
+            withAnimation(.easeInOut(duration: 0.7)) { spin += 360 }
+            await s(0.75)
+        case "wave":
+            for angle in [-8.0, 8, -6, 6, 0] {
+                withAnimation(.spring(duration: 0.18, bounce: 0.3)) { tilt = angle }
+                await s(0.18)
+            }
+        default: // dance
+            for (i, x) in [-0.08, 0.08, -0.08, 0.08, 0].enumerated() {
+                withAnimation(.spring(duration: 0.2, bounce: 0.4)) { dx = size * x; dy = i % 2 == 0 ? -size * 0.06 : 0; tilt = x * 60 }
+                await s(0.22)
+            }
+            withAnimation(.spring(duration: 0.3)) { dx = 0; dy = 0; tilt = 0 }
+        }
     }
 
     private func tap() {

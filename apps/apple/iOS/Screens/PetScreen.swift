@@ -38,7 +38,7 @@ struct PetScreen: View {
             Hill().fill(Palette.bg).frame(height: 90)
             VStack(spacing: 10) {
                 HStack(alignment: .bottom, spacing: -24) {
-                    LivePet(look: .init(d), size: 180)
+                    LivePet(look: .init(d), size: 180, moves: view.moves)
                         .shimmer(d.shiny || d.rarityStars >= 3)
                         .background {
                             if d.evolution.ready { MagicRing().frame(width: 260, height: 260) }

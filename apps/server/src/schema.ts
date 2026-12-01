@@ -207,6 +207,7 @@ export const PetView = z
       .array(z.object({ id: z.string(), name: z.string(), have: z.number().int(), need: z.number().int(), progress: z.number() }))
       .openapi({ description: "Milestones with progress (earned at progress 1)" }),
     title: z.string().nullable().openapi({ description: "The badge worn as a title (id)" }),
+    moves: z.array(z.string()).openapi({ description: "Idle moves it has learned (stretch, hop, spin, wave, dance), in order" }),
     petName: z.string().nullable().openapi({ description: "What its owner calls it (friends see this); null until named" }),
     defence: SparTactic.openapi({ description: "The standing tactic friends meet when they spar with this pet" }),
     chatsLeft: z.number().int(),
