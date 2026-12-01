@@ -19,7 +19,8 @@ enum BedtimeNudge {
         let at = ((usual - 30) % 1440 + 1440) % 1440
         let key = "\(at)|\(view.petName ?? "")"
         // Only re-schedule when the time (or the name) changed.
-        guard UserDefaults.standard.string(forKey: "bedtime.scheduled") != key || (await center.pendingNotificationRequests()).allSatisfy({ $0.identifier != id }) else { return }
+        let pending = await center.pendingNotificationRequests().contains { $0.identifier == id }
+        guard UserDefaults.standard.string(forKey: "bedtime.scheduled") != key || !pending else { return }
         let content = UNMutableNotificationContent()
         content.title = view.petName ?? view.display.stageName
         content.body = String(localized: "困了……一起睡吧 🌙")
