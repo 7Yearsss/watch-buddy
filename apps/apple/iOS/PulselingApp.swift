@@ -12,6 +12,7 @@ struct PulselingApp: App {
         WindowGroup {
             RootView(model: model, check: check)
                 .onAppear { delegate.onToken = { check.pushToken = $0 } }
+                .onOpenURL { model.open($0) }
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { Task { await model.becameActive() } }

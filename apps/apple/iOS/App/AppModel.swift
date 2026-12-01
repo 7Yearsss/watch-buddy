@@ -43,6 +43,16 @@ final class AppModel {
     var squad: SquadView?
     /// Limited-time events from the remote config; the Today header shows the one running today.
     var events: [GameEvent] = []
+    /// A friend code from an invite link (pulseling://f/CODE), waiting for the friends page to add it.
+    var invite: String?
+
+    /// Invite links: pulseling://f/CODE or https://…/f/CODE.
+    func open(_ url: URL) {
+        let parts = (url.host.map { [$0] } ?? []) + url.pathComponents.filter { $0 != "/" }
+        guard let i = parts.firstIndex(of: "f"), parts.indices.contains(i + 1) else { return }
+        invite = parts[i + 1].uppercased()
+        tab = .friends
+    }
     /// Work in progress for one control at a time, so the right button shows a spinner.
     var busy: String?
     var error: String?

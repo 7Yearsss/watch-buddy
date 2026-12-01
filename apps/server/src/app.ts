@@ -605,6 +605,26 @@ export function createApp(deps: Deps) {
   if (dev) app.get("/v1/dev/state", async (c) => c.json((await load(c.get("userId"))).state));
 
   app.get("/health", (c) => c.json({ ok: true }));
+
+  // Invite link (docs/design/11, /f/): with the app it opens straight into adding the friend (pulseling://f/CODE);
+  // without it, the page shows whose pet it is and the code, big.
+  app.get("/f/:code", async (c) => {
+    const code = c.req.param("code").trim().toUpperCase().replace(/[^0-9A-Z]/g, "").slice(0, 12);
+    const friend = code ? await store.userIdForCode(code) : null;
+    const g = friend ? await store.getGame(friend) : null;
+    const locale = pickLocale(c.req.header("accept-language"));
+    const name = g ? nameOf(migrate(g.state), locale) : "Pulseling";
+    const esc = (x: string) => x.replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
+    const open = locale === "zh" ? "打开 Pulseling" : "Open Pulseling";
+    const html = `<!doctype html><html lang="${locale === "zh" ? "zh-Hans" : "en"}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${esc(name)} · Pulseling</title>
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;font-family:-apple-system,system-ui,sans-serif;background:linear-gradient(#bfdcff,#f4f2ee);color:#1f1d1a;text-align:center}
+main{padding:32px}h1{font-size:34px;margin:0 0 18px}code{display:inline-block;font:700 34px ui-monospace,monospace;letter-spacing:6px;background:#fff;border-radius:16px;padding:14px 22px;box-shadow:0 8px 24px #0001}
+a{display:inline-block;margin-top:26px;padding:14px 28px;border-radius:999px;background:#3f7be0;color:#fff;text-decoration:none;font-weight:700}</style></head>
+<body><main><h1>${esc(name)}</h1><code>${esc(code)}</code><br><a href="pulseling://f/${esc(code)}">${open}</a></main>
+<script>location.href="pulseling://f/${esc(code)}"</script></body></html>`;
+    return c.html(html, friend ? 200 : 404);
+  });
   app.doc31("/openapi.json", { openapi: "3.1.0", info: { title: "Pulseling API", version: "0.1.0" } });
 
   return app;

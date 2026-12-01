@@ -51,8 +51,11 @@ struct FriendsScreen: View {
             await model.loadSquad()
             if UserDefaults.standard.string(forKey: "screen") == "friends-spar" { sparring = model.friends?.friends.first }
         }
-        .sheet(isPresented: $adding) {
-            AddFriendSheet(model: model, code: model.friends?.code ?? "")
+        .onChange(of: model.invite, initial: true) { _, code in
+            if code != nil { adding = true }
+        }
+        .sheet(isPresented: $adding, onDismiss: { model.invite = nil }) {
+            AddFriendSheet(model: model, code: model.friends?.code ?? "", prefill: model.invite ?? "")
                 .presentationDetents([.medium])
         }
         .sheet(item: $sparring) { friend in
@@ -246,7 +249,7 @@ private struct CodeTicket: View {
             .foregroundStyle(Palette.accent)
             .changeEffect(.rise(origin: .top) { Image(systemName: "checkmark").font(.caption.weight(.bold)).foregroundStyle(Palette.good) }, value: copied)
             .accessibilityLabel(Text("复制"))
-            ShareLink(item: "Pulseling · \(code)") {
+            ShareLink(item: URL(string: "https://api.pulseling.workers.dev/f/\(code)")!) {
                 Image(systemName: "square.and.arrow.up").font(.subheadline.weight(.semibold))
             }
             .foregroundStyle(Palette.accent)
@@ -382,6 +385,8 @@ private struct SparRow: View {
 private struct AddFriendSheet: View {
     @Bindable var model: AppModel
     let code: String
+    /// From an invite link: typed in already, and sent.
+    var prefill = ""
     @Environment(\.dismiss) private var dismiss
     @State private var typed = ""
     @State private var wrong = 0
@@ -425,7 +430,7 @@ private struct AddFriendSheet: View {
                 }
                 .labelStyle(.iconOnly)
                 .buttonBorderShape(.capsule)
-                ShareLink(item: "Pulseling · \(code)") {
+                ShareLink(item: URL(string: "https://api.pulseling.workers.dev/f/\(code)")!) {
                     Label(code, systemImage: "square.and.arrow.up").font(.subheadline.weight(.semibold).monospaced())
                 }
                 .buttonStyle(.bordered)
@@ -434,7 +439,9 @@ private struct AddFriendSheet: View {
             Spacer()
         }
         .padding(.horizontal, 24)
-        .onAppear { focused = true }
+        .onAppear {
+            if prefill.isEmpty { focused = true } else { typed = prefill }
+        }
         .sensoryFeedback(.error, trigger: wrong)
         .animation(Motion.fast, value: typed)
     }

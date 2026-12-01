@@ -85,3 +85,22 @@ describe("friends", () => {
     expect((await t.call("GET", "/v1/friends")).body.friends).toEqual([]);
   });
 });
+
+describe("invite page", () => {
+  it("shows whose pet it is and opens the app", async () => {
+    const store = memoryStore();
+    const app = createApp({ store, now: () => new Date(`${TODAY}T12:00:00Z`) });
+    const r = await app.request("/v1/accounts", { method: "POST" });
+    const { token } = (await r.json()) as { token: string };
+    const auth = { "content-type": "application/json", authorization: `Bearer ${token}` };
+    await app.request("/v1/game", { method: "POST", headers: auth, body: JSON.stringify({ starter: "fire", installDate: TODAY, history: [] }) });
+    await app.request("/v1/name", { method: "PUT", headers: auth, body: JSON.stringify({ name: "阿跑" }) });
+    const { code } = (await (await app.request("/v1/friends", { headers: auth })).json()) as { code: string };
+    const page = await app.request(`/f/${code.toLowerCase()}`, { headers: { "accept-language": "zh-CN" } });
+    expect(page.status).toBe(200);
+    const html = await page.text();
+    expect(html).toContain("阿跑");
+    expect(html).toContain(`pulseling://f/${code}`);
+    expect((await app.request("/f/NOPE00")).status).toBe(404);
+  });
+});
