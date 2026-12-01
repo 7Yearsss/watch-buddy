@@ -165,13 +165,17 @@ struct QualityCalendar: View {
 
     private struct Cell: Identifiable { let id: Int; let quality: Int?; let last: Bool }
 
-    /// Columns of 7, the first padded so each column starts on a Monday.
+    /// Always twelve columns of seven (Monday on top), the last column holding the latest day; days before the pet
+    /// existed are faint empty squares, so the grid keeps its size from the first week on.
     private var columns: [[Cell]] {
-        guard let first = days.first?.date, let d = Self.parse(first) else { return [] }
+        guard let lastDay = days.last?.date, let d = Self.parse(lastDay) else { return [] }
         let weekday = (Calendar(identifier: .gregorian).component(.weekday, from: d) + 5) % 7 // Monday = 0
-        var cells: [Cell] = (0..<weekday).map { Cell(id: -1 - $0, quality: nil, last: false) }
-        for (i, day) in days.enumerated() { cells.append(Cell(id: i, quality: day.quality, last: i == days.count - 1)) }
-        return stride(from: 0, to: cells.count, by: 7).map { Array(cells[$0..<min($0 + 7, cells.count)]) }
+        let total = 12 * 7
+        let before = total - (7 - weekday - 1) - days.count // empty squares ahead of the first day
+        var cells: [Cell] = (0..<max(0, before)).map { Cell(id: -1000 - $0, quality: nil, last: false) }
+        for (i, day) in days.suffix(total).enumerated() { cells.append(Cell(id: i, quality: day.quality, last: i == min(days.count, total) - 1)) }
+        while cells.count < total { cells.append(Cell(id: -2000 - cells.count, quality: nil, last: false)) }
+        return stride(from: 0, to: total, by: 7).map { Array(cells[$0..<$0 + 7]) }
     }
 
     var body: some View {
@@ -187,7 +191,6 @@ struct QualityCalendar: View {
                                 if cell.last { RoundedRectangle(cornerRadius: 4).strokeBorder(Palette.ink, lineWidth: 1.5) }
                             }
                             .aspectRatio(1, contentMode: .fit)
-                            .opacity(cell.id < 0 ? 0 : 1)
                             .scaleEffect(shown ? 1 : 0.4)
                             .opacity(shown ? 1 : 0)
                             .animation(.spring(duration: 0.4, bounce: 0.3).delay(Double(c) * 0.03), value: shown)
@@ -202,7 +205,8 @@ struct QualityCalendar: View {
     }
 
     private func fill(_ cell: Cell) -> Color {
-        guard let q = cell.quality, q >= 0 else { return .clear }
+        guard let q = cell.quality else { return Palette.faint.opacity(0.18) }
+        guard q >= 0 else { return .clear }
         return tint.opacity(0.15 + 0.85 * Double(q) / 100)
     }
 
