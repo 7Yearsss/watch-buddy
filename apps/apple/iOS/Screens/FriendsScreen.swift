@@ -519,7 +519,7 @@ private struct AddFriendSheet: View {
         .onAppear {
             if prefill.isEmpty { focused = !model.demo } else { typed = prefill }
             if model.demo {
-                nearby.demo(.init(id: "K7Q2PX", name: "小眠", starter: "grass", stage: "child", variant: nil))
+                nearby.demo(.init(id: "K7Q2PX", name: "小眠", starter: "grass", stage: "juvenile", variant: nil))
             } else if !me.id.isEmpty {
                 nearby.start(me: me)
             }

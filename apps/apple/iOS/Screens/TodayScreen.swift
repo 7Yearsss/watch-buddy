@@ -59,7 +59,7 @@ struct TodayScreen: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.leading, 26)
-                    .padding(.bottom, hill * 0.6)
+                    .padding(.bottom, hill * 0.7)
                     .transition(.scale.combined(with: .opacity))
                 }
 
