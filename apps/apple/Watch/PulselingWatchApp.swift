@@ -158,6 +158,15 @@ final class WatchModel {
         return out.spar
     }
 
+    /// Feed one snack from the wrist; the count drops at once.
+    func feedSnack() async {
+        guard let v = view, v.feedsLeft > 0 else { return }
+        view?.snacks -= 1
+        view?.feedsLeft -= 1
+        if demo { return }
+        if let next = try? await service.feedSnack() { apply(next) }
+    }
+
     /// Score today's fruit round. Demo: a made-up find so the result screen can be seen.
     func playCatch(_ caught: Int) async -> WatchCatch.Outcome? {
         if demo {
@@ -255,7 +264,11 @@ struct WatchHome: View {
 
     private var pages: some View {
         TabView(selection: $model.page) {
-            PetPage(glance: model.glance, ready: model.view?.display.evolution.ready == true, forceDimmed: model.screen == "dimmed", moves: model.view?.moves ?? [], sitting: model.sitting).tag(0)
+            PetPage(
+                glance: model.glance, ready: model.view?.display.evolution.ready == true, forceDimmed: model.screen == "dimmed",
+                moves: model.view?.moves ?? [], sitting: model.sitting,
+                snacks: model.view?.feedsLeft ?? 0, feed: { Task { await model.feedSnack() } }
+            ).tag(0)
             if let card = model.view?.card {
                 MorningPage(card: card).tag(1)
             }
@@ -302,6 +315,10 @@ struct PetPage: View {
     var moves: [String] = []
     /// Sat all hour: it stretches and a little standing figure bobs over it.
     var sitting = false
+    /// Snacks it can still eat today, and feeding one.
+    var snacks = 0
+    var feed: () -> Void = {}
+    @State private var ate = 0
     /// Always On, wrist down: the screen dims and the pet dozes, the ring goes quiet, no words.
     @Environment(\.isLuminanceReduced) private var luminanceReduced
     private var dimmed: Bool { luminanceReduced || forceDimmed }
@@ -330,6 +347,10 @@ struct PetPage: View {
                 } else {
                     LivePet(look: look, size: 92, mood: mood, greet: true, moves: moves, showOff: sitting ? "stretch" : nil)
                         .topper(glance.topper, size: 92)
+                        .keyframeAnimator(initialValue: 0.0, trigger: ate) { content, y in content.offset(y: y) } keyframes: { _ in
+                            SpringKeyframe(-12, duration: 0.15)
+                            SpringKeyframe(0, duration: 0.3)
+                        }
                         .id(sitting)
                         .overlay(alignment: .bottomTrailing) {
                             if sitting {
@@ -344,6 +365,23 @@ struct PetPage: View {
                 }
             }
             .frame(width: 116, height: 116)
+            // A snack in the corner while it can still eat: tap and it's gone into the pet.
+            .overlay(alignment: .bottomLeading) {
+                if snacks > 0, !dimmed {
+                    Button {
+                        ate += 1
+                        feed()
+                    } label: {
+                        Text(verbatim: "🍎").font(.title3)
+                    }
+                    .buttonStyle(.plain)
+                    .offset(x: -10, y: 4)
+                    .transition(.scale.combined(with: .opacity))
+                    .accessibilityLabel(Text(verbatim: "🍎 \(snacks)"))
+                }
+            }
+            .sensoryFeedback(.success, trigger: ate)
+            .animation(.spring(duration: 0.35, bounce: 0.3), value: snacks)
             // Named: the name is the title, the day count sits under the ring.
             if glance.petName != nil, !dimmed {
                 Text("第 \(glance.dayNumber) 天").font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
