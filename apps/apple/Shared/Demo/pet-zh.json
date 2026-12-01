@@ -1,38 +1,36 @@
 {
-  "today": "2026-03-25",
-  "dayNumber": 24,
+  "today": "2026-03-26",
+  "dayNumber": 25,
   "locale": "zh",
   "pet": {
-    "id": "ff6a6fd3-e9fb-4832-a921-98508a6fa816",
+    "id": "b3fa2e3d-32ce-4cc4-90ce-a23a29786914",
     "starter": "water",
-    "personality": "chuuni",
-    "hatchRarity": "uncommon",
-    "rarity": "uncommon",
+    "personality": "genki",
+    "hatchRarity": "common",
+    "rarity": "common",
     "rarityUpgrades": [],
-    "cosmetics": {
-      "accessory": "flower"
-    },
-    "activeDays": 4,
+    "cosmetics": {},
+    "activeDays": 5,
     "shiny": false,
     "stage": "juvenile",
     "hatchedOn": "2026-03-01",
-    "stageStartedOn": "2026-03-17",
-    "progress": 92.72985057029128,
-    "totalGrowth": 306.6114422892991,
+    "stageStartedOn": "2026-03-16",
+    "progress": 118.73991638523513,
+    "totalGrowth": 320.37334705120384,
     "statGrowth": {
-      "hp": 50.955754262468346,
-      "recovery": 69,
-      "attack": 46,
-      "speed": 47.21111111111111,
-      "defense": 46.05714285714286
+      "hp": 52.955754262468346,
+      "recovery": 72,
+      "attack": 48,
+      "speed": 50.011111111111106,
+      "defense": 48.51428571428571
     }
   },
   "evolution": {
     "stage": "juvenile",
     "nextStage": "adult",
-    "progress": 92.72985057029128,
+    "progress": 118.73991638523513,
     "threshold": 850,
-    "daysInStage": 7,
+    "daysInStage": 9,
     "minDays": 40,
     "barFull": false,
     "ready": false,
@@ -50,7 +48,7 @@
           {
             "kind": "below",
             "type": "flying",
-            "current": 0.17149999999999999,
+            "current": 0.22866666666666666,
             "required": 0.6
           }
         ],
@@ -76,7 +74,7 @@
           {
             "kind": "below",
             "type": "ground",
-            "current": 0.4900000000000001,
+            "current": 0.536,
             "required": 0.6
           }
         ],
@@ -100,28 +98,32 @@
     "auto": null,
     "earnsRarityUpgrade": false
   },
-  "condition": 1.1213916506471595,
+  "condition": 1.1216196459617511,
   "card": {
-    "date": "2026-03-25",
+    "date": "2026-03-26",
     "night": {
       "icon": "none",
       "text": "昨晚手表在充电，按普通的一晚算"
     },
     "highlights": [
-      "走路比平时多很多 → 体力 +3",
-      "有氧运动比平时多 → 速度 ↑"
+      "有氧运动比平时多 → 速度 +3",
+      "爬楼比平时多 → 防御 ↑"
     ],
-    "headline": "走路比平时多很多 → 体力 +3",
-    "gain": 15,
-    "from": 0.09159851227766853,
-    "to": 0.1090939418474015,
+    "headline": "有氧运动比平时多 → 速度 +3",
+    "gain": 14,
+    "from": 0.12350354308627103,
+    "to": 0.1396940192767472,
     "surprise": {
       "kind": "small",
-      "label": "◆ 捡到小东西",
-      "text": "散步的时候捡到了「四叶草」，放进收藏册啦",
-      "short": "捡到四叶草！"
+      "label": "∴ 野怪足迹",
+      "text": "附近有地面系的足迹……每天都动一动、多爬楼，说不定能遇到它",
+      "short": "有地面系足迹"
     },
     "extras": [
+      {
+        "text": "你实现了我的心愿「动一动」！成长值 +6",
+        "good": true
+      },
       {
         "text": "水系野怪变多了",
         "good": true
@@ -154,14 +156,14 @@
     "stageName": "成长体",
     "adultVariant": null,
     "variantName": null,
-    "rarity": "uncommon",
-    "rarityName": "不普通",
-    "rarityStars": 2,
-    "personality": "chuuni",
-    "personalityName": "中二",
+    "rarity": "common",
+    "rarityName": "普通",
+    "rarityStars": 1,
+    "personality": "genki",
+    "personalityName": "元气",
     "shiny": false,
     "hatchedOn": "2026-03-01",
-    "activeDays": 4,
+    "activeDays": 5,
     "stats": [
       {
         "id": "hp",
@@ -171,7 +173,7 @@
       {
         "id": "recovery",
         "name": "恢复",
-        "value": 71
+        "value": 72
       },
       {
         "id": "attack",
@@ -181,21 +183,21 @@
       {
         "id": "speed",
         "name": "速度",
-        "value": 58
+        "value": 59
       },
       {
         "id": "defense",
         "name": "防御",
-        "value": 58
+        "value": 59
       }
     ],
     "evolution": {
       "nextStage": "adult",
       "nextStageName": "成熟体",
-      "progress": 0.1090939418474015,
+      "progress": 0.1396940192767472,
       "barFull": false,
       "ready": false,
-      "daysInStage": 7,
+      "daysInStage": 9,
       "minDays": 40,
       "target": null,
       "options": [
@@ -233,22 +235,22 @@
     }
   },
   "line": null,
-  "short": null,
+  "short": "心愿实现啦！",
   "bossPending": null,
   "lastBoss": {
     "date": "2026-03-22",
-    "opponentName": "boss-electric",
-    "opponentType": "electric",
+    "opponentName": "boss-flying",
+    "opponentType": "flying",
     "result": {
-      "winner": "b",
-      "turns": 5,
+      "winner": "a",
+      "turns": 6,
       "hpLeft": [
-        0,
-        0.6239316239316239
+        0.056338028169014086,
+        0
       ],
       "maxHp": [
         142,
-        117
+        133
       ],
       "log": [
         {
@@ -258,7 +260,7 @@
           "kind": "shield",
           "hp": [
             142,
-            117
+            133
           ]
         },
         {
@@ -268,72 +270,72 @@
           "kind": "shield",
           "hp": [
             142,
-            117
+            133
+          ]
+        },
+        {
+          "turn": 2,
+          "actor": "b",
+          "skill": "gust-dive",
+          "kind": "attack",
+          "damage": 13,
+          "crit": false,
+          "effectiveness": 1,
+          "hp": [
+            129,
+            133
           ]
         },
         {
           "turn": 2,
           "actor": "a",
-          "skill": "tackle",
+          "skill": "tide-push",
           "kind": "attack",
-          "damage": 9,
+          "damage": 12,
           "crit": false,
           "effectiveness": 1,
           "hp": [
-            142,
-            108
-          ]
-        },
-        {
-          "turn": 2,
-          "actor": "b",
-          "skill": "static-jolt",
-          "kind": "attack",
-          "damage": 23,
-          "crit": false,
-          "effectiveness": 1.6,
-          "hp": [
-            119,
-            108
+            129,
+            121
           ]
         },
         {
           "turn": 3,
           "actor": "b",
-          "skill": "static-jolt",
+          "skill": "gust-dive",
           "kind": "attack",
-          "damage": 25,
-          "crit": true,
-          "effectiveness": 1.6,
+          "damage": 19,
+          "crit": false,
+          "effectiveness": 1,
           "hp": [
-            98,
+            114,
+            125
+          ]
+        },
+        {
+          "turn": 3,
+          "actor": "a",
+          "skill": "tide-push",
+          "kind": "attack",
+          "damage": 13,
+          "crit": false,
+          "effectiveness": 1,
+          "hp": [
+            114,
             112
-          ]
-        },
-        {
-          "turn": 3,
-          "actor": "a",
-          "skill": "tackle",
-          "kind": "attack",
-          "damage": 10,
-          "crit": false,
-          "effectiveness": 1,
-          "hp": [
-            98,
-            102
           ]
         },
         {
           "turn": 4,
           "actor": "b",
-          "skill": "thunder-dash",
+          "skill": "sky-strike",
           "kind": "ultimate",
-          "damage": 74,
+          "damage": 69,
           "crit": false,
-          "effectiveness": 1.6,
+          "effectiveness": 1,
           "hp": [
-            28,
-            106
+            49,
+            116
           ]
         },
         {
@@ -341,34 +343,73 @@
           "actor": "a",
           "skill": "tidal-crash",
           "kind": "ultimate",
-          "damage": 41,
+          "damage": 65,
           "crit": false,
-          "effectiveness": 0.625,
+          "effectiveness": 1,
           "hp": [
-            28,
-            65
+            49,
+            51
           ]
         },
         {
           "turn": 5,
           "actor": "b",
-          "skill": "static-jolt",
+          "skill": "gust-dive",
           "kind": "attack",
-          "damage": 47,
+          "damage": 27,
           "crit": false,
-          "effectiveness": 1.6,
+          "effectiveness": 1,
           "hp": [
-            0,
-            69
+            26,
+            55
+          ]
+        },
+        {
+          "turn": 5,
+          "actor": "a",
+          "skill": "tide-push",
+          "kind": "attack",
+          "damage": 23,
+          "crit": false,
+          "effectiveness": 1,
+          "hp": [
+            26,
+            32
+          ]
+        },
+        {
+          "turn": 6,
+          "actor": "b",
+          "skill": "gust-dive",
+          "kind": "attack",
+          "damage": 26,
+          "crit": false,
+          "effectiveness": 1,
+          "hp": [
+            4,
+            36
+          ]
+        },
+        {
+          "turn": 6,
+          "actor": "a",
+          "skill": "tidal-crash",
+          "kind": "ultimate",
+          "damage": 52,
+          "crit": false,
+          "effectiveness": 1,
+          "hp": [
+            4,
+            0
           ]
         }
       ]
     },
-    "matchup": "bossAdvantage"
+    "matchup": "neutral"
   },
-  "lastBossName": "电系 Boss",
+  "lastBossName": "飞行系 Boss",
   "wish": {
-    "date": "2026-03-25",
+    "date": "2026-03-26",
     "kind": "walk",
     "target": 4200,
     "label": "多走走",
@@ -378,21 +419,31 @@
   "letters": [
     {
       "date": "2026-03-22",
-      "text": "致与吾立下契约之人：\n\n这一周你每天走了 3,600 步，运动了 1 次。我一共长了 85 点成长值，还收服了 石子。这周还去了风之丘探险！\n周末的电系 Boss 没打过……它克制我的属性，下次带上铁拳试试。\n下周是草系 Boss。想赢的话，这周多动一动吧。\n\n吾等之征途，方才开始。",
+      "text": "主人！这周也超开心的！\n\n这一周你每天走了 3,600 步，运动了 1 次。我一共长了 85 点成长值。这周还去了风之丘探险！\n周末的飞行系 Boss……我赢了！周六那次运动让我状态特别好。\n下周是地面系 Boss。想赢的话，这周多动一动吧。\n\n下周也要一起加油哦！",
       "read": false
     },
     {
       "date": "2026-03-15",
-      "text": "致与吾立下契约之人：\n\n这一周你每天走了 3,700 步，运动了 0 次。我一共长了 83 点成长值，还收服了 暗暗。\n周末的地面系 Boss 没打过……它真的很强，我们下周再来。\n下周是电系 Boss。想赢的话，这周多动一动吧。\n\n吾等之征途，方才开始。",
+      "text": "主人！这周也超开心的！\n\n这一周你每天走了 3,700 步，运动了 0 次。我一共长了 83 点成长值，还收服了 石子、烬狐、水洼、火星。\n周末的电系 Boss……我赢了！\n下周是飞行系 Boss。想赢的话，这周多动一动吧。\n\n下周也要一起加油哦！",
       "read": false
     },
     {
       "date": "2026-03-07",
-      "text": "致与吾立下契约之人：\n\n这一周你每天走了 3,800 步，运动了 0 次。我一共长了 70 点成长值，还收服了 芽芽、水洼、火星、小龙崽。\n周末的战斗系 Boss 没打过……它真的很强，我们下周再来。\n下周是战斗系 Boss。想赢的话，这周多动一动吧。\n\n吾等之征途，方才开始。",
+      "text": "主人！这周也超开心的！\n\n这一周你每天走了 3,800 步，运动了 0 次。我一共长了 70 点成长值，还收服了 暗暗。\n周末的暗影系 Boss 没打过……它真的很强，我们下周再来。\n下周是暗影系 Boss。想赢的话，这周多动一动吧。\n\n下周也要一起加油哦！",
       "read": false
     }
   ],
   "feed": [
+    {
+      "date": "2026-03-26",
+      "text": "从风之丘探险回来，带回了「风筝线」",
+      "kind": "info"
+    },
+    {
+      "date": "2026-03-26",
+      "text": "你实现了我的心愿「动一动」！成长值 +6",
+      "kind": "info"
+    },
     {
       "date": "2026-03-25",
       "text": "从风之丘探险回来，带回了「风筝线」",
@@ -404,18 +455,28 @@
       "kind": "info"
     },
     {
+      "date": "2026-03-24",
+      "text": "收服了 云雀！",
+      "kind": "capture"
+    },
+    {
+      "date": "2026-03-24",
+      "text": "你实现了我的心愿「多走走」！作为谢礼，今早的运气变好了",
+      "kind": "info"
+    },
+    {
       "date": "2026-03-22",
       "text": "收到了一封来信",
       "kind": "info"
     },
     {
       "date": "2026-03-22",
-      "text": "电系周 Boss 没打过，下周再来",
+      "text": "打赢了飞行系周 Boss！",
       "kind": "boss"
     },
     {
       "date": "2026-03-22",
-      "text": "这周的 Boss 来了：电系！",
+      "text": "这周的 Boss 来了：飞行系！",
       "kind": "boss"
     },
     {
@@ -424,39 +485,14 @@
       "kind": "info"
     },
     {
-      "date": "2026-03-22",
-      "text": "你实现了我的心愿「动一动」！成长值 +6",
-      "kind": "info"
-    },
-    {
       "date": "2026-03-21",
-      "text": "接住了 9 个果子，还捡到「露珠」",
-      "kind": "info"
-    },
-    {
-      "date": "2026-03-20",
-      "text": "你实现了我的心愿「爬爬楼」！成长值 +6",
-      "kind": "info"
-    },
-    {
-      "date": "2026-03-18",
-      "text": "我学会了「原地蹦跳」！",
-      "kind": "info"
-    },
-    {
-      "date": "2026-03-17",
-      "text": "进化成了成长体！",
-      "kind": "evolve"
-    },
-    {
-      "date": "2026-03-18",
-      "text": "你实现了我的心愿「多走走」！成长值 +6",
+      "text": "接住了 9 个果子，还捡到「小贝壳」",
       "kind": "info"
     },
     {
       "date": "2026-03-16",
-      "text": "收服了 石子！",
-      "kind": "capture"
+      "text": "进化成了成长体！",
+      "kind": "evolve"
     },
     {
       "date": "2026-03-15",
@@ -465,68 +501,68 @@
     },
     {
       "date": "2026-03-15",
-      "text": "地面系周 Boss 没打过，下周再来",
+      "text": "打赢了电系周 Boss！",
       "kind": "boss"
     },
     {
       "date": "2026-03-15",
-      "text": "这周的 Boss 来了：地面系！",
+      "text": "这周的 Boss 来了：电系！",
       "kind": "boss"
     },
     {
-      "date": "2026-03-12",
-      "text": "收服了 暗暗！",
-      "kind": "capture"
-    },
-    {
-      "date": "2026-03-08",
-      "text": "收服了 斗斗！",
-      "kind": "capture"
-    },
-    {
-      "date": "2026-03-07",
-      "text": "收到了一封来信",
-      "kind": "info"
-    },
-    {
-      "date": "2026-03-07",
-      "text": "战斗系周 Boss 没打过，下周再来",
-      "kind": "boss"
-    },
-    {
-      "date": "2026-03-07",
-      "text": "这周的 Boss 来了：战斗系！",
-      "kind": "boss"
-    },
-    {
-      "date": "2026-03-07",
-      "text": "我学会了「伸懒腰」！",
-      "kind": "info"
-    },
-    {
-      "date": "2026-03-07",
-      "text": "你实现了我的心愿「爬爬楼」！作为谢礼，今早的运气变好了",
-      "kind": "info"
-    },
-    {
-      "date": "2026-03-06",
-      "text": "收服了 小龙崽！",
-      "kind": "capture"
-    },
-    {
-      "date": "2026-03-05",
+      "date": "2026-03-15",
       "text": "收服了 火星！",
       "kind": "capture"
     },
     {
-      "date": "2026-03-03",
+      "date": "2026-03-15",
+      "text": "你实现了我的心愿「爬爬楼」！成长值 +6",
+      "kind": "info"
+    },
+    {
+      "date": "2026-03-11",
       "text": "收服了 水洼！",
       "kind": "capture"
     },
     {
-      "date": "2026-03-02",
-      "text": "收服了 芽芽！",
+      "date": "2026-03-10",
+      "text": "收服了 烬狐！",
       "kind": "capture"
+    },
+    {
+      "date": "2026-03-09",
+      "text": "收服了 石子！",
+      "kind": "capture"
+    },
+    {
+      "date": "2026-03-08",
+      "text": "你实现了我的心愿「爬爬楼」！成长值 +6",
+      "kind": "info"
+    },
+    {
+      "date": "2026-03-07",
+      "text": "收到了一封来信",
+      "kind": "info"
+    },
+    {
+      "date": "2026-03-07",
+      "text": "暗影系周 Boss 没打过，下周再来",
+      "kind": "boss"
+    },
+    {
+      "date": "2026-03-07",
+      "text": "这周的 Boss 来了：暗影系！",
+      "kind": "boss"
+    },
+    {
+      "date": "2026-03-06",
+      "text": "收服了 暗暗！",
+      "kind": "capture"
+    },
+    {
+      "date": "2026-03-03",
+      "text": "我学会了「伸懒腰」！",
+      "kind": "info"
     },
     {
       "date": "2026-03-01",
@@ -541,7 +577,7 @@
     },
     {
       "from": "pet",
-      "text": "吾之力量，正因汝之鼓舞而觉醒！"
+      "text": "一起加油！我会变得超级强！"
     }
   ],
   "replies": [
@@ -577,41 +613,38 @@
     }
   ],
   "dex": {
-    "sprout": {
-      "seen": "2026-03-02",
-      "captured": "2026-03-02"
-    },
-    "puddle": {
-      "seen": "2026-03-03",
-      "captured": "2026-03-03"
-    },
-    "spark": {
-      "seen": "2026-03-05",
-      "captured": "2026-03-05"
-    },
-    "wyrmling": {
+    "murk": {
       "seen": "2026-03-06",
       "captured": "2026-03-06"
     },
-    "brawlbit": {
-      "seen": "2026-03-08",
-      "captured": "2026-03-08"
-    },
-    "murk": {
-      "seen": "2026-03-12",
-      "captured": "2026-03-12"
+    "sprout": {
+      "seen": "2026-03-07"
     },
     "pebble": {
-      "seen": "2026-03-16",
-      "captured": "2026-03-16"
+      "seen": "2026-03-09",
+      "captured": "2026-03-09"
+    },
+    "cinderfox": {
+      "seen": "2026-03-10",
+      "captured": "2026-03-10"
+    },
+    "puddle": {
+      "seen": "2026-03-11",
+      "captured": "2026-03-11"
+    },
+    "spark": {
+      "seen": "2026-03-15",
+      "captured": "2026-03-15"
+    },
+    "zap": {
+      "seen": "2026-03-21"
+    },
+    "skylark": {
+      "seen": "2026-03-24",
+      "captured": "2026-03-24"
     }
   },
   "growth": [
-    {
-      "date": "2026-03-11",
-      "gain": 12,
-      "worn": true
-    },
     {
       "date": "2026-03-12",
       "gain": 12,
@@ -676,6 +709,11 @@
       "date": "2026-03-24",
       "gain": 15,
       "worn": true
+    },
+    {
+      "date": "2026-03-25",
+      "gain": 14,
+      "worn": true
     }
   ],
   "roster": [
@@ -687,7 +725,7 @@
       "rarityStars": 1,
       "name": "芽芽",
       "seen": true,
-      "captured": true,
+      "captured": false,
       "shiny": false
     },
     {
@@ -718,8 +756,8 @@
       "typeName": "电",
       "rarity": "common",
       "rarityStars": 1,
-      "name": null,
-      "seen": false,
+      "name": "噼噼",
+      "seen": true,
       "captured": false,
       "shiny": false
     },
@@ -773,9 +811,9 @@
       "typeName": "龙",
       "rarity": "common",
       "rarityStars": 1,
-      "name": "小龙崽",
-      "seen": true,
-      "captured": true,
+      "name": null,
+      "seen": false,
+      "captured": false,
       "shiny": false
     },
     {
@@ -806,9 +844,9 @@
       "typeName": "火",
       "rarity": "rare",
       "rarityStars": 3,
-      "name": null,
-      "seen": false,
-      "captured": false,
+      "name": "烬狐",
+      "seen": true,
+      "captured": true,
       "shiny": false
     },
     {
@@ -839,9 +877,9 @@
       "typeName": "战斗",
       "rarity": "rare",
       "rarityStars": 3,
-      "name": "斗斗",
-      "seen": true,
-      "captured": true,
+      "name": null,
+      "seen": false,
+      "captured": false,
       "shiny": false
     },
     {
@@ -850,9 +888,9 @@
       "typeName": "飞行",
       "rarity": "epic",
       "rarityStars": 4,
-      "name": null,
-      "seen": false,
-      "captured": false,
+      "name": "云雀",
+      "seen": true,
+      "captured": true,
       "shiny": false
     },
     {
@@ -879,34 +917,35 @@
     }
   ],
   "dexNames": {
+    "murk": "暗暗",
     "sprout": "芽芽",
+    "pebble": "石子",
+    "cinderfox": "烬狐",
     "puddle": "水洼",
     "spark": "火星",
-    "wyrmling": "小龙崽",
-    "brawlbit": "斗斗",
-    "murk": "暗暗",
-    "pebble": "石子"
+    "zap": "噼噼",
+    "skylark": "云雀"
   },
   "collection": [
     {
-      "id": "dewdrop",
-      "name": "露珠",
+      "id": "blue-pebble",
+      "name": "蓝色鹅卵石",
       "count": 2
     },
     {
-      "id": "acorn",
-      "name": "橡果",
+      "id": "shell",
+      "name": "小贝壳",
       "count": 2
+    },
+    {
+      "id": "bud",
+      "name": "嫩芽",
+      "count": 1
     },
     {
       "id": "kite-string",
       "name": "风筝线",
-      "count": 3
-    },
-    {
-      "id": "clover",
-      "name": "四叶草",
-      "count": 1
+      "count": 4
     }
   ],
   "itemBook": [
@@ -914,37 +953,37 @@
       "id": "clover",
       "name": "四叶草",
       "kind": "grass",
-      "count": 1
+      "count": 0
     },
     {
       "id": "acorn",
       "name": "橡果",
       "kind": "grass",
-      "count": 2
+      "count": 0
     },
     {
       "id": "bud",
       "name": "嫩芽",
       "kind": "grass",
-      "count": 0
+      "count": 1
     },
     {
       "id": "shell",
       "name": "小贝壳",
       "kind": "water",
-      "count": 0
+      "count": 2
     },
     {
       "id": "dewdrop",
       "name": "露珠",
       "kind": "water",
-      "count": 2
+      "count": 0
     },
     {
       "id": "blue-pebble",
       "name": "蓝色鹅卵石",
       "kind": "water",
-      "count": 0
+      "count": 2
     },
     {
       "id": "moonstone",
@@ -1064,7 +1103,7 @@
       "id": "kite-string",
       "name": "风筝线",
       "kind": "wind-hill",
-      "count": 3
+      "count": 4
     },
     {
       "id": "cloud-wisp",
@@ -1189,15 +1228,15 @@
   ],
   "battle": {
     "date": "2026-03-22",
-    "opponentName": "电系 Boss",
-    "opponentType": "electric",
-    "opponentTypeName": "电",
-    "matchup": "bossAdvantage",
-    "won": false,
-    "turns": 5,
+    "opponentName": "飞行系 Boss",
+    "opponentType": "flying",
+    "opponentTypeName": "飞行",
+    "matchup": "neutral",
+    "won": true,
+    "turns": 6,
     "maxHp": [
       142,
-      117
+      133
     ],
     "log": [
       {
@@ -1213,7 +1252,7 @@
         "effectiveness": 1,
         "hp": [
           142,
-          117
+          133
         ]
       },
       {
@@ -1229,87 +1268,87 @@
         "effectiveness": 1,
         "hp": [
           142,
-          117
+          133
         ]
       },
       {
         "turn": 2,
-        "side": "pet",
-        "skill": "tackle",
-        "skillName": "撞击",
+        "side": "boss",
+        "skill": "gust-dive",
+        "skillName": "俯冲",
         "kind": "attack",
-        "damage": 9,
+        "damage": 13,
         "heal": 0,
         "dodged": false,
         "crit": false,
         "effectiveness": 1,
         "hp": [
-          142,
-          108
+          129,
+          133
         ]
       },
       {
         "turn": 2,
-        "side": "boss",
-        "skill": "static-jolt",
-        "skillName": "静电",
+        "side": "pet",
+        "skill": "tide-push",
+        "skillName": "浪推",
         "kind": "attack",
-        "damage": 23,
+        "damage": 12,
         "heal": 0,
         "dodged": false,
         "crit": false,
-        "effectiveness": 1.6,
+        "effectiveness": 1,
         "hp": [
-          119,
-          108
+          129,
+          121
         ]
       },
       {
         "turn": 3,
         "side": "boss",
-        "skill": "static-jolt",
-        "skillName": "静电",
+        "skill": "gust-dive",
+        "skillName": "俯冲",
         "kind": "attack",
-        "damage": 25,
+        "damage": 19,
         "heal": 0,
         "dodged": false,
-        "crit": true,
-        "effectiveness": 1.6,
+        "crit": false,
+        "effectiveness": 1,
         "hp": [
-          98,
+          114,
+          125
+        ]
+      },
+      {
+        "turn": 3,
+        "side": "pet",
+        "skill": "tide-push",
+        "skillName": "浪推",
+        "kind": "attack",
+        "damage": 13,
+        "heal": 0,
+        "dodged": false,
+        "crit": false,
+        "effectiveness": 1,
+        "hp": [
+          114,
           112
-        ]
-      },
-      {
-        "turn": 3,
-        "side": "pet",
-        "skill": "tackle",
-        "skillName": "撞击",
-        "kind": "attack",
-        "damage": 10,
-        "heal": 0,
-        "dodged": false,
-        "crit": false,
-        "effectiveness": 1,
-        "hp": [
-          98,
-          102
         ]
       },
       {
         "turn": 4,
         "side": "boss",
-        "skill": "thunder-dash",
-        "skillName": "雷冲",
+        "skill": "sky-strike",
+        "skillName": "天击",
         "kind": "ultimate",
-        "damage": 74,
+        "damage": 69,
         "heal": 0,
         "dodged": false,
         "crit": false,
-        "effectiveness": 1.6,
+        "effectiveness": 1,
         "hp": [
-          28,
-          106
+          49,
+          116
         ]
       },
       {
@@ -1318,30 +1357,78 @@
         "skill": "tidal-crash",
         "skillName": "潮涌",
         "kind": "ultimate",
-        "damage": 41,
+        "damage": 65,
         "heal": 0,
         "dodged": false,
         "crit": false,
-        "effectiveness": 0.625,
+        "effectiveness": 1,
         "hp": [
-          28,
-          65
+          49,
+          51
         ]
       },
       {
         "turn": 5,
         "side": "boss",
-        "skill": "static-jolt",
-        "skillName": "静电",
+        "skill": "gust-dive",
+        "skillName": "俯冲",
         "kind": "attack",
-        "damage": 47,
+        "damage": 27,
         "heal": 0,
         "dodged": false,
         "crit": false,
-        "effectiveness": 1.6,
+        "effectiveness": 1,
         "hp": [
-          0,
-          69
+          26,
+          55
+        ]
+      },
+      {
+        "turn": 5,
+        "side": "pet",
+        "skill": "tide-push",
+        "skillName": "浪推",
+        "kind": "attack",
+        "damage": 23,
+        "heal": 0,
+        "dodged": false,
+        "crit": false,
+        "effectiveness": 1,
+        "hp": [
+          26,
+          32
+        ]
+      },
+      {
+        "turn": 6,
+        "side": "boss",
+        "skill": "gust-dive",
+        "skillName": "俯冲",
+        "kind": "attack",
+        "damage": 26,
+        "heal": 0,
+        "dodged": false,
+        "crit": false,
+        "effectiveness": 1,
+        "hp": [
+          4,
+          36
+        ]
+      },
+      {
+        "turn": 6,
+        "side": "pet",
+        "skill": "tidal-crash",
+        "skillName": "潮涌",
+        "kind": "ultimate",
+        "damage": 52,
+        "heal": 0,
+        "dodged": false,
+        "crit": false,
+        "effectiveness": 1,
+        "hp": [
+          4,
+          0
         ]
       }
     ]
@@ -1360,12 +1447,10 @@
     "chill",
     "tide-push",
     "tidal-crash",
-    "leaf-cut",
-    "ember-bite",
-    "wyrm-claw",
-    "iron-fist",
     "night-fang",
-    "rock-stomp"
+    "rock-stomp",
+    "ember-bite",
+    "gust-dive"
   ],
   "skillNames": {
     "tackle": "撞击",
@@ -1374,12 +1459,10 @@
     "chill": "冷场",
     "tide-push": "浪推",
     "tidal-crash": "潮涌",
-    "leaf-cut": "叶刃",
-    "ember-bite": "火咬",
-    "wyrm-claw": "龙爪",
-    "iron-fist": "铁拳",
     "night-fang": "夜牙",
-    "rock-stomp": "岩踏"
+    "rock-stomp": "岩踏",
+    "ember-bite": "火咬",
+    "gust-dive": "俯冲"
   },
   "ownTypeSkills": [
     "tide-push",
@@ -1406,7 +1489,7 @@
     "done": false,
     "item": "pillow-star",
     "itemName": "星星枕头",
-    "today": 2
+    "today": 3
   },
   "partner": null,
   "partnerChoices": [],
@@ -1449,16 +1532,16 @@
     },
     {
       "id": "dex",
-      "have": 7,
+      "have": 6,
       "need": 12,
-      "progress": 0.5833333333333334,
+      "progress": 0.5,
       "name": "图鉴收集家"
     },
     {
       "id": "boss",
-      "have": 0,
+      "have": 2,
       "need": 5,
-      "progress": 0,
+      "progress": 0.4,
       "name": "Boss 克星"
     },
     {
@@ -1477,9 +1560,9 @@
     },
     {
       "id": "active",
-      "have": 4,
+      "have": 5,
       "need": 100,
-      "progress": 0.04,
+      "progress": 0.05,
       "name": "百日陪伴"
     },
     {
@@ -1553,15 +1636,14 @@
     {
       "stage": "juvenile",
       "variant": null,
-      "date": "2026-03-17"
+      "date": "2026-03-16"
     }
   ],
   "feedsLeft": 3,
   "playedToday": false,
   "bestCatch": 9,
   "moves": [
-    "stretch",
-    "hop"
+    "stretch"
   ],
   "calendar": [
     {
@@ -1659,6 +1741,10 @@
     {
       "date": "2026-03-24",
       "quality": 53
+    },
+    {
+      "date": "2026-03-25",
+      "quality": 45
     }
   ],
   "petName": "泡泡",

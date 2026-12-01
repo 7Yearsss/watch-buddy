@@ -29,8 +29,13 @@ public struct GameEvent: Equatable, Sendable, Codable {
     public let text: String
     public let start: String
     public let end: String
-    public init(id: String, text: String, start: String, end: String) {
+    /// What it does: a wild type that shows up more, more monsters, more shinies (nil: unchanged).
+    public var weather: String?
+    public var encounterChance: Double?
+    public var shinyBoost: Double?
+    public init(id: String, text: String, start: String, end: String, weather: String? = nil, encounterChance: Double? = nil, shinyBoost: Double? = nil) {
         self.id = id; self.text = text; self.start = start; self.end = end
+        self.weather = weather; self.encounterChance = encounterChance; self.shinyBoost = shinyBoost
     }
     public func isOn(_ day: String) -> Bool { start <= day && day <= end }
 }
@@ -315,7 +320,9 @@ public struct PulselingService: Sendable {
     /// Events running or coming up (remote config), in the request's language.
     public func events() async throws -> [GameEvent] {
         switch try await client.getConfig() {
-        case .ok(let r): return try r.body.json.events.map { GameEvent(id: $0.id, text: $0.text, start: $0.start, end: $0.end) }
+        case .ok(let r): return try r.body.json.events.map {
+            GameEvent(id: $0.id, text: $0.text, start: $0.start, end: $0.end, weather: $0.weather, encounterChance: $0.encounterChance, shinyBoost: $0.shinyBoost)
+        }
         case .undocumented(let status, _): throw PulselingError.server(status: status)
         }
     }

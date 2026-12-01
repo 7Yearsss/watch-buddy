@@ -25,6 +25,7 @@ struct TodayScreen: View {
     /// Goodnight said: the lights are down and it sleeps (a tap brings them back up).
     @State private var lightsOff = false
     @State private var showChallenge = false
+    @State private var showEvent = false
     /// Days together worth celebrating (packages/game MILESTONES).
     static let milestones = [7, 30, 100, 200, 365, 500, 730, 1000]
 
@@ -373,7 +374,9 @@ struct TodayScreen: View {
         .overlay(alignment: .bottom) {
             // A limited-time event, while it runs: one line under the header.
             if let event = model.events.first(where: { $0.isOn(AppModel.dayString(.now)) }) {
-                Label(event.text, systemImage: "sparkles")
+                Button { showEvent = true } label: { Label(event.text, systemImage: "sparkles") }
+                    .buttonStyle(.plain)
+                    .popover(isPresented: $showEvent) { EventCard(event: event).presentationCompactAdaptation(.popover) }
                     .font(.caption.weight(.bold))
                     .symbolEffect(.pulse, options: .repeating)
                     .padding(.horizontal, 12).frame(height: 30)
@@ -881,6 +884,63 @@ struct ChallengeCard: View {
                         Text(challenge.itemName).font(.caption.weight(.semibold))
                     }
                     .foregroundStyle(Palette.muted)
+                }
+            }
+        }
+        .padding(20)
+        .onAppear { shown = true }
+    }
+}
+
+/// A running event, opened from its chip: a bar from its first day to its last with today marked, and what it does as
+/// icons (the type that shows up more, more monsters, more shinies).
+struct EventCard: View {
+    let event: GameEvent
+    @State private var shown = false
+
+    private var progress: Double {
+        let f = DateFormatter()
+        f.dateFormat = "yyyy-MM-dd"
+        guard let a = f.date(from: event.start), let b = f.date(from: event.end) else { return 0 }
+        let total = b.timeIntervalSince(a) + 86400
+        return min(1, max(0, (Date.now.timeIntervalSince(a)) / total))
+    }
+
+    var body: some View {
+        VStack(spacing: 16) {
+            Label(event.text, systemImage: "sparkles").font(.headline)
+            VStack(spacing: 4) {
+                GeometryReader { g in
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(Palette.chip)
+                        Capsule().fill(Color.yellow.gradient).frame(width: max(8, g.size.width * (shown ? progress : 0)))
+                    }
+                }
+                .frame(height: 8)
+                HStack {
+                    Text(event.start.dropFirst(5).replacingOccurrences(of: "-", with: "/"))
+                    Spacer()
+                    Text(event.end.dropFirst(5).replacingOccurrences(of: "-", with: "/"))
+                }
+                .font(.caption.monospacedDigit())
+                .foregroundStyle(Palette.muted)
+            }
+            .frame(width: 220)
+            .animation(.smooth(duration: 0.8), value: shown)
+            HStack(spacing: 18) {
+                if let type = event.weather {
+                    VStack(spacing: 4) {
+                        Circle().fill(Palette.type(type).gradient).frame(width: 34, height: 34)
+                            .overlay(Image(systemName: "arrow.up").font(.caption.weight(.heavy)).foregroundStyle(.white))
+                    }
+                }
+                if let n = event.encounterChance, n > 1 {
+                    Label(String(format: "×%.1f", n), systemImage: "pawprint.fill").font(.subheadline.weight(.bold).monospacedDigit())
+                }
+                if let n = event.shinyBoost, n > 1 {
+                    Label(String(format: "×%.0f", n), systemImage: "sparkle").font(.subheadline.weight(.bold).monospacedDigit())
+                        .foregroundStyle(.yellow)
+                        .symbolEffect(.pulse, options: .repeating)
                 }
             }
         }

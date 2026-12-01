@@ -261,7 +261,17 @@ export const ConfigBody = z.object({
 export const PublicConfig = z
   .object({
     version: z.string(),
-    events: z.array(z.object({ id: z.string(), text: z.string(), start: date, end: date })),
+    events: z.array(
+      z.object({
+        id: z.string(),
+        text: z.string(),
+        start: date,
+        end: date,
+        weather: z.string().nullable().openapi({ description: "Wild type that shows up more" }),
+        encounterChance: z.number().nullable(),
+        shinyBoost: z.number().nullable(),
+      }),
+    ),
     experiments: z.record(z.string(), z.string()).optional().openapi({ description: "With a token: flag → this player's variant" }),
   })
   .openapi("Config");
