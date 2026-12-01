@@ -44,6 +44,10 @@ export interface LetterInput {
   places?: string[];
   /** Spars won this week. */
   sparWins?: number;
+  /** This week's challenge, if its chest opened. */
+  challengeDone?: string;
+  /** The squad beat the big boss this week. */
+  squadWon?: boolean;
 }
 
 /** A weekly letter that tells the causal story: what you did → how I grew → how the boss went → what to do next. */
@@ -72,6 +76,8 @@ export function weeklyLetter(x: LetterInput): Msg {
   // The week's adventures: where it went after your workouts, and spars won.
   if (x.places?.length) growth = cat(growth, msg("letter.places", { list: x.places.map((p) => msg(`place.${p}`)) }));
   if (x.sparWins) growth = cat(growth, msg("letter.spars", { n: x.sparWins }));
+  if (x.challengeDone) growth = cat(growth, msg("letter.challenge", { name: msg(`challenge.${x.challengeDone}`) }));
+  if (x.squadWon) growth = cat(growth, msg("letter.squad"));
 
   const type = typeMsg(x.bossType);
   let boss: Msg;

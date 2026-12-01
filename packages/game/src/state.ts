@@ -578,6 +578,8 @@ function resolveBoss(s: GameState, charge: number) {
       counterHint: counter ?? null,
       places: [...new Set(s.history.filter((d) => d.date >= weekStart && d.date < date).map((d) => expeditionFor(d)?.place).filter((p): p is NonNullable<typeof p> => !!p))],
       sparWins: s.friendBattles.filter((b) => b.won && b.date >= weekStart && b.date < date).length,
+      challengeDone: s.challenge?.done && s.challenge.week >= weekStart ? s.challenge.kind : undefined,
+      squadWon: s.raidClaims.some((w) => w >= weekStart),
     }),
   });
   s.feed.unshift({ date, text: msg("feed.letter"), kind: "info" });

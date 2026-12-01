@@ -123,6 +123,8 @@ export const zh: Record<string, string> = {
   "badge.spar": "切磋高手", "badge.squad": "好队友", "badge.active": "百日陪伴", "badge.adult": "长大啦",
   "letter.places": "这周还去了{list}探险！",
   "letter.spars": "跟朋友切磋赢了 {n} 场。",
+  "letter.challenge": "{name}也完成啦！",
+  "letter.squad": "还和小队一起打倒了大 Boss！",
   "card.treasure": "宝箱打开了！得到「{item}」，成长值 +{n}",
 
   // ───── chat ─────
