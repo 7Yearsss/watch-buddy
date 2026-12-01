@@ -15,7 +15,7 @@ struct DataScreen: View {
             VStack(alignment: .leading, spacing: 28) {
                 if view.calendar.count >= 7 {
                     VStack(alignment: .leading, spacing: 12) {
-                        SectionHeader(title: "12 周")
+                        SectionHeader(title: "\(QualityCalendar.weeks(view.calendar.map { ($0.date, $0.quality) })) 周")
                         QualityCalendar(days: view.calendar.map { ($0.date, $0.quality) }, tint: Palette.type(view.display.starter.rawValue))
                             .surface()
                     }
@@ -172,12 +172,19 @@ struct QualityCalendar: View {
 
     private struct Cell: Identifiable { let id: Int; let quality: Int?; let last: Bool }
 
-    /// Always twelve columns of seven (Monday on top), the last column holding the latest day; days before the pet
-    /// existed are faint empty squares, so the grid keeps its size from the first week on.
+    /// Columns of seven (Monday on top), the last column holding the latest day: as many weeks as there are days
+    /// (at least four, at most twelve), so a new player doesn't look at a wall of empty squares.
+    static func weeks(_ days: [(date: String, quality: Int)]) -> Int {
+        guard let lastDay = days.last?.date, let d = parse(lastDay) else { return 4 }
+        let weekday = (Calendar(identifier: .gregorian).component(.weekday, from: d) + 5) % 7
+        let span = days.count + (6 - weekday)
+        return min(12, max(4, Int((Double(span) / 7).rounded(.up))))
+    }
+
     private var columns: [[Cell]] {
         guard let lastDay = days.last?.date, let d = Self.parse(lastDay) else { return [] }
         let weekday = (Calendar(identifier: .gregorian).component(.weekday, from: d) + 5) % 7 // Monday = 0
-        let total = 12 * 7
+        let total = Self.weeks(days) * 7
         let after = 6 - weekday // the rest of the latest day's week
         let shown = Array(days.suffix(total - after))
         let before = total - after - shown.count // empty squares ahead of the first day
@@ -205,9 +212,10 @@ struct QualityCalendar: View {
                             .animation(.spring(duration: 0.4, bounce: 0.3).delay(Double(c) * 0.03), value: shown)
                     }
                 }
-                .frame(maxWidth: .infinity)
+                .frame(maxWidth: 40)
             }
         }
+        .frame(maxWidth: .infinity)
         .onAppear { shown = true }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("\(days.filter { $0.quality >= 0 }.count)/\(days.count)"))
