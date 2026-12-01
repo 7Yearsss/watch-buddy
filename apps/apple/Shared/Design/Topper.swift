@@ -1,0 +1,58 @@
+import SwiftUI
+
+/// The little pixel thing a pet wears on its head (unlocked one per earned badge). Drawn on a pixel grid the same
+/// scale as the pet's sprite, so it sits on any form; `size` is the pet's size.
+struct Topper: View {
+    let id: String
+    var size: CGFloat = 120
+
+    private static let palette: [Character: Color] = [
+        "g": Color(red: 0.36, green: 0.75, blue: 0.36), "G": Color(red: 0.18, green: 0.5, blue: 0.22),
+        "b": Color(red: 0.55, green: 0.36, blue: 0.2), "p": Color(red: 1, green: 0.55, blue: 0.7),
+        "Y": Color(red: 1, green: 0.85, blue: 0.3), "y": Color(red: 0.98, green: 0.74, blue: 0.16),
+        "r": Color(red: 0.92, green: 0.3, blue: 0.35), "R": Color(red: 0.65, green: 0.12, blue: 0.2),
+        "o": Color(red: 1, green: 0.6, blue: 0.2), "B": Color(red: 0.3, green: 0.55, blue: 1),
+        "k": Color(red: 0.25, green: 0.25, blue: 0.3), "w": .white,
+    ]
+
+    static let art: [String: [String]] = [
+        "leaf": ["...gg..", "..gGgg.", ".gGgg..", "...b..."],
+        "flower": [".p.p.", "ppYpp", ".p.p.", "..g.."],
+        "bow": ["rr...rr", "rRr.rRr", "rrrRrrr", "rRr.rRr", "rr...rr"],
+        "star": ["...y...", "..yYy..", "yyyYyyy", ".yyYyy.", ".yy.yy."],
+        "party": ["...o...", "...p...", "..pBp..", ".pBpBp.", "pBpBpBp"],
+        "crown": ["y..y..y", "yy.y.yy", "yyyyyyy", "yRyByRy", "yyyyyyy"],
+        "halo": [".yYYYy.", "y.....y", ".yYYYy."],
+        "antenna": ["..r..", "..k..", "..k..", ".kkk."],
+    ]
+
+    var body: some View {
+        let rows = Self.art[id] ?? []
+        let px = size / 24
+        let w = CGFloat(rows.map(\.count).max() ?? 0) * px
+        let h = CGFloat(rows.count) * px
+        Canvas { ctx, _ in
+            for (y, row) in rows.enumerated() {
+                for (x, ch) in row.enumerated() {
+                    guard let c = Self.palette[ch] else { continue }
+                    ctx.fill(Path(CGRect(x: CGFloat(x) * px, y: CGFloat(y) * px, width: px + 0.5, height: px + 0.5)), with: .color(c))
+                }
+            }
+        }
+        .frame(width: w, height: h)
+        .accessibilityHidden(true)
+    }
+}
+
+extension View {
+    /// A topper on the pet's head: centred above the sprite, sitting just into its top edge.
+    func topper(_ id: String?, size: CGFloat) -> some View {
+        overlay(alignment: .top) {
+            if let id {
+                Topper(id: id, size: size)
+                    .offset(y: size * 0.12)
+                    .transition(.scale(scale: 0.3, anchor: .bottom).combined(with: .opacity))
+            }
+        }
+    }
+}

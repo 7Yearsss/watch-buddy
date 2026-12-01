@@ -148,6 +148,8 @@ export interface GameState {
   partner: PetState | null;
   /** An earned badge worn as a title (friends see it). */
   title: string | null;
+  /** The little pixel thing it wears on its head (null: nothing). */
+  topper: string | null;
   /** Each form it has had and the day it got there, oldest first (the pet page's album). */
   album: { stage: string; variant: string | null; date: string }[];
   /** Fruit saved from the watch game, to feed on the phone; and today's feeds. */
@@ -236,6 +238,7 @@ export function createGame(input: { userId: string; starter: Starter; installDat
     snacks: 0,
     fed: { date: installDate, n: 0 },
     album: [{ stage: "baby", variant: null, date: installDate }],
+    topper: null,
     bossPending: null,
     wishes: [firstWish(installDate)],
     tomorrow: null,
@@ -703,6 +706,16 @@ export function setTitle(prev: GameState, id: string | null): GameState {
   return { ...prev, title: id };
 }
 
+/** Head toppers, unlocked one per earned badge in this order. Looks only. */
+export const TOPPERS = ["leaf", "flower", "bow", "star", "party", "crown", "halo", "antenna"];
+export const toppersUnlocked = (s: GameState) => TOPPERS.slice(0, badges(s).filter((b) => b.progress >= 1).length);
+
+/** Wear an unlocked topper, or none (null). */
+export function setTopper(prev: GameState, id: string | null): GameState {
+  if (id !== null && !toppersUnlocked(prev).includes(id)) return prev;
+  return { ...prev, topper: id };
+}
+
 /** Active days (in total, never reset) before a second companion can be adopted. */
 export const PARTNER_ACTIVE_DAYS = 30;
 
@@ -901,6 +914,7 @@ export function migrate(s: GameState): GameState {
   s.cheered ??= [];
   s.cheers ??= 0;
   s.snacks ??= 0;
+  s.topper ??= null;
   // Saves from before the album: rebuilt from the hatch day and the evolutions still in the feed.
   s.album ??= [
     { stage: "baby", variant: null, date: s.installDate },

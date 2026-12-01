@@ -83,6 +83,7 @@ struct TodayScreen: View {
                         .transition(AnyTransition(.blurReplace).combined(with: .scale(scale: 0.9, anchor: .bottom)))
                     }
                     LivePet(look: .init(view.display), size: min(240, geo.size.width * 0.6), mood: lightsOff ? .sleep : munching ? .happy : mood.action, greet: true, moves: view.moves)
+                        .topper(view.topper, size: min(240, geo.size.width * 0.6))
                         .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("today")) } action: { petFrame = $0 }
                         .overlay { Particles(style: .hearts(), trigger: ate).allowsHitTesting(false) }
                         .keyframeAnimator(initialValue: 1.0, trigger: ate) { content, s in content.scaleEffect(x: 1 / s, y: s, anchor: .bottom) } keyframes: { _ in

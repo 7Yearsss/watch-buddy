@@ -213,6 +213,9 @@ export const PetView = z
     sky: z.enum(["clear", "cloudy", "rain", "snow", "storm"]).nullable().openapi({ description: "This morning's real sky, if the phone sent it" }),
     cheers: z.number().int().openapi({ description: "Cheers from friends, all time" }),
     snacks: z.number().int().openapi({ description: "Fruit saved from the watch game" }),
+    topper: z.string().nullable().openapi({ description: "What it wears on its head" }),
+    toppers: z.array(z.string()).openapi({ description: "Toppers unlocked so far (one per earned badge), in order" }),
+    allToppers: z.array(z.string()).openapi({ description: "Every topper, in unlock order" }),
     weeks: z
       .array(z.object({ metric: z.enum(["steps", "sleep", "workouts", "stand"]), thisWeek: z.number(), lastWeek: z.number() }))
       .openapi({ description: "The last 7 settled days against the 7 before: steps/day, sleep minutes/night, workouts, stand hours/day" }),
@@ -299,6 +302,7 @@ export const Friend = z
     sparredToday: z.boolean(),
     giftedToday: z.boolean().openapi({ description: "You already sent this friend today's gift" }),
     bestCatch: z.number().int().openapi({ description: "Their best fruit-game round" }),
+    topper: z.string().nullable(),
     togetherSteps: z.number().int().openapi({ description: "Your steps and theirs this week (settled days since Monday), added up" }),
     togetherGoal: z.number().int(),
     togetherClaimed: z.boolean().openapi({ description: "You took this week's reward for the ring with them" }),
@@ -392,6 +396,7 @@ export const SquadView = z
   .openapi("SquadView");
 
 export const TitleBody = z.object({ id: z.string().nullable() }).openapi("Title");
+export const TopperBody = z.object({ id: z.string().nullable() }).openapi("Topper");
 export const PartnerBody = z.object({ starter: z.enum(["grass", "water", "fire"]) }).openapi("Partner");
 export const SkyBody = z.object({ kind: z.enum(["clear", "cloudy", "rain", "snow", "storm"]) }).openapi("Sky");
 export const CatchBody = z.object({ caught: z.number().int().min(0).max(100) }).openapi("Catch");

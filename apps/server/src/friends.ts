@@ -162,6 +162,7 @@ export async function friendsView(store: Store, userId: string, me: GameState, l
       sparredToday: between.some((r) => r.challenger === userId && r.date === today),
       giftedToday: gifted.has(id),
       bestCatch: s.bestCatch ?? 0,
+      topper: s.topper ?? null,
       togetherSteps: Math.round(weekSteps(me) + weekSteps(s, weekStart(today))),
       togetherGoal: TOGETHER_GOAL,
       togetherClaimed: me.togetherClaims?.includes(togetherKey(id, today)) ?? false,

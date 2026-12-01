@@ -39,6 +39,7 @@ describe("contract with the Apple apps", () => {
       const user = makeUser(2, "demo");
       await call("POST", "/v1/game", { starter: "water", installDate: clock, history: makeDays(user, addDays(clock, -28), 28, "demo") });
       await call("PUT", "/v1/name", { name: lang === "zh" ? "泡泡" : "Bubble" });
+      // It wears its first topper once a badge is earned (set again at the end below).
       let view: any;
       // At least 24 days, then until a day opens with a walk wish, so the Today screen shows its daytime progress.
       for (const [i, day] of makeDays(user, clock, 60, "demo").entries()) {
@@ -56,6 +57,8 @@ describe("contract with the Apple apps", () => {
         if (view.chatsLeft > 2) view = await call("POST", "/v1/chat", { reply: "cheer" });
         clock = addDays(clock, 1);
       }
+      // Its first topper on, once a badge has unlocked one.
+      if (view.toppers.length) view = await call("PUT", "/v1/topper", { id: view.toppers[0] });
       const file = new URL(`../../apple/Shared/Demo/pet-${lang}.json`, import.meta.url);
       const json = JSON.stringify(view, null, 2) + "\n";
       // The account id (and so the game's seed) is random, so the saved file is checked against the schema, not byte for byte.
@@ -109,6 +112,7 @@ describe("contract with the Apple apps", () => {
         await call(token, "POST", "/v1/game", { starter: c.starter, installDate: clock, history: makeDays(user, addDays(clock, -28), 28, `demo-${i}`) });
         if (c.name) await call(token, "PUT", "/v1/name", { name: c.name });
         await call(token, "PUT", "/v1/defence", { tactic: c.defence });
+        if (i === 1) await call(token, "PUT", "/v1/topper", { id: "leaf" });
         players.push({ token, userId, days: makeDays(user, clock, 24, `demo-${i}`) });
       }
       const me = players[0];

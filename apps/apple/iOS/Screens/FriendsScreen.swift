@@ -301,6 +301,7 @@ private struct FriendCard: View {
     var body: some View {
         HStack(spacing: 12) {
             PetFigure(look: friend.look, size: 52)
+                .topper(friend.topper, size: 52)
                 .frame(width: 64, height: 64)
                 // This week's walk together: your steps and theirs filling one ring; gold once it closes.
                 .background {

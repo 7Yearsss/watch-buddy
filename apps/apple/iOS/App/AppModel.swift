@@ -361,6 +361,13 @@ final class AppModel {
     }
 
     /// Wear a badge as a title, or take it off (tap the worn one again).
+    /// Put a topper on (or take it off: the worn one again).
+    func setTopper(_ id: String?) async {
+        if demo { withAnimation(Motion.pop) { view?.topper = id }; return }
+        withAnimation(Motion.pop) { view?.topper = id }
+        await act("topper") { try await self.service.setTopper(id) }
+    }
+
     func setTitle(_ id: String?) async {
         if demo { view?.title = id; return }
         await act("title") { try await self.service.setTitle(id) }

@@ -329,6 +329,7 @@ struct PetPage: View {
                         .opacity(0.55)
                 } else {
                     LivePet(look: look, size: 92, mood: mood, greet: true, moves: moves, showOff: sitting ? "stretch" : nil)
+                        .topper(glance.topper, size: 92)
                         .id(sitting)
                         .overlay(alignment: .topTrailing) {
                             if sitting {

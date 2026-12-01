@@ -12,6 +12,7 @@ import {
   giftFor,
   playCatch,
   feedSnack,
+  setTopper,
   goodnight,
   feedsLeft,
   claimTogether,
@@ -51,7 +52,7 @@ import { hashToken, newToken } from "./auth";
 import { Account, ApiError, ConfigBody, PublicConfig, Charge, ChatBody, DayResponse, DayUpload, EvolveBody, LoadoutBody, NewGame, PetView, TargetBody, AddFriendBody, DefenceBody, FriendsView, NameBody, ReactBody, SparBody, SparOutcome } from "./schema";
 import { friendsView, nameOf, TOGETHER_GOAL, togetherKey, weekSteps, record, sparSummary, type StoredSpar } from "./friends";
 import { squadView, SQUAD_MAX } from "./squads";
-import { SkyBody, CatchBody, CatchOutcome, GiftOpened, PartnerBody, SquadInviteBody, SquadJoinBody, SquadView, TitleBody } from "./schema";
+import { TopperBody, SkyBody, CatchBody, CatchOutcome, GiftOpened, PartnerBody, SquadInviteBody, SquadJoinBody, SquadView, TitleBody } from "./schema";
 import type { DayRow, Store } from "./store";
 import { petView } from "./view";
 
@@ -392,6 +393,11 @@ export function createApp(deps: Deps) {
       const { id } = c.req.valid("json");
       return c.json(await viewAfter(c.get("locale"), c.get("userId"), (s) => setTitle(s, id)), 200);
     },
+  );
+
+  app.openapi(
+    createRoute({ method: "put", path: "/v1/topper", operationId: "setTopper", summary: "Wear an unlocked head topper (null: none)", ...authed, request: body(TopperBody), responses: { 200: json(PetView, "Saved"), 401: errors[401], 404: errors[404] } }),
+    async (c) => c.json(await viewAfter(c.get("locale"), c.get("userId"), (s) => setTopper(s, c.req.valid("json").id)), 200),
   );
 
   // ───── real weather (docs/design/12, 真实天气) ─────

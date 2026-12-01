@@ -622,6 +622,27 @@
             "type": "integer",
             "description": "Fruit saved from the watch game"
           },
+          "topper": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "What it wears on its head"
+          },
+          "toppers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Toppers unlocked so far (one per earned badge), in order"
+          },
+          "allToppers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Every topper, in unlock order"
+          },
           "weeks": {
             "type": "array",
             "items": {
@@ -806,6 +827,9 @@
           "sky",
           "cheers",
           "snacks",
+          "topper",
+          "toppers",
+          "allToppers",
           "weeks",
           "saidGoodnight",
           "usualBedtime",
@@ -1689,6 +1713,20 @@
           "id"
         ]
       },
+      "Topper": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
       "Sky": {
         "type": "object",
         "properties": {
@@ -1916,6 +1954,12 @@
             "type": "integer",
             "description": "Their best fruit-game round"
           },
+          "topper": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "togetherSteps": {
             "type": "integer",
             "description": "Your steps and theirs this week (settled days since Monday), added up"
@@ -1946,6 +1990,7 @@
           "sparredToday",
           "giftedToday",
           "bestCatch",
+          "topper",
           "togetherSteps",
           "togetherGoal",
           "togetherClaimed"
@@ -3065,6 +3110,59 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/Title"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PetView"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or unknown token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No pet yet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/topper": {
+      "put": {
+        "operationId": "setTopper",
+        "summary": "Wear an unlocked head topper (null: none)",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Topper"
               }
             }
           }

@@ -22,6 +22,7 @@ struct PetScreen: View {
                 if view.album.count > 1 || d.stage != .adult { album.padding(.horizontal, 16) }
                 stats.padding(.horizontal, 16)
                 rarity.padding(.horizontal, 16)
+                toppers.padding(.horizontal, 16)
                 badgeGrid.padding(.horizontal, 16)
                 if !view.memories.isEmpty { memories.padding(.horizontal, 16) }
             }
@@ -40,6 +41,7 @@ struct PetScreen: View {
             VStack(spacing: 10) {
                 HStack(alignment: .bottom, spacing: -24) {
                     LivePet(look: .init(d), size: 180, moves: view.moves)
+                        .topper(view.topper, size: 180)
                         .shimmer(d.shiny || d.rarityStars >= 3)
                         .background {
                             if d.evolution.ready { MagicRing().frame(width: 260, height: 260) }
@@ -153,6 +155,47 @@ struct PetScreen: View {
     }
 
     /// Things it remembers, newest first: a quiet timeline.
+    /// Head toppers: the unlocked ones to try on (tap the worn one to take it off), the rest still dashed circles,
+    /// one more for each badge earned.
+    private var toppers: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            SectionHeader(title: "头饰", trailing: "\(view.toppers.count)/\(view.allToppers.count)")
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 12) {
+                    ForEach(view.allToppers, id: \.self) { id in
+                        let open = view.toppers.contains(id)
+                        let worn = view.topper == id
+                        Button {
+                            Task { await model.setTopper(worn ? nil : id) }
+                        } label: {
+                            Group {
+                                if open {
+                                    Topper(id: id, size: 150)
+                                } else {
+                                    Image(systemName: "lock.fill").font(.caption).foregroundStyle(Palette.faint)
+                                }
+                            }
+                            .frame(width: 58, height: 58)
+                            .background(worn ? AnyShapeStyle(Palette.accent.opacity(0.18)) : AnyShapeStyle(Palette.chip), in: .circle)
+                            .overlay {
+                                Circle().strokeBorder(worn ? Palette.accent : .clear, lineWidth: 2)
+                            }
+                            .overlay {
+                                if !open { Circle().strokeBorder(style: StrokeStyle(lineWidth: 1.5, dash: [4, 4])).foregroundStyle(Palette.faint) }
+                            }
+                        }
+                        .buttonStyle(PressScale())
+                        .disabled(!open)
+                        .animation(Motion.pop, value: worn)
+                    }
+                }
+                .padding(.vertical, 4)
+            }
+            .surface()
+            .sensoryFeedback(.selection, trigger: view.topper)
+        }
+    }
+
     /// Every form so far, left to right with the day it came; the next one waits as a shadow.
     private var album: some View {
         VStack(alignment: .leading, spacing: 14) {

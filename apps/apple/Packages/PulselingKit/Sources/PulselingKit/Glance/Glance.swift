@@ -17,10 +17,13 @@ public struct Glance: Codable, Equatable, Sendable {
     public var bossDate: String?
     /// What the owner named it (older saves have none).
     public var petName: String?
+    /// The topper on its head, if any.
+    public var topper: String?
 
-    public init(dayNumber: Int, short: String?, progress: Double = 0, starter: String = "water", stage: String = "baby", variant: String? = nil, updatedAt: Date = .now, bossDate: String? = nil, petName: String? = nil) {
+    public init(dayNumber: Int, short: String?, progress: Double = 0, starter: String = "water", stage: String = "baby", variant: String? = nil, updatedAt: Date = .now, bossDate: String? = nil, petName: String? = nil, topper: String? = nil) {
         self.bossDate = bossDate
         self.petName = petName
+        self.topper = topper
         self.dayNumber = dayNumber
         self.short = short
         self.progress = progress
@@ -37,7 +40,8 @@ public struct Glance: Codable, Equatable, Sendable {
             progress: d.evolution.nextStage == nil ? 1 : d.evolution.progress,
             starter: d.starter.rawValue, stage: d.stage.rawValue, variant: d.adultVariant, updatedAt: date,
             bossDate: view.bossPending == nil ? nil : view.today,
-            petName: view.petName
+            petName: view.petName,
+            topper: view.topper
         )
     }
 
