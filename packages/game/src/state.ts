@@ -51,8 +51,8 @@ import { expeditionFor, PLACE_ITEMS, type Expedition } from "./expedition";
 import { CHALLENGE_GROWTH, CHALLENGE_ITEMS, stepChallenge, type Challenge } from "./challenge";
 import { badges } from "./badges";
 import { firstWish, pickWish, wishKept, wishResultLine, wishReward, WISH_GROWTH, type Wish } from "./wish";
-import { CHATS_PER_DAY, promiseKept, promiseLine, replyLabel, replyLine, weeklyLetter, type PromiseKind, type ReplyId } from "./talk";
-import { asMsg, asMsgOrNull, msg, raw, type Msg } from "./i18n";
+import { CAPSULE_DAYS, capsuleLetter, CHATS_PER_DAY, promiseKept, promiseLine, replyLabel, replyLine, weeklyLetter, type PromiseKind, type ReplyId } from "./talk";
+import { asMsg, asMsgOrNull, lines, msg, raw, type Msg } from "./i18n";
 
 
 export interface BattleReport {
@@ -406,6 +406,16 @@ export function liveDay(prev: GameState, input: DayInput): GameState {
     s.pendingLine = msg("line.together", { n: together });
     s.pendingShort = msg("short.together", { n: together });
   }
+  // A few of them also bring a letter looking back over everything so far.
+  if (CAPSULE_DAYS.includes(together)) {
+    addLetter(s, morning, capsuleLetter({
+        personality: s.pet.personality,
+        n: together,
+        days: s.history.filter((d) => d.date >= s.installDate),
+        captured: Object.values(s.dex).filter((e) => e.captured).length,
+        firstMemory: s.memories.at(-1)?.text ?? null,
+      }));
+  }
 
   s.morning = {
     surprise,
@@ -574,10 +584,7 @@ function resolveBoss(s: GameState, charge: number) {
   if (s.today === date) s.pendingShort = msg(won ? "short.boss.won" : "short.boss.lost");
   const weekStart = addDays(date, -7);
   const counter = s.learned.find((id) => effectiveness(getSkill(id).type, [type]) >= SUPER);
-  s.letters.unshift({
-    date,
-    read: false,
-    text: weeklyLetter({
+  addLetter(s, date, weeklyLetter({
       personality: s.pet.personality,
       days: s.history.filter((d) => d.date >= weekStart && d.date < date),
       growth: s.results.filter((r) => r.date >= weekStart && r.date < date).reduce((a, r) => a + r.gain, 0),
@@ -591,8 +598,18 @@ function resolveBoss(s: GameState, charge: number) {
       sparWins: s.friendBattles.filter((b) => b.won && b.date >= weekStart && b.date < date).length,
       challengeDone: s.challenge?.done && s.challenge.week >= weekStart ? s.challenge.kind : undefined,
       squadWon: s.raidClaims.some((w) => w >= weekStart),
-    }),
-  });
+    }));
+}
+
+/** Letters are known by their date, so a second one the same day joins the first as one unread letter. */
+function addLetter(s: GameState, date: string, text: Msg) {
+  const same = s.letters.findIndex((l) => l.date === date);
+  if (same >= 0) {
+    const [old] = s.letters.splice(same, 1);
+    s.letters.unshift({ date, read: false, text: lines(old!.text, "", text) });
+    return;
+  }
+  s.letters.unshift({ date, read: false, text });
   s.feed.unshift({ date, text: msg("feed.letter"), kind: "info" });
 }
 

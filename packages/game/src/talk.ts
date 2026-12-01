@@ -50,6 +50,36 @@ export interface LetterInput {
   squadWon?: boolean;
 }
 
+/** Days together that bring a "remember?" letter (docs/design/12, 时光胶囊来信). */
+export const CAPSULE_DAYS = [30, 100, 365, 730, 1000];
+
+export interface CapsuleInput {
+  personality: Personality;
+  /** Days together. */
+  n: number;
+  /** Every day so far. */
+  days: (DailyHealth & { date: string })[];
+  captured: number;
+  /** The oldest thing it remembers, if any. */
+  firstMemory: Msg | null;
+}
+
+/** Looking back over everything so far: the day you met, all the steps, the biggest day, friends caught, a memory. */
+export function capsuleLetter(x: CapsuleInput): Msg {
+  const worn = x.days.filter((d) => d.worn);
+  const steps = worn.reduce((a, d) => a + (d.steps ?? 0), 0);
+  const workouts = worn.filter((d) => (d.cardioMinutes ?? 0) + (d.strengthMinutes ?? 0) + (d.highIntensityMinutes ?? 0) >= 20).length;
+  const best = [...worn].sort((a, b) => (b.steps ?? 0) - (a.steps ?? 0))[0];
+  const body: Msg[] = [msg("letter.capsule.intro", { n: x.n }), msg("letter.capsule.steps", { n: x.n, steps: Math.round(steps).toLocaleString("en-US"), workouts })];
+  if (best && (best.steps ?? 0) > 0) {
+    const [, m, d] = best.date.split("-").map(Number);
+    body.push(msg("letter.capsule.best", { m: m!, d: d!, steps: Math.round(best.steps ?? 0).toLocaleString("en-US") }));
+  }
+  if (x.captured > 0) body.push(msg("letter.capsule.dex", { n: x.captured }));
+  if (x.firstMemory) body.push(msg("letter.capsule.memory", { memory: x.firstMemory }));
+  return lines(msg(`letter.open.${x.personality}`), "", cat(...body), "", msg(`letter.close.${x.personality}`));
+}
+
 /** A weekly letter that tells the causal story: what you did → how I grew → how the boss went → what to do next. */
 export function weeklyLetter(x: LetterInput): Msg {
   const worn = x.days.filter((d) => d.worn);

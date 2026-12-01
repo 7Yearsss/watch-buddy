@@ -81,7 +81,9 @@ describe("weekly boss and friends", () => {
     s = play(s, 30, (x) => { if (x.bossPending) sawPending = true; });
     expect(sawPending).toBe(true);
     expect(s.bosses.length).toBeGreaterThanOrEqual(3);
-    expect(s.letters.length).toBe(s.bosses.length);
+    // Every boss brings a letter; day 30 also brings the look-back one (same day as a boss: one letter, both inside).
+    expect(s.letters.length).toBeGreaterThanOrEqual(s.bosses.length);
+    expect(s.letters.length).toBeLessThanOrEqual(s.bosses.length + 1);
   });
   it("fighting the boss by hand clears it", () => {
     let s = newGame("grass", "walker", "2026-01-05", "t-boss2");
