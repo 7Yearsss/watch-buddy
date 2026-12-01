@@ -195,7 +195,7 @@ struct WatchHome: View {
 
     private var pages: some View {
         TabView(selection: $model.page) {
-            PetPage(glance: model.glance, ready: model.view?.display.evolution.ready == true, forceDimmed: model.screen == "dimmed").tag(0)
+            PetPage(glance: model.glance, ready: model.view?.display.evolution.ready == true, forceDimmed: model.screen == "dimmed", moves: model.view?.moves ?? []).tag(0)
             if let card = model.view?.card {
                 MorningPage(card: card).tag(1)
             }
@@ -235,6 +235,8 @@ struct PetPage: View {
     var ready = false
     /// Screenshots of Always On (the simulator can't lower the wrist).
     var forceDimmed = false
+    /// Moves it has learned; it does one now and then.
+    var moves: [String] = []
     /// Always On, wrist down: the screen dims and the pet dozes, the ring goes quiet, no words.
     @Environment(\.isLuminanceReduced) private var luminanceReduced
     private var dimmed: Bool { luminanceReduced || forceDimmed }
@@ -261,7 +263,7 @@ struct PetPage: View {
                     PetFigure(look: look, size: 92, action: .sleep)
                         .opacity(0.55)
                 } else {
-                    LivePet(look: look, size: 92, mood: mood, greet: true)
+                    LivePet(look: look, size: 92, mood: mood, greet: true, moves: moves)
                 }
             }
             .frame(width: 116, height: 116)
