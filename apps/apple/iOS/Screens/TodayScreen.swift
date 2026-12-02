@@ -51,6 +51,10 @@ struct TodayScreen: View {
                     if view.sky?.rawValue == "storm", !reduceMotion { Lightning().ignoresSafeArea() }
                 case "snow":
                     Particles(style: .snow()).ignoresSafeArea().allowsHitTesting(false)
+                case "clear":
+                    if !isNight { Particles(style: .sunlight()).ignoresSafeArea().allowsHitTesting(false) }
+                case "cloudy":
+                    DriftingClouds(dark: isNight || scheme == .dark).ignoresSafeArea().allowsHitTesting(false)
                 default:
                     EmptyView()
                 }
@@ -1104,5 +1108,29 @@ struct Lightning: View {
             }
             .allowsHitTesting(false)
             .accessibilityHidden(true)
+    }
+}
+
+/// A cloudy day: a few soft clouds sliding slowly across the top of the sky, looping.
+struct DriftingClouds: View {
+    let dark: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1 / 20, paused: reduceMotion)) { ctx in
+            let t = ctx.date.timeIntervalSinceReferenceDate
+            GeometryReader { g in
+                ForEach(0..<4, id: \.self) { i in
+                    let speed = 6.0 + Double(i) * 3
+                    let span = g.size.width + 240
+                    let x = (t * speed + Double(i) * span / 4).truncatingRemainder(dividingBy: span) - 120
+                    Image(systemName: "cloud.fill")
+                        .font(.system(size: 70 + CGFloat(i % 2) * 40))
+                        .foregroundStyle(.white.opacity(dark ? 0.12 : 0.55))
+                        .position(x: x, y: g.size.height * (0.1 + 0.07 * Double(i)))
+                }
+            }
+        }
+        .accessibilityHidden(true)
     }
 }

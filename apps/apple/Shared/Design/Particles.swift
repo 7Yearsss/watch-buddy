@@ -173,6 +173,11 @@ extension Particles.Style {
         .init(shape: .drop, count: 70, colors: [.white.opacity(0.55), Color(red: 0.75, green: 0.85, blue: 1).opacity(0.6)], origin: .init(x: 0.5, y: -0.05), speed: 520...700, angle: 98...102, gravity: 0, life: 0.9...1.4, size: 10...18, spin: 0, stream: true, spread: 1.3)
     }
 
+    /// A sunny day: warm specks of light drifting slowly across the sky.
+    static func sunlight() -> Self {
+        .init(shape: .mote, count: 22, colors: [Color(red: 1, green: 0.9, blue: 0.55), .white], origin: .init(x: 0.5, y: 0.25), speed: 6...16, angle: -30...30, gravity: 0, life: 6...10, size: 4...9, spin: 0, stream: true, spread: 1.1)
+    }
+
     /// Snow drifting down slowly, swaying.
     static func snow() -> Self {
         .init(shape: .mote, count: 50, colors: [.white], origin: .init(x: 0.5, y: -0.05), speed: 26...52, angle: 80...100, gravity: 3, life: 7...11, size: 3...6, spin: 0, stream: true, spread: 1.15)
