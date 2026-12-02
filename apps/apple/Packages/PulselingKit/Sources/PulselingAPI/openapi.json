@@ -1687,6 +1687,12 @@
                     "number",
                     "null"
                   ]
+                },
+                "topper": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 }
               },
               "required": [
@@ -1696,7 +1702,8 @@
                 "end",
                 "weather",
                 "encounterChance",
-                "shinyBoost"
+                "shinyBoost",
+                "topper"
               ]
             }
           },

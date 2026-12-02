@@ -19,6 +19,8 @@ export interface GameEvent {
     weather?: EchoType;
     /** Multiplies the chance a wild monster is shiny (2 = twice as often). */
     shinyBoost?: number;
+    /** A festive topper every pet wears while it runs, unless its owner picked one (looks only). */
+    topper?: string;
   };
 }
 

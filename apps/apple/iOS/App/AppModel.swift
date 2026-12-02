@@ -122,7 +122,7 @@ final class AppModel {
             if fixedScreen == "rarity", let d = view?.display { ceremony = .rarity(look: .init(d), from: max(1, d.rarityStars), to: max(1, d.rarityStars) + 1) }
             stepsSoFar = view?.wish.map { $0.target * 0.68 }
             let today = Self.dayString(.now)
-            events = [GameEvent(id: "demo", text: String(localized: "流星雨周末"), start: today, end: today, weather: "shadow", encounterChance: 1.5, shinyBoost: 2)]
+            events = [GameEvent(id: "demo", text: String(localized: "流星雨周末"), start: today, end: today, weather: "shadow", encounterChance: 1.5, shinyBoost: 2, topper: "santa")]
             phase = .ready
             return
         }

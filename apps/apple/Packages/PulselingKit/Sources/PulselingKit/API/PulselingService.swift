@@ -33,9 +33,11 @@ public struct GameEvent: Equatable, Sendable, Codable {
     public var weather: String?
     public var encounterChance: Double?
     public var shinyBoost: Double?
-    public init(id: String, text: String, start: String, end: String, weather: String? = nil, encounterChance: Double? = nil, shinyBoost: Double? = nil) {
+    /// A festive topper pets wear while it runs (unless one is picked).
+    public var topper: String?
+    public init(id: String, text: String, start: String, end: String, weather: String? = nil, encounterChance: Double? = nil, shinyBoost: Double? = nil, topper: String? = nil) {
         self.id = id; self.text = text; self.start = start; self.end = end
-        self.weather = weather; self.encounterChance = encounterChance; self.shinyBoost = shinyBoost
+        self.weather = weather; self.encounterChance = encounterChance; self.shinyBoost = shinyBoost; self.topper = topper
     }
     public func isOn(_ day: String) -> Bool { start <= day && day <= end }
 }
@@ -321,7 +323,7 @@ public struct PulselingService: Sendable {
     public func events() async throws -> [GameEvent] {
         switch try await client.getConfig() {
         case .ok(let r): return try r.body.json.events.map {
-            GameEvent(id: $0.id, text: $0.text, start: $0.start, end: $0.end, weather: $0.weather, encounterChance: $0.encounterChance, shinyBoost: $0.shinyBoost)
+            GameEvent(id: $0.id, text: $0.text, start: $0.start, end: $0.end, weather: $0.weather, encounterChance: $0.encounterChance, shinyBoost: $0.shinyBoost, topper: $0.topper)
         }
         case .undocumented(let status, _): throw PulselingError.server(status: status)
         }

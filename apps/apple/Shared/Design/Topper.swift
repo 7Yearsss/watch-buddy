@@ -24,6 +24,10 @@ struct Topper: View {
         "crown": ["y..y..y", "yy.y.yy", "yyyyyyy", "yRyByRy", "yyyyyyy"],
         "halo": [".yYYYy.", "y.....y", ".yYYYy."],
         "antenna": ["..r..", "..k..", "..k..", ".kkk."],
+        // Festive ones, worn while an event runs (remote config), not unlocked by badges.
+        "santa": ["....w", "...rr", "..rrr.", ".rrrrr.", "wwwwwww"],
+        "lantern": ["..y..", ".rrr.", "rrYrr", "rrYrr", ".rrr.", "..y.."],
+        "earmuffs": [".kkkkk.", "k.....k", "w.....w", "ww...ww"],
         // Not a topper to wear: what it holds over its head when it rains.
         "umbrella": ["....rrr....", "..rrrrrrr..", ".rRrrRrrRr.", "rrrrrrrrrrr", ".....k.....", ".....k.....", ".....k.....", "....kk....."],
     ]

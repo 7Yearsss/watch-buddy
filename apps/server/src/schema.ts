@@ -250,6 +250,7 @@ const eventSchema = z.object({
     encounterChance: z.number().min(0.5).max(3).optional(),
     weather: z.enum(["grass", "water", "fire", "electric", "ground", "fighting", "flying", "shadow"]).optional(),
     shinyBoost: z.number().min(1).max(8).optional().openapi({ description: "Shiny wild monsters this many times as often" }),
+    topper: z.string().optional().openapi({ description: "A festive topper pets wear while it runs, unless one is picked" }),
   }),
 });
 
@@ -276,6 +277,7 @@ export const PublicConfig = z
         weather: z.string().nullable().openapi({ description: "Wild type that shows up more" }),
         encounterChance: z.number().nullable(),
         shinyBoost: z.number().nullable(),
+        topper: z.string().nullable(),
       }),
     ),
     experiments: z.record(z.string(), z.string()).optional().openapi({ description: "With a token: flag → this player's variant" }),

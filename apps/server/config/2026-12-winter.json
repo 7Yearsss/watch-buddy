@@ -2,41 +2,82 @@
   "events": [
     {
       "id": "first-snow-2026",
-      "text": { "zh": "初雪周", "en": "First Snow Week" },
+      "text": {
+        "zh": "初雪周",
+        "en": "First Snow Week"
+      },
       "start": "2026-11-20",
       "end": "2026-12-10",
-      "effect": { "weather": "water", "encounterChance": 1.5 }
+      "effect": {
+        "weather": "water",
+        "encounterChance": 1.5,
+        "topper": "earmuffs"
+      }
     },
     {
       "id": "solstice-2026",
-      "text": { "zh": "冬至夜", "en": "Solstice Night" },
+      "text": {
+        "zh": "冬至夜",
+        "en": "Solstice Night"
+      },
       "start": "2026-12-20",
       "end": "2026-12-22",
-      "effect": { "weather": "shadow", "encounterChance": 1.5 }
+      "effect": {
+        "weather": "shadow",
+        "encounterChance": 1.5
+      }
     },
     {
       "id": "winter-holidays-2026",
-      "text": { "zh": "冬日假期", "en": "Winter Holidays" },
+      "text": {
+        "zh": "冬日假期",
+        "en": "Winter Holidays"
+      },
       "start": "2026-12-23",
       "end": "2026-12-30",
-      "effect": { "weather": "flying", "encounterChance": 1.3 }
+      "effect": {
+        "weather": "flying",
+        "encounterChance": 1.3,
+        "topper": "santa"
+      }
     },
     {
       "id": "new-year-2027",
-      "text": { "zh": "新年烟火", "en": "New Year Fireworks" },
+      "text": {
+        "zh": "新年烟火",
+        "en": "New Year Fireworks"
+      },
       "start": "2026-12-31",
       "end": "2027-01-03",
-      "effect": { "weather": "fire", "encounterChance": 2, "shinyBoost": 4 }
+      "effect": {
+        "weather": "fire",
+        "encounterChance": 2,
+        "shinyBoost": 4,
+        "topper": "party"
+      }
     },
     {
       "id": "spring-festival-2027",
-      "text": { "zh": "春节", "en": "Spring Festival" },
+      "text": {
+        "zh": "春节",
+        "en": "Spring Festival"
+      },
       "start": "2027-02-05",
       "end": "2027-02-11",
-      "effect": { "weather": "fire", "encounterChance": 1.5, "shinyBoost": 3 }
+      "effect": {
+        "weather": "fire",
+        "encounterChance": 1.5,
+        "shinyBoost": 3,
+        "topper": "lantern"
+      }
     }
   ],
   "flags": {
-    "firstInviteDay": { "variants": { "day3": 3, "day6": 6 } }
+    "firstInviteDay": {
+      "variants": {
+        "day3": 3,
+        "day6": 6
+      }
+    }
   }
 }

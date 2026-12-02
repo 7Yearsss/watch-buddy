@@ -379,7 +379,7 @@ export function createApp(deps: Deps) {
       const conf = await config();
       const today = utcToday();
       const locale = c.get("locale");
-      const events = withConfig(conf, () => conf.events.filter((e) => e.end >= today).map(({ id, text, start, end, effect }) => ({ id, text: t(raw(text), locale), start, end, weather: effect.weather ?? null, encounterChance: effect.encounterChance ?? null, shinyBoost: effect.shinyBoost ?? null })));
+      const events = withConfig(conf, () => conf.events.filter((e) => e.end >= today).map(({ id, text, start, end, effect }) => ({ id, text: t(raw(text), locale), start, end, weather: effect.weather ?? null, encounterChance: effect.encounterChance ?? null, shinyBoost: effect.shinyBoost ?? null, topper: effect.topper ?? null })));
       // Public, but with a token it also says which A/B groups this player is in.
       const token = c.req.header("authorization")?.match(/^Bearer (.+)$/)?.[1];
       const userId = token ? await store.userIdForToken(await hashToken(token)) : null;
