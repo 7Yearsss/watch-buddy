@@ -18,6 +18,7 @@ struct ShareCard: View {
             VStack(spacing: 40) {
                 Spacer()
                 PetFigure(look: .init(d), size: 720, action: .happy)
+                    .topper(view.topper, size: 720)
                     .shadow(color: .black.opacity(0.18), radius: 30, y: 24)
                 VStack(spacing: 18) {
                     Text(headline).font(.system(size: 92, weight: .black, design: .rounded))
@@ -56,7 +57,7 @@ struct ShareCard: View {
     private var subline: String? {
         switch kind {
         case .pet:
-            [d.stageName.localizedCapitalized, d.variantName].compactMap { $0 }.joined(separator: " · ")
+            [d.stageName.localizedCapitalized, d.variantName, String(localized: "第 \(view.dayNumber) 天")].compactMap { $0 }.joined(separator: " · ")
         case .boss(let b):
             b.log.filter { $0.side.rawValue == "pet" }.max { $0.damage < $1.damage }.map { "\($0.skillName) −\(Int($0.damage.rounded()))" }
         case .dex: name
@@ -88,7 +89,7 @@ struct ShareCardButton: View {
                 Image(systemName: "square.and.arrow.up").font(.body.weight(.bold)).frame(width: 40, height: 40).opacity(0.4)
             }
         }
-        .task(id: view.dayNumber) { image = ShareCard.image(view: view, kind: kind) }
+        .task(id: "\(view.dayNumber)|\(view.topper ?? "")") { image = ShareCard.image(view: view, kind: kind) }
         .accessibilityLabel(Text("分享"))
     }
 }
