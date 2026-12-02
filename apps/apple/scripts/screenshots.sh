@@ -75,7 +75,11 @@ do_build() {
 # One screenshot of the phone app on `screen`; retried while the frame hasn't drawn (a near-empty PNG).
 shot() { # out lang appearance screen [extra args...]
   local out=$1 lang=$2 look=$3 screen=$4; shift 4
-  limit 60 xcrun simctl ui "$udid" appearance "$look" || true
+  # Switching appearance takes seconds: only when it changes.
+  if [ "$look" != "${last_look:-}" ]; then
+    limit 60 xcrun simctl ui "$udid" appearance "$look" || true
+    last_look=$look
+  fi
   limit 20 xcrun simctl terminate "$udid" "$bundle" 2>/dev/null || true
   limit 60 xcrun simctl launch "$udid" "$bundle" -demo YES -screen "$screen" -AppleLanguages "($lang)" -AppleLocale "$lang" "$@" >/dev/null || true
   local file="$out/$lang-$look-$screen${suffix:-}.png" try
