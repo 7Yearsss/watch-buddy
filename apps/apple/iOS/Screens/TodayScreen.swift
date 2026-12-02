@@ -111,6 +111,15 @@ struct TodayScreen: View {
                             SpringKeyframe(1.06, duration: 0.14)
                             SpringKeyframe(1.0, duration: 0.25)
                         }
+                        // The second companion, a step behind and smaller, to its side.
+                        .overlay(alignment: .bottomLeading) {
+                            if let p = view.partner {
+                                LivePet(look: .pet(starter: p.starter, stage: p.stage, variant: p.variant, shiny: p.shiny), size: min(240, geo.size.width * 0.6) * 0.45, mood: lightsOff ? .sleep : .idle)
+                                    .scaleEffect(x: -1)
+                                    .offset(x: -min(240, geo.size.width * 0.6) * 0.32, y: -8)
+                                    .transition(.scale(scale: 0.3, anchor: .bottom).combined(with: .opacity))
+                            }
+                        }
                 }
                 .padding(.horizontal, 24)
                 .padding(.bottom, hill * 0.8)
