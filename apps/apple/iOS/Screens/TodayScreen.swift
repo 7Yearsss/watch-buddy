@@ -28,6 +28,7 @@ struct TodayScreen: View {
     @State private var showChallenge = false
     @State private var showEvent = false
     @State private var showSteps = false
+    @State private var showSky = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Days together worth celebrating (packages/game MILESTONES).
     static let milestones = [7, 30, 100, 200, 365, 500, 730, 1000]
@@ -417,13 +418,27 @@ struct TodayScreen: View {
             Spacer()
             // This morning's real sky, when the phone sent it: the weather that's bringing its monsters out.
             if let sky = view.sky?.rawValue {
-                Image(systemName: SkyLook.symbol(sky))
-                    .symbolRenderingMode(.multicolor)
-                    .font(.body.weight(.semibold))
-                    .symbolEffect(.breathe, options: .repeating)
-                    .frame(width: 40, height: 40)
-                    .glassCircle()
-                    .transition(.scale.combined(with: .opacity))
+                Button { showSky = true } label: {
+                    Image(systemName: SkyLook.symbol(sky))
+                        .symbolRenderingMode(.multicolor)
+                        .font(.body.weight(.semibold))
+                        .symbolEffect(.breathe, options: .repeating)
+                        .frame(width: 40, height: 40)
+                }
+                .buttonStyle(.plain)
+                .glassCircle()
+                .transition(.scale.combined(with: .opacity))
+                // The sky's effect as a picture: the sky, an arrow, the type it brings out.
+                .popover(isPresented: $showSky) {
+                    HStack(spacing: 14) {
+                        Image(systemName: SkyLook.symbol(sky)).symbolRenderingMode(.multicolor).font(.largeTitle)
+                        Image(systemName: "arrow.right").foregroundStyle(Palette.faint)
+                        Circle().fill(Palette.type(SkyLook.type(sky)).gradient).frame(width: 44, height: 44)
+                            .overlay(Image(systemName: "arrow.up").font(.headline.weight(.heavy)).foregroundStyle(.white))
+                    }
+                    .padding(20)
+                    .presentationCompactAdaptation(.popover)
+                }
             }
             Button { model.showSettings = true } label: {
                 Image(systemName: "gearshape.fill").font(.body.weight(.semibold)).frame(width: 40, height: 40)
@@ -802,6 +817,11 @@ struct HillDecor: View {
 }
 
 enum SkyLook {
+    /// The wild type each sky brings out (packages/game SKY_TYPE).
+    static func type(_ kind: String) -> String {
+        ["clear": "fire", "cloudy": "flying", "rain": "water", "snow": "shadow", "storm": "electric"][kind] ?? "grass"
+    }
+
     static func symbol(_ kind: String) -> String {
         ["clear": "sun.max.fill", "cloudy": "cloud.fill", "rain": "cloud.rain.fill", "snow": "cloud.snow.fill", "storm": "cloud.bolt.rain.fill"][kind] ?? "cloud.sun.fill"
     }
