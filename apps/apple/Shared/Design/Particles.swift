@@ -5,7 +5,7 @@ import SwiftUI
 /// interruptible. A burst replays whenever `trigger` changes; a stream runs while it's on screen. Hidden entirely
 /// when Reduce Motion is on.
 struct Particles: View {
-    enum Shape { case sparkle, confetti, mote, heart, star }
+    enum Shape { case sparkle, confetti, mote, heart, star, drop }
 
     struct Style {
         var shape: Shape
@@ -25,6 +25,8 @@ struct Particles: View {
         var inward = false
         /// Continuous stream instead of a one-off burst.
         var stream = false
+        /// Spread the origins across this fraction of the width (rain and snow fall from the whole sky).
+        var spread: Double = 0
     }
 
     let style: Style
@@ -77,6 +79,7 @@ struct Particles: View {
             y = o.y + sin(angle) * speed * t + 0.5 * style.gravity * t * t
         }
         if style.shape == .mote { x += sin(now * 2 + Double(i)) * 6 }
+        x += (r(7) - 0.5) * style.spread * size.width
         let s = lerp(style.size, r(5)) * (style.shape == .sparkle ? (1 - abs(p * 2 - 1) * 0.6) : 1)
         let alpha = style.inward ? min(1, p * 3) : (1 - p * p)
         let color = style.colors[i % max(1, style.colors.count)]
@@ -94,6 +97,11 @@ struct Particles: View {
             layer.fill(Path(ellipseIn: CGRect(x: -s / 2, y: -s / 2, width: s, height: s)), with: .color(color))
         case .heart:
             layer.fill(Self.heart(s), with: .color(color))
+        case .drop:
+            var streak = Path()
+            streak.move(to: .zero)
+            streak.addLine(to: CGPoint(x: cos(angle) * s, y: sin(angle) * s))
+            layer.stroke(streak, with: .color(color), style: StrokeStyle(lineWidth: 1.4, lineCap: .round))
         }
     }
 
@@ -158,6 +166,16 @@ extension Particles.Style {
             shape: .heart, count: 8, colors: [Color(red: 1, green: 0.42, blue: 0.5), Color(red: 1, green: 0.62, blue: 0.68)],
             origin: .init(x: 0.5, y: 0.35), speed: 50...90, angle: -120 ... -60, gravity: -10, life: 1.0...1.5, size: 10...16, spin: 1
         )
+    }
+
+    /// Rain falling across the whole sky, slanting a little.
+    static func rain() -> Self {
+        .init(shape: .drop, count: 70, colors: [.white.opacity(0.55), Color(red: 0.75, green: 0.85, blue: 1).opacity(0.6)], origin: .init(x: 0.5, y: -0.05), speed: 520...700, angle: 98...102, gravity: 0, life: 0.9...1.4, size: 10...18, spin: 0, stream: true, spread: 1.3)
+    }
+
+    /// Snow drifting down slowly, swaying.
+    static func snow() -> Self {
+        .init(shape: .mote, count: 50, colors: [.white], origin: .init(x: 0.5, y: -0.05), speed: 26...52, angle: 80...100, gravity: 3, life: 7...11, size: 3...6, spin: 0, stream: true, spread: 1.15)
     }
 
     /// Soft drifting motes around the pet's scene, always on.

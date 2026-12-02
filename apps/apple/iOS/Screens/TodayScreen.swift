@@ -28,6 +28,7 @@ struct TodayScreen: View {
     @State private var showChallenge = false
     @State private var showEvent = false
     @State private var showSteps = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Days together worth celebrating (packages/game MILESTONES).
     static let milestones = [7, 30, 100, 200, 365, 500, 730, 1000]
 
@@ -43,6 +44,16 @@ struct TodayScreen: View {
                         .mask(LinearGradient(stops: [.init(color: .white, location: 0), .init(color: .white, location: 0.2), .init(color: .clear, location: 0.35)], startPoint: .top, endPoint: .bottom))
                 }
                 Particles(style: .ambient(Palette.type(starter).mix(with: .white, by: 0.5))).ignoresSafeArea()
+                // The real sky, when the phone sent it: rain, snow, a storm's flashes.
+                switch view.sky?.rawValue {
+                case "rain", "storm":
+                    Particles(style: .rain()).ignoresSafeArea().allowsHitTesting(false)
+                    if view.sky?.rawValue == "storm", !reduceMotion { Lightning().ignoresSafeArea() }
+                case "snow":
+                    Particles(style: .snow()).ignoresSafeArea().allowsHitTesting(false)
+                default:
+                    EmptyView()
+                }
                 // The hill sits inside the safe area (so the pet stands on its top); its colour carries on under the tab bar.
                 VStack(spacing: 0) { Spacer(minLength: 0); ground.frame(height: hill * 0.5) }
                     .ignoresSafeArea(edges: .bottom)
@@ -1063,5 +1074,17 @@ struct Visitors: View {
         }
         .buttonStyle(PressScale())
         .accessibilityLabel(Text(friends.map(\.name).joined(separator: "、")))
+    }
+}
+
+/// A storm's flashes: the sky goes white for an instant, twice, every so often.
+struct Lightning: View {
+    var body: some View {
+        Color.white
+            .phaseAnimator([0.0, 0.0, 0.35, 0.0, 0.18, 0.0]) { content, a in content.opacity(a) } animation: { a in
+                a == 0 ? .easeOut(duration: a == 0 ? 2.2 : 0.05) : .linear(duration: 0.06)
+            }
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
     }
 }
