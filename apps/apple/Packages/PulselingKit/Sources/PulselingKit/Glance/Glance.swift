@@ -44,7 +44,7 @@ public struct Glance: Codable, Equatable, Sendable {
             starter: d.starter.rawValue, stage: d.stage.rawValue, variant: d.adultVariant, updatedAt: date,
             bossDate: view.bossPending == nil ? nil : view.today,
             petName: view.petName,
-            topper: view.topper,
+            topper: view.topper ?? view.festiveTopper,
             sky: view.sky?.rawValue
         )
     }

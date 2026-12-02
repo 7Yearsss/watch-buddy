@@ -643,6 +643,13 @@
             ],
             "description": "What it wears on its head"
           },
+          "festiveTopper": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The running event's festive topper (worn when none is picked)"
+          },
           "toppers": {
             "type": "array",
             "items": {
@@ -842,6 +849,7 @@
           "cheers",
           "snacks",
           "topper",
+          "festiveTopper",
           "toppers",
           "allToppers",
           "weeks",

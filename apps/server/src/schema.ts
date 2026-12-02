@@ -214,6 +214,7 @@ export const PetView = z
     cheers: z.number().int().openapi({ description: "Cheers from friends, all time" }),
     snacks: z.number().int().openapi({ description: "Fruit saved from the watch game" }),
     topper: z.string().nullable().openapi({ description: "What it wears on its head" }),
+    festiveTopper: z.string().nullable().openapi({ description: "The running event's festive topper (worn when none is picked)" }),
     toppers: z.array(z.string()).openapi({ description: "Toppers unlocked so far (one per earned badge), in order" }),
     allToppers: z.array(z.string()).openapi({ description: "Every topper, in unlock order" }),
     weeks: z
