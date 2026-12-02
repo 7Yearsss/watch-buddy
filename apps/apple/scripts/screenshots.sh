@@ -117,15 +117,21 @@ do_phone() {
     echo "  launch to first frame: $(python3 -c "import time; print(round(time.time() - $start, 1))") s"
   done
 
-  for screen in today pet dex dex-items friends data settings; do shot "$out" zh-Hans light "$screen"; done
-  for step in egg health reading hatch name; do suffix="-$step" shot "$out" zh-Hans light onboarding -onboardingStep "$step"; done
-  for p in 0 1 2 3 4; do suffix="-$p" shot "$out" zh-Hans light story -storyPage "$p"; done
-  for screen in battle-prep battle-skills battle battle-result friends-add friends-spar friends-gift friends-profile; do shot "$out" zh-Hans light "$screen"; done
-  suffix="-decor" shot "$out" zh-Hans light today -decor "shell,rainbow-shell,kite-string"
-  # Dark mode on the main screens, English on two, larger text on the busiest.
-  for screen in today pet dex friends; do shot "$out" zh-Hans dark "$screen"; done
-  suffix="-2" shot "$out" zh-Hans dark story -storyPage 2
-  for screen in today friends; do shot "$out" en light "$screen"; done
+  for screen in today pet dex friends data settings friends-add friends-gift friends-profile; do shot "$out" zh-Hans light "$screen"; done
+  # The rest (onboarding, the morning story, a battle, more dark mode) only with ALLSHOTS: they change less often.
+  if [ "${ALLSHOTS:-true}" = "true" ]; then
+    shot "$out" zh-Hans light dex-items
+    for step in egg health reading hatch name; do suffix="-$step" shot "$out" zh-Hans light onboarding -onboardingStep "$step"; done
+    for p in 0 1 2 3 4; do suffix="-$p" shot "$out" zh-Hans light story -storyPage "$p"; done
+    for screen in battle-prep battle-skills battle battle-result friends-spar; do shot "$out" zh-Hans light "$screen"; done
+    suffix="-decor" shot "$out" zh-Hans light today -decor "shell,rainbow-shell,kite-string"
+    for screen in pet dex; do shot "$out" zh-Hans dark "$screen"; done
+    suffix="-2" shot "$out" zh-Hans dark story -storyPage 2
+    shot "$out" en light friends
+  fi
+  # Dark mode, English and larger text on the busiest screen every time.
+  for screen in today friends; do shot "$out" zh-Hans dark "$screen"; done
+  shot "$out" en light today
   limit 60 xcrun simctl ui "$udid" content_size accessibility-large || true
   suffix="-largetext" shot "$out" zh-Hans light today
   limit 60 xcrun simctl ui "$udid" content_size large || true

@@ -37,7 +37,9 @@ jobs:
     runs-on: xcode-27 # macOS 27 with Xcode 27 (iOS 27 / watchOS 27 SDKs and simulators)
     timeout-minutes: 90
     env:
-      SHOTS: ${{ (github.event_name == 'workflow_dispatch' && inputs.shots) || contains(github.event.head_commit.message, '[shots]') || contains(github.event.head_commit.message, '[clips]') }}
+      SHOTS: ${{ (github.event_name == 'workflow_dispatch' && inputs.shots) || contains(github.event.head_commit.message, '[shots]') || contains(github.event.head_commit.message, '[allshots]') || contains(github.event.head_commit.message, '[clips]') }}
+      # [shots] takes the screens that change most (~15); [allshots] (or a manual run) takes all of them.
+      ALLSHOTS: ${{ github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[allshots]') }}
       # Screen recordings load the hosted Mac enough that it has hung several times; only when asked for.
       CLIPS: ${{ (github.event_name == 'workflow_dispatch' && inputs.clips) || contains(github.event.head_commit.message, '[clips]') }}
     steps:
