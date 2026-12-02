@@ -113,6 +113,9 @@ struct AccessoryGlanceView: View {
                     HStack(spacing: 4) {
                         Text("第 \(g.dayNumber) 天").font(.headline).widgetAccentable()
                         if entry.boss { Image(systemName: "bolt.shield.fill").font(.caption).widgetAccentable() }
+                        if let sky = g.sky, let icon = ["clear": "sun.max.fill", "cloudy": "cloud.fill", "rain": "cloud.rain.fill", "snow": "cloud.snow.fill", "storm": "cloud.bolt.rain.fill"][sky] {
+                            Image(systemName: icon).font(.caption)
+                        }
                     }
                     Text(entry.line).font(.caption).lineLimit(2)
                     ProgressView(value: g.progress).tint(Palette.good).widgetAccentable()
