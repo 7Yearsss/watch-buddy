@@ -25,7 +25,9 @@ public final class MemoryTokenStore: TokenStore, @unchecked Sendable {
 #if canImport(Security)
 import Security
 
-/// The token in this device's Keychain, readable after first unlock so background wake-ups can upload.
+/// The token in the Keychain, synced through iCloud Keychain (end-to-end encrypted) so a new phone on the same Apple ID
+/// finds the same pet; readable after first unlock so background wake-ups can upload. Tokens saved before syncing was
+/// switched on (this device only) are found too and moved over the first time they're read.
 public struct KeychainTokenStore: TokenStore {
     let service: String
     let account = "token"
@@ -40,23 +42,51 @@ public struct KeychainTokenStore: TokenStore {
 
     public func load() -> String? {
         var q = query
+        q[kSecAttrSynchronizable as String] = kSecAttrSynchronizableAny
         q[kSecReturnData as String] = true
+        q[kSecReturnAttributes as String] = true
         q[kSecMatchLimit as String] = kSecMatchLimitOne
         var out: AnyObject?
-        guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let data = out as? Data else { return nil }
-        return String(data: data, encoding: .utf8)
+        guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess,
+              let item = out as? [String: Any],
+              let data = item[kSecValueData as String] as? Data,
+              let token = String(data: data, encoding: .utf8)
+        else { return nil }
+        // Saved before syncing: save it again, synced (tried once per launch; every request reads the token).
+        if (item[kSecAttrSynchronizable as String] as? Bool) != true, SyncOnce.shared.first() { save(token) }
+        return token
     }
 
     public func save(_ token: String) {
         clear()
         var q = query
         q[kSecValueData as String] = Data(token.utf8)
-        q[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-        SecItemAdd(q as CFDictionary, nil)
+        q[kSecAttrSynchronizable as String] = true
+        q[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
+        if SecItemAdd(q as CFDictionary, nil) != errSecSuccess {
+            // No iCloud Keychain (signed out, or a simulator without it): keep it on this device rather than lose it.
+            q[kSecAttrSynchronizable as String] = false
+            q[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+            SecItemAdd(q as CFDictionary, nil)
+        }
     }
 
     public func clear() {
-        SecItemDelete(query as CFDictionary)
+        var q = query
+        q[kSecAttrSynchronizable as String] = kSecAttrSynchronizableAny
+        SecItemDelete(q as CFDictionary)
+    }
+}
+/// One try per launch at moving a device-only token into iCloud Keychain.
+private final class SyncOnce: @unchecked Sendable {
+    static let shared = SyncOnce()
+    private let lock = NSLock()
+    private var done = false
+    func first() -> Bool {
+        lock.withLock {
+            defer { done = true }
+            return !done
+        }
     }
 }
 #endif
