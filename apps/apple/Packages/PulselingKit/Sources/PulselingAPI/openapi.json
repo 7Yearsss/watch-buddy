@@ -1874,6 +1874,10 @@
             },
             "description": "Unopened gifts from friends, newest first"
           },
+          "weekGrowth": {
+            "type": "integer",
+            "description": "Growth your pet gained since Monday"
+          },
           "news": {
             "type": "array",
             "items": {
@@ -1890,6 +1894,7 @@
           "friends",
           "recent",
           "gifts",
+          "weekGrowth",
           "news"
         ]
       },
@@ -1981,6 +1986,10 @@
           "togetherGoal": {
             "type": "integer"
           },
+          "weekGrowth": {
+            "type": "integer",
+            "description": "Growth their pet gained since Monday"
+          },
           "togetherClaimed": {
             "type": "boolean",
             "description": "You took this week's reward for the ring with them"
@@ -2007,6 +2016,7 @@
           "topper",
           "togetherSteps",
           "togetherGoal",
+          "weekGrowth",
           "togetherClaimed"
         ]
       },

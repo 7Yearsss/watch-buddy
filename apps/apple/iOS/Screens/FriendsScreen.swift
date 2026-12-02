@@ -27,6 +27,7 @@ struct FriendsScreen: View {
                     if f.friends.isEmpty {
                         empty(f)
                     } else {
+                        WeekPodium(me: .init(view.display), myTopper: view.topper, mine: f.weekGrowth, friends: f.friends)
                         list(f)
                         if !f.news.isEmpty { news(f) }
                         if !f.recent.isEmpty { recent(f) }
@@ -902,5 +903,40 @@ private struct FriendProfile: View {
             value.font(.headline.monospacedDigit())
         }
         .frame(minWidth: 56)
+    }
+}
+
+/// This week's growth, you and your friends side by side: the pets on bars that rise to their height, tallest first,
+/// yours in colour. Growth, not steps: pets compete, health numbers stay private.
+private struct WeekPodium: View {
+    let me: PetFigure.Look
+    let myTopper: String?
+    let mine: Int
+    let friends: [Friend]
+    @State private var shown = false
+
+    private struct Entry: Identifiable { let id: String; let look: PetFigure.Look; let topper: String?; let growth: Int }
+
+    var body: some View {
+        let all = ([Entry(id: "me", look: me, topper: myTopper, growth: mine)] + friends.map { Entry(id: $0.id, look: $0.look, topper: $0.topper, growth: $0.weekGrowth) })
+            .sorted { $0.growth > $1.growth }
+            .prefix(5)
+        let top = max(1, all.first?.growth ?? 1)
+        HStack(alignment: .bottom, spacing: 14) {
+            ForEach(Array(all.enumerated()), id: \.element.id) { i, e in
+                VStack(spacing: 4) {
+                    if i == 0 { Image(systemName: "crown.fill").font(.caption).foregroundStyle(.yellow) }
+                    PetFigure(look: e.look, size: 40).topper(e.topper, size: 40)
+                    RoundedRectangle(cornerRadius: 6)
+                        .fill(e.id == "me" ? AnyShapeStyle(Palette.accent.gradient) : AnyShapeStyle(Palette.chip))
+                        .frame(width: 36, height: shown ? 14 + 70 * Double(e.growth) / Double(top) : 8)
+                    Text(verbatim: "\(e.growth)").font(.caption.weight(.bold).monospacedDigit()).foregroundStyle(Palette.muted)
+                }
+                .animation(.spring(duration: 0.6, bounce: 0.3).delay(Double(i) * 0.06), value: shown)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .surface()
+        .onAppear { shown = true }
     }
 }

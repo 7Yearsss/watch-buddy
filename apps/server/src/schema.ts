@@ -305,6 +305,7 @@ export const Friend = z
     topper: z.string().nullable(),
     togetherSteps: z.number().int().openapi({ description: "Your steps and theirs this week (settled days since Monday), added up" }),
     togetherGoal: z.number().int(),
+    weekGrowth: z.number().int().openapi({ description: "Growth their pet gained since Monday" }),
     togetherClaimed: z.boolean().openapi({ description: "You took this week's reward for the ring with them" }),
   })
   .openapi("Friend");
@@ -359,6 +360,7 @@ export const FriendsView = z
     friends: z.array(Friend),
     recent: z.array(SparSummary).openapi({ description: "Spars in the last 3 days, both directions, newest first" }),
     gifts: z.array(Gift).openapi({ description: "Unopened gifts from friends, newest first" }),
+    weekGrowth: z.number().int().openapi({ description: "Growth your pet gained since Monday" }),
     news: z.array(FriendNews).openapi({ description: "Friends' big moments in the last 3 days, newest first" }),
   })
   .openapi("FriendsView");

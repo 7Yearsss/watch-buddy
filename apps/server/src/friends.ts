@@ -120,6 +120,10 @@ const NEWS_KINDS = ["evolve", "capture", "rarity"];
 /** This week's walk with each friend: both players' steps since Monday, toward one shared goal. */
 export const TOGETHER_GOAL = 120_000;
 
+/** Growth gained since Monday (the friends page's little podium: pets, not health numbers). */
+export const weekGrowth = (s: GameState, monday = weekStart(s.today)) =>
+  Math.round(s.results.filter((r) => r.date >= monday).reduce((a, r) => a + r.gain, 0));
+
 export const togetherKey = (friendId: string, today: string) => `${friendId}:${weekStart(today)}`;
 
 export const weekSteps = (s: GameState, monday = weekStart(s.today)) =>
@@ -165,6 +169,7 @@ export async function friendsView(store: Store, userId: string, me: GameState, l
       topper: s.topper ?? null,
       togetherSteps: Math.round(weekSteps(me) + weekSteps(s, weekStart(today))),
       togetherGoal: TOGETHER_GOAL,
+      weekGrowth: weekGrowth(s, weekStart(today)),
       togetherClaimed: me.togetherClaims?.includes(togetherKey(id, today)) ?? false,
     });
   }
@@ -181,6 +186,7 @@ export async function friendsView(store: Store, userId: string, me: GameState, l
       .filter((r) => names.has(r.challenger === userId ? r.defender : r.challenger))
       .slice(0, 10)
       .map((r) => sparSummary(r, userId, names.get(r.challenger === userId ? r.defender : r.challenger)!, locale)),
+    weekGrowth: weekGrowth(me),
     news: news.sort((a, b) => b.date.localeCompare(a.date)).slice(0, 12),
     gifts: waiting.map((g) => ({ id: g.id, fromId: g.sender, fromName: names.get(g.sender)!, date: g.date, rare: g.rare })),
   };
