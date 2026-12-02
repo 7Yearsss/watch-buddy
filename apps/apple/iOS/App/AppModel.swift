@@ -30,7 +30,9 @@ final class AppModel {
             }
             DaySync.note(view)
             BossLive.update(view)
-            let glance = Glance(view)
+            var glance = Glance(view)
+            // An event's festive topper reaches the watch and the widgets too, unless one is picked.
+            if glance.topper == nil { glance.topper = events.first { $0.isOn(Self.dayString(.now)) && $0.topper != nil }?.topper }
             // The phone's own widgets read the same glance from the App Group.
             try? GlanceStore(appGroup: AppInfo.appGroup).save(glance)
             WidgetCenter.shared.reloadAllTimelines()
