@@ -19,8 +19,11 @@ public struct Glance: Codable, Equatable, Sendable {
     public var petName: String?
     /// The topper on its head, if any.
     public var topper: String?
+    /// This morning's real sky (rain, snow...), if the phone sent it.
+    public var sky: String?
 
-    public init(dayNumber: Int, short: String?, progress: Double = 0, starter: String = "water", stage: String = "baby", variant: String? = nil, updatedAt: Date = .now, bossDate: String? = nil, petName: String? = nil, topper: String? = nil) {
+    public init(dayNumber: Int, short: String?, progress: Double = 0, starter: String = "water", stage: String = "baby", variant: String? = nil, updatedAt: Date = .now, bossDate: String? = nil, petName: String? = nil, topper: String? = nil, sky: String? = nil) {
+        self.sky = sky
         self.bossDate = bossDate
         self.petName = petName
         self.topper = topper
@@ -41,7 +44,8 @@ public struct Glance: Codable, Equatable, Sendable {
             starter: d.starter.rawValue, stage: d.stage.rawValue, variant: d.adultVariant, updatedAt: date,
             bossDate: view.bossPending == nil ? nil : view.today,
             petName: view.petName,
-            topper: view.topper
+            topper: view.topper,
+            sky: view.sky?.rawValue
         )
     }
 

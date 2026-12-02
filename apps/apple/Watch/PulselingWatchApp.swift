@@ -365,6 +365,14 @@ struct PetPage: View {
                 }
             }
             .frame(width: 116, height: 116)
+            // The real sky over it: rain or snow inside the ring.
+            .background {
+                if !dimmed, let sky = glance.sky, ["rain", "storm", "snow"].contains(sky) {
+                    Particles(style: sky == "snow" ? .snow() : .rain())
+                        .clipShape(.circle)
+                        .opacity(0.8)
+                }
+            }
             // A snack in the corner while it can still eat: tap and it's gone into the pet.
             .overlay(alignment: .bottomLeading) {
                 if snacks > 0, !dimmed {
