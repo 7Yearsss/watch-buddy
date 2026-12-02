@@ -24,7 +24,7 @@ struct GiftShelf: View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 14) {
                 ForEach(Array(gifts.enumerated()), id: \.element.id) { i, gift in
-                    GiftBox(gift: gift, look: friend(gift.fromId)?.look, tint: tint(gift), opening: opening == gift.id, beckon: i == 0 && opening == nil && !reduceMotion) {
+                    GiftBox(gift: gift, look: friend(gift.fromId)?.look, topper: friend(gift.fromId)?.topper, tint: tint(gift), opening: opening == gift.id, beckon: i == 0 && opening == nil && !reduceMotion) {
                         open(gift)
                     }
                     .transition(.scale(scale: 0.5).combined(with: .opacity))
@@ -73,6 +73,7 @@ struct GiftShelf: View {
 private struct GiftBox: View {
     let gift: Gift
     let look: PetFigure.Look?
+    var topper: String?
     let tint: Color
     let opening: Bool
     /// The first box hops now and then, so the row reads as something to tap.
@@ -94,7 +95,7 @@ private struct GiftBox: View {
                 }
                 .frame(width: 68, height: 68)
                 .overlay(alignment: .bottomTrailing) {
-                    if let look { PetFigure(look: look, size: 34).offset(x: 12, y: 10) }
+                    if let look { PetFigure(look: look, size: 34).topper(topper, size: 34).offset(x: 12, y: 10) }
                 }
                 .conditionalEffect(.repeat(.shine(duration: 0.9), every: 2.6), condition: gift.rare)
                 .conditionalEffect(.repeat(.wiggle(rate: .fast), every: 0.45), condition: opening)
