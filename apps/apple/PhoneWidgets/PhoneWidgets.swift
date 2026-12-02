@@ -20,6 +20,7 @@ struct PetFromWidget: AppIntent {
 struct PulselingPhoneWidgets: WidgetBundle {
     var body: some Widget {
         PhonePetWidget()
+        PetControl()
         BossLiveActivity()
     }
 }
@@ -109,5 +110,17 @@ struct PhoneGlanceView: View {
         }
         .buttonStyle(.plain)
         .disabled(entry.asleep)
+    }
+}
+
+/// A paw in Control Center and on the Lock Screen: a tap pets it, and the Home Screen pet lights up with hearts.
+struct PetControl: ControlWidget {
+    var body: some ControlWidgetConfiguration {
+        StaticControlConfiguration(kind: "pet-control") {
+            ControlWidgetButton(action: PetFromWidget()) {
+                Label("摸摸它", systemImage: "pawprint.fill")
+            }
+        }
+        .displayName("摸摸它")
     }
 }
