@@ -50,18 +50,36 @@ struct Topper: View {
     }
 }
 
-extension View {
-    /// A topper on the pet's head: centred above the sprite, sitting just into its top edge.
-    /// `drop`: how far down (in pet sizes) the topper sits; the watch's smaller sprites sit lower in their frame.
-    func topper(_ id: String?, size: CGFloat, drop: CGFloat = 0.12) -> some View {
-        overlay(alignment: .top) {
-            if let id {
-                Topper(id: id, size: size)
-                    .offset(y: size * drop)
-                    .id(id)
-                    .transition(.scale(scale: 0.3, anchor: .bottom).combined(with: .opacity))
+extension EnvironmentValues {
+    /// The festive topper of an event running now (remote config): worn by any pet whose owner picked none.
+    @Entry var festiveTopper: String? = nil
+}
+
+private struct TopperOverlay: ViewModifier {
+    let id: String?
+    let size: CGFloat
+    let drop: CGFloat
+    @Environment(\.festiveTopper) private var festive
+
+    func body(content: Content) -> some View {
+        let worn = id ?? festive
+        content
+            .overlay(alignment: .top) {
+                if let worn {
+                    Topper(id: worn, size: size)
+                        .offset(y: size * drop)
+                        .id(worn)
+                        .transition(.scale(scale: 0.3, anchor: .bottom).combined(with: .opacity))
+                }
             }
-        }
-        .animation(.spring(duration: 0.36, bounce: 0.3), value: id)
+            .animation(.spring(duration: 0.36, bounce: 0.3), value: worn)
+    }
+}
+
+extension View {
+    /// A topper on the pet's head: centred above the sprite, sitting just into its top edge; the event's festive one
+    /// when the owner picked none. `drop`: how far down (in pet sizes) it sits; the watch's smaller sprites sit lower.
+    func topper(_ id: String?, size: CGFloat, drop: CGFloat = 0.12) -> some View {
+        modifier(TopperOverlay(id: id, size: size, drop: drop))
     }
 }

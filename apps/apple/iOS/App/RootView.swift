@@ -20,6 +20,7 @@ struct RootView: View {
             case .ready:
                 if let view = model.view {
                     MainTabs(model: model, view: view, check: check)
+                        .environment(\.festiveTopper, model.events.first { $0.isOn(AppModel.dayString(.now)) && $0.topper != nil }?.topper)
                         .transition(.opacity.combined(with: .scale(scale: 0.98)))
                 }
             case .failed(let message):

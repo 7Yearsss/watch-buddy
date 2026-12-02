@@ -110,7 +110,7 @@ struct TodayScreen: View {
                         .transition(AnyTransition(.blurReplace).combined(with: .scale(scale: 0.9, anchor: .bottom)))
                     }
                     LivePet(look: .init(view.display), size: min(240, geo.size.width * 0.6), mood: lightsOff ? .sleep : munching ? .happy : mood.action, greet: true, moves: view.moves)
-                        .topper(view.topper ?? festiveTopper, size: min(240, geo.size.width * 0.6))
+                        .topper(view.topper, size: min(240, geo.size.width * 0.6))
                         // Full for today and offered more: a little head shake.
                         .keyframeAnimator(initialValue: 0.0, trigger: shakeNo) { content, x in content.offset(x: x) } keyframes: { _ in
                             SpringKeyframe(-10, duration: 0.08)
@@ -409,11 +409,6 @@ struct TodayScreen: View {
         .foregroundStyle(onSky)
         .glassCircle()
         .accessibilityLabel(label)
-    }
-
-    /// What every pet wears while an event runs, unless its owner picked a topper.
-    private var festiveTopper: String? {
-        model.events.first { $0.isOn(AppModel.dayString(.now)) && $0.topper != nil }?.topper
     }
 
     /// Up to two friends with a gift waiting, one each.
