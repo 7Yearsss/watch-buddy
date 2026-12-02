@@ -66,8 +66,9 @@ struct ShareCard: View {
 
     /// Renders the card to an image for the share sheet.
     @MainActor
-    static func image(view: PetView, kind: Kind) -> Image? {
-        let renderer = ImageRenderer(content: ShareCard(view: view, kind: kind))
+    static func image(view: PetView, kind: Kind, festive: String? = nil) -> Image? {
+        // The renderer has its own environment: the event's festive topper goes in by hand.
+        let renderer = ImageRenderer(content: ShareCard(view: view, kind: kind).environment(\.festiveTopper, festive))
         renderer.scale = 1
         return renderer.uiImage.map { Image(uiImage: $0) }
     }
@@ -78,6 +79,7 @@ struct ShareCardButton: View {
     let view: PetView
     let kind: ShareCard.Kind
     @State private var image: Image?
+    @Environment(\.festiveTopper) private var festive
 
     var body: some View {
         Group {
@@ -89,7 +91,7 @@ struct ShareCardButton: View {
                 Image(systemName: "square.and.arrow.up").font(.body.weight(.bold)).frame(width: 40, height: 40).opacity(0.4)
             }
         }
-        .task(id: "\(view.dayNumber)|\(view.topper ?? "")") { image = ShareCard.image(view: view, kind: kind) }
+        .task(id: "\(view.dayNumber)|\(view.topper ?? "")|\(festive ?? "")") { image = ShareCard.image(view: view, kind: kind, festive: festive) }
         .accessibilityLabel(Text("分享"))
     }
 }
