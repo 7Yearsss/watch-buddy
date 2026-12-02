@@ -24,6 +24,8 @@ struct Topper: View {
         "crown": ["y..y..y", "yy.y.yy", "yyyyyyy", "yRyByRy", "yyyyyyy"],
         "halo": [".yYYYy.", "y.....y", ".yYYYy."],
         "antenna": ["..r..", "..k..", "..k..", ".kkk."],
+        // Not a topper to wear: what it holds over its head when it rains.
+        "umbrella": ["....rrr....", "..rrrrrrr..", ".rRrrRrrRr.", "rrrrrrrrrrr", ".....k.....", ".....k.....", ".....k.....", "....kk....."],
     ]
 
     var body: some View {

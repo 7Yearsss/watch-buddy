@@ -104,6 +104,15 @@ struct TodayScreen: View {
                     }
                     LivePet(look: .init(view.display), size: min(240, geo.size.width * 0.6), mood: lightsOff ? .sleep : munching ? .happy : mood.action, greet: true, moves: view.moves)
                         .topper(view.topper, size: min(240, geo.size.width * 0.6))
+                        // Raining where you are: a little umbrella over its head.
+                        .overlay(alignment: .top) {
+                            if ["rain", "storm"].contains(view.sky?.rawValue ?? "") {
+                                Topper(id: "umbrella", size: min(240, geo.size.width * 0.6) * 1.4)
+                                    .offset(x: min(240, geo.size.width * 0.6) * 0.12, y: -min(240, geo.size.width * 0.6) * 0.22)
+                                    .rotationEffect(.degrees(8))
+                                    .transition(.scale(scale: 0.3, anchor: .bottom).combined(with: .opacity))
+                            }
+                        }
                         .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("today")) } action: { petFrame = $0 }
                         .overlay { Particles(style: .hearts(), trigger: ate).allowsHitTesting(false) }
                         .keyframeAnimator(initialValue: 1.0, trigger: ate) { content, s in content.scaleEffect(x: 1 / s, y: s, anchor: .bottom) } keyframes: { _ in
