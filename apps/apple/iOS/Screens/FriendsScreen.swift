@@ -53,6 +53,7 @@ struct FriendsScreen: View {
             await model.loadFriends()
             await model.loadSquad()
             if UserDefaults.standard.string(forKey: "screen") == "friends-spar" { sparring = model.friends?.friends.first }
+            if UserDefaults.standard.string(forKey: "screen") == "friends-profile" { profile = model.friends?.friends.first?.id }
         }
         .onChange(of: model.invite, initial: true) { _, code in
             if code != nil { adding = true }

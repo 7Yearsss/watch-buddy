@@ -347,6 +347,18 @@
                 },
                 "shiny": {
                   "type": "boolean"
+                },
+                "seenOn": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "caughtOn": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 }
               },
               "required": [
@@ -358,7 +370,9 @@
                 "name",
                 "seen",
                 "captured",
-                "shiny"
+                "shiny",
+                "seenOn",
+                "caughtOn"
               ]
             },
             "description": "Every wild species in dex order; name is null until first seen"

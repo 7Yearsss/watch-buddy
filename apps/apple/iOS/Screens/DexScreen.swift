@@ -70,7 +70,7 @@ struct DexScreen: View {
                 LazyVGrid(columns: columns, spacing: 12) {
                     ForEach(view.roster, id: \.id) { sp in
                         NavigationLink {
-                            DexDetail(id: sp.id, name: sp.name, element: sp.element, typeName: sp.typeName, stars: sp.rarityStars, seen: sp.seen, caught: sp.captured)
+                            DexDetail(id: sp.id, name: sp.name, element: sp.element, typeName: sp.typeName, stars: sp.rarityStars, seen: sp.seen, caught: sp.captured, shiny: sp.shiny, seenOn: sp.seenOn, caughtOn: sp.caughtOn)
                                 .navigationTransition(.zoom(sourceID: sp.id, in: zoom))
                         } label: {
                             tile(sp.id, name: sp.name, element: sp.element, stars: sp.rarityStars, seen: sp.seen, caught: sp.captured)
@@ -115,6 +115,17 @@ struct DexDetail: View {
     let stars: Int
     let seen: Bool
     let caught: Bool
+    var shiny = false
+    var seenOn: String?
+    var caughtOn: String?
+
+    /// What brings this type out more, as one picture (the dex never explains it in words).
+    private var lure: String {
+        ["grass": "figure.walk", "water": "bed.double.fill", "shadow": "moon.zzz.fill", "fire": "flame.fill",
+         "fighting": "dumbbell.fill", "flying": "figure.run", "electric": "bolt.heart.fill", "ground": "figure.stairs", "dragon": "sparkles"][element] ?? "sparkles"
+    }
+
+    private func short(_ d: String) -> String { d.dropFirst(5).replacingOccurrences(of: "-", with: "/") }
 
     var body: some View {
         ScrollView {
@@ -123,6 +134,7 @@ struct DexDetail: View {
                     SkyMesh(type: element, hour: 12)
                     Hill().fill(Palette.bg).frame(height: 70)
                     PetFigure(look: .wild(id: id, caught: caught), size: 190).padding(.bottom, 30)
+                        .shimmer(shiny)
                 }
                 .frame(height: 360)
                 Text(caught ? (name ?? "") : "？？？").font(.largeTitle.weight(.bold))
@@ -134,6 +146,26 @@ struct DexDetail: View {
                     Image(systemName: "checkmark.seal.fill").font(.title).foregroundStyle(Palette.good)
                         .symbolEffect(.bounce, options: .nonRepeating, value: caught)
                         .accessibilityLabel(Text("已收服"))
+                }
+                // When it was first met and caught: an eye and a seal, each with its day.
+                HStack(spacing: 18) {
+                    if let seenOn {
+                        Label(short(seenOn), systemImage: "eye.fill")
+                    }
+                    if let caughtOn {
+                        Label(short(caughtOn), systemImage: "checkmark.seal")
+                    }
+                }
+                .font(.subheadline.weight(.semibold).monospacedDigit())
+                .foregroundStyle(Palette.muted)
+                // Not caught yet: what to do more of to meet it, as its type's colour around an activity.
+                if !caught {
+                    Image(systemName: lure)
+                        .font(.title2.weight(.semibold))
+                        .foregroundStyle(.white)
+                        .frame(width: 64, height: 64)
+                        .background(Palette.type(element).gradient, in: .circle)
+                        .symbolEffect(.pulse, options: .repeating)
                 }
             }
             .padding(.bottom, 32)
