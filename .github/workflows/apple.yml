@@ -91,7 +91,8 @@ jobs:
         run: apps/apple/scripts/screenshots.sh build
       - name: Phone screenshots
         if: env.SHOTS == 'true'
-        timeout-minutes: 30
+        # 30+ screens at ~50 s each: 30 minutes was cutting the last ones off.
+        timeout-minutes: 45
         run: apps/apple/scripts/screenshots.sh phone
       - name: Upload phone screenshots
         if: always() && env.SHOTS == 'true'
