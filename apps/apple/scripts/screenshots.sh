@@ -118,8 +118,9 @@ do_phone() {
   # After the warm-up: set too early (right after boot) it doesn't stick.
   limit 60 xcrun simctl status_bar "$udid" override --time "9:41" --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3 || true
 
-  # Launch time: from launch to the first fully drawn frame, warm, 3 times.
-  for n in 1 2 3; do
+  # Launch time: from launch to the first fully drawn frame, warm, 3 times (a diagnostic: only with ALLSHOTS).
+  local runs=3; [ "${ALLSHOTS:-true}" = "true" ] || runs=0
+  for n in $(seq 1 "$runs"); do
     limit 20 xcrun simctl terminate "$udid" "$bundle" 2>/dev/null || true
     sleep 1
     local start; start=$(python3 -c 'import time; print(time.time())')
