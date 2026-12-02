@@ -27,7 +27,7 @@ limit() {
 install() { # device app
   limit 300 xcrun simctl install "$1" "$2" && return 0
   echo "::warning::install failed, rebooting $1"
-  xcrun simctl shutdown "$1" 2>/dev/null || true
+  limit 60 xcrun simctl shutdown "$1" 2>/dev/null || true
   boot "$1"
   limit 300 xcrun simctl install "$1" "$2"
 }
@@ -48,9 +48,19 @@ app="$derived/Build/Products/Debug-iphonesimulator/Pulseling.app"
 watchapp="$derived/Build/Products/Debug-watchsimulator/PulselingWatch.app"
 has_watch() { [ -n "$wudid" ] && [ "$wudid" != "null" ]; }
 
+state() { xcrun simctl list devices -j | jq -r --arg u "$1" '.devices[][] | select(.udid == $u) | .state'; }
 boot() { # device
+  # A shutdown is asynchronous: booting while it's still "Shutting Down" fails and leaves it off.
+  local i
+  for i in $(seq 1 30); do [ "$(state "$1")" != "Shutting Down" ] && break; sleep 2; done
   xcrun simctl boot "$1" 2>/dev/null || true
   limit 600 xcrun simctl bootstatus "$1" -b >/dev/null || echo "::warning::$1 still booting after 10 min"
+}
+# Booted, or booted again: a simulator that dropped out mustn't eat the phase in retries.
+ensure() { # device
+  [ "$(state "$1")" = "Booted" ] && return 0
+  echo "::warning::$1 is $(state "$1"), booting it again"
+  boot "$1"
 }
 # Only one simulator at a time: two running plus screen recording starved the hosted runner before.
 only() { # device to keep running
@@ -75,6 +85,7 @@ do_build() {
 # One screenshot of the phone app on `screen`; retried while the frame hasn't drawn (a near-empty PNG).
 shot() { # out lang appearance screen [extra args...]
   local out=$1 lang=$2 look=$3 screen=$4; shift 4
+  ensure "$udid"
   # Switching appearance takes seconds: only when it changes.
   if [ "$look" != "${last_look:-}" ]; then
     limit 60 xcrun simctl ui "$udid" appearance "$look" || true
@@ -98,6 +109,9 @@ do_phone() {
   note "phone screenshots"
   only "$udid"
   install "$udid" "$app"
+  # Still not there (the reboot ate the install): once more on a simulator that's surely up.
+  ensure "$udid"
+  limit 30 xcrun simctl get_app_container "$udid" "$bundle" >/dev/null 2>&1 || install "$udid" "$app"
   # Warm-up: the first launch after install compiles shaders and would be captured half-drawn.
   limit 60 xcrun simctl launch "$udid" "$bundle" -demo YES -screen pet >/dev/null || true
   sleep 12
@@ -110,8 +124,11 @@ do_phone() {
     sleep 1
     local start; start=$(python3 -c 'import time; print(time.time())')
     limit 60 xcrun simctl launch "$udid" "$bundle" -demo YES -screen today >/dev/null || true
+    local fails=0
     for i in $(seq 1 40); do
-      limit 30 xcrun simctl io "$udid" screenshot --type=png "$here/build/launch.png" >/dev/null 2>&1 || continue
+      if ! limit 30 xcrun simctl io "$udid" screenshot --type=png "$here/build/launch.png" >/dev/null 2>&1; then
+        fails=$((fails + 1)); [ "$fails" -ge 3 ] && break; continue
+      fi
       [ "$(stat -f %z "$here/build/launch.png")" -gt 150000 ] && break
     done
     echo "  launch to first frame: $(python3 -c "import time; print(round(time.time() - $start, 1))") s"
