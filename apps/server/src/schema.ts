@@ -392,7 +392,7 @@ export const SquadView = z
         cleared: z.boolean(),
         claimed: z.boolean().openapi({ description: "You took this week's reward" }),
         mine: z.array(z.number().int()).openapi({ description: "Your hits Monday to Sunday (only yours: nobody is ranked)" }),
-        members: z.array(z.object({ id: z.string(), name: z.string(), ...PetLook, me: z.boolean(), inToday: z.boolean() })),
+        members: z.array(z.object({ id: z.string(), name: z.string(), ...PetLook, topper: z.string().nullable(), me: z.boolean(), inToday: z.boolean() })),
         pending: z.array(z.object({ id: z.string(), name: z.string(), ...PetLook })).openapi({ description: "Invited, not joined yet" }),
       })
       .nullable(),

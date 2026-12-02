@@ -71,7 +71,7 @@ struct SquadCard: View {
             .frame(height: 230)
 
             slots(
-                s.members.map { Slot(id: $0.id, look: .pet(starter: $0.starter, stage: $0.stage, variant: $0.variant, shiny: false), inToday: $0.inToday, me: $0.me, pending: false) }
+                s.members.map { Slot(id: $0.id, look: .pet(starter: $0.starter, stage: $0.stage, variant: $0.variant, shiny: false), topper: $0.topper, inToday: $0.inToday, me: $0.me, pending: false) }
                     + s.pending.map { Slot(id: $0.id, look: .pet(starter: $0.starter, stage: $0.stage, variant: $0.variant, shiny: false), inToday: false, me: false, pending: true) }
             )
 
@@ -115,6 +115,7 @@ struct SquadCard: View {
     private struct Slot: Identifiable {
         let id: String
         let look: PetFigure.Look
+        var topper: String? = nil
         let inToday: Bool
         let me: Bool
         let pending: Bool
@@ -128,6 +129,7 @@ struct SquadCard: View {
         return HStack(spacing: 14) {
             ForEach(filled) { m in
                 PetFigure(look: m.look, size: 52)
+                    .topper(m.topper, size: 52)
                     .frame(width: 64, height: 64)
                     .background(Palette.chip, in: .circle)
                     .opacity(m.pending ? 0.45 : 1)

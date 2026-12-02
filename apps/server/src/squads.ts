@@ -57,7 +57,7 @@ export async function squadView(store: Store, userId: string, me: GameState, loc
     damage += hits.reduce((a, b) => a + b, 0);
     if (id === userId) mine = hits;
     // "In today": their last settled day was yesterday or later (the morning's hit has landed).
-    members.push({ id, name: nameOf(s, locale), ...look(s), me: id === userId, inToday: s.results.some((r) => r.date >= yesterday && r.worn) });
+    members.push({ id, name: nameOf(s, locale), ...look(s), topper: s.topper ?? null, me: id === userId, inToday: s.results.some((r) => r.date >= yesterday && r.worn) });
   }
   const pending = [];
   for (const id of await store.invitesFrom(squadId)) {
