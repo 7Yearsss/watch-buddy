@@ -167,6 +167,9 @@ struct LivePet: View {
     @State private var hearts = 0
     @State private var purr = 0
     @State private var hop = false
+    /// Recent taps, for the secret: tap it fast enough and it spins itself dizzy.
+    @State private var taps: [Date] = []
+    @State private var dizzy = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -186,7 +189,13 @@ struct LivePet: View {
                         .offset(y: -size * 0.06)
                 }
             heartEffects(on: Color.clear.frame(width: size, height: size * 0.6).offset(y: -size * 0.15))
+            if dizzy > 0 {
+                Particles(style: .sparkles([.yellow, .white]), trigger: dizzy)
+                    .frame(width: size * 1.3, height: size)
+                    .allowsHitTesting(false)
+            }
         }
+        .sensoryFeedback(.warning, trigger: dizzy)
         .contentShape(.rect)
         .onTapGesture { tap() }
         .onLongPressGesture(minimumDuration: 0.35, maximumDistance: 60) {
@@ -288,6 +297,20 @@ struct LivePet: View {
     private func tap() {
         happy = true
         hearts += 1
+        let now = Date.now
+        taps = taps.filter { now.timeIntervalSince($0) < 2.5 } + [now]
+        if taps.count >= 7, !reduceMotion {
+            taps = []
+            dizzy += 1
+            withAnimation(.easeInOut(duration: 0.9)) { spin += 720 }
+            Task {
+                try? await Task.sleep(for: .milliseconds(900))
+                for t in [9.0, -8, 6, -4, 2, 0] {
+                    withAnimation(.easeInOut(duration: 0.16)) { tilt = t }
+                    try? await Task.sleep(for: .milliseconds(160))
+                }
+            }
+        }
         Task {
             try? await Task.sleep(for: .seconds(2))
             happy = false
