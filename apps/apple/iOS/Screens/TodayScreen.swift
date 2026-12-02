@@ -30,6 +30,7 @@ struct TodayScreen: View {
     @State private var showSteps = false
     @State private var showSky = false
     @State private var wishReached = false
+    @State private var shakeNo = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Days together worth celebrating (packages/game MILESTONES).
     static let milestones = [7, 30, 100, 200, 365, 500, 730, 1000]
@@ -69,7 +70,7 @@ struct TodayScreen: View {
 
                 // Fruit from the watch game: drag one onto the pet to feed it.
                 if view.snacks > 0 {
-                    SnackBasket(count: view.snacks, canEat: view.feedsLeft > 0, target: petFrame) {
+                    SnackBasket(count: view.snacks, canEat: view.feedsLeft > 0, target: petFrame, full: { shakeNo += 1 }) {
                         ate += 1
                         munching = true
                         Task {
@@ -110,6 +111,13 @@ struct TodayScreen: View {
                     }
                     LivePet(look: .init(view.display), size: min(240, geo.size.width * 0.6), mood: lightsOff ? .sleep : munching ? .happy : mood.action, greet: true, moves: view.moves)
                         .topper(view.topper, size: min(240, geo.size.width * 0.6))
+                        // Full for today and offered more: a little head shake.
+                        .keyframeAnimator(initialValue: 0.0, trigger: shakeNo) { content, x in content.offset(x: x) } keyframes: { _ in
+                            SpringKeyframe(-10, duration: 0.08)
+                            SpringKeyframe(10, duration: 0.1)
+                            SpringKeyframe(-7, duration: 0.1)
+                            SpringKeyframe(0, duration: 0.15)
+                        }
                         // Raining where you are: a little umbrella over its head.
                         .overlay(alignment: .top) {
                             if ["rain", "storm"].contains(view.sky?.rawValue ?? "") {
@@ -859,6 +867,8 @@ struct SnackBasket: View {
     let canEat: Bool
     /// The pet's frame in the "today" coordinate space.
     let target: CGRect
+    /// Tapped while it's full for today: the pet shakes its head.
+    var full: () -> Void = {}
     let eat: () -> Void
 
     @State private var drag: CGSize = .zero
@@ -882,6 +892,8 @@ struct SnackBasket: View {
                 .offset(x: 10, y: -8)
         }
         .frame(width: 64, height: 52)
+        .contentShape(.rect)
+        .onTapGesture { if !canEat { full() } }
         // The one you pick up.
         .overlay {
             Text("🍎").font(.system(size: 34))
