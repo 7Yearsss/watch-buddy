@@ -27,7 +27,7 @@ function setup() {
     expect((await call("POST", "/v1/game", { starter, installDate: TODAY, history: [] })).status).toBe(201);
     return userId;
   };
-  return { call, player, as: (n: number) => void (who = n) };
+  return { call, player, store, as: (n: number) => void (who = n) };
 }
 
 describe("friends", () => {
@@ -117,6 +117,33 @@ describe("gifts", () => {
     expect((await t.call("POST", `/v1/gifts/${view.gifts[0].id}/open`)).status).toBe(404);
     const pet = (await t.call("GET", "/v1/game")).body;
     expect(pet.feed[0].text).toContain(opened.body.itemName);
+  });
+});
+
+describe("walk together", () => {
+  it("once both players' steps close the ring, each takes a band once", async () => {
+    const t = setup();
+    const a = await t.player("water");
+    const b = await t.player("fire");
+    const code = (await t.call("GET", "/v1/friends")).body.code as string;
+    t.as(0);
+    await t.call("POST", "/v1/friends", { code });
+    expect((await t.call("POST", `/v1/friends/${b}/together`)).status).toBe(409);
+    // A big Monday for both (written straight into the saves).
+    for (const id of [a, b]) {
+      const g = (await t.store.getGame(id))!;
+      g.state.history.push({ date: TODAY, worn: true, steps: 70000 } as never);
+      await t.store.saveGame(id, g.state, g.rev, new Date().toISOString());
+    }
+    const view = (await t.call("GET", "/v1/friends")).body;
+    expect(view.friends[0].togetherSteps).toBe(140000);
+    const took = await t.call("POST", `/v1/friends/${b}/together`);
+    expect(took.status).toBe(200);
+    expect(took.body.friends[0].togetherClaimed).toBe(true);
+    const pet = (await t.call("GET", "/v1/game")).body;
+    expect(pet.itemBook.find((i: { id: string }) => i.id === "friend-band").count).toBe(1);
+    await t.call("POST", `/v1/friends/${b}/together`);
+    expect((await t.call("GET", "/v1/game")).body.itemBook.find((i: { id: string }) => i.id === "friend-band").count).toBe(1);
   });
 });
 
