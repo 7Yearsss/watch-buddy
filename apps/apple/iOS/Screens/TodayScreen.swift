@@ -29,6 +29,7 @@ struct TodayScreen: View {
     @State private var showEvent = false
     @State private var showSteps = false
     @State private var showSky = false
+    @State private var wishReached = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Days together worth celebrating (packages/game MILESTONES).
     static let milestones = [7, 30, 100, 200, 365, 500, 730, 1000]
@@ -224,6 +225,23 @@ struct TodayScreen: View {
                     }
             }
         }
+        // The walk wish reached while you're looking: confetti and a hop, then it's gone.
+        .overlay {
+            if wishReached {
+                ConfettiBurst().ignoresSafeArea()
+                    .task {
+                        try? await Task.sleep(for: .seconds(4))
+                        wishReached = false
+                    }
+            }
+        }
+        .onChange(of: model.stepsSoFar) { old, new in
+            guard let target = walkTarget, let old, let new, old < target, new >= target else { return }
+            wishReached = true
+            munching = true
+            Task { try? await Task.sleep(for: .seconds(2)); munching = false }
+        }
+        .sensoryFeedback(.success, trigger: wishReached)
         // At night the whole screen is the night: glass controls and the tab bar go dark with the sky.
         .environment(\.colorScheme, isNight ? .dark : scheme)
         .toolbarColorScheme(isNight ? .dark : nil, for: .tabBar)
