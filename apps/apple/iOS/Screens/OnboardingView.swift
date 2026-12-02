@@ -171,6 +171,10 @@ struct OnboardingView: View {
                     Label("只读不写，原始记录不离开手机", systemImage: "lock.fill")
                         .font(.subheadline)
                         .foregroundStyle(Palette.muted)
+                    // The idea as a picture: the three kinds of data flowing into its egg.
+                    FeedingEgg(starter: starter.rawValue)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 200)
                 }
                 .padding(24)
             }
@@ -320,5 +324,48 @@ struct OnboardingView: View {
                 failed = AppModel.describe(error)
             }
         }
+    }
+}
+
+/// Activity, sleep and heart beside an egg, little lights streaming from each into it; the egg wobbles as they land.
+private struct FeedingEgg: View {
+    let starter: String
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private let sources = ["figure.walk", "moon.stars", "heart"]
+
+    var body: some View {
+        TimelineView(.animation(paused: reduceMotion)) { ctx in
+            let t = ctx.date.timeIntervalSinceReferenceDate
+            GeometryReader { g in
+                let egg = CGPoint(x: g.size.width * 0.72, y: g.size.height * 0.5)
+                let from = sources.indices.map { CGPoint(x: g.size.width * 0.12, y: g.size.height * (0.18 + 0.32 * Double($0))) }
+                ZStack {
+                    ForEach(sources.indices, id: \.self) { i in
+                        Image(systemName: sources[i])
+                            .font(.title3.weight(.semibold))
+                            .foregroundStyle(Palette.accent)
+                            .frame(width: 40, height: 40)
+                            .background(Palette.accent.opacity(0.12), in: .circle)
+                            .position(from[i])
+                        // Three lights per stream, each sliding along a gentle curve into the egg.
+                        ForEach(0..<3, id: \.self) { k in
+                            let p = (t * 0.5 + Double(k) / 3 + Double(i) * 0.17).truncatingRemainder(dividingBy: 1)
+                            let mid = CGPoint(x: (from[i].x + egg.x) / 2, y: (from[i].y + egg.y) / 2 - 18)
+                            let x = (1 - p) * (1 - p) * from[i].x + 2 * (1 - p) * p * mid.x + p * p * egg.x
+                            let y = (1 - p) * (1 - p) * from[i].y + 2 * (1 - p) * p * mid.y + p * p * egg.y
+                            Circle()
+                                .fill(Palette.accent.opacity(1 - p * 0.6))
+                                .frame(width: 7, height: 7)
+                                .position(x: x, y: y)
+                                .opacity(reduceMotion ? 0 : 1)
+                        }
+                    }
+                    PetFigure(look: .egg(starter), size: 110)
+                        .rotationEffect(.degrees(reduceMotion ? 0 : sin(t * 6) * 3), anchor: .bottom)
+                        .position(egg)
+                }
+            }
+        }
+        .accessibilityHidden(true)
     }
 }
