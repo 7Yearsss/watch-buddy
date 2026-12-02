@@ -246,6 +246,13 @@ struct TodayScreen: View {
         .environment(\.colorScheme, isNight ? .dark : scheme)
         .toolbarColorScheme(isNight ? .dark : nil, for: .tabBar)
         .task { if model.friends == nil { await model.loadFriends() } }
+        // While Today is on screen, steps keep up (every half minute): the line moves as you walk.
+        .task {
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(30))
+                await model.refreshToday()
+            }
+        }
         .task {
             // Away for more than a day and a half: it missed you, and says so.
             let now = Date.now.timeIntervalSince1970
