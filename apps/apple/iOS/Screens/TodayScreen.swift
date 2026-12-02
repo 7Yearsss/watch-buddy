@@ -107,8 +107,8 @@ struct TodayScreen: View {
                         // Raining where you are: a little umbrella over its head.
                         .overlay(alignment: .top) {
                             if ["rain", "storm"].contains(view.sky?.rawValue ?? "") {
-                                Topper(id: "umbrella", size: min(240, geo.size.width * 0.6) * 1.4)
-                                    .offset(x: min(240, geo.size.width * 0.6) * 0.12, y: -min(240, geo.size.width * 0.6) * 0.22)
+                                Topper(id: "umbrella", size: min(240, geo.size.width * 0.6) * 0.8)
+                                    .offset(x: min(240, geo.size.width * 0.6) * 0.2, y: -min(240, geo.size.width * 0.6) * 0.04)
                                     .rotationEffect(.degrees(8))
                                     .transition(.scale(scale: 0.3, anchor: .bottom).combined(with: .opacity))
                             }
