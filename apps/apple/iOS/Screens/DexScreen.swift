@@ -65,6 +65,14 @@ struct DexScreen: View {
                         .contentTransition(.numericText(value: Double(filled ? captured : 0)))
                         .changeEffect(.rise(origin: .top) { Image(systemName: "sparkle").foregroundStyle(Palette.good) }, value: filled)
                     Text("/ \(view.roster.count) 已收服").font(.headline).foregroundStyle(Palette.muted)
+                    Spacer()
+                    let shinies = view.roster.filter(\.shiny).count
+                    if shinies > 0 {
+                        Label(String(shinies), systemImage: "sparkles")
+                            .font(.headline.monospacedDigit())
+                            .foregroundStyle(.yellow)
+                            .symbolEffect(.pulse, options: .repeating)
+                    }
                 }
                 ProgressBar(value: filled ? Double(captured) / Double(max(1, view.roster.count)) : 0, color: Palette.good, height: 10)
                 LazyVGrid(columns: columns, spacing: 12) {
@@ -73,7 +81,7 @@ struct DexScreen: View {
                             DexDetail(id: sp.id, name: sp.name, element: sp.element, typeName: sp.typeName, stars: sp.rarityStars, seen: sp.seen, caught: sp.captured, shiny: sp.shiny, seenOn: sp.seenOn, caughtOn: sp.caughtOn)
                                 .navigationTransition(.zoom(sourceID: sp.id, in: zoom))
                         } label: {
-                            tile(sp.id, name: sp.name, element: sp.element, stars: sp.rarityStars, seen: sp.seen, caught: sp.captured)
+                            tile(sp.id, name: sp.name, element: sp.element, stars: sp.rarityStars, seen: sp.seen, caught: sp.captured, shiny: sp.shiny)
                         }
                         .buttonStyle(PressScale())
                         .disabled(!sp.seen)
@@ -83,11 +91,17 @@ struct DexScreen: View {
         }
     }
 
-    private func tile(_ id: String, name: String?, element: String, stars: Int, seen: Bool, caught: Bool) -> some View {
+    private func tile(_ id: String, name: String?, element: String, stars: Int, seen: Bool, caught: Bool, shiny: Bool = false) -> some View {
         VStack(spacing: 6) {
             if seen {
                 PetFigure(look: .wild(id: id, caught: caught), size: 68)
-                    .shimmer(caught && stars >= 3)
+                    .shimmer((caught && stars >= 3) || shiny)
+                    .overlay(alignment: .topTrailing) {
+                        if shiny {
+                            Image(systemName: "sparkle").font(.caption.weight(.bold)).foregroundStyle(.yellow)
+                                .symbolEffect(.pulse, options: .repeating)
+                        }
+                    }
             } else {
                 Image(systemName: "questionmark").font(.title2.weight(.semibold)).foregroundStyle(Palette.faint).frame(width: 68, height: 68)
             }
