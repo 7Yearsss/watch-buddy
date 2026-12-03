@@ -814,10 +814,12 @@ export function sendWave(prev: GameState, friendId: string): GameState {
 }
 
 /** A friend waved at this pet: they come to visit the hill (one per friend per day). */
-export function receiveWave(prev: GameState, fromId: string): GameState {
+export function receiveWave(prev: GameState, fromId: string, name: Parameters<typeof raw>[0]): GameState {
   if (prev.waves.some((w) => w.from === fromId && w.date === prev.today)) return prev;
   const s: GameState = structuredClone(prev);
   s.waves = [{ from: fromId, date: s.today }, ...s.waves.filter((w) => w.from !== fromId)].slice(0, 30);
+  s.feed.unshift({ date: s.today, text: msg("feed.wave", { name: raw(name) }), kind: "info" });
+  s.feed = s.feed.slice(0, 200);
   return s;
 }
 

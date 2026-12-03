@@ -609,7 +609,10 @@ export function createApp(deps: Deps) {
         const fresh = !s.waved.includes(`${friendId}:${s.today}`);
         return { state: sendWave(s, friendId), result: fresh };
       });
-      if (first) await mutate(friendId, (s) => ({ state: receiveWave(s, userId), result: null }));
+      if (first) {
+        const me = (await load(userId)).state;
+        await mutate(friendId, (s) => ({ state: receiveWave(s, userId, { zh: nameOf(me, "zh"), en: nameOf(me, "en") }), result: null }));
+      }
       return c.json(await friendsFor(userId, c.get("locale")), 200);
     },
   );
