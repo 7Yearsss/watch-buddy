@@ -13,7 +13,10 @@ struct PulselingApp: App {
     var body: some Scene {
         WindowGroup {
             RootView(model: model, check: check)
-                .onAppear { delegate.onToken = { check.pushToken = $0 } }
+                .onAppear {
+                    delegate.onToken = { check.pushToken = $0 }
+                    delegate.onOpen = { model.openNotification($0) }
+                }
                 .onOpenURL { model.open($0) }
         }
         .onChange(of: scenePhase) { _, phase in
@@ -33,7 +36,10 @@ struct PulselingApp: App {
 @MainActor
 final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
     var onToken: ((String) -> Void)?
-    static let goodnightAction = "goodnight"
+    /// A notification tapped: where it leads (kept until the app's UI is up to take it).
+    var onOpen: ((String) -> Void)? { didSet { if let p = pendingOpen, let onOpen { pendingOpen = nil; onOpen(p) } } }
+    private var pendingOpen: String?
+    nonisolated static let goodnightAction = "goodnight"
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         let center = UNUserNotificationCenter.current()
@@ -58,7 +64,15 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     }
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
-        guard response.actionIdentifier == AppDelegate.goodnightAction else { return }
-        _ = try? await PulselingService(tokens: KeychainTokenStore()).goodnight()
+        if response.actionIdentifier == AppDelegate.goodnightAction {
+            _ = try? await PulselingService(tokens: KeychainTokenStore()).goodnight()
+            return
+        }
+        guard response.actionIdentifier == UNNotificationDefaultActionIdentifier else { return }
+        let request = response.notification.request
+        let target = (request.content.userInfo["open"] as? String) ?? request.identifier
+        await MainActor.run {
+            if let onOpen { onOpen(target) } else { pendingOpen = target }
+        }
     }
 }

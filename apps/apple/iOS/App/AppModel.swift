@@ -57,6 +57,20 @@ final class AppModel {
     let talk = PetTalk()
 
     /// Invite links: pulseling://f/CODE or https://…/f/CODE; the boss Live Activity: pulseling://boss.
+    /// Where a tapped notification leads; Today picks up the morning story and letters.
+    var pendingOpen: String?
+
+    func openNotification(_ target: String) {
+        switch target {
+        case "boss": open(URL(string: "pulseling://boss")!)
+        case let t where t.hasPrefix("spar") || t.hasPrefix("squad") || t.hasPrefix("friend"): tab = .friends
+        case "bedtime": tab = .today
+        default:
+            tab = .today
+            pendingOpen = target
+        }
+    }
+
     func open(_ url: URL) {
         if url.host == "boss" {
             tab = .today

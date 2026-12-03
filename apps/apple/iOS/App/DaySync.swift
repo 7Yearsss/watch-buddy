@@ -105,7 +105,7 @@ final class DaySync {
         // A new letter: its first line is the notification (the pet's own words).
         let old = Set(before.letters.map(\.date))
         if let letter = after.letters.first(where: { !$0.read && !old.contains($0.date) }), Self.on("notify.letter") {
-            await post("letter", title: String(localized: "来信"), body: String(letter.text.prefix(80)), pet: after)
+            await post("letter", title: String(localized: "来信"), body: String(letter.text.prefix(80)), pet: after, open: "letter:\(letter.date)")
         }
     }
 
@@ -113,8 +113,9 @@ final class DaySync {
         UserDefaults.standard.object(forKey: key) as? Bool ?? true
     }
 
-    private func post(_ id: String, title: String, body: String, pet: PetView? = nil) async {
+    private func post(_ id: String, title: String, body: String, pet: PetView? = nil, open: String? = nil) async {
         let content = UNMutableNotificationContent()
+        if let open { content.userInfo = ["open": open] }
         content.title = title
         content.body = body
         content.sound = .default

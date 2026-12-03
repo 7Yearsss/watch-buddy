@@ -358,6 +358,13 @@ struct TodayScreen: View {
         }
         .overlay { Color.white.opacity(flash ? 0.85 : 0).ignoresSafeArea().allowsHitTesting(false) }
         .onAppear { if !reduceMotion, model.fixedScreen == nil { tilt.start() } }
+        // A tapped notification: the morning story, or the letter it was about.
+        .onChange(of: model.pendingOpen, initial: true) { _, target in
+            guard let target else { return }
+            model.pendingOpen = nil
+            if target == "morning", view.card != nil { showStory = true }
+            if target.hasPrefix("letter:") { openLetter = String(target.dropFirst("letter:".count)) }
+        }
         .task {
             // Some days, a while after you arrive, it slips behind the hill to be found.
             let today = AppModel.dayString(.now)
