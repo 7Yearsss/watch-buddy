@@ -154,10 +154,10 @@ struct LivePet: View {
     var greet = false
     /// Idle moves it has learned (stretch, hop, spin, wave, dance): now and then, left alone, it does one.
     var moves: [String] = []
-    /// A move to show off as soon as it appears (just learned).
-    var showOff: String?
     /// Bumped from outside (the phone shaken): it spins itself dizzy.
     var shaken = 0
+    /// A move to show off as soon as it appears (just learned).
+    var showOff: String?
     @State private var happy = false
     @State private var sx: CGFloat = 1
     @State private var sy: CGFloat = 1
