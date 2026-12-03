@@ -256,8 +256,8 @@ struct QualityCalendar: View {
         guard let q = cell.quality else { return Palette.faint.opacity(0.18) }
         guard q >= 0 else { return .clear }
         // Most days land in the middle: stretch that band so a good day and an ordinary one look different.
-        let t = min(1, max(0, (Double(q) - 30) / 60))
-        return tint.opacity(0.12 + 0.88 * t)
+        let t = min(1, max(0, (Double(q) - 15) / 55))
+        return tint.opacity(0.2 + 0.8 * t)
     }
 
     /// Monday-first very short weekday names, in the user's language.

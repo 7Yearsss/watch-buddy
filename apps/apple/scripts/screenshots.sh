@@ -149,7 +149,7 @@ do_phone() {
 
   # Again after the launch timing (it didn't always stick through it): 9:41 and a full battery on every shot.
   limit 60 xcrun simctl status_bar "$udid" override --time "9:41" --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3 || true
-  for screen in today today-cake pet dex friends data settings friends-add friends-gift friends-profile; do shot "$out" zh-Hans light "$screen"; done
+  for screen in today today-cake today-hide pet dex friends data settings friends-add friends-gift friends-profile; do shot "$out" zh-Hans light "$screen"; done
   # The rest (onboarding, the morning story, a battle, more dark mode) only with ALLSHOTS: they change less often.
   if [ "${ALLSHOTS:-true}" = "true" ]; then
     shot "$out" zh-Hans light dex-items

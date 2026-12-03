@@ -38,6 +38,9 @@ struct TodayScreen: View {
     @State private var flash = false
     /// Night sky tapped: a shooting star streaks from each touch.
     @State private var meteors: [Meteor] = []
+    /// Hide and seek (now and then, once a day at most): it's behind the hill with just its head poking up; tap to find it.
+    @AppStorage("hideDay") private var hideDay = ""
+    @State private var hiding = false
     /// Tip the phone and it leans to stay upright, like a toy on a shelf.
     @State private var tilt = Tilt()
     /// The milestone cake's candle, blown out (by a tap) on this day number.
@@ -83,6 +86,25 @@ struct TodayScreen: View {
                 // The hill sits inside the safe area (so the pet stands on its top); its colour carries on under the tab bar.
                 VStack(spacing: 0) { Spacer(minLength: 0); ground.frame(height: hill * 0.5) }
                     .ignoresSafeArea(edges: .bottom)
+                // Hiding: only the top of its head shows over the hill, peeking and ducking.
+                if hiding {
+                    let size = min(240, geo.size.width * 0.6)
+                    Button {
+                        withAnimation(.spring(duration: 0.45, bounce: 0.45)) { hiding = false }
+                        ate += 1
+                    } label: {
+                        PetFigure(look: .init(view.display), size: size, action: .happy)
+                            .topper(view.topper ?? (milestone ? "party" : nil), size: size)
+                            .phaseAnimator([0.0, 1, 0, -1]) { content, p in
+                                content
+                                    .offset(x: p * size * 0.25, y: abs(p) * size * 0.12)
+                                    .rotationEffect(.degrees(p * 8), anchor: .bottom)
+                            } animation: { _ in reduceMotion ? nil : .easeInOut(duration: 1.1).delay(0.5) }
+                    }
+                    .buttonStyle(.plain)
+                    .padding(.bottom, hill * 0.85 - size * 0.62)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                }
                 Hill()
                     .fill(LinearGradient(colors: [ground.mix(with: .white, by: scheme == .dark ? 0.08 : 0.25), ground], startPoint: .top, endPoint: .bottom))
                     .frame(height: hill)
@@ -187,6 +209,9 @@ struct TodayScreen: View {
                 .padding(.horizontal, 24)
                 .padding(.bottom, hill * 0.8)
                 .animation(Motion.base, value: bubble)
+                .opacity(hiding ? 0 : 1)
+                .scaleEffect(hiding ? 0.6 : 1, anchor: .bottom)
+                .allowsHitTesting(!hiding)
 
                 VStack(spacing: 14) {
                     if let steps = model.stepsSoFar {
@@ -303,6 +328,16 @@ struct TodayScreen: View {
         }
         .overlay { Color.white.opacity(flash ? 0.85 : 0).ignoresSafeArea().allowsHitTesting(false) }
         .onAppear { if !reduceMotion, model.fixedScreen == nil { tilt.start() } }
+        .task {
+            // Some days, a while after you arrive, it slips behind the hill to be found.
+            let today = AppModel.dayString(.now)
+            let forced = model.fixedScreen == "today-hide"
+            guard forced || (model.fixedScreen == nil && hideDay != today && !isNight && Int.random(in: 0..<4) == 0) else { return }
+            hideDay = today
+            try? await Task.sleep(for: .seconds(forced ? 0.5 : 6))
+            guard !lightsOff, !showStory else { return }
+            withAnimation(.spring(duration: 0.6, bounce: 0.2)) { hiding = true }
+        }
         .onDisappear { tilt.stop() }
         // At night the whole screen is the night: glass controls and the tab bar go dark with the sky.
         .environment(\.colorScheme, isNight ? .dark : scheme)
