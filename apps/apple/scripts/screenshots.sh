@@ -20,7 +20,7 @@ limit() {
   local secs=$1; shift
   local rc=0
   perl -e 'alarm shift; exec @ARGV' "$secs" "$@" || rc=$?
-  [ "$rc" = 142 ] && echo "::warning::timed out after ${secs}s: $*"
+  [ "$rc" = 142 ] && echo "::warning::timed out after ${secs}s: $*" >&2
   return "$rc"
 }
 # Install, and if it doesn't go through (a simulator still waking up), boot it again and try once more.
@@ -48,7 +48,8 @@ app="$derived/Build/Products/Debug-iphonesimulator/Pulseling.app"
 watchapp="$derived/Build/Products/Debug-watchsimulator/PulselingWatch.app"
 has_watch() { [ -n "$wudid" ] && [ "$wudid" != "null" ]; }
 
-state() { limit 30 xcrun simctl list devices -j 2>/dev/null | jq -r --arg u "$1" '.devices[][] | select(.udid == $u) | .state' 2>/dev/null; }
+# The device's state, or nothing if simctl doesn't answer (never fails: callers decide what nothing means).
+state() { { limit 30 xcrun simctl list devices -j 2>/dev/null | jq -r --arg u "$1" '.devices[][] | select(.udid == $u) | .state' 2>/dev/null; } || true; }
 boot() { # device
   # A shutdown is asynchronous: booting while it's still "Shutting Down" fails and leaves it off.
   local i
@@ -58,7 +59,7 @@ boot() { # device
 }
 # Booted, or booted again: a simulator that dropped out mustn't eat the phase in retries.
 ensure() { # device
-  local st; st=$(state "$1")
+  local st; st=$(state "$1" || true)
   [ "$st" = "Booted" ] && return 0
   # No answer at all: CoreSimulator itself is wedged; restart it before booting.
   if [ -z "$st" ]; then
