@@ -34,6 +34,8 @@ import {
   type GameState,
   type Locale,
   type ReplyId,
+  wavesNow,
+  WAVE_DAYS,
 } from "@pulseling/game";
 import { addDays, getSkill, stageThreshold, knownSkills, petStats, petTypes, RARITIES, WILD_ROSTER } from "@pulseling/engine";
 
@@ -192,6 +194,7 @@ export function petView(s: GameState, locale: Locale = "zh") {
     title: s.title,
     sky: s.sky && s.sky.date === s.today ? s.sky.kind : null,
     cheers: s.cheers ?? 0,
+    waves: wavesNow(s, addDays(s.today, -(WAVE_DAYS - 1))).map((w) => w.from),
     snacks: s.snacks ?? 0,
     topper: s.topper ?? null,
     festiveTopper: eventsOn(s.today).find((e) => e.effect.topper)?.effect.topper ?? null,

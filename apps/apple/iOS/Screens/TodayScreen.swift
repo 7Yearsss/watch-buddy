@@ -106,7 +106,9 @@ struct TodayScreen: View {
 
                 // Friends whose gifts wait unopened come to visit: their pets on the hill, a box bobbing over each.
                 if !visitors.isEmpty {
-                    Visitors(friends: visitors) { model.tab = .friends }
+                    Visitors(visitors: visitors) { v in
+                        if v.gift { model.tab = .friends } else { Task { await model.wave(at: v.friend.id) } }
+                    }
                         .frame(maxWidth: .infinity, alignment: .trailing)
                         .padding(.trailing, 22)
                         .padding(.bottom, hill * 0.62)
@@ -463,17 +465,22 @@ struct TodayScreen: View {
         .accessibilityLabel(label)
     }
 
-    /// Up to two friends with a gift waiting, one each.
-    private var visitors: [Friend] {
+    /// Up to three friends on the hill: those with a gift waiting (a box over them), then those who waved (waving).
+    private var visitors: [Visitor] {
         guard let f = model.friends else { return [] }
         var seen = Set<String>()
-        return f.gifts.compactMap { g in
-            guard !seen.contains(g.fromId), let friend = f.friends.first(where: { $0.id == g.fromId }) else { return nil }
+        var out: [Visitor] = []
+        for g in f.gifts where !seen.contains(g.fromId) {
+            guard let friend = f.friends.first(where: { $0.id == g.fromId }) else { continue }
             seen.insert(g.fromId)
-            return friend
+            out.append(Visitor(friend: friend, gift: true))
         }
-        .prefix(2)
-        .map { $0 }
+        for id in view.waves where !seen.contains(id) {
+            guard let friend = f.friends.first(where: { $0.id == id }) else { continue }
+            seen.insert(id)
+            out.append(Visitor(friend: friend, gift: false))
+        }
+        return Array(out.prefix(3))
     }
 
     private var onSky: Color { isNight || scheme == .dark ? .white : Palette.ink }
@@ -1180,31 +1187,50 @@ struct StepChart: View {
 
 /// Friends' pets come over with their gift: small, standing on the hill, a box bobbing over each. A tap goes to the
 /// friends page to open it.
+struct Visitor: Identifiable {
+    let friend: Friend
+    /// A gift waiting (tap: off to open it); otherwise they waved (tap: wave back, and they head home).
+    let gift: Bool
+    var id: String { friend.id }
+}
+
 struct Visitors: View {
-    let friends: [Friend]
-    let open: () -> Void
+    let visitors: [Visitor]
+    let tap: (Visitor) -> Void
+    @State private var wavedBack = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        Button(action: open) {
-            HStack(spacing: -6) {
-                ForEach(Array(friends.enumerated()), id: \.element.id) { i, f in
+        HStack(spacing: -6) {
+            ForEach(Array(visitors.enumerated()), id: \.element.id) { i, v in
+                Button {
+                    if !v.gift { wavedBack += 1 }
+                    tap(v)
+                } label: {
                     VStack(spacing: 0) {
-                        Image(systemName: "gift.fill")
+                        Image(systemName: v.gift ? "gift.fill" : "hand.wave.fill")
                             .font(.caption.weight(.bold))
-                            .foregroundStyle(.pink)
-                            .phaseAnimator([0.0, -5.0]) { content, y in content.offset(y: reduceMotion ? 0 : y) } animation: { _ in
-                                .easeInOut(duration: 0.8).delay(Double(i) * 0.3)
+                            .foregroundStyle(v.gift ? .pink : .orange)
+                            .phaseAnimator(v.gift ? [0.0, -5.0] : [-18.0, 18.0]) { content, x in
+                                content
+                                    .offset(y: v.gift && !reduceMotion ? x : 0)
+                                    .rotationEffect(.degrees(!v.gift && !reduceMotion ? x : 0), anchor: .bottomTrailing)
+                            } animation: { _ in
+                                v.gift ? .easeInOut(duration: 0.8).delay(Double(i) * 0.3) : .easeInOut(duration: 0.3)
                             }
-                        PetFigure(look: f.look, size: 54)
-                            .topper(f.topper, size: 54)
+                        PetFigure(look: v.friend.look, size: 54)
+                            .topper(v.friend.topper, size: 54)
                             .scaleEffect(x: -1)
                     }
                 }
+                .buttonStyle(PressScale())
+                .accessibilityLabel(Text(v.friend.name))
+                // Waved back: it hops off home to the right.
+                .transition(.asymmetric(insertion: .scale(scale: 0.5).combined(with: .opacity), removal: .move(edge: .trailing).combined(with: .opacity)))
             }
         }
-        .buttonStyle(PressScale())
-        .accessibilityLabel(Text(friends.map(\.name).joined(separator: "、")))
+        .animation(Motion.pop, value: visitors.map(\.id))
+        .sensoryFeedback(.impact(weight: .light), trigger: wavedBack)
     }
 }
 

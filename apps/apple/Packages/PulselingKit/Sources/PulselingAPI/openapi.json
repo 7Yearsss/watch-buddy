@@ -632,6 +632,13 @@
             "type": "integer",
             "description": "Cheers from friends, all time"
           },
+          "waves": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Friends (ids) who waved at this pet today or yesterday, newest first: they visit the hill"
+          },
           "snacks": {
             "type": "integer",
             "description": "Fruit saved from the watch game"
@@ -847,6 +854,7 @@
           "title",
           "sky",
           "cheers",
+          "waves",
           "snacks",
           "topper",
           "festiveTopper",
@@ -1984,6 +1992,10 @@
             "type": "boolean",
             "description": "You already sent this friend today's gift"
           },
+          "wavedToday": {
+            "type": "boolean",
+            "description": "You already waved at this friend today"
+          },
           "bestCatch": {
             "type": "integer",
             "description": "Their best fruit-game round"
@@ -2027,6 +2039,7 @@
           "defenceHistory",
           "sparredToday",
           "giftedToday",
+          "wavedToday",
           "bestCatch",
           "topper",
           "togetherSteps",
@@ -4026,6 +4039,59 @@
           },
           "404": {
             "description": "Not a friend's news",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/friends/{id}/wave": {
+      "post": {
+        "operationId": "waveAtFriend",
+        "summary": "Wave at a friend (once a day): your pet visits their hill; waving back clears theirs off yours",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Waved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FriendsView"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or unknown token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not a friend",
             "content": {
               "application/json": {
                 "schema": {

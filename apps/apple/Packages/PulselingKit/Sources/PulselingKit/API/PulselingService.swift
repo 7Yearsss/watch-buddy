@@ -299,6 +299,15 @@ public struct PulselingService: Sendable {
         }
     }
 
+    /// Wave at a friend (once a day): your pet visits their hill; waving back clears theirs off yours.
+    public func wave(at id: String) async throws -> FriendsView {
+        switch try await client.waveAtFriend(path: .init(id: id)) {
+        case .ok(let r): return try r.body.json
+        case .undocumented(let status, _): throw PulselingError.server(status: status)
+        case let other: throw PulselingError.rejected("\(other)")
+        }
+    }
+
     /// Today's gift to a friend (one per friend per day).
     public func sendGift(to id: String) async throws -> FriendsView {
         switch try await client.sendGift(path: .init(id: id)) {

@@ -75,6 +75,8 @@ struct FriendsScreen: View {
                     Task { try? await Task.sleep(for: .milliseconds(350)); sparring = friend }
                 } gift: {
                     Task { await model.sendGift(friend.id) }
+                } wave: {
+                    Task { await model.wave(at: friend.id) }
                 }
                 .presentationDetents([.medium])
                 .presentationDragIndicator(.visible)
@@ -840,12 +842,22 @@ private struct FriendProfile: View {
     let canSpar: Bool
     let spar: () -> Void
     let gift: () -> Void
+    let wave: () -> Void
     @State private var shown = false
+    @State private var waved = 0
 
     var body: some View {
         VStack(spacing: 16) {
             PetFigure(look: friend.look, size: 120, action: shown ? .happy : .idle)
                 .topper(friend.topper, size: 120)
+                // Waved at: it waves back, rocking side to side.
+                .keyframeAnimator(initialValue: 0.0, trigger: waved) { content, a in content.rotationEffect(.degrees(a), anchor: .bottom) } keyframes: { _ in
+                    SpringKeyframe(-9, duration: 0.15)
+                    SpringKeyframe(9, duration: 0.18)
+                    SpringKeyframe(-6, duration: 0.18)
+                    SpringKeyframe(6, duration: 0.18)
+                    SpringKeyframe(0, duration: 0.2)
+                }
                 .scaleEffect(shown ? 1 : 0.7)
                 .padding(.top, 20)
             VStack(spacing: 6) {
@@ -882,6 +894,19 @@ private struct FriendProfile: View {
                 .background(Palette.chip, in: .circle)
                 .disabled(friend.giftedToday)
                 .accessibilityLabel(Text("送礼物"))
+                Button {
+                    waved += 1
+                    wave()
+                } label: {
+                    Image(systemName: "hand.wave.fill").font(.title3.weight(.bold)).frame(width: 56, height: 56)
+                        .symbolEffect(.wiggle, value: waved)
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(friend.wavedToday ? AnyShapeStyle(Palette.faint) : AnyShapeStyle(Color.orange))
+                .background(Palette.chip, in: .circle)
+                .disabled(friend.wavedToday)
+                .sensoryFeedback(.impact(weight: .light), trigger: waved)
+                .accessibilityLabel(Text("打招呼"))
                 Button(action: spar) {
                     Label("切磋", systemImage: "figure.boxing").frame(maxWidth: .infinity)
                 }

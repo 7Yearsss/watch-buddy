@@ -158,6 +158,10 @@ export interface GameState {
   /** Friends' news this player has cheered (keys), and cheers this pet has had. */
   cheered: string[];
   cheers: number;
+  /** Friends who waved at this pet (newest first, one per friend per day): their pets come to the hill, waving. */
+  waves: { from: string; date: string }[];
+  /** "friendId:date" for each wave this player sent, so it's once per friend per day. */
+  waved: string[];
   /** "friendId:monday" for each week's walk-together ring this player has taken the reward from. */
   togetherClaims: string[];
   /** The real sky where the player is, sent by the phone for the coming morning (no location, just the kind). */
@@ -235,6 +239,8 @@ export function createGame(input: { userId: string; starter: Starter; installDat
     togetherClaims: [],
     cheered: [],
     cheers: 0,
+    waves: [],
+    waved: [],
     snacks: 0,
     fed: { date: installDate, n: 0 },
     album: [{ stage: "baby", variant: null, date: installDate }],
@@ -795,6 +801,29 @@ export function receiveCheer(prev: GameState, from: Parameters<typeof raw>[0]): 
   return s;
 }
 
+/** Waves stay on the hill for today and yesterday. */
+export const WAVE_DAYS = 2;
+
+/** This player waved at a friend (once per friend per day); waving back also sends their wave off the hill. */
+export function sendWave(prev: GameState, friendId: string): GameState {
+  const key = `${friendId}:${prev.today}`;
+  const s: GameState = structuredClone(prev);
+  if (!s.waved.includes(key)) s.waved = [key, ...s.waved].slice(0, 100);
+  s.waves = s.waves.filter((w) => w.from !== friendId);
+  return s;
+}
+
+/** A friend waved at this pet: they come to visit the hill (one per friend per day). */
+export function receiveWave(prev: GameState, fromId: string): GameState {
+  if (prev.waves.some((w) => w.from === fromId && w.date === prev.today)) return prev;
+  const s: GameState = structuredClone(prev);
+  s.waves = [{ from: fromId, date: s.today }, ...s.waves.filter((w) => w.from !== fromId)].slice(0, 30);
+  return s;
+}
+
+/** Waves still on the hill today (from today or yesterday). */
+export const wavesNow = (s: GameState, since: string) => s.waves.filter((w) => w.date >= since);
+
 /** The keepsake for closing a walk-together ring with a friend. */
 export const TOGETHER_ITEM = "friend-band";
 export const TOGETHER_GROWTH = 10;
@@ -913,6 +942,8 @@ export function migrate(s: GameState): GameState {
   s.togetherClaims ??= [];
   s.cheered ??= [];
   s.cheers ??= 0;
+  s.waves ??= [];
+  s.waved ??= [];
   s.snacks ??= 0;
   s.topper ??= null;
   // Saves from before the album: rebuilt from the hatch day and the evolutions still in the feed.

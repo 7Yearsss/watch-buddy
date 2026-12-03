@@ -18,6 +18,8 @@ import {
   claimTogether,
   noteCheer,
   receiveCheer,
+  receiveWave,
+  sendWave,
   setSky,
   openGift,
   itemMsg,
@@ -590,6 +592,24 @@ export function createApp(deps: Deps) {
         const me = (await load(userId)).state;
         await mutate(friendId, (s) => ({ state: receiveCheer(s, { zh: nameOf(me, "zh"), en: nameOf(me, "en") }), result: null }));
       }
+      return c.json(await friendsFor(userId, c.get("locale")), 200);
+    },
+  );
+
+  // ───── waves (a friend's pet comes to visit your hill) ─────
+
+  app.openapi(
+    createRoute({ method: "post", path: "/v1/friends/{id}/wave", operationId: "waveAtFriend", summary: "Wave at a friend (once a day): your pet visits their hill; waving back clears theirs off yours", ...authed, request: { params: z.object({ id: z.string() }) }, responses: { 200: json(FriendsView, "Waved"), 401: errors[401], 404: err("Not a friend") } }),
+    async (c) => {
+      const userId = c.get("userId");
+      const friendId = c.req.valid("param").id;
+      if (!(await store.friendIds(userId)).includes(friendId)) throw new ApiFailure(404, "not_friend", "Not on your friends list");
+      if (!(await store.getGame(friendId))) throw new ApiFailure(404, "no_game", "They have no pet");
+      const first = await mutate(userId, (s) => {
+        const fresh = !s.waved.includes(`${friendId}:${s.today}`);
+        return { state: sendWave(s, friendId), result: fresh };
+      });
+      if (first) await mutate(friendId, (s) => ({ state: receiveWave(s, userId), result: null }));
       return c.json(await friendsFor(userId, c.get("locale")), 200);
     },
   );

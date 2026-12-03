@@ -147,6 +147,30 @@ describe("walk together", () => {
   });
 });
 
+describe("waves", () => {
+  it("a wave sends your pet to their hill once a day; waving back clears it off yours", async () => {
+    const t = setup();
+    const a = await t.player("water");
+    const b = await t.player("fire");
+    const code = (await t.call("GET", "/v1/friends")).body.code as string;
+    t.as(0);
+    await t.call("POST", "/v1/friends", { code });
+    const sent = await t.call("POST", `/v1/friends/${b}/wave`);
+    expect(sent.status).toBe(200);
+    expect(sent.body.friends[0].wavedToday).toBe(true);
+    await t.call("POST", `/v1/friends/${b}/wave`);
+
+    t.as(1);
+    expect((await t.call("GET", "/v1/game")).body.waves).toEqual([a]);
+    expect((await t.call("GET", "/v1/friends")).body.friends[0].wavedToday).toBe(false);
+    await t.call("POST", `/v1/friends/${a}/wave`);
+    expect((await t.call("GET", "/v1/game")).body.waves).toEqual([]);
+    t.as(0);
+    expect((await t.call("GET", "/v1/game")).body.waves).toEqual([b]);
+    expect((await t.call("POST", "/v1/friends/nobody/wave")).status).toBe(404);
+  });
+});
+
 describe("invite page", () => {
   it("shows whose pet it is and opens the app", async () => {
     const store = memoryStore();

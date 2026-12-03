@@ -165,6 +165,7 @@ export async function friendsView(store: Store, userId: string, me: GameState, l
       defenceHistory,
       sparredToday: between.some((r) => r.challenger === userId && r.date === today),
       giftedToday: gifted.has(id),
+      wavedToday: me.waved?.includes(`${id}:${today}`) ?? false,
       bestCatch: s.bestCatch ?? 0,
       topper: s.topper ?? null,
       togetherSteps: Math.round(weekSteps(me) + weekSteps(s, weekStart(today))),

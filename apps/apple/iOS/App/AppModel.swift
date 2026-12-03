@@ -259,6 +259,10 @@ final class AppModel {
     func loadFriends() async {
         if demo {
             friends = friends ?? Self.demoFriends(language)
+            // The friend with no gift waiting has waved instead: they visit the hill too.
+            if let f = friends, view?.waves.isEmpty == true, let waver = f.friends.first(where: { fr in !f.gifts.contains { $0.fromId == fr.id } }) {
+                view?.waves = [waver.id]
+            }
             return
         }
         if let next = try? await service.friends() { friends = next }
@@ -302,6 +306,22 @@ final class AppModel {
     }
 
     /// Cheer a friend's news; the heart fills at once, empties again if it didn't go through.
+    /// Wave at a friend (or back at one on the hill): theirs leaves the hill at once, and the button shows it's sent.
+    func wave(at id: String) async {
+        guard let i = friends?.friends.firstIndex(where: { $0.id == id }), friends?.friends[i].wavedToday == false else {
+            view?.waves.removeAll { $0 == id }
+            return
+        }
+        friends?.friends[i].wavedToday = true
+        view?.waves.removeAll { $0 == id }
+        if demo { return }
+        if let next = try? await service.wave(at: id) {
+            friends = next
+        } else if let j = friends?.friends.firstIndex(where: { $0.id == id }) {
+            friends?.friends[j].wavedToday = false
+        }
+    }
+
     func cheer(_ key: String) async {
         guard let i = friends?.news.firstIndex(where: { $0.key == key }), friends?.news[i].cheered == false else { return }
         friends?.news[i].cheered = true
