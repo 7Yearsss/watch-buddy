@@ -61,6 +61,7 @@ ensure() { # device
   [ "$(state "$1")" = "Booted" ] && return 0
   echo "::warning::$1 is $(state "$1"), booting it again"
   boot "$1"
+  limit 60 xcrun simctl status_bar "$1" override --time "9:41" --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3 || true
 }
 # Only one simulator at a time: two running plus screen recording starved the hosted runner before.
 only() { # device to keep running
@@ -135,6 +136,8 @@ do_phone() {
     echo "  launch to first frame: $(python3 -c "import time; print(round(time.time() - $start, 1))") s"
   done
 
+  # Again after the launch timing (it didn't always stick through it): 9:41 and a full battery on every shot.
+  limit 60 xcrun simctl status_bar "$udid" override --time "9:41" --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3 || true
   for screen in today pet dex friends data settings friends-add friends-gift friends-profile; do shot "$out" zh-Hans light "$screen"; done
   # The rest (onboarding, the morning story, a battle, more dark mode) only with ALLSHOTS: they change less often.
   if [ "${ALLSHOTS:-true}" = "true" ]; then

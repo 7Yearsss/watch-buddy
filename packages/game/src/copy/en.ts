@@ -80,7 +80,7 @@ export const en: Record<string, string> = {
   "morning.fine.chill": "{sleep}Morning. Take it easy today.",
 
   // ───── morning card ─────
-  "card.night.none": "Your watch was charging last night, so it counts as an ordinary night",
+  "card.night.none": "Your watch was charging, and I slept just fine",
   "card.hm": "{h}h {m}m",
   "card.act.grass": "Walked more than usual", "card.act.grass.strong": "Walked a lot more than usual",
   "card.act.water": "Slept better than usual", "card.act.water.strong": "Slept much better than usual",

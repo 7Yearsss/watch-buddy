@@ -80,7 +80,7 @@ export const zh: Record<string, string> = {
   "morning.fine.chill": "{sleep}早。今天也慢慢来。",
 
   // ───── morning card ─────
-  "card.night.none": "昨晚手表在充电，按普通的一晚算",
+  "card.night.none": "昨晚手表在充电，我也睡得挺好",
   "card.hm": "{h} 时 {m} 分",
   "card.act.grass": "走路比平时多", "card.act.grass.strong": "走路比平时多很多",
   "card.act.water": "睡得比平时好", "card.act.water.strong": "睡得比平时好很多",
