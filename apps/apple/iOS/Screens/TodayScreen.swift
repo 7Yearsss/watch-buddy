@@ -100,7 +100,7 @@ struct TodayScreen: View {
                             .topper(view.topper ?? (milestone ? "party" : nil), size: size)
                             // Peeks up (eyes over the hill), looks one way, ducks, peeks again, looks the other.
                             .phaseAnimator([0.0, 1, 2, 3]) { content, p in
-                                let duck = p == 2 ? size * 0.16 : 0
+                                let duck = p == 2 ? size * 0.12 : 0
                                 let look = p == 1 ? 6.0 : p == 3 ? -6 : 0
                                 content
                                     .offset(y: duck)
@@ -108,7 +108,7 @@ struct TodayScreen: View {
                             } animation: { _ in reduceMotion ? nil : .spring(duration: 0.7, bounce: 0.3).delay(0.6) }
                     }
                     .buttonStyle(.plain)
-                    .padding(.bottom, hill * 0.85 - size * 0.2)
+                    .padding(.bottom, hill * 0.85 - size * 0.38)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
                 Hill()
@@ -556,7 +556,7 @@ struct TodayScreen: View {
             }
                 .font(.subheadline.weight(.bold))
                 .lineLimit(1)
-                .padding(.horizontal, 14).frame(minHeight: 40)
+                .padding(.horizontal, 12).frame(minHeight: 40)
                 .glassCapsule()
                 .layoutPriority(1)
                 .shimmer(Self.milestones.contains(view.dayNumber))
@@ -903,7 +903,7 @@ struct ChallengeChip: View {
         // beside it keeps the room it needs.
         content(name: false, count: false)
         .fixedSize()
-        .padding(.horizontal, 12).frame(minHeight: 40)
+        .padding(.horizontal, 10).frame(minHeight: 40)
         .glassCapsule()
         .animation(Motion.pop, value: week)
         .accessibilityElement(children: .ignore)
@@ -918,7 +918,7 @@ struct ChallengeChip: View {
                     .symbolEffect(.bounce, options: .nonRepeating, value: done)
                     .transition(.movingParts.pop(.yellow))
             } else {
-                HStack(spacing: 3) {
+                HStack(spacing: 2.5) {
                     ForEach(0..<7, id: \.self) { i in
                         let on = week[safe: i] ?? false
                         Circle()

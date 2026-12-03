@@ -31,7 +31,7 @@ struct Topper: View {
         // Not toppers to wear: the milestone-day cake (its flame is drawn apart, so it can flicker and go out)…
         "cake": ["....p....", "....w....", "....p....", ".wwwwwww.", "wpwwpwwpw", "ppppppppp", "wwwwwwwww", "rrrrrrrrr", ".bbbbbbb."],
         // …the snow that piles on its head on a snowy day (shake the phone to knock it off)…
-        "snowcap": ["...www...", ".wwwwwww.", "wwwwwwwww"],
+        "snowcap": ["..ww...", ".wwwww.", "wwwwwww"],
         // …and what it holds over its head when it rains.
         "umbrella": ["....rrr....", "..rrrrrrr..", ".rRrrRrrRr.", "rrrrrrrrrrr", ".....k.....", ".....k.....", ".....k.....", "....kk....."],
     ]
