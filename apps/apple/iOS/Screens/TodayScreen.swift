@@ -874,10 +874,10 @@ struct ChallengeChip: View {
     let done: Bool
 
     var body: some View {
-        // Name, dots and count; short of room the name goes, then the count: the dots carry it.
+        // Name, dots and count; short of room just the dots (the pet's name beside it matters more; the count is in
+        // the card a tap away).
         ViewThatFits(in: .horizontal) {
             content(name: true, count: true)
-            content(name: false, count: true)
             content(name: false, count: false)
         }
         .padding(.horizontal, 12).frame(minHeight: 40)

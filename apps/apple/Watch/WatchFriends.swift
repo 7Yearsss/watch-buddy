@@ -67,6 +67,7 @@ struct WatchFriendsPage: View {
                             }
                             Spacer(minLength: 0)
                             if friend.giftedToday { Image(systemName: "gift.fill").font(.caption).foregroundStyle(.pink) }
+                            if friend.wavedToday { Image(systemName: "hand.wave.fill").font(.caption).foregroundStyle(.orange) }
                             if friend.sparredToday { Image(systemName: "checkmark").foregroundStyle(.secondary) }
                         }
                     }
@@ -75,6 +76,10 @@ struct WatchFriendsPage: View {
                         if !friend.giftedToday {
                             Button { Task { await model.sendGift(friend.id) } } label: { Image(systemName: "gift.fill") }
                                 .tint(.pink)
+                        }
+                        if !friend.wavedToday {
+                            Button { Task { await model.wave(friend.id) } } label: { Image(systemName: "hand.wave.fill") }
+                                .tint(.orange)
                         }
                     }
                 }

@@ -204,6 +204,18 @@ final class WatchModel {
         }
     }
 
+    /// Wave at a friend: their hill gets a visit. Flips at once, back again if it didn't go through.
+    func wave(_ friendID: String) async {
+        guard let i = friends?.friends.firstIndex(where: { $0.id == friendID }), friends?.friends[i].wavedToday == false else { return }
+        friends?.friends[i].wavedToday = true
+        if demo { return }
+        if let next = try? await service.wave(at: friendID) {
+            friends = next
+        } else if let j = friends?.friends.firstIndex(where: { $0.id == friendID }) {
+            friends?.friends[j].wavedToday = false
+        }
+    }
+
     /// Unwrap a friend's gift; what was inside, or nil.
     func openGift(_ gift: Gift) async -> GiftOpened? {
         if demo, var f = friends {
