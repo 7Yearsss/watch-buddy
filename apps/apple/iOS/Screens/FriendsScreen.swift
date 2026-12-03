@@ -19,7 +19,13 @@ struct FriendsScreen: View {
             VStack(alignment: .leading, spacing: 28) {
                 if let f = model.friends {
                     me(f)
-                    if !f.gifts.isEmpty { GiftShelf(model: model, gifts: f.gifts, friends: f.friends) }
+                    // Always mounted (the last gift's reveal sheet lives here even after the list empties); with
+                    // nothing waiting it takes no room.
+                    GiftShelf(model: model, gifts: f.gifts, friends: f.friends)
+                        .frame(height: f.gifts.isEmpty ? 0 : nil)
+                        .opacity(f.gifts.isEmpty ? 0 : 1)
+                        .padding(.bottom, f.gifts.isEmpty ? -28 : 0)
+                        .allowsHitTesting(!f.gifts.isEmpty)
                     if let squad = model.squad, !f.friends.isEmpty || !squad.invites.isEmpty {
                         SquadCard(model: model, squad: squad, friends: f.friends)
                     }
