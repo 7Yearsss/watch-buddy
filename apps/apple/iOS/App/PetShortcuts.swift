@@ -16,12 +16,27 @@ struct PetStatusIntent: AppIntent {
     }
 }
 
+/// "Hey Siri, goodnight": the promise is kept (as from the bedtime notification) and it curls up to sleep in the
+/// snippet, without opening the app.
+struct GoodnightIntent: AppIntent {
+    static let title: LocalizedStringResource = "晚安"
+    static let openAppWhenRun = false
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ProvidesDialog & ShowsSnippetView {
+        _ = try? await PulselingService(tokens: KeychainTokenStore()).goodnight()
+        let glance = GlanceStore(appGroup: AppInfo.appGroup).load() ?? .placeholder
+        return .result(dialog: IntentDialog(stringLiteral: String(localized: "晚安 🌙")), view: PetSnippet(glance: glance, asleep: true))
+    }
+}
+
 struct PetSnippet: View {
     let glance: Glance
+    var asleep = false
 
     var body: some View {
         HStack(spacing: 14) {
-            PetFigure(look: .pet(starter: glance.starter, stage: glance.stage, variant: glance.variant, shiny: false), size: 72)
+            PetFigure(look: .pet(starter: glance.starter, stage: glance.stage, variant: glance.variant, shiny: false), size: 72, action: asleep ? .sleep : .idle)
             VStack(alignment: .leading, spacing: 6) {
                 Text(glance.petName ?? String(localized: "第 \(glance.dayNumber) 天")).font(.headline)
                 ProgressView(value: glance.progress).tint(Palette.good)
@@ -38,6 +53,12 @@ struct PulselingShortcuts: AppShortcutsProvider {
             phrases: ["\(.applicationName) 今天怎么样", "How is my \(.applicationName)"],
             shortTitle: "它今天怎么样",
             systemImageName: "pawprint.fill"
+        )
+        AppShortcut(
+            intent: GoodnightIntent(),
+            phrases: ["跟\(.applicationName)说晚安", "\(.applicationName) 晚安", "Say goodnight to \(.applicationName)"],
+            shortTitle: "晚安",
+            systemImageName: "moon.zzz.fill"
         )
     }
 }
