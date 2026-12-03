@@ -81,6 +81,8 @@ final class AppModel {
     }
     /// Today so far, read on the phone (docs/design/11, "白天这层"); never uploaded.
     var stepsSoFar: Double?
+    /// Today's resting heart rate (Health), for the heartbeat you feel holding the pet.
+    var restingHr: Double?
 
     let demo: Bool
     let fixedScreen: String?
@@ -465,6 +467,7 @@ final class AppModel {
     func refreshToday() async {
         guard !demo, HealthReader.isAvailable, let input = try? await reader.dayInput(for: Self.dayString(.now)) else { return }
         stepsSoFar = input.steps
+        if let hr = input.restingHr { restingHr = hr }
     }
 
     private func act(_ id: String, _ work: @escaping () async throws -> PetView?) async {

@@ -118,6 +118,7 @@ struct TodayScreen: View {
                     LivePet(look: .init(view.display), size: min(240, geo.size.width * 0.6), mood: lightsOff ? .sleep : munching ? .happy : mood.action, greet: true, moves: view.moves,
                             // Beat the boss today: a victory dance as soon as it appears.
                             shaken: shakes,
+                            heartRate: model.restingHr ?? 64,
                             showOff: view.battle.map { $0.won && $0.date >= AppModel.dayString(.now.addingTimeInterval(-86400)) } == true ? "dance" : nil)
                         // Lying down to sleep, its head is lower: the topper comes down with it.
                         .topper(view.topper ?? (milestone ? "party" : nil), size: min(240, geo.size.width * 0.6), drop: sleeping ? 0.36 : 0.12)
@@ -134,7 +135,7 @@ struct TodayScreen: View {
                         .overlay(alignment: .top) {
                             if ["rain", "storm"].contains(view.sky?.rawValue ?? "") {
                                 Topper(id: "umbrella", size: min(240, geo.size.width * 0.6) * 0.8)
-                                    .offset(x: min(240, geo.size.width * 0.6) * 0.2, y: -min(240, geo.size.width * 0.6) * 0.04)
+                                    .offset(x: min(240, geo.size.width * 0.6) * 0.2, y: min(240, geo.size.width * 0.6) * (sleeping ? 0.2 : -0.04))
                                     .rotationEffect(.degrees(8))
                                     .transition(.scale(scale: 0.3, anchor: .bottom).combined(with: .opacity))
                             }
@@ -153,7 +154,7 @@ struct TodayScreen: View {
                                     blownOut = view.dayNumber
                                     wishReached = true
                                 }
-                                .offset(x: min(240, geo.size.width * 0.6) * 0.22, y: 2)
+                                .offset(x: min(240, geo.size.width * 0.6) * 0.22, y: -20)
                                 .transition(.scale(scale: 0.3, anchor: .bottom).combined(with: .opacity))
                             }
                         }

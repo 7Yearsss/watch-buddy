@@ -156,6 +156,9 @@ struct LivePet: View {
     var moves: [String] = []
     /// Bumped from outside (the phone shaken): it spins itself dizzy.
     var shaken = 0
+    /// Held a while, the purring turns into a heartbeat at this rate (yours, resting): the phone thumps lub-dub
+    /// and it swells in time. Nil: it just purrs.
+    var heartRate: Double?
     /// A move to show off as soon as it appears (just learned).
     var showOff: String?
     @State private var happy = false
@@ -172,12 +175,16 @@ struct LivePet: View {
     /// Recent taps, for the secret: tap it fast enough and it spins itself dizzy.
     @State private var taps: [Date] = []
     @State private var dizzy = 0
+    @State private var lub = 0
+    @State private var dub = 0
+    @State private var beat = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         ZStack {
             PetFigure(look: look, size: size, action: happy || stroking ? .happy : mood)
                 .scaleEffect(stroking ? 1.04 : 1, anchor: .bottom)
+                .scaleEffect(beat ? 1.035 : 1, anchor: .bottom)
                 .scaleEffect(x: sx, y: sy, anchor: .bottom)
                 .rotationEffect(.degrees(tilt), anchor: .bottom)
                 .rotation3DEffect(.degrees(spin), axis: (x: 0, y: 1, z: 0))
@@ -210,6 +217,8 @@ struct LivePet: View {
         .sensoryFeedback(.impact(weight: .light), trigger: hearts)
         .sound(.tap, trigger: hearts, volume: 0.4)
         .sensoryFeedback(.impact(weight: .light, intensity: 0.45), trigger: purr)
+        .sensoryFeedback(.impact(weight: .heavy, intensity: 0.9), trigger: lub)
+        .sensoryFeedback(.impact(weight: .medium, intensity: 0.5), trigger: dub)
         .accessibilityElement()
         .accessibilityLabel(Text("摸摸它"))
         .accessibilityAddTraits(.isButton)
@@ -326,10 +335,26 @@ struct LivePet: View {
     }
 
     private func purring() async {
+        var n = 0
         while stroking && !Task.isCancelled {
-            purr += 1
-            try? await Task.sleep(for: .milliseconds(380))
+            n += 1
+            // After a few seconds of holding, it calms down and you feel its heart (beating with yours).
+            if n > 7, let bpm = heartRate {
+                let period = 60 / min(max(bpm, 40), 120)
+                lub += 1
+                purr += 1
+                if !reduceMotion { withAnimation(.easeOut(duration: 0.1)) { beat = true } }
+                try? await Task.sleep(for: .milliseconds(150))
+                guard stroking else { break }
+                dub += 1
+                if !reduceMotion { withAnimation(.easeInOut(duration: 0.35)) { beat = false } }
+                try? await Task.sleep(for: .seconds(max(0.3, period - 0.15)))
+            } else {
+                purr += 1
+                try? await Task.sleep(for: .milliseconds(380))
+            }
         }
+        beat = false
     }
 
     private func release() {

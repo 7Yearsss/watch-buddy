@@ -319,6 +319,7 @@ struct PetPage: View {
     var snacks = 0
     var feed: () -> Void = {}
     @State private var ate = 0
+    @State private var restingHr: Double?
     /// Always On, wrist down: the screen dims and the pet dozes, the ring goes quiet, no words.
     @Environment(\.isLuminanceReduced) private var luminanceReduced
     private var dimmed: Bool { luminanceReduced || forceDimmed }
@@ -345,7 +346,7 @@ struct PetPage: View {
                     PetFigure(look: look, size: 92, action: .sleep)
                         .opacity(0.55)
                 } else {
-                    LivePet(look: look, size: 92, mood: mood, greet: true, moves: moves, showOff: sitting ? "stretch" : nil)
+                    LivePet(look: look, size: 92, mood: mood, greet: true, moves: moves, heartRate: restingHr ?? 64, showOff: sitting ? "stretch" : nil)
                         .topper(glance.topper, size: 92, drop: 0.3)
                         .keyframeAnimator(initialValue: 0.0, trigger: ate) { content, y in content.offset(y: y) } keyframes: { _ in
                             SpringKeyframe(-12, duration: 0.15)
@@ -365,6 +366,7 @@ struct PetPage: View {
                 }
             }
             .frame(width: 116, height: 116)
+            .task { restingHr = await WorkoutWatcher.shared.restingHeartRate() }
             // The real sky over it: rain or snow inside the ring.
             .background {
                 if !dimmed, let sky = glance.sky, ["rain", "storm", "snow"].contains(sky) {

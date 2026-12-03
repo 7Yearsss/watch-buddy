@@ -21,7 +21,7 @@ final class WorkoutWatcher {
 
     func requestAccess() async {
         guard HKHealthStore.isHealthDataAvailable() else { return }
-        try? await store.requestAuthorization(toShare: [], read: [workouts, HKQuantityType(.stepCount)])
+        try? await store.requestAuthorization(toShare: [], read: [workouts, HKQuantityType(.stepCount), HKQuantityType(.restingHeartRate)])
         _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])
     }
 
@@ -52,6 +52,17 @@ final class WorkoutWatcher {
         guard UserDefaults.standard.string(forKey: "cheeredWorkout") != id else { return nil }
         UserDefaults.standard.set(id, forKey: "cheeredWorkout")
         return WorkoutCheer.Info(kind: .init(workout.workoutActivityType), minutes: max(1, Int((workout.duration / 60).rounded())))
+    }
+
+    /// Your latest resting heart rate (the last week), for the heartbeat you feel holding the pet.
+    func restingHeartRate() async -> Double? {
+        guard HKHealthStore.isHealthDataAvailable() else { return nil }
+        let descriptor = HKSampleQueryDescriptor(
+            predicates: [.quantitySample(type: HKQuantityType(.restingHeartRate), predicate: HKQuery.predicateForSamples(withStart: .now.addingTimeInterval(-7 * 86400), end: nil))],
+            sortDescriptors: [SortDescriptor(\.endDate, order: .reverse)],
+            limit: 1
+        )
+        return try? await descriptor.result(for: store).first?.quantity.doubleValue(for: .count().unitDivided(by: .minute()))
     }
 
     private func workoutSaved() async {
