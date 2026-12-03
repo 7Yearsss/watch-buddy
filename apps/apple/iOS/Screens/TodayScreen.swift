@@ -33,6 +33,11 @@ struct TodayScreen: View {
     @State private var shakeNo = 0
     /// The phone shaken while Today is up: the pet gets dizzy.
     @State private var shakes = 0
+    /// Screenshots taken of Today: a camera flash, and it waves for the picture.
+    @State private var snaps = 0
+    @State private var flash = false
+    /// Night sky tapped: a shooting star streaks from each touch.
+    @State private var meteors: [Meteor] = []
     /// Tip the phone and it leans to stay upright, like a toy on a shelf.
     @State private var tilt = Tilt()
     /// The milestone cake's candle, blown out (by a tap) on this day number.
@@ -48,6 +53,14 @@ struct TodayScreen: View {
                 SkyMesh(type: starter).ignoresSafeArea()
                 if isNight {
                     Stars().ignoresSafeArea()
+                    // Tap the night sky: a shooting star from there.
+                    Color.clear.contentShape(.rect).ignoresSafeArea()
+                        .onTapGesture(coordinateSpace: .named("today")) { p in
+                            let m = Meteor(at: p)
+                            meteors.append(m)
+                            Task { try? await Task.sleep(for: .seconds(1.2)); meteors.removeAll { $0.id == m.id } }
+                        }
+                    ForEach(meteors) { MeteorStreak(meteor: $0) }
                     // Fireflies in the sky only, fading out before they reach the pet.
                     Fireflies().opacity(0.6).ignoresSafeArea()
                         .mask(LinearGradient(stops: [.init(color: .white, location: 0), .init(color: .white, location: 0.2), .init(color: .clear, location: 0.35)], startPoint: .top, endPoint: .bottom))
@@ -118,6 +131,7 @@ struct TodayScreen: View {
                     LivePet(look: .init(view.display), size: min(240, geo.size.width * 0.6), mood: lightsOff ? .sleep : munching ? .happy : mood.action, greet: true, moves: view.moves,
                             // Beat the boss today: a victory dance as soon as it appears.
                             shaken: shakes,
+                            posed: snaps,
                             heartRate: model.restingHr ?? 64,
                             showOff: view.battle.map { $0.won && $0.date >= AppModel.dayString(.now.addingTimeInterval(-86400)) } == true ? "dance" : nil)
                         // Lying down to sleep, its head is lower: the topper comes down with it.
@@ -274,7 +288,18 @@ struct TodayScreen: View {
             Task { try? await Task.sleep(for: .seconds(2)); munching = false }
         }
         .sensoryFeedback(.success, trigger: wishReached)
+        .sensoryFeedback(.impact(weight: .light, intensity: 0.6), trigger: meteors.count) { old, new in new > old }
         .onReceive(NotificationCenter.default.publisher(for: .deviceDidShake)) { _ in shakes += 1 }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.userDidTakeScreenshotNotification)) { _ in
+            snaps += 1
+            guard !reduceMotion else { return }
+            Task {
+                withAnimation(.easeIn(duration: 0.05)) { flash = true }
+                try? await Task.sleep(for: .milliseconds(70))
+                withAnimation(.easeOut(duration: 0.45)) { flash = false }
+            }
+        }
+        .overlay { Color.white.opacity(flash ? 0.85 : 0).ignoresSafeArea().allowsHitTesting(false) }
         .onAppear { if !reduceMotion, model.fixedScreen == nil { tilt.start() } }
         .onDisappear { tilt.stop() }
         // At night the whole screen is the night: glass controls and the tab bar go dark with the sky.
@@ -1294,5 +1319,30 @@ private struct Flame: View {
             } animation: { _ in .easeInOut(duration: 0.18) }
             .shadow(color: .orange.opacity(0.7), radius: 4)
         }
+    }
+}
+
+struct Meteor: Identifiable {
+    let id = UUID()
+    let at: CGPoint
+}
+
+/// A shooting star: a bright head with a fading tail, streaking down-left from where the sky was tapped.
+private struct MeteorStreak: View {
+    let meteor: Meteor
+    @State private var gone = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        Capsule()
+            .fill(LinearGradient(colors: [.white, .white.opacity(0.5), .clear], startPoint: .leading, endPoint: .trailing))
+            .frame(width: gone ? 70 : 110, height: 3)
+            .shadow(color: .white, radius: 4)
+            .rotationEffect(.degrees(-32))
+            .position(meteor.at)
+            .offset(x: gone ? -170 : 0, y: gone ? 106 : 0)
+            .opacity(gone ? 0 : 1)
+            .allowsHitTesting(false)
+            .onAppear { withAnimation(reduceMotion ? .easeOut(duration: 0.4) : .easeIn(duration: 0.9)) { gone = true } }
     }
 }
