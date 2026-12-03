@@ -1,0 +1,243 @@
+import {
+  chatsLeft,
+  condition,
+  currentLoadout,
+  dayNumber,
+  itemMsg,
+  ITEMS,
+  badges,
+  PARTNER_ACTIVE_DAYS,
+  partnerChoices,
+  activeConfig,
+  CHALLENGE_GOAL,
+  CHALLENGE_ITEMS,
+  RAID_ITEM,
+  feedsLeft,
+  eventsOn,
+  toppersUnlocked,
+  TOPPERS,
+  saidGoodnight,
+  TOGETHER_ITEM,
+  challengeKind,
+  weekOf,
+  PLACES,
+  PLACE_ITEMS,
+  TREASURE_ITEMS,
+  morningCard,
+  msg,
+  replyLabel,
+  skillMsg,
+  speciesMsg,
+  status,
+  t,
+  trialInvite,
+  type GameState,
+  type Locale,
+  type ReplyId,
+  wavesNow,
+  WAVE_DAYS,
+} from "@pulseling/game";
+import { addDays, getSkill, stageThreshold, knownSkills, petStats, petTypes, RARITIES, WILD_ROSTER } from "@pulseling/engine";
+
+const REPLY_IDS: ReplyId[] = ["pet", "cheer", "sleep-early", "move", "tired"];
+const STAT_IDS = ["hp", "recovery", "attack", "speed", "defense"] as const;
+const TACTICS = ["aggressive", "balanced", "cautious"] as const;
+
+/** The last boss fight as a replay the client can play turn by turn (side "a" in the engine is always the pet). */
+function battle(s: GameState, T: (x: Parameters<typeof t>[0]) => string) {
+  const b = s.boss;
+  if (!b) return null;
+  return {
+    date: b.date,
+    opponentName: T(speciesMsg(b.opponentName)),
+    opponentType: b.opponentType as string,
+    opponentTypeName: T(msg(`type.${b.opponentType}`)),
+    matchup: b.matchup,
+    won: b.result.winner === "a",
+    turns: b.result.turns,
+    maxHp: [...b.result.maxHp],
+    log: b.result.log.map((e) => ({
+      turn: e.turn,
+      side: e.actor === "a" ? ("pet" as const) : ("boss" as const),
+      skill: e.skill,
+      skillName: T(skillMsg(e.skill)),
+      kind: e.kind as string,
+      damage: e.damage ?? 0,
+      heal: e.heal ?? 0,
+      dodged: !!e.dodged,
+      crit: !!e.crit,
+      effectiveness: e.effectiveness ?? 1,
+      hp: [...e.hp],
+    })),
+  };
+}
+
+/** Everything the pet page shows, typed and already in `locale` (the raw `pet` and `evolution` stay for debugging). */
+function display(s: GameState, T: (x: Parameters<typeof t>[0]) => string) {
+  const p = s.pet;
+  const st = status(s);
+  const stats = petStats(p);
+  const types = petTypes(p);
+  return {
+    starter: p.starter,
+    types: types as string[],
+    typeNames: types.map((x) => T(msg(`type.${x}`))),
+    stage: p.stage,
+    stageName: T(msg(`stage.${p.stage}`)),
+    adultVariant: p.adultVariant ?? null,
+    variantName: p.adultVariant ? T(msg(`variant.${p.adultVariant}`)) : null,
+    rarity: p.rarity,
+    rarityName: T(msg(`rarity.${p.rarity}`)),
+    rarityStars: RARITIES.indexOf(p.rarity) + 1,
+    personality: p.personality,
+    personalityName: T(msg(`personality.${p.personality}`)),
+    shiny: p.shiny,
+    hatchedOn: p.hatchedOn,
+    activeDays: p.activeDays,
+    stats: STAT_IDS.map((id) => ({ id, name: T(msg(`stat.${id}`)), value: Math.round(stats[id]) })),
+    evolution: {
+      nextStage: st.nextStage,
+      nextStageName: st.nextStage ? T(msg(`stage.${st.nextStage}`)) : null,
+      progress: st.threshold ? Math.min(1, st.progress / st.threshold) : 1,
+      barFull: st.barFull,
+      ready: st.ready,
+      daysInStage: st.daysInStage,
+      minDays: st.minDays,
+      target: p.target ?? null,
+      options: st.options.map((o) => ({ variant: o.variant, name: T(msg(`variant.${o.variant}`)), met: o.met, raisesRarity: o.earnsRarityUpgrade })),
+    },
+  };
+}
+
+/**
+ * The slice of GameState a client shows, with every stored copy key rendered as text in `locale`. Raw health history
+ * stays out (it has its own endpoint, GET /v1/data). Call inside rules() so remote copy overrides apply.
+ */
+export function petView(s: GameState, locale: Locale = "zh") {
+  const st = status(s);
+  const T = (x: Parameters<typeof t>[0]) => t(x, locale);
+  const wish = s.wishes[0]?.date === s.today ? s.wishes[0] : null;
+  return {
+    today: s.today,
+    dayNumber: dayNumber(s),
+    locale,
+    pet: s.pet as unknown as Record<string, unknown>,
+    evolution: st as unknown as Record<string, unknown>,
+    condition: condition(s),
+    card: morningCard(s, st.progress, st.threshold, locale) ?? undefined,
+    display: display(s, T),
+    line: s.pendingLine ? T(s.pendingLine) : null,
+    short: s.pendingShort ? T(s.pendingShort) : null,
+    bossPending: s.bossPending,
+    lastBoss: s.boss as unknown as Record<string, unknown> | null,
+    lastBossName: s.boss ? T(speciesMsg(s.boss.opponentName)) : null,
+    wish: wish ? { date: wish.date, kind: wish.kind, target: wish.target, label: T(msg(`wish.${wish.kind}`)), text: T(wish.text), short: T(wish.short), kept: wish.kept } : null,
+    letters: s.letters.map((l) => ({ date: l.date, text: T(l.text), read: l.read })),
+    feed: s.feed.slice(0, 30).map((f) => ({ date: f.date, text: T(f.text), kind: f.kind })),
+    chat: s.chat.log.filter((l) => l.date === s.today).map((l) => ({ from: l.from, text: T(l.text) })),
+    replies: REPLY_IDS.map((id) => ({ id, label: T(replyLabel(id)) })),
+    memories: s.memories.map((m) => ({ date: m.date, text: T(m.text) })),
+    dex: s.dex as Record<string, unknown>,
+    growth: s.results.slice(-14).map((r) => ({ date: r.date, gain: Math.round(r.gain), worn: r.worn })),
+    roster: WILD_ROSTER.map((sp) => {
+      const e = s.dex[sp.id];
+      return { id: sp.id, element: sp.type as string, typeName: T(msg(`type.${sp.type}`)), rarity: sp.rarity, rarityStars: RARITIES.indexOf(sp.rarity) + 1, name: e ? T(speciesMsg(sp.id)) : null, seen: !!e, captured: !!e?.captured, shiny: !!e?.shiny, seenOn: e?.seen ?? null, caughtOn: e?.captured ?? null };
+    }),
+    dexNames: Object.fromEntries(Object.keys(s.dex).map((id) => [id, T(speciesMsg(id))])),
+    collection: Object.entries(s.collection).map(([id, count]) => ({ id, name: T(itemMsg(id)), count })),
+    itemBook: [
+      ...Object.entries(ITEMS).flatMap(([kind, ids]) => ids.map((id) => ({ id, kind }))),
+      ...PLACES.flatMap((place) => PLACE_ITEMS[place].map((id) => ({ id, kind: place }))),
+      ...TREASURE_ITEMS.map((id) => ({ id, kind: "treasure" })),
+      ...Object.values(CHALLENGE_ITEMS).map((id) => ({ id, kind: "challenge" })),
+      ...[RAID_ITEM, TOGETHER_ITEM].map((id) => ({ id, kind: "friends" })),
+    ].map(({ id, kind }) => ({ id, name: T(itemMsg(id)), kind, count: s.collection[id] ?? 0 })),
+    battle: battle(s, T),
+    loadout: currentLoadout(s) as string[],
+    tactic: s.tactic as string,
+    knownSkills: knownSkills(s.pet, s.learned) as string[],
+    skillNames: Object.fromEntries(knownSkills(s.pet, s.learned).map((id) => [id, T(skillMsg(id))])),
+    ownTypeSkills: knownSkills(s.pet, s.learned).filter((id) => { const t = getSkill(id).type; return t !== null && (petTypes(s.pet) as string[]).includes(t); }) as string[],
+    tacticNames: Object.fromEntries(TACTICS.map((x) => [x, T(msg(`tactic.${x}`))])),
+    challenge: (() => {
+      const week = weekOf(s.today);
+      const c = s.challenge?.week === week ? s.challenge : { week, kind: challengeKind(week), days: [] as string[], done: false };
+      const item = CHALLENGE_ITEMS[c.kind as keyof typeof CHALLENGE_ITEMS];
+      return {
+        kind: c.kind,
+        name: T(msg(`challenge.${c.kind}`)),
+        goal: CHALLENGE_GOAL,
+        week: [0, 1, 2, 3, 4, 5, 6].map((i) => c.days.includes(addDays(week, i))),
+        done: c.done,
+        item,
+        itemName: T(itemMsg(item)),
+        today: Math.max(0, Math.min(6, Math.round((Date.parse(s.today) - Date.parse(week)) / 86400000))),
+      };
+    })(),
+    partner: s.partner
+      ? {
+          starter: s.partner.starter as string,
+          stage: s.partner.stage as string,
+          stageName: T(msg(`stage.${s.partner.stage}`)),
+          variant: s.partner.adultVariant ?? null,
+          shiny: s.partner.shiny,
+          progress: (() => {
+            const th = stageThreshold(s.partner!.stage, activeConfig().engine);
+            return th ? Math.min(1, s.partner!.progress / th.threshold) : 1;
+          })(),
+        }
+      : null,
+    partnerChoices: partnerChoices(s) as string[],
+    partnerDaysNeeded: PARTNER_ACTIVE_DAYS,
+    // Secret badges travel without their name or progress until they're earned.
+    badges: badges(s).map((b, i) => (b.hidden && b.progress < 1 ? { id: `secret-${i}`, name: "", have: 0, need: 1, progress: 0, hidden: true } : { ...b, name: T(msg(`badge.${b.id}`)) })),
+    title: s.title,
+    sky: s.sky && s.sky.date === s.today ? s.sky.kind : null,
+    cheers: s.cheers ?? 0,
+    waves: wavesNow(s, addDays(s.today, -(WAVE_DAYS - 1))).map((w) => w.from),
+    snacks: s.snacks ?? 0,
+    topper: s.topper ?? null,
+    festiveTopper: eventsOn(s.today).find((e) => e.effect.topper)?.effect.topper ?? null,
+    toppers: toppersUnlocked(s),
+    allToppers: TOPPERS,
+    weeks: weeks(s.history),
+    usualBedtime: usualBedtime(s.history),
+    saidGoodnight: saidGoodnight(s),
+    album: s.album ?? [],
+    feedsLeft: feedsLeft(s),
+    playedToday: s.played === s.today,
+    bestCatch: s.bestCatch ?? 0,
+    moves: s.moves as string[],
+    calendar: s.results.slice(-84).map((r) => ({ date: r.date, quality: r.worn ? Math.round(Math.max(0, Math.min(1, r.quality)) * 100) : -1 })),
+    petName: s.petName,
+    defence: s.defence,
+    chatsLeft: chatsLeft(s),
+    trial: s.trial,
+    invite: trialInvite(s),
+  };
+}
+
+export type PetView = ReturnType<typeof petView>;
+
+/** The middle bedtime of the last 14 worn nights that have one (at least 4), for the bedtime nudge. */
+function usualBedtime(history: { worn: boolean; bedtimeMinutes?: number }[]): number | null {
+  const beds = history.slice(-14).filter((d) => d.worn && typeof d.bedtimeMinutes === "number").map((d) => d.bedtimeMinutes!).sort((a, b) => a - b);
+  return beds.length >= 4 ? Math.round(beds[Math.floor(beds.length / 2)]!) : null;
+}
+
+/** The last 7 settled days against the 7 before them, for the data page (worn days only; averages per worn day). */
+function weeks(history: { worn: boolean; steps?: number; sleepMinutes?: number; standHours?: number; cardioMinutes?: number; strengthMinutes?: number; highIntensityMinutes?: number }[]) {
+  const a = history.slice(-7).filter((d) => d.worn);
+  const b = history.slice(-14, -7).filter((d) => d.worn);
+  const avg = (days: typeof a, f: (d: (typeof a)[number]) => number | undefined) => {
+    const v = days.map(f).filter((n): n is number => typeof n === "number");
+    return v.length ? Math.round(v.reduce((x, y) => x + y, 0) / v.length) : 0;
+  };
+  const workouts = (days: typeof a) => days.filter((d) => (d.cardioMinutes ?? 0) + (d.strengthMinutes ?? 0) + (d.highIntensityMinutes ?? 0) >= 20).length;
+  return [
+    { metric: "steps" as const, thisWeek: avg(a, (d) => d.steps), lastWeek: avg(b, (d) => d.steps) },
+    { metric: "sleep" as const, thisWeek: avg(a, (d) => d.sleepMinutes), lastWeek: avg(b, (d) => d.sleepMinutes) },
+    { metric: "workouts" as const, thisWeek: workouts(a), lastWeek: workouts(b) },
+    { metric: "stand" as const, thisWeek: avg(a, (d) => d.standHours), lastWeek: avg(b, (d) => d.standHours) },
+  ];
+}

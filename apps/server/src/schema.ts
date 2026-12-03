@@ -1,0 +1,415 @@
+import { z } from "@hono/zod-openapi";
+
+const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "YYYY-MM-DD").openapi({ example: "2026-11-24" });
+const n = (max: number, min = 0) => z.number().min(min).max(max).optional();
+
+/**
+ * One day of health data, summarised on the phone (docs/design/03, 11). Mirrors `DailyHealth` in packages/engine.
+ * Bounds only reject values no real day can have; the engine applies its own per-metric caps on top.
+ */
+export const DayHealth = z
+  .object({
+    worn: z.boolean().openapi({ description: "Watch worn ~4 h in the daytime, or ≥ 1,500 steps on any device" }),
+    steps: n(150_000),
+    standHours: n(24),
+    activeEnergyKcal: n(15_000),
+    flightsClimbed: n(1_000),
+    sleepMinutes: n(1_440),
+    bedtimeMinutes: n(720, -720).openapi({ description: "First sleep relative to midnight, 23:30 → -30" }),
+    deepSleepRatio: n(1),
+    nightHrvMs: n(400),
+    restingHr: n(250, 20),
+    highHrZoneMinutes: n(1_440),
+    intervalMinutes: n(1_440),
+    strengthMinutes: n(1_440),
+    highIntensityMinutes: n(1_440),
+    cardioMinutes: n(1_440),
+    distanceKm: n(500),
+  })
+  .strict()
+  .openapi("DayHealth");
+
+export const DatedHealth = DayHealth.extend({ date }).openapi("DatedHealth");
+
+export const NewGame = z
+  .object({
+    starter: z.enum(["grass", "water", "fire"]),
+    installDate: date.openapi({ description: "The phone's local date at hatch" }),
+    history: z.array(DatedHealth).max(28).openapi({ description: "Up to 28 days before installDate. Missing days count as not worn (Health access denied → send [])" }),
+  })
+  .openapi("NewGame");
+
+export const DayUpload = z.object({ date, health: DayHealth }).openapi("DayUpload");
+
+export const Charge = z.object({ charge: z.number().min(0).max(1).openapi({ description: "The watch tap, 0–1" }) }).openapi("Charge");
+export const ChatBody = z.object({ reply: z.enum(["pet", "cheer", "sleep-early", "move", "tired"]) }).openapi("Chat");
+export const LoadoutBody = z.object({ skills: z.array(z.string()).length(4), tactic: z.enum(["aggressive", "balanced", "cautious"]) }).openapi("Loadout");
+const variant = z.enum(["pure", "flying", "fighting", "electric", "ground", "shadow", "dragon"]);
+export const TargetBody = z.object({ variant: variant.nullable() }).openapi("Target");
+export const EvolveBody = z.object({ variant }).openapi("Evolve");
+// assault beats ambush beats guard beats assault. Registered without a description: a described $ref becomes an allOf wrapper in the Swift client.
+export const SparTactic = z.enum(["assault", "ambush", "guard"]).openapi("SparTactic");
+export const NameBody = z.object({ name: z.string().max(40) }).openapi("PetName");
+export const DefenceBody = z.object({ tactic: SparTactic }).openapi("Defence");
+export const AddFriendBody = z.object({ code: z.string().min(4).max(12) }).openapi("AddFriend");
+export const SparBody = z.object({ attack: SparTactic, charge: z.number().min(0).max(1) }).openapi("Spar");
+export const ReactBody = z.object({ emoji: z.enum(["grr", "respect", "lol"]) }).openapi("React");
+
+export const Account = z.object({ userId: z.string(), token: z.string() }).openapi("Account");
+
+export const ApiError = z
+  .object({ error: z.object({ code: z.string(), message: z.string() }) })
+  .openapi("Error");
+
+
+const MorningCard = z
+  .object({
+    date,
+    night: z.object({ icon: z.enum(["good", "ok", "short", "none"]), text: z.string() }),
+    highlights: z.array(z.string()).openapi({ description: "Up to 2; only the first carries a number" }),
+    headline: z.string().openapi({ description: "Watch-sized first highlight" }),
+    gain: z.number(),
+    from: z.number().openapi({ description: "Evolution bar before, 0–1" }),
+    to: z.number().openapi({ description: "Evolution bar after, 0–1" }),
+    surprise: z.object({ kind: z.enum(["capture", "seen", "escaped", "small"]), label: z.string(), text: z.string(), short: z.string(), species: z.string().optional(), move: z.string().optional().openapi({ description: "A move it just learned (stretch, hop, spin, wave, dance)" }) }),
+    extras: z.array(z.object({ text: z.string(), good: z.boolean() })),
+    wish: z.object({ label: z.string(), text: z.string(), short: z.string() }).optional(),
+    expedition: z
+      .object({ place: z.string(), placeName: z.string(), item: z.string(), itemName: z.string(), tier: z.number().int(), minutes: z.number().int(), line: z.string() })
+      .optional()
+      .openapi({ description: "Back from last night's expedition (after a workout): the place, the keepsake (tier 1–3), the pet's line" }),
+  })
+  .openapi("MorningCard");
+
+const PetDisplay = z
+  .object({
+    starter: z.enum(["grass", "water", "fire"]),
+    types: z.array(z.string()),
+    typeNames: z.array(z.string()),
+    stage: z.enum(["baby", "juvenile", "adult"]),
+    stageName: z.string(),
+    adultVariant: z.string().nullable(),
+    variantName: z.string().nullable(),
+    rarity: z.enum(["common", "uncommon", "rare", "epic", "legendary"]),
+    rarityName: z.string(),
+    rarityStars: z.number().int(),
+    personality: z.string(),
+    personalityName: z.string(),
+    shiny: z.boolean(),
+    hatchedOn: date,
+    activeDays: z.number().int(),
+    stats: z.array(z.object({ id: z.string(), name: z.string(), value: z.number().int() })),
+    evolution: z.object({
+      nextStage: z.enum(["juvenile", "adult"]).nullable(),
+      nextStageName: z.string().nullable(),
+      progress: z.number().openapi({ description: "0–1 toward the next stage" }),
+      barFull: z.boolean(),
+      ready: z.boolean(),
+      daysInStage: z.number().int(),
+      minDays: z.number().int(),
+      target: z.string().nullable(),
+      options: z.array(z.object({ variant: z.string(), name: z.string(), met: z.boolean(), raisesRarity: z.boolean() })),
+    }),
+  })
+  .openapi("PetDisplay");
+
+/** The last boss fight, ready to replay turn by turn: who acted, with what, and both HP bars after each action. */
+export const BattleReplay = z
+  .object({
+    date,
+    opponentName: z.string(),
+    opponentType: z.string(),
+    opponentTypeName: z.string(),
+    matchup: z.enum(["petAdvantage", "neutral", "bossAdvantage"]),
+    won: z.boolean(),
+    turns: z.number().int(),
+    maxHp: z.array(z.number()).openapi({ description: "[pet, boss]" }),
+    log: z.array(
+      z.object({
+        turn: z.number().int(),
+        side: z.enum(["pet", "boss"]),
+        skill: z.string(),
+        skillName: z.string(),
+        kind: z.string(),
+        damage: z.number(),
+        heal: z.number(),
+        dodged: z.boolean(),
+        crit: z.boolean(),
+        effectiveness: z.number(),
+        hp: z.array(z.number()).openapi({ description: "[pet, boss] after this action" }),
+      }),
+    ),
+  })
+  .openapi("BattleReplay");
+
+/**
+ * What the phone, watch and widgets render. All game text is already sentences in the request's language (?lang= or
+ * Accept-Language; see `locale`). Fixed UI words (buttons, titles) are the app's own String Catalog.
+ */
+export const PetView = z
+  .object({
+    today: date.openapi({ description: "The next day the server expects data for" }),
+    dayNumber: z.number().int(),
+    pet: z.record(z.string(), z.unknown()),
+    evolution: z.record(z.string(), z.unknown()),
+    condition: z.number(),
+    card: MorningCard.optional().openapi({ description: "This morning's card; absent before the first day is settled" }),
+    display: PetDisplay.openapi({ description: "The pet page, typed and in `locale`" }),
+    locale: z.enum(["zh", "en"]).openapi({ description: "Language of every text field in this view" }),
+    line: z.string().nullable().openapi({ description: "Something the pet wants to say first thing" }),
+    short: z.string().nullable().openapi({ description: "Watch-sized line" }),
+    bossPending: z.object({ date, type: z.string() }).nullable(),
+    lastBoss: z.record(z.string(), z.unknown()).nullable(),
+    lastBossName: z.string().nullable(),
+    wish: z
+      .object({ date, kind: z.string(), target: z.number(), label: z.string(), text: z.string(), short: z.string(), kept: z.boolean().optional() })
+      .nullable()
+      .openapi({ description: "Today's optional wish" }),
+    letters: z.array(z.object({ date, text: z.string(), read: z.boolean() })),
+    feed: z.array(z.object({ date, text: z.string(), kind: z.string() })),
+    chat: z.array(z.object({ from: z.enum(["me", "pet"]), text: z.string() })).openapi({ description: "Today's exchanges" }),
+    replies: z.array(z.object({ id: z.string(), label: z.string() })).openapi({ description: "The quick replies, for POST /v1/chat" }),
+    memories: z.array(z.object({ date, text: z.string() })),
+    dex: z.record(z.string(), z.unknown()),
+    growth: z.array(z.object({ date, gain: z.number().int(), worn: z.boolean() })).openapi({ description: "The last 14 settled days, oldest first" }),
+    roster: z
+      .array(z.object({ id: z.string(), element: z.string(), typeName: z.string(), rarity: z.string(), rarityStars: z.number().int(), name: z.string().nullable(), seen: z.boolean(), captured: z.boolean(), shiny: z.boolean(), seenOn: z.string().nullable(), caughtOn: z.string().nullable() }))
+      .openapi({ description: "Every wild species in dex order; name is null until first seen" }),
+    dexNames: z.record(z.string(), z.string()).openapi({ description: "Species id → name" }),
+    collection: z.array(z.object({ id: z.string(), name: z.string(), count: z.number().int() })),
+    itemBook: z
+      .array(z.object({ id: z.string(), name: z.string(), kind: z.string().openapi({ description: "Element, or \"treasure\"" }), count: z.number().int() }))
+      .openapi({ description: "Every collectible in book order, count 0 = not found yet (shown as a silhouette)" }),
+    battle: BattleReplay.nullable().openapi({ description: "The last boss fight, for the replay" }),
+    loadout: z.array(z.string()),
+    tactic: z.string(),
+    knownSkills: z.array(z.string()).openapi({ description: "Skills it can take into a fight (PUT /v1/loadout)" }),
+    skillNames: z.record(z.string(), z.string()).openapi({ description: "Skill id → name, for every known skill" }),
+    ownTypeSkills: z.array(z.string()).openapi({ description: "Known skills of the pet's own type; a loadout needs at least 2" }),
+    tacticNames: z.record(z.string(), z.string()).openapi({ description: "aggressive / balanced / cautious → name" }),
+    challenge: z
+      .object({
+        kind: z.string(),
+        name: z.string(),
+        goal: z.number().int(),
+        week: z.array(z.boolean()).openapi({ description: "Monday to Sunday: did that day count" }),
+        done: z.boolean(),
+        item: z.string().openapi({ description: "The keepsake in this week's chest" }),
+        itemName: z.string(),
+        today: z.number().int().openapi({ description: "Index of today in week (0 = Monday)" }),
+      })
+      .nullable()
+      .openapi({ description: "This week's challenge: one theme for everyone, four days beating your own usual open a chest" }),
+    partner: z
+      .object({ starter: z.string(), stage: z.string(), stageName: z.string(), variant: z.string().nullable(), shiny: z.boolean(), progress: z.number() })
+      .nullable()
+      .openapi({ description: "The second companion, growing on the same days (swap to put it out front)" }),
+    partnerChoices: z.array(z.string()).openapi({ description: "Starters you can adopt as a second companion now (empty until 30 active days, and after)" }),
+    partnerDaysNeeded: z.number().int().openapi({ description: "Active days needed to adopt one" }),
+    badges: z
+      .array(z.object({ id: z.string(), name: z.string(), have: z.number().int(), need: z.number().int(), progress: z.number(), hidden: z.boolean().optional() }))
+      .openapi({ description: "Milestones with progress (earned at progress 1); hidden ones are secret until earned" }),
+    title: z.string().nullable().openapi({ description: "The badge worn as a title (id)" }),
+    sky: z.enum(["clear", "cloudy", "rain", "snow", "storm"]).nullable().openapi({ description: "This morning's real sky, if the phone sent it" }),
+    cheers: z.number().int().openapi({ description: "Cheers from friends, all time" }),
+    waves: z.array(z.string()).openapi({ description: "Friends (ids) who waved at this pet today or yesterday, newest first: they visit the hill" }),
+    snacks: z.number().int().openapi({ description: "Fruit saved from the watch game" }),
+    topper: z.string().nullable().openapi({ description: "What it wears on its head" }),
+    festiveTopper: z.string().nullable().openapi({ description: "The running event's festive topper (worn when none is picked)" }),
+    toppers: z.array(z.string()).openapi({ description: "Toppers unlocked so far (one per earned badge), in order" }),
+    allToppers: z.array(z.string()).openapi({ description: "Every topper, in unlock order" }),
+    weeks: z
+      .array(z.object({ metric: z.enum(["steps", "sleep", "workouts", "stand"]), thisWeek: z.number(), lastWeek: z.number() }))
+      .openapi({ description: "The last 7 settled days against the 7 before: steps/day, sleep minutes/night, workouts, stand hours/day" }),
+    saidGoodnight: z.boolean().openapi({ description: "Tonight's goodnight is said (a promise to sleep well)" }),
+    usualBedtime: z.number().int().nullable().openapi({ description: "Usual bedtime, minutes from midnight (negative = before), from the last two weeks; null with too few nights" }),
+    album: z.array(z.object({ stage: z.string(), variant: z.string().nullable(), date })).openapi({ description: "Each form it has had and when, oldest first" }),
+    feedsLeft: z.number().int().openapi({ description: "Snacks it can still eat today" }),
+    playedToday: z.boolean().openapi({ description: "Today's fruit game is done" }),
+    bestCatch: z.number().int().openapi({ description: "Most fruit ever caught in one round" }),
+    calendar: z
+      .array(z.object({ date, quality: z.number().int().openapi({ description: "0–100 against its own usual; -1 = watch not worn" }) }))
+      .openapi({ description: "The last 84 settled days, oldest first (the Data page's calendar)" }),
+    moves: z.array(z.string()).openapi({ description: "Idle moves it has learned (stretch, hop, spin, wave, dance), in order" }),
+    petName: z.string().nullable().openapi({ description: "What its owner calls it (friends see this); null until named" }),
+    defence: SparTactic.openapi({ description: "The standing tactic friends meet when they spar with this pet" }),
+    chatsLeft: z.number().int(),
+    trial: z.enum(["none", "active"]),
+    invite: z.enum(["talk", "letter", "evolve"]).nullable().openapi({ description: "Show a soft Plus invitation today (never blocks play)" }),
+  })
+  .openapi("PetView");
+
+export const DayResponse = z.object({ date, card: PetView.shape.card, view: PetView }).openapi("DayResponse");
+
+const localeText = z.union([z.string().min(1).max(80), z.object({ zh: z.string().min(1).max(80), en: z.string().min(1).max(120).optional() })]);
+
+const eventSchema = z.object({
+  id: z.string().min(1),
+  text: localeText.openapi({ description: "One string (Chinese) or one per language" }),
+  start: date,
+  end: date,
+  effect: z.object({
+    encounterChance: z.number().min(0.5).max(3).optional(),
+    weather: z.enum(["grass", "water", "fire", "electric", "ground", "fighting", "flying", "shadow"]).optional(),
+    shinyBoost: z.number().min(1).max(8).optional().openapi({ description: "Shiny wild monsters this many times as often" }),
+    topper: z.string().optional().openapi({ description: "A festive topper pets wear while it runs, unless one is picked" }),
+  }),
+});
+
+/** A remote config file (apps/server/config/*.json). `engine` overrides only the numbers it names. */
+export const ConfigBody = z.object({
+  engine: z.record(z.string(), z.unknown()).optional(),
+  events: z.array(eventSchema).default([]),
+  flags: z
+    .record(z.string(), z.object({ variants: z.record(z.string(), z.unknown()), weights: z.record(z.string(), z.number().min(0)).optional() }))
+    .default({}),
+  /** Copy overrides: language → key → template (keys and params as in packages/game/src/copy). */
+  copy: z.object({ zh: z.record(z.string(), z.string()).optional(), en: z.record(z.string(), z.string()).optional() }).optional(),
+});
+
+export const PublicConfig = z
+  .object({
+    version: z.string(),
+    events: z.array(
+      z.object({
+        id: z.string(),
+        text: z.string(),
+        start: date,
+        end: date,
+        weather: z.string().nullable().openapi({ description: "Wild type that shows up more" }),
+        encounterChance: z.number().nullable(),
+        shinyBoost: z.number().nullable(),
+        topper: z.string().nullable(),
+      }),
+    ),
+    experiments: z.record(z.string(), z.string()).optional().openapi({ description: "With a token: flag → this player's variant" }),
+  })
+  .openapi("Config");
+
+/** A friend's pet as the friends page shows it, and the history between the two of you. */
+export const Friend = z
+  .object({
+    id: z.string(),
+    name: z.string().openapi({ description: "The pet's name, or its stage name if not named" }),
+    title: z.string().nullable().openapi({ description: "Their title (a badge's name), if they wear one" }),
+    starter: z.string(),
+    stage: z.string(),
+    variant: z.string().nullable(),
+    types: z.array(z.string()),
+    dayNumber: z.number().int(),
+    wins: z.number().int().openapi({ description: "Your wins against this friend (either side challenging)" }),
+    losses: z.number().int(),
+    streak: z.number().int().openapi({ description: "Current run from your side: +3 = you won the last 3, −2 = lost the last 2" }),
+    grudge: z.number().int().openapi({ description: "0–3 stacks: your losses to them since your last win (+5% damage each)" }),
+    rival: z.boolean().openapi({ description: "Sparred 7 days in a row" }),
+    defenceHistory: z.array(SparTactic).openapi({ description: "Their defence tactic in their last spars as defender, newest first (up to 5)" }),
+    sparredToday: z.boolean(),
+    giftedToday: z.boolean().openapi({ description: "You already sent this friend today's gift" }),
+    wavedToday: z.boolean().openapi({ description: "You already waved at this friend today" }),
+    bestCatch: z.number().int().openapi({ description: "Their best fruit-game round" }),
+    topper: z.string().nullable(),
+    togetherSteps: z.number().int().openapi({ description: "Your steps and theirs this week (settled days since Monday), added up" }),
+    togetherGoal: z.number().int(),
+    weekGrowth: z.number().int().openapi({ description: "Growth their pet gained since Monday" }),
+    togetherClaimed: z.boolean().openapi({ description: "You took this week's reward for the ring with them" }),
+  })
+  .openapi("Friend");
+
+/** A wrapped gift from a friend; what's inside shows once it's opened. */
+export const Gift = z
+  .object({
+    id: z.string(),
+    fromId: z.string(),
+    fromName: z.string(),
+    date,
+    rare: z.boolean().openapi({ description: "A treasure: the wrapping is gold" }),
+  })
+  .openapi("Gift");
+
+/** One spar, from the viewer's side: `replay.side` "pet" is always the viewer's pet. */
+export const SparSummary = z
+  .object({
+    id: z.string(),
+    date,
+    friendId: z.string(),
+    friendName: z.string(),
+    challenged: z.boolean().openapi({ description: "True if the viewer started it" }),
+    won: z.boolean().nullable().openapi({ description: "null for a draw" }),
+    attack: SparTactic,
+    defence: SparTactic,
+    guess: z.enum(["me", "them"]).nullable().openapi({ description: "Who read the other's tactic" }),
+    myReaction: z.string().nullable(),
+    theirReaction: z.string().nullable(),
+    replay: BattleReplay,
+  })
+  .openapi("SparSummary");
+
+/** Something a friend's pet did lately (evolved, caught a monster, rarer), for a cheer. */
+export const FriendNews = z
+  .object({
+    key: z.string(),
+    friendId: z.string(),
+    date,
+    text: z.string(),
+    kind: z.string(),
+    cheered: z.boolean(),
+  })
+  .openapi("FriendNews");
+
+export const FriendsView = z
+  .object({
+    code: z.string().openapi({ description: "Your friend code" }),
+    defence: SparTactic,
+    sparsLeft: z.number().int().openapi({ description: "Spars you can still start today" }),
+    tacticNames: z.record(z.string(), z.string()).openapi({ description: "assault / ambush / guard → name" }),
+    friends: z.array(Friend),
+    recent: z.array(SparSummary).openapi({ description: "Spars in the last 3 days, both directions, newest first" }),
+    gifts: z.array(Gift).openapi({ description: "Unopened gifts from friends, newest first" }),
+    weekGrowth: z.number().int().openapi({ description: "Growth your pet gained since Monday" }),
+    news: z.array(FriendNews).openapi({ description: "Friends' big moments in the last 3 days, newest first" }),
+  })
+  .openapi("FriendsView");
+
+export const GiftOpened = z
+  .object({ item: z.string(), itemName: z.string(), rare: z.boolean(), fromName: z.string(), friends: FriendsView })
+  .openapi("GiftOpened");
+
+export const SparOutcome = z.object({ spar: SparSummary, friends: FriendsView }).openapi("SparOutcome");
+
+const PetLook = { starter: z.string(), stage: z.string(), variant: z.string().nullable() };
+
+/** The squad page: this week's big boss, its HP, your own hits, who's in, and invites waiting for you. */
+export const SquadView = z
+  .object({
+    squad: z
+      .object({
+        id: z.string(),
+        week: date.openapi({ description: "Monday of this week" }),
+        bossType: z.string(),
+        bossTypeName: z.string(),
+        bossSpecies: z.string().openapi({ description: "Wild species drawn as the boss" }),
+        bossName: z.string(),
+        hp: z.number().int(),
+        damage: z.number().int(),
+        cleared: z.boolean(),
+        claimed: z.boolean().openapi({ description: "You took this week's reward" }),
+        mine: z.array(z.number().int()).openapi({ description: "Your hits Monday to Sunday (only yours: nobody is ranked)" }),
+        members: z.array(z.object({ id: z.string(), name: z.string(), ...PetLook, topper: z.string().nullable(), me: z.boolean(), inToday: z.boolean() })),
+        pending: z.array(z.object({ id: z.string(), name: z.string(), ...PetLook })).openapi({ description: "Invited, not joined yet" }),
+      })
+      .nullable(),
+    invites: z.array(z.object({ squadId: z.string(), fromName: z.string(), ...PetLook })),
+  })
+  .openapi("SquadView");
+
+export const TitleBody = z.object({ id: z.string().nullable() }).openapi("Title");
+export const TopperBody = z.object({ id: z.string().nullable() }).openapi("Topper");
+export const PartnerBody = z.object({ starter: z.enum(["grass", "water", "fire"]) }).openapi("Partner");
+export const SkyBody = z.object({ kind: z.enum(["clear", "cloudy", "rain", "snow", "storm"]) }).openapi("Sky");
+export const CatchBody = z.object({ caught: z.number().int().min(0).max(100) }).openapi("Catch");
+export const SquadInviteBody = z.object({ friendId: z.string() }).openapi("SquadInvite");
+export const SquadJoinBody = z.object({ squadId: z.string() }).openapi("SquadJoin");
+
+export const CatchOutcome = z
+  .object({ item: z.string().nullable(), itemName: z.string().nullable(), growth: z.number().int(), best: z.boolean(), pet: PetView })
+  .openapi("CatchOutcome");

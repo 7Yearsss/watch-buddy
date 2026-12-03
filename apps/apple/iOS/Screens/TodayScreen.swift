@@ -1,0 +1,1437 @@
+import Charts
+import Pow
+import PulselingKit
+import SwiftUI
+
+/// 今天: the pet is the page. A full-screen scene with the pet standing on its hill, showing how it feels (its mood
+/// follows your day: rested, restless, proud, asleep), a thin line for today's steps, and one button that is always
+/// the most useful thing to do right now. Everything else (morning, letters, chat, feed) sits in small buttons below.
+struct TodayScreen: View {
+    @Bindable var model: AppModel
+    let view: PetView
+    @State private var openLetter: String?
+    @State private var showStory = false
+    @State private var showChat = false
+    @State private var showMail = false
+    @State private var welcomeBack = false
+    @AppStorage("storySeen") private var storySeen = ""
+    @AppStorage("lastOpened") private var lastOpened = 0.0
+    @Environment(\.colorScheme) private var scheme
+    @AppStorage(Decor.key) private var decor = ""
+    @AppStorage("celebrated") private var celebrated = 0
+    /// Where the pet is on screen (snacks are dropped on it), and a tick per snack eaten.
+    @State private var petFrame: CGRect = .zero
+    @State private var ate = 0
+    @State private var munching = false
+    /// Goodnight said: the lights are down and it sleeps (a tap brings them back up).
+    @State private var lightsOff = false
+    @State private var showChallenge = false
+    @State private var showEvent = false
+    @State private var showSteps = false
+    @State private var showSky = false
+    @State private var wishReached = false
+    @State private var shakeNo = 0
+    /// The phone shaken while Today is up: the pet gets dizzy.
+    @State private var shakes = 0
+    /// Snowing: a little pile builds on its head; a shake knocks it off (it builds again after a while).
+    @State private var snowOff = false
+    @State private var snowFell = 0
+    /// Screenshots taken of Today: a camera flash, and it waves for the picture.
+    @State private var snaps = 0
+    @State private var flash = false
+    /// Night sky tapped: a shooting star streaks from each touch.
+    @State private var meteors: [Meteor] = []
+    /// Hide and seek (now and then, once a day at most): it's behind the hill with just its head poking up; tap to find it.
+    @AppStorage("hideDay") private var hideDay = ""
+    @State private var hiding = false
+    /// Tip the phone and it leans to stay upright, like a toy on a shelf.
+    @State private var tilt = Tilt()
+    /// The milestone cake's candle, blown out (by a tap) on this day number.
+    @AppStorage("blownOut") private var blownOut = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Days together worth celebrating (packages/game MILESTONES).
+    static let milestones = Glance.milestones
+
+    var body: some View {
+        GeometryReader { geo in
+            let hill = geo.size.height * 0.42
+            ZStack(alignment: .bottom) {
+                SkyMesh(type: starter).ignoresSafeArea()
+                if isNight {
+                    Stars().ignoresSafeArea()
+                    // Tap the night sky: a shooting star from there.
+                    Color.clear.contentShape(.rect).ignoresSafeArea()
+                        .onTapGesture(coordinateSpace: .named("today")) { p in
+                            let m = Meteor(at: p)
+                            meteors.append(m)
+                            Task { try? await Task.sleep(for: .seconds(1.2)); meteors.removeAll { $0.id == m.id } }
+                        }
+                    ForEach(meteors) { MeteorStreak(meteor: $0) }
+                    // Fireflies in the sky only, fading out before they reach the pet.
+                    Fireflies().opacity(0.6).ignoresSafeArea()
+                        .mask(LinearGradient(stops: [.init(color: .white, location: 0), .init(color: .white, location: 0.2), .init(color: .clear, location: 0.35)], startPoint: .top, endPoint: .bottom))
+                }
+                Particles(style: .ambient(Palette.type(starter).mix(with: .white, by: 0.5))).ignoresSafeArea()
+                // The real sky, when the phone sent it: rain, snow, a storm's flashes.
+                switch view.sky?.rawValue {
+                case "rain", "storm":
+                    Particles(style: .rain()).ignoresSafeArea().allowsHitTesting(false)
+                    if view.sky?.rawValue == "storm", !reduceMotion { Lightning().ignoresSafeArea() }
+                case "snow":
+                    Particles(style: .snow()).ignoresSafeArea().allowsHitTesting(false)
+                case "clear":
+                    if !isNight { Particles(style: .sunlight()).ignoresSafeArea().allowsHitTesting(false) }
+                case "cloudy":
+                    DriftingClouds(dark: isNight || scheme == .dark).ignoresSafeArea().allowsHitTesting(false)
+                default:
+                    EmptyView()
+                }
+                // The hill sits inside the safe area (so the pet stands on its top); its colour carries on under the tab bar.
+                VStack(spacing: 0) { Spacer(minLength: 0); ground.frame(height: hill * 0.5) }
+                    .ignoresSafeArea(edges: .bottom)
+                // Hiding: only the top of its head shows over the hill, peeking and ducking.
+                if hiding {
+                    let size = min(240, geo.size.width * 0.6)
+                    Button {
+                        withAnimation(.spring(duration: 0.45, bounce: 0.45)) { hiding = false }
+                        ate += 1
+                    } label: {
+                        PetFigure(look: .init(view.display), size: size, action: .happy)
+                            .topper(view.topper ?? (milestone ? "party" : nil), size: size)
+                            // Peeks up (eyes over the hill), looks one way, ducks, peeks again, looks the other.
+                            .phaseAnimator([0.0, 1, 2, 3]) { content, p in
+                                let duck = p == 2 ? size * 0.12 : 0
+                                let look = p == 1 ? 6.0 : p == 3 ? -6 : 0
+                                content
+                                    .offset(y: duck)
+                                    .rotationEffect(.degrees(look), anchor: .bottom)
+                            } animation: { _ in reduceMotion ? nil : .spring(duration: 0.7, bounce: 0.3).delay(0.6) }
+                    }
+                    .buttonStyle(.plain)
+                    .padding(.bottom, hill * 0.85 - size * 0.3)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                }
+                Hill()
+                    .fill(LinearGradient(colors: [ground.mix(with: .white, by: scheme == .dark ? 0.08 : 0.25), ground], startPoint: .top, endPoint: .bottom))
+                    .frame(height: hill)
+
+                // Fruit from the watch game: drag one onto the pet to feed it.
+                if view.snacks > 0 {
+                    SnackBasket(count: view.snacks, canEat: view.feedsLeft > 0, target: petFrame, full: { shakeNo += 1 }) {
+                        ate += 1
+                        munching = true
+                        Task {
+                            await model.feedSnack()
+                            try? await Task.sleep(for: .seconds(1.6))
+                            munching = false
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.leading, 26)
+                    .padding(.bottom, hill * 0.7)
+                    .transition(.scale.combined(with: .opacity))
+                }
+
+                // Friends whose gifts wait unopened come to visit: their pets on the hill, a box bobbing over each.
+                if !visitors.isEmpty {
+                    Visitors(visitors: visitors) { v in
+                        if v.gift { model.tab = .friends } else { Task { await model.wave(at: v.friend.id) } }
+                    }
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                        .padding(.trailing, 22)
+                        .padding(.bottom, hill * 0.62)
+                        .transition(.move(edge: .trailing).combined(with: .opacity))
+                }
+
+                // The keepsakes set out on the hill, around its feet.
+                HillDecor(ids: Decor.ids(decor), kinds: Dictionary(view.itemBook.map { ($0.id, $0.kind) }, uniquingKeysWith: { a, _ in a }), width: geo.size.width)
+                    .padding(.bottom, hill * 0.72)
+
+                VStack(spacing: 14) {
+                    if let line = bubble {
+                        Button { showChat = true } label: {
+                            Text(line).font(.subheadline.weight(.semibold)).multilineTextAlignment(.center)
+                                .padding(.horizontal, 16).padding(.vertical, 9)
+                        }
+                        .buttonStyle(.plain)
+                        .glassCapsule(interactive: true)
+                        .id(line)
+                        .transition(AnyTransition(.blurReplace).combined(with: .scale(scale: 0.9, anchor: .bottom)))
+                    }
+                    LivePet(look: .init(view.display), size: min(240, geo.size.width * 0.6), mood: lightsOff ? .sleep : munching ? .happy : mood.action, greet: true, moves: view.moves,
+                            // Beat the boss today: a victory dance as soon as it appears.
+                            shaken: shakes,
+                            posed: snaps,
+                            heartRate: model.restingHr ?? 64,
+                            showOff: view.battle.map { $0.won && $0.date >= AppModel.dayString(.now.addingTimeInterval(-86400)) } == true ? "dance" : nil)
+                        // Lying down to sleep, its head is lower: the topper comes down with it.
+                        .topper(view.topper ?? (milestone ? "party" : nil), size: min(240, geo.size.width * 0.6), drop: sleeping ? 0.36 : 0.12)
+                        .rotationEffect(.degrees(lightsOff ? 0 : -tilt.lean * 14), anchor: .bottom)
+                        .offset(x: lightsOff ? 0 : tilt.lean * 10)
+                        // Full for today and offered more: a little head shake.
+                        .keyframeAnimator(initialValue: 0.0, trigger: shakeNo) { content, x in content.offset(x: x) } keyframes: { _ in
+                            SpringKeyframe(-10, duration: 0.08)
+                            SpringKeyframe(10, duration: 0.1)
+                            SpringKeyframe(-7, duration: 0.1)
+                            SpringKeyframe(0, duration: 0.15)
+                        }
+                        // Snowing where you are: a pile of snow on its head, until the phone is shaken.
+                        .overlay(alignment: .top) {
+                            if view.sky?.rawValue == "snow", !snowOff, !hiding {
+                                let size = min(240, geo.size.width * 0.6)
+                                Topper(id: "snowcap", size: size)
+                                    .offset(y: size * ((view.topper ?? (milestone ? "party" : nil)) == nil ? (sleeping ? 0.42 : 0.18) : (sleeping ? 0.3 : 0.06)))
+                                    .transition(.asymmetric(insertion: .scale(scale: 0.2, anchor: .bottom).combined(with: .opacity), removal: .offset(y: 60).combined(with: .opacity)))
+                            }
+                        }
+                        .overlay(alignment: .top) { Particles(style: .sparkles([.white, .white.opacity(0.7)]), trigger: snowFell).frame(height: 160).allowsHitTesting(false) }
+                        // Raining where you are: a little umbrella over its head.
+                        .overlay(alignment: .top) {
+                            if ["rain", "storm"].contains(view.sky?.rawValue ?? "") {
+                                Topper(id: "umbrella", size: min(240, geo.size.width * 0.6) * 0.8)
+                                    .offset(x: min(240, geo.size.width * 0.6) * 0.2, y: min(240, geo.size.width * 0.6) * (sleeping ? 0.2 : -0.04))
+                                    .rotationEffect(.degrees(8))
+                                    .transition(.scale(scale: 0.3, anchor: .bottom).combined(with: .opacity))
+                            }
+                        }
+                        .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("today")) } action: { petFrame = $0 }
+                        .overlay { Particles(style: .hearts(), trigger: ate).allowsHitTesting(false) }
+                        .keyframeAnimator(initialValue: 1.0, trigger: ate) { content, s in content.scaleEffect(x: 1 / s, y: s, anchor: .bottom) } keyframes: { _ in
+                            SpringKeyframe(0.92, duration: 0.1)
+                            SpringKeyframe(1.06, duration: 0.14)
+                            SpringKeyframe(1.0, duration: 0.25)
+                        }
+                        // A milestone day: a cake at its feet; tap it and the candle goes out in a burst of confetti.
+                        .overlay(alignment: .bottomTrailing) {
+                            if milestone {
+                                MilestoneCake(day: view.dayNumber, lit: blownOut != view.dayNumber, size: min(240, geo.size.width * 0.6) * 0.3) {
+                                    blownOut = view.dayNumber
+                                    wishReached = true
+                                }
+                                .offset(x: min(240, geo.size.width * 0.6) * 0.22, y: -20)
+                                .transition(.scale(scale: 0.3, anchor: .bottom).combined(with: .opacity))
+                            }
+                        }
+                        // The second companion, a step behind and smaller, to its side.
+                        .overlay(alignment: .bottomLeading) {
+                            if let p = view.partner {
+                                LivePet(look: .pet(starter: p.starter, stage: p.stage, variant: p.variant, shiny: p.shiny), size: min(240, geo.size.width * 0.6) * 0.45, mood: lightsOff ? .sleep : .idle)
+                                    .scaleEffect(x: -1)
+                                    .offset(x: -min(240, geo.size.width * 0.6) * 0.32, y: -8)
+                                    .transition(.scale(scale: 0.3, anchor: .bottom).combined(with: .opacity))
+                            }
+                        }
+                }
+                .padding(.horizontal, 24)
+                .padding(.bottom, hill * 0.8)
+                .animation(Motion.base, value: bubble)
+                .opacity(hiding ? 0 : 1)
+                .scaleEffect(hiding ? 0.6 : 1, anchor: .bottom)
+                .allowsHitTesting(!hiding)
+
+                VStack(spacing: 14) {
+                    if let steps = model.stepsSoFar {
+                        Button { showSteps = true } label: { StepLine(steps: steps, target: walkTarget) }
+                            .buttonStyle(.plain)
+                            .popover(isPresented: $showSteps) {
+                                StepChart(target: walkTarget) { await model.stepsByHour() }
+                                    .presentationCompactAdaptation(.popover)
+                            }
+                    }
+                    if let p = primary {
+                        Button { act(p) } label: {
+                            Label(p.title, systemImage: p.icon)
+                                .font(.headline)
+                                .frame(maxWidth: 280)
+                        }
+                        .primaryButton()
+                        .id(p.title)
+                        .transition(AnyTransition(.blurReplace))
+                    }
+                    shortcuts
+                }
+                .padding(.horizontal, 24)
+                .padding(.bottom, 16)
+                .animation(Motion.base, value: primary?.title)
+            }
+            .overlay(alignment: .top) { hud }
+            // Lights down after goodnight: the room dims, only the stars and the sleeping pet; a tap lifts it.
+            .overlay {
+                if lightsOff {
+                    Color.black.opacity(0.55).ignoresSafeArea()
+                        .onTapGesture { withAnimation(.easeInOut(duration: 0.6)) { lightsOff = false } }
+                        .transition(.opacity)
+                }
+            }
+            .sensoryFeedback(.impact(flexibility: .soft), trigger: lightsOff)
+            .coordinateSpace(.named("today"))
+        }
+        .sensoryFeedback(.impact(weight: .medium), trigger: ate)
+        .sound(.soft, trigger: ate)
+        .toolbar(.hidden, for: .navigationBar)
+        .sheet(item: $openLetter) { date in
+            if let letter = view.letters.first(where: { $0.date == date }) {
+                LetterSheet(date: letter.date, text: letter.text)
+                    .task { await model.readLetter(date) }
+            }
+        }
+        .sheet(isPresented: $showChat) {
+            ScrollView { ChatSection(model: model, view: view).padding(16) }
+                .presentationDetents([.medium, .large])
+                .presentationBackground(.regularMaterial)
+        }
+        .sheet(isPresented: $showMail) {
+            NavigationStack {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 28) {
+                        if !view.letters.isEmpty {
+                            LettersSection(letters: view.letters.map { .init(date: $0.date, read: $0.read) }) { date in
+                                showMail = false
+                                openLetter = date
+                            }
+                        }
+                        FeedSection(feed: view.feed.map { .init(date: $0.date, text: $0.text) })
+                    }
+                    .padding(16)
+                }
+                .navigationTitle("信箱")
+                .navigationBarTitleDisplayMode(.inline)
+            }
+            .presentationDetents([.medium, .large])
+        }
+        .fullScreenCover(isPresented: $showStory) {
+            if let card = view.card {
+                MorningStory(card: card, display: view.display, startPage: model.storyPage, autoplay: model.fixedScreen == nil) { showStory = false }
+            }
+        }
+        // A milestone day: confetti, once.
+        .overlay {
+            if milestone && celebrated != view.dayNumber {
+                ConfettiBurst().ignoresSafeArea()
+                    .task {
+                        try? await Task.sleep(for: .seconds(4))
+                        celebrated = view.dayNumber
+                    }
+            }
+        }
+        // The walk wish reached while you're looking (or the cake's candle blown out): confetti and a hop, then it's gone.
+        .overlay {
+            if wishReached {
+                ConfettiBurst().ignoresSafeArea()
+                    .task {
+                        try? await Task.sleep(for: .seconds(4))
+                        wishReached = false
+                    }
+            }
+        }
+        .onChange(of: model.stepsSoFar) { old, new in
+            guard let target = walkTarget, let old, let new, old < target else { return }
+            // Each quarter of the way while you watch: a little hop and a puff of hearts.
+            if new < target {
+                if Int(new / target * 4) > Int(old / target * 4) { ate += 1 }
+                return
+            }
+            wishReached = true
+            munching = true
+            Task { try? await Task.sleep(for: .seconds(2)); munching = false }
+        }
+        .sensoryFeedback(.success, trigger: wishReached)
+        .sensoryFeedback(.impact(weight: .light, intensity: 0.6), trigger: meteors.count) { old, new in new > old }
+        .onReceive(NotificationCenter.default.publisher(for: .deviceDidShake)) { _ in
+            shakes += 1
+            guard view.sky?.rawValue == "snow", !snowOff else { return }
+            snowFell += 1
+            withAnimation(.easeIn(duration: 0.35)) { snowOff = true }
+            Task {
+                try? await Task.sleep(for: .seconds(90))
+                withAnimation(.spring(duration: 1.2, bounce: 0.2)) { snowOff = false }
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.userDidTakeScreenshotNotification)) { _ in
+            snaps += 1
+            guard !reduceMotion else { return }
+            Task {
+                withAnimation(.easeIn(duration: 0.05)) { flash = true }
+                try? await Task.sleep(for: .milliseconds(70))
+                withAnimation(.easeOut(duration: 0.45)) { flash = false }
+            }
+        }
+        .overlay { Color.white.opacity(flash ? 0.85 : 0).ignoresSafeArea().allowsHitTesting(false) }
+        .onAppear { if !reduceMotion, model.fixedScreen == nil { tilt.start() } }
+        .task {
+            // Some days, a while after you arrive, it slips behind the hill to be found.
+            let today = AppModel.dayString(.now)
+            let forced = model.fixedScreen == "today-hide"
+            guard forced || (model.fixedScreen == nil && hideDay != today && !isNight && Int.random(in: 0..<4) == 0) else { return }
+            hideDay = today
+            try? await Task.sleep(for: .seconds(forced ? 0.5 : 6))
+            guard !lightsOff, !showStory else { return }
+            withAnimation(.spring(duration: 0.6, bounce: 0.2)) { hiding = true }
+        }
+        .onDisappear { tilt.stop() }
+        // At night the whole screen is the night: glass controls and the tab bar go dark with the sky.
+        .environment(\.colorScheme, isNight ? .dark : scheme)
+        .toolbarColorScheme(isNight ? .dark : nil, for: .tabBar)
+        .task { if model.friends == nil { await model.loadFriends() } }
+        // While Today is on screen, steps keep up (every half minute): the line moves as you walk.
+        .task {
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(30))
+                await model.refreshToday()
+            }
+        }
+        .task {
+            // Away for more than a day and a half: it missed you, and says so.
+            let now = Date.now.timeIntervalSince1970
+            welcomeBack = lastOpened > 0 && now - lastOpened > 36 * 3600
+            lastOpened = now
+            if welcomeBack {
+                try? await Task.sleep(for: .seconds(5))
+                welcomeBack = false
+            }
+        }
+        .task {
+            // The story plays by itself the first time the app opens on a new morning.
+            guard let card = view.card else { return }
+            if model.fixedScreen == "story" || (model.fixedScreen == nil && storySeen != card.date) {
+                storySeen = card.date
+                try? await Task.sleep(for: .milliseconds(model.tour ? 300 : 600))
+                showStory = true
+            }
+        }
+    }
+
+    private var starter: String { view.display.starter.rawValue }
+
+    private var isNight: Bool {
+        let h = Calendar.current.component(.hour, from: .now)
+        return h < 6 || h >= 20
+    }
+
+    /// The ground under the pet: the page colour leaning toward its type; deep and tinted at night, never black.
+    private var ground: Color {
+        let tint = Palette.type(starter)
+        return scheme == .dark || isNight
+            ? tint.mix(with: Color(red: 0.07, green: 0.08, blue: 0.16), by: 0.72)
+            : tint.mix(with: Palette.bg, by: 0.62)
+    }
+
+    private var walkTarget: Double? {
+        view.wish.flatMap { $0.kind == "walk" ? $0.target : nil }
+    }
+
+    // MARK: Mood
+
+    /// How it feels right now, from what the server already decided (condition, evolution) and today's steps.
+    private var mood: (action: PetFigure.Action, line: String?) {
+        let hour = Calendar.current.component(.hour, from: .now)
+        if hour < 6 || hour >= 23 { return (.sleep, nil) }
+        if view.display.evolution.ready { return (.happy, String(localized: "我感觉身体在发光！")) }
+        if let target = walkTarget, let steps = model.stepsSoFar {
+            if steps >= target { return (.happy, String(localized: "今天走够啦，好开心！")) }
+            if hour >= 15 && steps < target * 0.3 { return (.bored, String(localized: "想出去走走……")) }
+        }
+        if view.condition < 0.95 { return (.sleepy, String(localized: "有点累，今晚早点睡吧")) }
+        return (.idle, view.short ?? view.card?.surprise.short)
+    }
+
+    private var bubble: String? {
+        welcomeBack ? String(localized: "你回来啦！好想你") : mood.line
+    }
+
+    // MARK: The one button
+
+    private enum Primary: Equatable {
+        case evolve, boss, morning(Int), egg, squad, letter(String), goodnight, chat
+
+        var title: String {
+            switch self {
+            case .evolve: String(localized: "可以进化了")
+            case .boss: String(localized: "去打 Boss")
+            case .morning(let gain): gain > 0 ? String(localized: "看今天早上 +\(gain)") : String(localized: "看今天早上")
+            case .egg: String(localized: "新的蛋")
+            case .squad: String(localized: "小队宝箱")
+            case .letter: String(localized: "读来信")
+            case .goodnight: String(localized: "晚安")
+            case .chat: String(localized: "跟它说句话")
+            }
+        }
+
+        var icon: String {
+            switch self {
+            case .evolve: "sparkles"
+            case .boss: "bolt.shield.fill"
+            case .morning: "sun.horizon.fill"
+            case .egg: "oval.portrait.fill"
+            case .squad: "gift.fill"
+            case .letter: "envelope.fill"
+            case .goodnight: "moon.zzz.fill"
+            case .chat: "bubble.left.fill"
+            }
+        }
+    }
+
+    /// The most useful thing to do now, in order: evolve, fight, this morning, an unread letter, a word with it.
+    private var primary: Primary? {
+        if view.display.evolution.ready { return .evolve }
+        if view.bossPending != nil { return .boss }
+        if let card = view.card, storySeen != card.date { return .morning(Int(card.gain)) }
+        if !view.partnerChoices.isEmpty { return .egg }
+        if let s = model.squad?.squad, s.cleared, !s.claimed { return .squad }
+        if let letter = view.letters.first(where: { !$0.read }) { return .letter(letter.date) }
+        if isNight, Calendar.current.component(.hour, from: .now) >= 20, !view.saidGoodnight { return .goodnight }
+        if view.chatsLeft > 0 { return .chat }
+        return nil
+    }
+
+    private func act(_ p: Primary) {
+        switch p {
+        case .evolve: model.tab = .pet
+        case .boss: model.showBattle = true
+        case .morning:
+            if let card = view.card { storySeen = card.date }
+            showStory = true
+        case .egg: model.tab = .pet
+        case .squad: model.tab = .friends
+        case .letter(let date): openLetter = date
+        case .goodnight:
+            withAnimation(.easeInOut(duration: 1.6)) { lightsOff = true }
+            Task { await model.goodnight() }
+        case .chat: showChat = true
+        }
+    }
+
+    /// The rest of today, one tap away.
+    private var shortcuts: some View {
+        GlassGroup {
+            HStack(spacing: 14) {
+                if view.card != nil {
+                    shortcut("sun.horizon", Text("今天早上")) {
+                        if let card = view.card { storySeen = card.date }
+                        showStory = true
+                    }
+                }
+                shortcut("envelope", Text("信箱"), dot: view.letters.contains { !$0.read }) { showMail = true }
+                shortcut("bubble.left", Text("聊天"), dot: view.chatsLeft > 0) { showChat = true }
+            }
+        }
+    }
+
+    private func shortcut(_ icon: String, _ label: Text, dot: Bool = false, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: icon).font(.body.weight(.semibold)).frame(width: 48, height: 48)
+                .overlay(alignment: .topTrailing) {
+                    if dot { Circle().fill(Palette.bad).frame(width: 9, height: 9).offset(x: -9, y: 9) }
+                }
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(onSky)
+        .glassCircle()
+        .accessibilityLabel(label)
+    }
+
+    /// Up to three friends on the hill: those with a gift waiting (a box over them), then those who waved (waving).
+    private var visitors: [Visitor] {
+        guard let f = model.friends else { return [] }
+        var seen = Set<String>()
+        var out: [Visitor] = []
+        for g in f.gifts where !seen.contains(g.fromId) {
+            guard let friend = f.friends.first(where: { $0.id == g.fromId }) else { continue }
+            seen.insert(g.fromId)
+            out.append(Visitor(friend: friend, gift: true))
+        }
+        for id in view.waves where !seen.contains(id) {
+            guard let friend = f.friends.first(where: { $0.id == id }) else { continue }
+            seen.insert(id)
+            out.append(Visitor(friend: friend, gift: false))
+        }
+        return Array(out.prefix(3))
+    }
+
+    private var onSky: Color { isNight || scheme == .dark ? .white : Palette.ink }
+
+    /// The day count and settings. Evolution progress lives on the pet page, where you act on it.
+    private var hud: some View {
+        HStack {
+            // Name and day; when it doesn't fit (big text, long names) the name goes first, then the words.
+            ViewThatFits(in: .horizontal) {
+                if let name = view.petName { Text("\(name) · ") + Text("第 \(view.dayNumber) 天") }
+                Text("第 \(view.dayNumber) 天")
+                Text(verbatim: "\(view.dayNumber)")
+            }
+                .font(.subheadline.weight(.bold))
+                .lineLimit(1)
+                .padding(.horizontal, 12).frame(minHeight: 40)
+                .glassCapsule()
+                .layoutPriority(1)
+                .shimmer(Self.milestones.contains(view.dayNumber))
+            if let c = view.challenge {
+                Button { showChallenge = true } label: { ChallengeChip(name: c.name, week: c.week, goal: c.goal, done: c.done) }
+                    .buttonStyle(.plain)
+                    .popover(isPresented: $showChallenge) {
+                        ChallengeCard(challenge: .init(kind: c.kind, name: c.name, goal: c.goal, week: c.week, done: c.done, item: c.item, itemName: c.itemName, today: c.today)).presentationCompactAdaptation(.popover)
+                    }
+            }
+            Spacer()
+            // This morning's real sky, when the phone sent it: the weather that's bringing its monsters out.
+            if let sky = view.sky?.rawValue {
+                Button { showSky = true } label: {
+                    Image(systemName: SkyLook.symbol(sky))
+                        .symbolRenderingMode(.multicolor)
+                        .font(.body.weight(.semibold))
+                        .symbolEffect(.breathe, options: .repeating)
+                        .frame(width: 40, height: 40)
+                }
+                .buttonStyle(.plain)
+                .glassCircle()
+                .transition(.scale.combined(with: .opacity))
+                // The sky's effect as a picture: the sky, an arrow, the type it brings out.
+                .popover(isPresented: $showSky) {
+                    HStack(spacing: 14) {
+                        Image(systemName: SkyLook.symbol(sky)).symbolRenderingMode(.multicolor).font(.largeTitle)
+                        Image(systemName: "arrow.right").foregroundStyle(Palette.faint)
+                        Circle().fill(Palette.type(SkyLook.type(sky)).gradient).frame(width: 44, height: 44)
+                            .overlay(Image(systemName: "arrow.up").font(.headline.weight(.heavy)).foregroundStyle(.white))
+                    }
+                    .padding(20)
+                    .presentationCompactAdaptation(.popover)
+                }
+            }
+            Button { model.showSettings = true } label: {
+                Image(systemName: "gearshape.fill").font(.body.weight(.semibold)).frame(width: 40, height: 40)
+            }
+            .buttonStyle(.plain)
+            .glassCircle()
+            .accessibilityLabel(Text("设置"))
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 4)
+        .foregroundStyle(onSky)
+        .overlay(alignment: .bottom) {
+            // A limited-time event, while it runs: one line under the header.
+            if let event = model.events.first(where: { $0.isOn(AppModel.dayString(.now)) }) {
+                Button { showEvent = true } label: { Label(event.text, systemImage: "sparkles") }
+                    .buttonStyle(.plain)
+                    .popover(isPresented: $showEvent) { EventCard(event: event).presentationCompactAdaptation(.popover) }
+                    .font(.caption.weight(.bold))
+                    .symbolEffect(.pulse, options: .repeating)
+                    .padding(.horizontal, 12).frame(height: 30)
+                    .glassCapsule()
+                    .foregroundStyle(onSky)
+                    .offset(y: 38)
+                    .transition(.move(edge: .top).combined(with: .opacity))
+            }
+        }
+    }
+}
+
+/// Today's steps as one thin line under the pet, against the wish's target when there is one.
+struct StepLine: View {
+    let steps: Double
+    let target: Double?
+    @State private var shown = false
+
+    var body: some View {
+        let done = target.map { steps >= $0 } ?? false
+        HStack(spacing: 10) {
+            Image(systemName: done ? "checkmark.circle.fill" : "figure.walk")
+                .foregroundStyle(done ? Palette.good : Palette.accent)
+                .contentTransition(.symbolEffect(.replace))
+            if let target {
+                GeometryReader { g in
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(Palette.ink.opacity(0.1))
+                        Capsule().fill(done ? Palette.good : Palette.accent)
+                            .frame(width: max(6, g.size.width * min(1, shown ? steps / target : 0)))
+                    }
+                }
+                .frame(height: 6)
+            }
+            ViewThatFits(in: .horizontal) {
+                if let target {
+                    Text("\(Int(steps).formatted()) / \(Int(target).formatted()) 步")
+                    Text(verbatim: "\(Int(steps).formatted()) / \(Int(target).formatted())")
+                } else {
+                    Text("今天 \(Int(steps).formatted()) 步")
+                }
+                Text(verbatim: Int(steps).formatted())
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .font(.footnote.weight(.semibold).monospacedDigit())
+            .lineLimit(1)
+            .minimumScaleFactor(0.6)
+            .contentTransition(.numericText(value: steps))
+        }
+        .padding(.horizontal, 16)
+        .frame(height: 40)
+        .frame(maxWidth: 320)
+        .glassCapsule()
+        .onAppear { withAnimation(.smooth(duration: 1.0).delay(0.3)) { shown = true } }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+extension String: @retroactive Identifiable {
+    public var id: String { self }
+}
+
+struct LettersSection: View {
+    struct Row: Hashable {
+        let date: String
+        let read: Bool
+    }
+
+    let letters: [Row]
+    let open: (String) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            SectionHeader(title: "来信", trailing: letters.contains { !$0.read } ? String(localized: "未读") : nil)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 12) {
+                    ForEach(letters.prefix(6), id: \.date) { letter in
+                        Button { open(letter.date) } label: {
+                            VStack(alignment: .leading, spacing: 18) {
+                                Image(systemName: letter.read ? "envelope.open.fill" : "envelope.fill")
+                                    .font(.title2)
+                                    .foregroundStyle(letter.read ? Palette.muted : Palette.accent)
+                                    .symbolEffect(.breathe, isActive: !letter.read)
+                                Text("\(Self.monthDay(letter.date)) 的周信").font(.subheadline.weight(.semibold))
+                            }
+                            .frame(width: 128, alignment: .leading)
+                            .surface(padding: 14)
+                        }
+                        .buttonStyle(PressScale())
+                    }
+                }
+                .scrollTargetLayout()
+            }
+            .scrollTargetBehavior(.viewAligned)
+            .scrollClipDisabled()
+        }
+    }
+
+    static func monthDay(_ date: String) -> String {
+        String(date.dropFirst(5)).replacingOccurrences(of: "-", with: "/")
+    }
+}
+
+struct LetterSheet: View {
+    let date: String
+    let text: String
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                Text(text)
+                    .font(.body)
+                    .lineSpacing(7)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(24)
+            }
+            .navigationTitle(Text("\(LettersSection.monthDay(date)) 的周信"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) { Button("好") { dismiss() } }
+            }
+        }
+        .presentationDetents([.medium, .large])
+        .presentationBackground(.regularMaterial)
+    }
+}
+
+/// Three lines a day. Replies are glass chips; the pet's answer slides in under yours.
+struct ChatSection: View {
+    @Bindable var model: AppModel
+    let view: PetView
+    @State private var typed = ""
+    @FocusState private var typing: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                SectionHeader(title: "跟它说句话")
+                // What's left today, as dots.
+                HStack(spacing: 4) {
+                    ForEach(0..<3, id: \.self) { i in
+                        Circle().fill(i < view.chatsLeft ? Palette.accent : Palette.faint.opacity(0.4)).frame(width: 7, height: 7)
+                    }
+                }
+                .accessibilityLabel(Text("\(view.chatsLeft)"))
+            }
+            VStack(alignment: .leading, spacing: 8) {
+                ForEach(Array(view.chat.enumerated()), id: \.offset) { _, line in
+                    bubble(line.text, mine: line.from == .me)
+                }
+                ForEach(model.talk.lines) { line in
+                    bubble(line.text, mine: line.mine)
+                }
+                if model.talk.thinking {
+                    TypingDots().frame(maxWidth: .infinity, alignment: .leading).transition(.opacity)
+                }
+            }
+            .surface()
+            // Free talk on the device's own model, when this phone has it.
+            if model.talk.available && model.talk.left > 0 {
+                HStack(spacing: 8) {
+                    TextField("", text: $typed, prompt: Text(Image(systemName: "bubble.left")))
+                        .focused($typing)
+                        .submitLabel(.send)
+                        .onSubmit(send)
+                        .padding(.horizontal, 14).frame(height: 40)
+                        .background(Palette.chip, in: .capsule)
+                    Button(action: send) {
+                        Image(systemName: "arrow.up").font(.headline.weight(.bold)).frame(width: 40, height: 40)
+                    }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(.white)
+                    .background(typed.isEmpty ? Palette.faint : Palette.accent, in: .circle)
+                    .disabled(typed.isEmpty || model.talk.thinking)
+                    .accessibilityLabel(Text("发送"))
+                }
+            }
+            if view.chatsLeft > 0 {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(view.replies, id: \.id) { reply in
+                            Button { Task { await model.chat(reply.id) } } label: {
+                                Text(reply.label).font(.subheadline.weight(.medium))
+                            }
+                            .secondaryButtonSmall()
+                            .disabled(model.busy != nil)
+                        }
+                    }
+                }
+                .scrollClipDisabled()
+            }
+        }
+        .animation(.smooth, value: view.chat.count)
+        .animation(.smooth, value: model.talk.lines.count)
+        .animation(.smooth, value: model.talk.thinking)
+        .changeEffect(.rise(origin: .center) { Image(systemName: "heart.fill").foregroundStyle(Palette.bad) }, value: view.chat.count)
+        .sensoryFeedback(.selection, trigger: view.chat.count)
+    }
+}
+
+extension ChatSection {
+    private func bubble(_ text: String, mine: Bool) -> some View {
+        Text(text)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 9)
+            .background(mine ? Palette.accent : Palette.chip, in: .rect(cornerRadius: 18, style: .continuous))
+            .foregroundStyle(mine ? .white : Palette.ink)
+            .frame(maxWidth: .infinity, alignment: mine ? .trailing : .leading)
+            .transition(.asymmetric(insertion: .push(from: .bottom).combined(with: .opacity), removal: .opacity))
+    }
+
+    private func send() {
+        let words = typed
+        typed = ""
+        Task { await model.talk.say(words, view: view) }
+    }
+}
+
+/// Three dots bouncing in turn: it is thinking of what to say.
+struct TypingDots: View {
+    @State private var on = false
+
+    var body: some View {
+        HStack(spacing: 5) {
+            ForEach(0..<3, id: \.self) { i in
+                Circle().fill(Palette.muted).frame(width: 7, height: 7)
+                    .offset(y: on ? -4 : 0)
+                    .animation(.easeInOut(duration: 0.4).repeatForever().delay(Double(i) * 0.15), value: on)
+            }
+        }
+        .padding(.horizontal, 14).padding(.vertical, 12)
+        .background(Palette.chip, in: .rect(cornerRadius: 18, style: .continuous))
+        .onAppear { on = true }
+        .accessibilityHidden(true)
+    }
+}
+
+extension View {
+    @ViewBuilder
+    func secondaryButtonSmall() -> some View {
+        if #available(iOS 26, *) {
+            buttonStyle(.glass).controlSize(.regular)
+        } else {
+            buttonStyle(.bordered).controlSize(.regular)
+        }
+    }
+}
+
+/// The feed as a quiet timeline.
+struct FeedSection: View {
+    struct Row: Hashable {
+        let date: String
+        let text: String
+    }
+
+    let feed: [Row]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            SectionHeader(title: "动态")
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(Array(feed.prefix(10).enumerated()), id: \.offset) { i, item in
+                    HStack(alignment: .top, spacing: 12) {
+                        VStack(spacing: 0) {
+                            Circle().fill(i == 0 ? Palette.accent : Palette.faint).frame(width: 8, height: 8).padding(.top, 6)
+                            if i < min(feed.count, 10) - 1 { Rectangle().fill(Palette.line).frame(width: 1.5) }
+                        }
+                        .frame(width: 8)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(LettersSection.monthDay(item.date)).font(.caption.monospacedDigit()).foregroundStyle(Palette.muted)
+                            Text(item.text).font(.subheadline)
+                        }
+                        .padding(.bottom, 14)
+                    }
+                }
+            }
+            .surface()
+        }
+    }
+}
+
+/// This week's challenge in the HUD: its name, seven dots (Monday to Sunday) that fill as days count and the count
+/// toward the goal; done, a gift box pops in.
+struct ChallengeChip: View {
+    let name: String
+    let week: [Bool]
+    let goal: Int
+    let done: Bool
+
+    var body: some View {
+        // Just the week's dots (the name and count are in the card a tap away), at their own width, so the pet's name
+        // beside it keeps the room it needs.
+        content(name: false, count: false)
+        .fixedSize()
+        .padding(.horizontal, 10).frame(minHeight: 40)
+        .glassCapsule()
+        .animation(Motion.pop, value: week)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("\(name) \(week.filter { $0 }.count)/\(goal)"))
+    }
+
+    private func content(name showName: Bool, count: Bool) -> some View {
+        HStack(spacing: 8) {
+            if showName || done { Text(name).font(.caption.weight(.heavy)).lineLimit(1) }
+            if done {
+                Image(systemName: "gift.fill").foregroundStyle(.yellow)
+                    .symbolEffect(.bounce, options: .nonRepeating, value: done)
+                    .transition(.movingParts.pop(.yellow))
+            } else {
+                HStack(spacing: 2.5) {
+                    ForEach(0..<7, id: \.self) { i in
+                        let on = week[safe: i] ?? false
+                        Circle()
+                            .fill(on ? Color.yellow : Color.primary.opacity(0.22))
+                            .frame(width: 6, height: 6)
+                    }
+                }
+                if count {
+                    Text(verbatim: "\(week.filter { $0 }.count)/\(goal)").font(.caption2.weight(.bold).monospacedDigit()).opacity(0.75)
+                }
+            }
+        }
+    }
+}
+
+/// The keepsakes on the hill: left, right and back, each bobbing gently on its own beat.
+struct HillDecor: View {
+    let ids: [String]
+    let kinds: [String: String]
+    let width: CGFloat
+    @State private var bob = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private let spots: [(x: CGFloat, y: CGFloat, size: CGFloat)] = [(-0.33, 0, 46), (0.33, 0, 46), (-0.2, -40, 36)]
+
+    var body: some View {
+        ZStack {
+            ForEach(Array(ids.prefix(3).enumerated()), id: \.element) { i, id in
+                let spot = spots[i]
+                Image(systemName: ItemLook.symbol(id))
+                    .font(.system(size: spot.size * 0.45, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: spot.size, height: spot.size)
+                    .background(ItemLook.tint(kinds[id] ?? "grass").gradient, in: .circle)
+                    .shadow(color: .black.opacity(0.18), radius: 4, y: 3)
+                    .offset(x: spot.x * width, y: spot.y + (bob && !reduceMotion ? -3 : 0))
+                    .animation(.easeInOut(duration: 1.6 + Double(i) * 0.3).repeatForever(autoreverses: true), value: bob)
+                    .transition(.scale(scale: 0.5).combined(with: .opacity))
+                    .accessibilityHidden(true)
+            }
+        }
+        .animation(Motion.pop, value: ids)
+        .onAppear { bob = true }
+        .allowsHitTesting(false)
+    }
+}
+
+enum SkyLook {
+    /// The wild type each sky brings out (packages/game SKY_TYPE).
+    static func type(_ kind: String) -> String {
+        ["clear": "fire", "cloudy": "flying", "rain": "water", "snow": "shadow", "storm": "electric"][kind] ?? "grass"
+    }
+
+    static func symbol(_ kind: String) -> String {
+        ["clear": "sun.max.fill", "cloudy": "cloud.fill", "rain": "cloud.rain.fill", "snow": "cloud.snow.fill", "storm": "cloud.bolt.rain.fill"][kind] ?? "cloud.sun.fill"
+    }
+}
+
+/// The fruit saved from the watch game, in a little pile with its count. Pick one up and drop it on the pet: it shrinks
+/// into its mouth. Too full for today, the pile is dimmed and won't come off.
+struct SnackBasket: View {
+    let count: Int
+    let canEat: Bool
+    /// The pet's frame in the "today" coordinate space.
+    let target: CGRect
+    /// Tapped while it's full for today: the pet shakes its head.
+    var full: () -> Void = {}
+    let eat: () -> Void
+
+    @State private var drag: CGSize = .zero
+    @State private var start: CGPoint?
+    @State private var eaten = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        ZStack(alignment: .topTrailing) {
+            ZStack {
+                Text("🍎").font(.system(size: 30)).offset(x: -9, y: 4).opacity(count > 1 ? 1 : 0)
+                Text("🍊").font(.system(size: 30)).offset(x: 9, y: 4).opacity(count > 2 ? 1 : 0)
+            }
+            .opacity(canEat ? 1 : 0.4)
+            Text(verbatim: "\(count)")
+                .font(.caption2.weight(.heavy).monospacedDigit())
+                .padding(.horizontal, 6).padding(.vertical, 2)
+                .background(Palette.ink, in: .capsule)
+                .foregroundStyle(Palette.bg)
+                .contentTransition(.numericText(value: Double(count)))
+                .offset(x: 10, y: -8)
+        }
+        .frame(width: 64, height: 52)
+        .contentShape(.rect)
+        .onTapGesture { if !canEat { full() } }
+        // The one you pick up.
+        .overlay {
+            Text("🍎").font(.system(size: 34))
+                .scaleEffect(eaten ? 0.1 : drag == .zero ? 1 : 1.25)
+                .opacity(eaten ? 0 : 1)
+                .offset(drag)
+                .gesture(
+                    DragGesture(coordinateSpace: .named("today"))
+                        .onChanged { v in
+                            guard canEat else { return }
+                            drag = v.translation
+                        }
+                        .onEnded { v in
+                            guard canEat else { return }
+                            if target.insetBy(dx: -24, dy: -24).contains(v.location) {
+                                withAnimation(.easeIn(duration: 0.18)) { eaten = true }
+                                eat()
+                                Task {
+                                    try? await Task.sleep(for: .milliseconds(250))
+                                    drag = .zero
+                                    withAnimation(Motion.pop) { eaten = false }
+                                }
+                            } else {
+                                withAnimation(.spring(duration: 0.35, bounce: 0.35)) { drag = .zero }
+                            }
+                        }
+                )
+                .animation(reduceMotion ? nil : .interactiveSpring, value: drag)
+        }
+        .animation(Motion.pop, value: count)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: "🍎 \(count)"))
+        .accessibilityAction { if canEat { eat() } }
+        .accessibilityAddTraits(canEat ? .isButton : [])
+    }
+}
+
+/// This week's challenge, opened from its chip: the theme's icon, the week as seven tiles (filled where a day counted,
+/// today outlined), a ring for the goal, and the chest with what's inside.
+struct ChallengeCard: View {
+    struct Info {
+        let kind: String
+        let name: String
+        let goal: Int
+        let week: [Bool]
+        let done: Bool
+        let item: String
+        let itemName: String
+        let today: Int
+    }
+
+    let challenge: Info
+    @State private var shown = false
+
+    /// Monday first, in the phone's language.
+    private static let days: [String] = {
+        let d = Calendar.current.veryShortStandaloneWeekdaySymbols
+        return Array(d[1...]) + [d[0]]
+    }()
+    private var count: Int { challenge.week.filter { $0 }.count }
+
+    private var icon: String {
+        ["steps": "figure.walk", "stairs": "figure.stairs", "early": "moon.stars.fill", "stand": "figure.stand", "move": "flame.fill", "sleep": "bed.double.fill"][challenge.kind] ?? "star.fill"
+    }
+
+    var body: some View {
+        VStack(spacing: 16) {
+            HStack(spacing: 10) {
+                Image(systemName: icon).font(.title2.weight(.semibold)).foregroundStyle(.yellow)
+                Text(challenge.name).font(.headline)
+            }
+            HStack(spacing: 6) {
+                ForEach(0..<7, id: \.self) { i in
+                    let on = challenge.week[safe: i] ?? false
+                    VStack(spacing: 4) {
+                        RoundedRectangle(cornerRadius: 8)
+                            .fill(on ? Color.yellow : Palette.chip)
+                            .overlay {
+                                if on { Image(systemName: "checkmark").font(.caption.weight(.heavy)).foregroundStyle(.white) }
+                            }
+                            .overlay {
+                                if i == challenge.today { RoundedRectangle(cornerRadius: 8).strokeBorder(Palette.accent, lineWidth: 2) }
+                            }
+                            .frame(width: 30, height: 30)
+                            .scaleEffect(shown ? 1 : 0.4)
+                            .animation(Motion.pop.delay(Double(i) * 0.04), value: shown)
+                        Text(Self.days[i]).font(.caption2.weight(.semibold)).foregroundStyle(i == challenge.today ? Palette.accent : Palette.muted)
+                    }
+                }
+            }
+            HStack(spacing: 18) {
+                ZStack {
+                    Circle().stroke(Palette.chip, lineWidth: 6)
+                    Circle().trim(from: 0, to: shown ? min(1, Double(count) / Double(max(1, challenge.goal))) : 0)
+                        .stroke(Color.yellow, style: StrokeStyle(lineWidth: 6, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                    Text(verbatim: "\(count)/\(challenge.goal)").font(.subheadline.weight(.heavy).monospacedDigit())
+                }
+                .frame(width: 58, height: 58)
+                .animation(.smooth(duration: 0.8), value: shown)
+                Image(systemName: "arrow.right").foregroundStyle(Palette.faint)
+                VStack(spacing: 4) {
+                    Image(systemName: challenge.done ? "gift.fill" : "shippingbox.fill")
+                        .font(.title)
+                        .foregroundStyle(challenge.done ? Color.pink : Color.orange)
+                        .symbolEffect(.bounce, value: shown)
+                    HStack(spacing: 4) {
+                        Image(systemName: ItemLook.symbol(challenge.item)).font(.caption)
+                        Text(challenge.itemName).font(.caption.weight(.semibold))
+                    }
+                    .foregroundStyle(Palette.muted)
+                }
+            }
+        }
+        .padding(20)
+        .onAppear { shown = true }
+    }
+}
+
+/// A running event, opened from its chip: a bar from its first day to its last with today marked, and what it does as
+/// icons (the type that shows up more, more monsters, more shinies).
+struct EventCard: View {
+    let event: GameEvent
+    @State private var shown = false
+
+    private var progress: Double {
+        let f = DateFormatter()
+        f.dateFormat = "yyyy-MM-dd"
+        guard let a = f.date(from: event.start), let b = f.date(from: event.end) else { return 0 }
+        let total = b.timeIntervalSince(a) + 86400
+        return min(1, max(0, (Date.now.timeIntervalSince(a)) / total))
+    }
+
+    var body: some View {
+        VStack(spacing: 16) {
+            Label(event.text, systemImage: "sparkles").font(.headline)
+            VStack(spacing: 4) {
+                GeometryReader { g in
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(Palette.chip)
+                        Capsule().fill(Color.yellow.gradient).frame(width: max(8, g.size.width * (shown ? progress : 0)))
+                    }
+                }
+                .frame(height: 8)
+                HStack {
+                    Text(event.start.dropFirst(5).replacingOccurrences(of: "-", with: "/"))
+                    Spacer()
+                    Text(event.end.dropFirst(5).replacingOccurrences(of: "-", with: "/"))
+                }
+                .font(.caption.monospacedDigit())
+                .foregroundStyle(Palette.muted)
+            }
+            .frame(width: 220)
+            .animation(.smooth(duration: 0.8), value: shown)
+            HStack(spacing: 18) {
+                if let type = event.weather {
+                    VStack(spacing: 4) {
+                        Circle().fill(Palette.type(type).gradient).frame(width: 34, height: 34)
+                            .overlay(Image(systemName: "arrow.up").font(.caption.weight(.heavy)).foregroundStyle(.white))
+                    }
+                }
+                if let n = event.encounterChance, n > 1 {
+                    Label(String(format: "×%.1f", n), systemImage: "pawprint.fill").font(.subheadline.weight(.bold).monospacedDigit())
+                }
+                if let n = event.shinyBoost, n > 1 {
+                    Label(String(format: "×%.0f", n), systemImage: "sparkle").font(.subheadline.weight(.bold).monospacedDigit())
+                        .foregroundStyle(.yellow)
+                        .symbolEffect(.pulse, options: .repeating)
+                }
+            }
+        }
+        .padding(20)
+        .onAppear { shown = true }
+    }
+}
+
+/// Today hour by hour, opened from the step line: a bar per hour, the walk wish's target as the running total's goal
+/// (the line climbs as the hours add up).
+struct StepChart: View {
+    let target: Double?
+    let load: () async -> [Double]
+    @State private var hours: [Double] = []
+    @State private var shown = false
+
+    private var running: [Double] {
+        var total = 0.0
+        return hours.map { total += $0; return total }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Chart {
+                ForEach(Array(hours.enumerated()), id: \.offset) { h, steps in
+                    BarMark(x: .value("h", h), y: .value("steps", shown ? steps : 0), width: .ratio(0.7))
+                        .foregroundStyle(Palette.accent.gradient)
+                        .cornerRadius(3)
+                }
+            }
+            .chartXScale(domain: 0...23)
+            .chartXAxis {
+                AxisMarks(values: [0, 6, 12, 18]) { v in
+                    AxisValueLabel { Text(verbatim: "\(v.as(Int.self) ?? 0)") }
+                }
+            }
+            .chartYAxis(.hidden)
+            .frame(width: 260, height: 120)
+            if let target {
+                // Running total against the wish: a thin bar filling toward a flag.
+                HStack(spacing: 8) {
+                    GeometryReader { g in
+                        ZStack(alignment: .leading) {
+                            Capsule().fill(Palette.chip)
+                            Capsule().fill(Palette.good.gradient)
+                                .frame(width: g.size.width * min(1, (shown ? running.last ?? 0 : 0) / max(1, target)))
+                        }
+                    }
+                    .frame(height: 6)
+                    Image(systemName: (running.last ?? 0) >= target ? "flag.checkered" : "flag.fill")
+                        .font(.caption)
+                        .foregroundStyle(Palette.good)
+                }
+            }
+        }
+        .padding(18)
+        .animation(.smooth(duration: 0.7), value: shown)
+        .task {
+            hours = await load()
+            shown = true
+        }
+    }
+}
+
+/// Friends' pets come over with their gift: small, standing on the hill, a box bobbing over each. A tap goes to the
+/// friends page to open it.
+struct Visitor: Identifiable {
+    let friend: Friend
+    /// A gift waiting (tap: off to open it); otherwise they waved (tap: wave back, and they head home).
+    let gift: Bool
+    var id: String { friend.id }
+}
+
+struct Visitors: View {
+    let visitors: [Visitor]
+    let tap: (Visitor) -> Void
+    @State private var wavedBack = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        HStack(spacing: -6) {
+            ForEach(Array(visitors.enumerated()), id: \.element.id) { i, v in
+                Button {
+                    if !v.gift { wavedBack += 1 }
+                    tap(v)
+                } label: {
+                    VStack(spacing: 0) {
+                        Image(systemName: v.gift ? "gift.fill" : "hand.wave.fill")
+                            .font(.caption.weight(.bold))
+                            .foregroundStyle(v.gift ? .pink : .orange)
+                            .phaseAnimator(v.gift ? [0.0, -5.0] : [-18.0, 18.0]) { content, x in
+                                content
+                                    .offset(y: v.gift && !reduceMotion ? x : 0)
+                                    .rotationEffect(.degrees(!v.gift && !reduceMotion ? x : 0), anchor: .bottomTrailing)
+                            } animation: { _ in
+                                v.gift ? .easeInOut(duration: 0.8).delay(Double(i) * 0.3) : .easeInOut(duration: 0.3)
+                            }
+                        PetFigure(look: v.friend.look, size: 54)
+                            .topper(v.friend.topper, size: 54)
+                            .scaleEffect(x: -1)
+                    }
+                }
+                .buttonStyle(PressScale())
+                .accessibilityLabel(Text(v.friend.name))
+                // Waved back: it hops off home to the right.
+                .transition(.asymmetric(insertion: .scale(scale: 0.5).combined(with: .opacity), removal: .move(edge: .trailing).combined(with: .opacity)))
+            }
+        }
+        .animation(Motion.pop, value: visitors.map(\.id))
+        .sensoryFeedback(.impact(weight: .light), trigger: wavedBack)
+    }
+}
+
+/// A storm's flashes: the sky goes white for an instant, twice, every so often.
+struct Lightning: View {
+    var body: some View {
+        Color.white
+            .phaseAnimator([0.0, 0.0, 0.35, 0.0, 0.18, 0.0]) { content, a in content.opacity(a) } animation: { a in
+                a == 0 ? .easeOut(duration: a == 0 ? 2.2 : 0.05) : .linear(duration: 0.06)
+            }
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
+}
+
+/// A cloudy day: a few soft clouds sliding slowly across the top of the sky, looping.
+struct DriftingClouds: View {
+    let dark: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1 / 20, paused: reduceMotion)) { ctx in
+            let t = ctx.date.timeIntervalSinceReferenceDate
+            GeometryReader { g in
+                ForEach(0..<4, id: \.self) { i in
+                    let speed = 6.0 + Double(i) * 3
+                    let span = g.size.width + 240
+                    let x = (t * speed + Double(i) * span / 4).truncatingRemainder(dividingBy: span) - 120
+                    Image(systemName: "cloud.fill")
+                        .font(.system(size: 70 + CGFloat(i % 2) * 40))
+                        .foregroundStyle(.white.opacity(dark ? 0.12 : 0.55))
+                        .position(x: x, y: g.size.height * (0.1 + 0.07 * Double(i)))
+                }
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+extension Notification.Name {
+    static let deviceDidShake = Notification.Name("deviceDidShake")
+}
+
+/// UIKit only reports a shake to the responder chain; the window passes it on as a notification.
+extension UIWindow {
+    open override func motionEnded(_ motion: UIEvent.EventSubtype, with event: UIEvent?) {
+        if motion == .motionShake { NotificationCenter.default.post(name: .deviceDidShake, object: nil) }
+        super.motionEnded(motion, with: event)
+    }
+}
+
+private extension TodayScreen {
+    var sleeping: Bool { lightsOff || (!munching && mood.action == .sleep) }
+    var milestone: Bool { Self.milestones.contains(view.dayNumber) || UserDefaults.standard.string(forKey: "screen") == "today-cake" }
+}
+
+/// The cake for a day worth celebrating: the day's number on a little flag, a candle that flickers until it's tapped,
+/// then a puff of smoke and confetti.
+private struct MilestoneCake: View {
+    let day: Int
+    let lit: Bool
+    let size: CGFloat
+    let blow: () -> Void
+    @State private var puff = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        let px = size / 9
+        Button {
+            guard lit else { return }
+            puff += 1
+            withAnimation(.easeOut(duration: 0.25)) { blow() }
+        } label: {
+            VStack(spacing: px * 2.2) {
+                Text("\(day)")
+                    .font(.system(size: max(11, px * 2), weight: .heavy, design: .rounded))
+                    .monospacedDigit()
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 6).padding(.vertical, 1)
+                    .background(Capsule().fill(Color(red: 0.92, green: 0.3, blue: 0.35)))
+                Topper(id: "cake", size: size * 24 / 9)
+                    .overlay(alignment: .top) {
+                        if lit {
+                            Flame(still: reduceMotion)
+                                .frame(width: px * 1.1, height: px * 1.8)
+                                .offset(y: -px * 1.6)
+                                .transition(.scale(scale: 0.1, anchor: .bottom).combined(with: .opacity))
+                        }
+                    }
+                    .overlay(alignment: .top) {
+                        Particles(style: .sparkles([.gray.opacity(0.6), .white]), trigger: puff)
+                            .frame(width: size, height: size).offset(y: -size * 0.6)
+                            .allowsHitTesting(false)
+                    }
+            }
+        }
+        .buttonStyle(.plain)
+        .sensoryFeedback(.success, trigger: puff)
+        .accessibilityLabel(Text("\(day)"))
+    }
+}
+
+private struct Flame: View {
+    let still: Bool
+    var body: some View {
+        let shape = Ellipse().fill(LinearGradient(colors: [Color(red: 1, green: 0.9, blue: 0.4), Color(red: 1, green: 0.55, blue: 0.15)], startPoint: .top, endPoint: .bottom))
+        if still {
+            shape
+        } else {
+            shape.phaseAnimator([0.0, 1, 2]) { v, p in
+                v.scaleEffect(x: p == 1 ? 0.85 : 1, y: p == 2 ? 1.12 : 1, anchor: .bottom).rotationEffect(.degrees(p == 1 ? -6 : p == 2 ? 5 : 0), anchor: .bottom)
+            } animation: { _ in .easeInOut(duration: 0.18) }
+            .shadow(color: .orange.opacity(0.7), radius: 4)
+        }
+    }
+}
+
+struct Meteor: Identifiable {
+    let id = UUID()
+    let at: CGPoint
+}
+
+/// A shooting star: a bright head with a fading tail, streaking down-left from where the sky was tapped.
+private struct MeteorStreak: View {
+    let meteor: Meteor
+    @State private var gone = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        Capsule()
+            .fill(LinearGradient(colors: [.white, .white.opacity(0.5), .clear], startPoint: .leading, endPoint: .trailing))
+            .frame(width: gone ? 70 : 110, height: 3)
+            .shadow(color: .white, radius: 4)
+            .rotationEffect(.degrees(-32))
+            .position(meteor.at)
+            .offset(x: gone ? -170 : 0, y: gone ? 106 : 0)
+            .opacity(gone ? 0 : 1)
+            .allowsHitTesting(false)
+            .onAppear { withAnimation(reduceMotion ? .easeOut(duration: 0.4) : .easeIn(duration: 0.9)) { gone = true } }
+    }
+}

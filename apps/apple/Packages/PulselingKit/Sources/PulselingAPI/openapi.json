@@ -1,0 +1,4642 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Pulseling API",
+    "version": "0.1.0"
+  },
+  "components": {
+    "securitySchemes": {
+      "bearer": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    },
+    "schemas": {
+      "Account": {
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string"
+          },
+          "token": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "userId",
+          "token"
+        ]
+      },
+      "Error": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ]
+          }
+        },
+        "required": [
+          "error"
+        ]
+      },
+      "PetView": {
+        "type": "object",
+        "properties": {
+          "today": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "example": "2026-11-24",
+            "description": "The next day the server expects data for"
+          },
+          "dayNumber": {
+            "type": "integer"
+          },
+          "pet": {
+            "type": "object",
+            "additionalProperties": {}
+          },
+          "evolution": {
+            "type": "object",
+            "additionalProperties": {}
+          },
+          "condition": {
+            "type": "number"
+          },
+          "card": {
+            "$ref": "#/components/schemas/MorningCard"
+          },
+          "display": {
+            "$ref": "#/components/schemas/PetDisplay"
+          },
+          "locale": {
+            "type": "string",
+            "enum": [
+              "zh",
+              "en"
+            ],
+            "description": "Language of every text field in this view"
+          },
+          "line": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Something the pet wants to say first thing"
+          },
+          "short": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Watch-sized line"
+          },
+          "bossPending": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "date": {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                "example": "2026-11-24"
+              },
+              "type": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "date",
+              "type"
+            ]
+          },
+          "lastBoss": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": {}
+          },
+          "lastBossName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "wish": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "date": {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                "example": "2026-11-24"
+              },
+              "kind": {
+                "type": "string"
+              },
+              "target": {
+                "type": "number"
+              },
+              "label": {
+                "type": "string"
+              },
+              "text": {
+                "type": "string"
+              },
+              "short": {
+                "type": "string"
+              },
+              "kept": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "date",
+              "kind",
+              "target",
+              "label",
+              "text",
+              "short"
+            ],
+            "description": "Today's optional wish"
+          },
+          "letters": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "date": {
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                  "example": "2026-11-24"
+                },
+                "text": {
+                  "type": "string"
+                },
+                "read": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "date",
+                "text",
+                "read"
+              ]
+            }
+          },
+          "feed": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "date": {
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                  "example": "2026-11-24"
+                },
+                "text": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "date",
+                "text",
+                "kind"
+              ]
+            }
+          },
+          "chat": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "from": {
+                  "type": "string",
+                  "enum": [
+                    "me",
+                    "pet"
+                  ]
+                },
+                "text": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "from",
+                "text"
+              ]
+            },
+            "description": "Today's exchanges"
+          },
+          "replies": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "label"
+              ]
+            },
+            "description": "The quick replies, for POST /v1/chat"
+          },
+          "memories": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "date": {
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                  "example": "2026-11-24"
+                },
+                "text": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "date",
+                "text"
+              ]
+            }
+          },
+          "dex": {
+            "type": "object",
+            "additionalProperties": {}
+          },
+          "growth": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "date": {
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                  "example": "2026-11-24"
+                },
+                "gain": {
+                  "type": "integer"
+                },
+                "worn": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "date",
+                "gain",
+                "worn"
+              ]
+            },
+            "description": "The last 14 settled days, oldest first"
+          },
+          "roster": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "element": {
+                  "type": "string"
+                },
+                "typeName": {
+                  "type": "string"
+                },
+                "rarity": {
+                  "type": "string"
+                },
+                "rarityStars": {
+                  "type": "integer"
+                },
+                "name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "seen": {
+                  "type": "boolean"
+                },
+                "captured": {
+                  "type": "boolean"
+                },
+                "shiny": {
+                  "type": "boolean"
+                },
+                "seenOn": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "caughtOn": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "element",
+                "typeName",
+                "rarity",
+                "rarityStars",
+                "name",
+                "seen",
+                "captured",
+                "shiny",
+                "seenOn",
+                "caughtOn"
+              ]
+            },
+            "description": "Every wild species in dex order; name is null until first seen"
+          },
+          "dexNames": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Species id → name"
+          },
+          "collection": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "count": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "count"
+              ]
+            }
+          },
+          "itemBook": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string",
+                  "description": "Element, or \"treasure\""
+                },
+                "count": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "kind",
+                "count"
+              ]
+            },
+            "description": "Every collectible in book order, count 0 = not found yet (shown as a silhouette)"
+          },
+          "battle": {
+            "$ref": "#/components/schemas/BattleReplay"
+          },
+          "loadout": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "tactic": {
+            "type": "string"
+          },
+          "knownSkills": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Skills it can take into a fight (PUT /v1/loadout)"
+          },
+          "skillNames": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Skill id → name, for every known skill"
+          },
+          "ownTypeSkills": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Known skills of the pet's own type; a loadout needs at least 2"
+          },
+          "tacticNames": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "aggressive / balanced / cautious → name"
+          },
+          "challenge": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "goal": {
+                "type": "integer"
+              },
+              "week": {
+                "type": "array",
+                "items": {
+                  "type": "boolean"
+                },
+                "description": "Monday to Sunday: did that day count"
+              },
+              "done": {
+                "type": "boolean"
+              },
+              "item": {
+                "type": "string",
+                "description": "The keepsake in this week's chest"
+              },
+              "itemName": {
+                "type": "string"
+              },
+              "today": {
+                "type": "integer",
+                "description": "Index of today in week (0 = Monday)"
+              }
+            },
+            "required": [
+              "kind",
+              "name",
+              "goal",
+              "week",
+              "done",
+              "item",
+              "itemName",
+              "today"
+            ],
+            "description": "This week's challenge: one theme for everyone, four days beating your own usual open a chest"
+          },
+          "partner": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "starter": {
+                "type": "string"
+              },
+              "stage": {
+                "type": "string"
+              },
+              "stageName": {
+                "type": "string"
+              },
+              "variant": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "shiny": {
+                "type": "boolean"
+              },
+              "progress": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "starter",
+              "stage",
+              "stageName",
+              "variant",
+              "shiny",
+              "progress"
+            ],
+            "description": "The second companion, growing on the same days (swap to put it out front)"
+          },
+          "partnerChoices": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Starters you can adopt as a second companion now (empty until 30 active days, and after)"
+          },
+          "partnerDaysNeeded": {
+            "type": "integer",
+            "description": "Active days needed to adopt one"
+          },
+          "badges": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "have": {
+                  "type": "integer"
+                },
+                "need": {
+                  "type": "integer"
+                },
+                "progress": {
+                  "type": "number"
+                },
+                "hidden": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "have",
+                "need",
+                "progress"
+              ]
+            },
+            "description": "Milestones with progress (earned at progress 1); hidden ones are secret until earned"
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The badge worn as a title (id)"
+          },
+          "sky": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "clear",
+              "cloudy",
+              "rain",
+              "snow",
+              "storm",
+              null
+            ],
+            "description": "This morning's real sky, if the phone sent it"
+          },
+          "cheers": {
+            "type": "integer",
+            "description": "Cheers from friends, all time"
+          },
+          "waves": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Friends (ids) who waved at this pet today or yesterday, newest first: they visit the hill"
+          },
+          "snacks": {
+            "type": "integer",
+            "description": "Fruit saved from the watch game"
+          },
+          "topper": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "What it wears on its head"
+          },
+          "festiveTopper": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The running event's festive topper (worn when none is picked)"
+          },
+          "toppers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Toppers unlocked so far (one per earned badge), in order"
+          },
+          "allToppers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Every topper, in unlock order"
+          },
+          "weeks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "metric": {
+                  "type": "string",
+                  "enum": [
+                    "steps",
+                    "sleep",
+                    "workouts",
+                    "stand"
+                  ]
+                },
+                "thisWeek": {
+                  "type": "number"
+                },
+                "lastWeek": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "metric",
+                "thisWeek",
+                "lastWeek"
+              ]
+            },
+            "description": "The last 7 settled days against the 7 before: steps/day, sleep minutes/night, workouts, stand hours/day"
+          },
+          "saidGoodnight": {
+            "type": "boolean",
+            "description": "Tonight's goodnight is said (a promise to sleep well)"
+          },
+          "usualBedtime": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Usual bedtime, minutes from midnight (negative = before), from the last two weeks; null with too few nights"
+          },
+          "album": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "stage": {
+                  "type": "string"
+                },
+                "variant": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "date": {
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                  "example": "2026-11-24"
+                }
+              },
+              "required": [
+                "stage",
+                "variant",
+                "date"
+              ]
+            },
+            "description": "Each form it has had and when, oldest first"
+          },
+          "feedsLeft": {
+            "type": "integer",
+            "description": "Snacks it can still eat today"
+          },
+          "playedToday": {
+            "type": "boolean",
+            "description": "Today's fruit game is done"
+          },
+          "bestCatch": {
+            "type": "integer",
+            "description": "Most fruit ever caught in one round"
+          },
+          "calendar": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "date": {
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                  "example": "2026-11-24"
+                },
+                "quality": {
+                  "type": "integer",
+                  "description": "0–100 against its own usual; -1 = watch not worn"
+                }
+              },
+              "required": [
+                "date",
+                "quality"
+              ]
+            },
+            "description": "The last 84 settled days, oldest first (the Data page's calendar)"
+          },
+          "moves": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Idle moves it has learned (stretch, hop, spin, wave, dance), in order"
+          },
+          "petName": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "What its owner calls it (friends see this); null until named"
+          },
+          "defence": {
+            "$ref": "#/components/schemas/SparTactic"
+          },
+          "chatsLeft": {
+            "type": "integer"
+          },
+          "trial": {
+            "type": "string",
+            "enum": [
+              "none",
+              "active"
+            ]
+          },
+          "invite": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "talk",
+              "letter",
+              "evolve",
+              null
+            ],
+            "description": "Show a soft Plus invitation today (never blocks play)"
+          }
+        },
+        "required": [
+          "today",
+          "dayNumber",
+          "pet",
+          "evolution",
+          "condition",
+          "display",
+          "locale",
+          "line",
+          "short",
+          "bossPending",
+          "lastBoss",
+          "lastBossName",
+          "wish",
+          "letters",
+          "feed",
+          "chat",
+          "replies",
+          "memories",
+          "dex",
+          "growth",
+          "roster",
+          "dexNames",
+          "collection",
+          "itemBook",
+          "battle",
+          "loadout",
+          "tactic",
+          "knownSkills",
+          "skillNames",
+          "ownTypeSkills",
+          "tacticNames",
+          "challenge",
+          "partner",
+          "partnerChoices",
+          "partnerDaysNeeded",
+          "badges",
+          "title",
+          "sky",
+          "cheers",
+          "waves",
+          "snacks",
+          "topper",
+          "festiveTopper",
+          "toppers",
+          "allToppers",
+          "weeks",
+          "saidGoodnight",
+          "usualBedtime",
+          "album",
+          "feedsLeft",
+          "playedToday",
+          "bestCatch",
+          "calendar",
+          "moves",
+          "petName",
+          "defence",
+          "chatsLeft",
+          "trial",
+          "invite"
+        ]
+      },
+      "MorningCard": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "example": "2026-11-24"
+          },
+          "night": {
+            "type": "object",
+            "properties": {
+              "icon": {
+                "type": "string",
+                "enum": [
+                  "good",
+                  "ok",
+                  "short",
+                  "none"
+                ]
+              },
+              "text": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "icon",
+              "text"
+            ]
+          },
+          "highlights": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Up to 2; only the first carries a number"
+          },
+          "headline": {
+            "type": "string",
+            "description": "Watch-sized first highlight"
+          },
+          "gain": {
+            "type": "number"
+          },
+          "from": {
+            "type": "number",
+            "description": "Evolution bar before, 0–1"
+          },
+          "to": {
+            "type": "number",
+            "description": "Evolution bar after, 0–1"
+          },
+          "surprise": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "capture",
+                  "seen",
+                  "escaped",
+                  "small"
+                ]
+              },
+              "label": {
+                "type": "string"
+              },
+              "text": {
+                "type": "string"
+              },
+              "short": {
+                "type": "string"
+              },
+              "species": {
+                "type": "string"
+              },
+              "move": {
+                "type": "string",
+                "description": "A move it just learned (stretch, hop, spin, wave, dance)"
+              }
+            },
+            "required": [
+              "kind",
+              "label",
+              "text",
+              "short"
+            ]
+          },
+          "extras": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "text": {
+                  "type": "string"
+                },
+                "good": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "text",
+                "good"
+              ]
+            }
+          },
+          "wish": {
+            "type": "object",
+            "properties": {
+              "label": {
+                "type": "string"
+              },
+              "text": {
+                "type": "string"
+              },
+              "short": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "label",
+              "text",
+              "short"
+            ]
+          },
+          "expedition": {
+            "type": "object",
+            "properties": {
+              "place": {
+                "type": "string"
+              },
+              "placeName": {
+                "type": "string"
+              },
+              "item": {
+                "type": "string"
+              },
+              "itemName": {
+                "type": "string"
+              },
+              "tier": {
+                "type": "integer"
+              },
+              "minutes": {
+                "type": "integer"
+              },
+              "line": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "place",
+              "placeName",
+              "item",
+              "itemName",
+              "tier",
+              "minutes",
+              "line"
+            ],
+            "description": "Back from last night's expedition (after a workout): the place, the keepsake (tier 1–3), the pet's line"
+          }
+        },
+        "required": [
+          "date",
+          "night",
+          "highlights",
+          "headline",
+          "gain",
+          "from",
+          "to",
+          "surprise",
+          "extras"
+        ],
+        "description": "This morning's card; absent before the first day is settled"
+      },
+      "PetDisplay": {
+        "type": "object",
+        "properties": {
+          "starter": {
+            "type": "string",
+            "enum": [
+              "grass",
+              "water",
+              "fire"
+            ]
+          },
+          "types": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "typeNames": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "stage": {
+            "type": "string",
+            "enum": [
+              "baby",
+              "juvenile",
+              "adult"
+            ]
+          },
+          "stageName": {
+            "type": "string"
+          },
+          "adultVariant": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "variantName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "rarity": {
+            "type": "string",
+            "enum": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary"
+            ]
+          },
+          "rarityName": {
+            "type": "string"
+          },
+          "rarityStars": {
+            "type": "integer"
+          },
+          "personality": {
+            "type": "string"
+          },
+          "personalityName": {
+            "type": "string"
+          },
+          "shiny": {
+            "type": "boolean"
+          },
+          "hatchedOn": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "example": "2026-11-24"
+          },
+          "activeDays": {
+            "type": "integer"
+          },
+          "stats": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "value": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "value"
+              ]
+            }
+          },
+          "evolution": {
+            "type": "object",
+            "properties": {
+              "nextStage": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "juvenile",
+                  "adult",
+                  null
+                ]
+              },
+              "nextStageName": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "progress": {
+                "type": "number",
+                "description": "0–1 toward the next stage"
+              },
+              "barFull": {
+                "type": "boolean"
+              },
+              "ready": {
+                "type": "boolean"
+              },
+              "daysInStage": {
+                "type": "integer"
+              },
+              "minDays": {
+                "type": "integer"
+              },
+              "target": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "options": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "variant": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "met": {
+                      "type": "boolean"
+                    },
+                    "raisesRarity": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "variant",
+                    "name",
+                    "met",
+                    "raisesRarity"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "nextStage",
+              "nextStageName",
+              "progress",
+              "barFull",
+              "ready",
+              "daysInStage",
+              "minDays",
+              "target",
+              "options"
+            ]
+          }
+        },
+        "required": [
+          "starter",
+          "types",
+          "typeNames",
+          "stage",
+          "stageName",
+          "adultVariant",
+          "variantName",
+          "rarity",
+          "rarityName",
+          "rarityStars",
+          "personality",
+          "personalityName",
+          "shiny",
+          "hatchedOn",
+          "activeDays",
+          "stats",
+          "evolution"
+        ],
+        "description": "The pet page, typed and in `locale`"
+      },
+      "BattleReplay": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "date": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "example": "2026-11-24"
+          },
+          "opponentName": {
+            "type": "string"
+          },
+          "opponentType": {
+            "type": "string"
+          },
+          "opponentTypeName": {
+            "type": "string"
+          },
+          "matchup": {
+            "type": "string",
+            "enum": [
+              "petAdvantage",
+              "neutral",
+              "bossAdvantage"
+            ]
+          },
+          "won": {
+            "type": "boolean"
+          },
+          "turns": {
+            "type": "integer"
+          },
+          "maxHp": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "description": "[pet, boss]"
+          },
+          "log": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "turn": {
+                  "type": "integer"
+                },
+                "side": {
+                  "type": "string",
+                  "enum": [
+                    "pet",
+                    "boss"
+                  ]
+                },
+                "skill": {
+                  "type": "string"
+                },
+                "skillName": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "damage": {
+                  "type": "number"
+                },
+                "heal": {
+                  "type": "number"
+                },
+                "dodged": {
+                  "type": "boolean"
+                },
+                "crit": {
+                  "type": "boolean"
+                },
+                "effectiveness": {
+                  "type": "number"
+                },
+                "hp": {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  },
+                  "description": "[pet, boss] after this action"
+                }
+              },
+              "required": [
+                "turn",
+                "side",
+                "skill",
+                "skillName",
+                "kind",
+                "damage",
+                "heal",
+                "dodged",
+                "crit",
+                "effectiveness",
+                "hp"
+              ]
+            }
+          }
+        },
+        "required": [
+          "date",
+          "opponentName",
+          "opponentType",
+          "opponentTypeName",
+          "matchup",
+          "won",
+          "turns",
+          "maxHp",
+          "log"
+        ],
+        "description": "The last boss fight, for the replay"
+      },
+      "SparTactic": {
+        "type": "string",
+        "enum": [
+          "assault",
+          "ambush",
+          "guard"
+        ],
+        "description": "The standing tactic friends meet when they spar with this pet"
+      },
+      "NewGame": {
+        "type": "object",
+        "properties": {
+          "starter": {
+            "type": "string",
+            "enum": [
+              "grass",
+              "water",
+              "fire"
+            ]
+          },
+          "installDate": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "example": "2026-11-24",
+            "description": "The phone's local date at hatch"
+          },
+          "history": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DatedHealth"
+            },
+            "maxItems": 28,
+            "description": "Up to 28 days before installDate. Missing days count as not worn (Health access denied → send [])"
+          }
+        },
+        "required": [
+          "starter",
+          "installDate",
+          "history"
+        ]
+      },
+      "DatedHealth": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/DayHealth"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "date": {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                "example": "2026-11-24"
+              }
+            },
+            "required": [
+              "date"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "DayHealth": {
+        "type": "object",
+        "properties": {
+          "worn": {
+            "type": "boolean",
+            "description": "Watch worn ~4 h in the daytime, or ≥ 1,500 steps on any device"
+          },
+          "steps": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 150000
+          },
+          "standHours": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 24
+          },
+          "activeEnergyKcal": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 15000
+          },
+          "flightsClimbed": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000
+          },
+          "sleepMinutes": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1440
+          },
+          "bedtimeMinutes": {
+            "type": "number",
+            "minimum": -720,
+            "maximum": 720,
+            "description": "First sleep relative to midnight, 23:30 → -30"
+          },
+          "deepSleepRatio": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "nightHrvMs": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 400
+          },
+          "restingHr": {
+            "type": "number",
+            "minimum": 20,
+            "maximum": 250
+          },
+          "highHrZoneMinutes": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1440
+          },
+          "intervalMinutes": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1440
+          },
+          "strengthMinutes": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1440
+          },
+          "highIntensityMinutes": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1440
+          },
+          "cardioMinutes": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1440
+          },
+          "distanceKm": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 500
+          }
+        },
+        "required": [
+          "worn"
+        ],
+        "additionalProperties": false
+      },
+      "DayResponse": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "example": "2026-11-24"
+          },
+          "card": {
+            "$ref": "#/components/schemas/MorningCard"
+          },
+          "view": {
+            "$ref": "#/components/schemas/PetView"
+          }
+        },
+        "required": [
+          "date",
+          "view"
+        ]
+      },
+      "DayUpload": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "example": "2026-11-24"
+          },
+          "health": {
+            "$ref": "#/components/schemas/DayHealth"
+          }
+        },
+        "required": [
+          "date",
+          "health"
+        ]
+      },
+      "Charge": {
+        "type": "object",
+        "properties": {
+          "charge": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "description": "The watch tap, 0–1"
+          }
+        },
+        "required": [
+          "charge"
+        ]
+      },
+      "Chat": {
+        "type": "object",
+        "properties": {
+          "reply": {
+            "type": "string",
+            "enum": [
+              "pet",
+              "cheer",
+              "sleep-early",
+              "move",
+              "tired"
+            ]
+          }
+        },
+        "required": [
+          "reply"
+        ]
+      },
+      "Loadout": {
+        "type": "object",
+        "properties": {
+          "skills": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "tactic": {
+            "type": "string",
+            "enum": [
+              "aggressive",
+              "balanced",
+              "cautious"
+            ]
+          }
+        },
+        "required": [
+          "skills",
+          "tactic"
+        ]
+      },
+      "Target": {
+        "type": "object",
+        "properties": {
+          "variant": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "pure",
+              "flying",
+              "fighting",
+              "electric",
+              "ground",
+              "shadow",
+              "dragon",
+              null
+            ]
+          }
+        },
+        "required": [
+          "variant"
+        ]
+      },
+      "Evolve": {
+        "type": "object",
+        "properties": {
+          "variant": {
+            "type": "string",
+            "enum": [
+              "pure",
+              "flying",
+              "fighting",
+              "electric",
+              "ground",
+              "shadow",
+              "dragon"
+            ]
+          }
+        },
+        "required": [
+          "variant"
+        ]
+      },
+      "Config": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "string"
+          },
+          "events": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "text": {
+                  "type": "string"
+                },
+                "start": {
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                  "example": "2026-11-24"
+                },
+                "end": {
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                  "example": "2026-11-24"
+                },
+                "weather": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Wild type that shows up more"
+                },
+                "encounterChance": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "shinyBoost": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "topper": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "text",
+                "start",
+                "end",
+                "weather",
+                "encounterChance",
+                "shinyBoost",
+                "topper"
+              ]
+            }
+          },
+          "experiments": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "With a token: flag → this player's variant"
+          }
+        },
+        "required": [
+          "version",
+          "events"
+        ]
+      },
+      "Title": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "Topper": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "Sky": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "clear",
+              "cloudy",
+              "rain",
+              "snow",
+              "storm"
+            ]
+          }
+        },
+        "required": [
+          "kind"
+        ]
+      },
+      "CatchOutcome": {
+        "type": "object",
+        "properties": {
+          "item": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "itemName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "growth": {
+            "type": "integer"
+          },
+          "best": {
+            "type": "boolean"
+          },
+          "pet": {
+            "$ref": "#/components/schemas/PetView"
+          }
+        },
+        "required": [
+          "item",
+          "itemName",
+          "growth",
+          "best",
+          "pet"
+        ]
+      },
+      "Catch": {
+        "type": "object",
+        "properties": {
+          "caught": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+          }
+        },
+        "required": [
+          "caught"
+        ]
+      },
+      "Partner": {
+        "type": "object",
+        "properties": {
+          "starter": {
+            "type": "string",
+            "enum": [
+              "grass",
+              "water",
+              "fire"
+            ]
+          }
+        },
+        "required": [
+          "starter"
+        ]
+      },
+      "PetName": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 40
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "FriendsView": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "Your friend code"
+          },
+          "defence": {
+            "$ref": "#/components/schemas/SparTactic"
+          },
+          "sparsLeft": {
+            "type": "integer",
+            "description": "Spars you can still start today"
+          },
+          "tacticNames": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "assault / ambush / guard → name"
+          },
+          "friends": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Friend"
+            }
+          },
+          "recent": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SparSummary"
+            },
+            "description": "Spars in the last 3 days, both directions, newest first"
+          },
+          "gifts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Gift"
+            },
+            "description": "Unopened gifts from friends, newest first"
+          },
+          "weekGrowth": {
+            "type": "integer",
+            "description": "Growth your pet gained since Monday"
+          },
+          "news": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FriendNews"
+            },
+            "description": "Friends' big moments in the last 3 days, newest first"
+          }
+        },
+        "required": [
+          "code",
+          "defence",
+          "sparsLeft",
+          "tacticNames",
+          "friends",
+          "recent",
+          "gifts",
+          "weekGrowth",
+          "news"
+        ]
+      },
+      "Friend": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string",
+            "description": "The pet's name, or its stage name if not named"
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Their title (a badge's name), if they wear one"
+          },
+          "starter": {
+            "type": "string"
+          },
+          "stage": {
+            "type": "string"
+          },
+          "variant": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "types": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "dayNumber": {
+            "type": "integer"
+          },
+          "wins": {
+            "type": "integer",
+            "description": "Your wins against this friend (either side challenging)"
+          },
+          "losses": {
+            "type": "integer"
+          },
+          "streak": {
+            "type": "integer",
+            "description": "Current run from your side: +3 = you won the last 3, −2 = lost the last 2"
+          },
+          "grudge": {
+            "type": "integer",
+            "description": "0–3 stacks: your losses to them since your last win (+5% damage each)"
+          },
+          "rival": {
+            "type": "boolean",
+            "description": "Sparred 7 days in a row"
+          },
+          "defenceHistory": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SparTactic"
+            },
+            "description": "Their defence tactic in their last spars as defender, newest first (up to 5)"
+          },
+          "sparredToday": {
+            "type": "boolean"
+          },
+          "giftedToday": {
+            "type": "boolean",
+            "description": "You already sent this friend today's gift"
+          },
+          "wavedToday": {
+            "type": "boolean",
+            "description": "You already waved at this friend today"
+          },
+          "bestCatch": {
+            "type": "integer",
+            "description": "Their best fruit-game round"
+          },
+          "topper": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "togetherSteps": {
+            "type": "integer",
+            "description": "Your steps and theirs this week (settled days since Monday), added up"
+          },
+          "togetherGoal": {
+            "type": "integer"
+          },
+          "weekGrowth": {
+            "type": "integer",
+            "description": "Growth their pet gained since Monday"
+          },
+          "togetherClaimed": {
+            "type": "boolean",
+            "description": "You took this week's reward for the ring with them"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "title",
+          "starter",
+          "stage",
+          "variant",
+          "types",
+          "dayNumber",
+          "wins",
+          "losses",
+          "streak",
+          "grudge",
+          "rival",
+          "defenceHistory",
+          "sparredToday",
+          "giftedToday",
+          "wavedToday",
+          "bestCatch",
+          "topper",
+          "togetherSteps",
+          "togetherGoal",
+          "weekGrowth",
+          "togetherClaimed"
+        ]
+      },
+      "SparSummary": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "example": "2026-11-24"
+          },
+          "friendId": {
+            "type": "string"
+          },
+          "friendName": {
+            "type": "string"
+          },
+          "challenged": {
+            "type": "boolean",
+            "description": "True if the viewer started it"
+          },
+          "won": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "null for a draw"
+          },
+          "attack": {
+            "$ref": "#/components/schemas/SparTactic"
+          },
+          "defence": {
+            "$ref": "#/components/schemas/SparTactic"
+          },
+          "guess": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "me",
+              "them",
+              null
+            ],
+            "description": "Who read the other's tactic"
+          },
+          "myReaction": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "theirReaction": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "replay": {
+            "$ref": "#/components/schemas/BattleReplay"
+          }
+        },
+        "required": [
+          "id",
+          "date",
+          "friendId",
+          "friendName",
+          "challenged",
+          "won",
+          "attack",
+          "defence",
+          "guess",
+          "myReaction",
+          "theirReaction",
+          "replay"
+        ]
+      },
+      "Gift": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "fromId": {
+            "type": "string"
+          },
+          "fromName": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "example": "2026-11-24"
+          },
+          "rare": {
+            "type": "boolean",
+            "description": "A treasure: the wrapping is gold"
+          }
+        },
+        "required": [
+          "id",
+          "fromId",
+          "fromName",
+          "date",
+          "rare"
+        ]
+      },
+      "FriendNews": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "friendId": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "example": "2026-11-24"
+          },
+          "text": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "cheered": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "key",
+          "friendId",
+          "date",
+          "text",
+          "kind",
+          "cheered"
+        ]
+      },
+      "AddFriend": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "minLength": 4,
+            "maxLength": 12
+          }
+        },
+        "required": [
+          "code"
+        ]
+      },
+      "Defence": {
+        "type": "object",
+        "properties": {
+          "tactic": {
+            "$ref": "#/components/schemas/SparTactic"
+          }
+        },
+        "required": [
+          "tactic"
+        ]
+      },
+      "SparOutcome": {
+        "type": "object",
+        "properties": {
+          "spar": {
+            "$ref": "#/components/schemas/SparSummary"
+          },
+          "friends": {
+            "$ref": "#/components/schemas/FriendsView"
+          }
+        },
+        "required": [
+          "spar",
+          "friends"
+        ]
+      },
+      "Spar": {
+        "type": "object",
+        "properties": {
+          "attack": {
+            "$ref": "#/components/schemas/SparTactic"
+          },
+          "charge": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          }
+        },
+        "required": [
+          "attack",
+          "charge"
+        ]
+      },
+      "React": {
+        "type": "object",
+        "properties": {
+          "emoji": {
+            "type": "string",
+            "enum": [
+              "grr",
+              "respect",
+              "lol"
+            ]
+          }
+        },
+        "required": [
+          "emoji"
+        ]
+      },
+      "GiftOpened": {
+        "type": "object",
+        "properties": {
+          "item": {
+            "type": "string"
+          },
+          "itemName": {
+            "type": "string"
+          },
+          "rare": {
+            "type": "boolean"
+          },
+          "fromName": {
+            "type": "string"
+          },
+          "friends": {
+            "$ref": "#/components/schemas/FriendsView"
+          }
+        },
+        "required": [
+          "item",
+          "itemName",
+          "rare",
+          "fromName",
+          "friends"
+        ]
+      },
+      "SquadView": {
+        "type": "object",
+        "properties": {
+          "squad": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "week": {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                "example": "2026-11-24",
+                "description": "Monday of this week"
+              },
+              "bossType": {
+                "type": "string"
+              },
+              "bossTypeName": {
+                "type": "string"
+              },
+              "bossSpecies": {
+                "type": "string",
+                "description": "Wild species drawn as the boss"
+              },
+              "bossName": {
+                "type": "string"
+              },
+              "hp": {
+                "type": "integer"
+              },
+              "damage": {
+                "type": "integer"
+              },
+              "cleared": {
+                "type": "boolean"
+              },
+              "claimed": {
+                "type": "boolean",
+                "description": "You took this week's reward"
+              },
+              "mine": {
+                "type": "array",
+                "items": {
+                  "type": "integer"
+                },
+                "description": "Your hits Monday to Sunday (only yours: nobody is ranked)"
+              },
+              "members": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "starter": {
+                      "type": "string"
+                    },
+                    "stage": {
+                      "type": "string"
+                    },
+                    "variant": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "topper": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "me": {
+                      "type": "boolean"
+                    },
+                    "inToday": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "starter",
+                    "stage",
+                    "variant",
+                    "topper",
+                    "me",
+                    "inToday"
+                  ]
+                }
+              },
+              "pending": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "starter": {
+                      "type": "string"
+                    },
+                    "stage": {
+                      "type": "string"
+                    },
+                    "variant": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "starter",
+                    "stage",
+                    "variant"
+                  ]
+                },
+                "description": "Invited, not joined yet"
+              }
+            },
+            "required": [
+              "id",
+              "week",
+              "bossType",
+              "bossTypeName",
+              "bossSpecies",
+              "bossName",
+              "hp",
+              "damage",
+              "cleared",
+              "claimed",
+              "mine",
+              "members",
+              "pending"
+            ]
+          },
+          "invites": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "squadId": {
+                  "type": "string"
+                },
+                "fromName": {
+                  "type": "string"
+                },
+                "starter": {
+                  "type": "string"
+                },
+                "stage": {
+                  "type": "string"
+                },
+                "variant": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "squadId",
+                "fromName",
+                "starter",
+                "stage",
+                "variant"
+              ]
+            }
+          }
+        },
+        "required": [
+          "squad",
+          "invites"
+        ]
+      },
+      "SquadInvite": {
+        "type": "object",
+        "properties": {
+          "friendId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "friendId"
+        ]
+      },
+      "SquadJoin": {
+        "type": "object",
+        "properties": {
+          "squadId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "squadId"
+        ]
+      }
+    },
+    "parameters": {}
+  },
+  "paths": {
+    "/v1/accounts": {
+      "post": {
+        "operationId": "createAccount",
+        "summary": "Create an anonymous account",
+        "responses": {
+          "201": {
+            "description": "Keep the token in the Keychain",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Account"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many new accounts from this network; retry in a minute",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/account": {
+      "delete": {
+        "operationId": "deleteAccount",
+        "summary": "Delete the account and every byte stored for it",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted"
+          },
+          "401": {
+            "description": "Missing or unknown token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/game": {
+      "post": {
+        "operationId": "createGame",
+        "summary": "Hatch: pick an egg, send up to 28 days of history",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewGame"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The new pet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PetView"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or unknown token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Already hatched",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "operationId": "getGame",
+        "summary": "Current pet, for the phone, watch and widgets",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Current view",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PetView"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or unknown token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No pet yet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/days": {
+      "post": {
+        "operationId": "uploadDay",
+        "summary": "Upload one finished day and get the morning card",
+        "description": "Upload days oldest first. Re-sending a settled day returns the same answer. Days skipped before `date` are settled as not worn. A day that was already settled as not worn can't be uploaded afterwards (409 day_closed).",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DayUpload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Settled",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DayResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or unknown token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No pet yet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicts with the current game",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/boss/fight": {
+      "post": {
+        "operationId": "fightBoss",
+        "summary": "Fight this week's boss (the watch tap)",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Charge"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Fought",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PetView"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or unknown token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No pet yet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "No boss waiting today",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/trial": {
+      "post": {
+        "operationId": "startTrial",
+        "summary": "Start the Plus trial",
+        "description": "Placeholder until StoreKit: marks the trial active. Later the trial comes from a verified App Store transaction.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Trial active",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PetView"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or unknown token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No pet yet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/chat": {
+      "post": {
+        "operationId": "chat",
+        "summary": "Say one of today's 3 lines to the pet",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Chat"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Answered",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PetView"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or unknown token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No pet yet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "No chats left today",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/letters/{date}/read": {
+      "post": {
+        "operationId": "readLetter",
+        "summary": "Mark a letter read",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "date",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Marked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PetView"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or unknown token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No pet yet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/loadout": {
+      "put": {
+        "operationId": "setLoadout",
+        "summary": "Skills and tactic for battles",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Loadout"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PetView"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or unknown token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No pet yet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/target": {
+      "put": {
+        "operationId": "setTarget",
+        "summary": "Pick (or clear) the adult form to aim for",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Target"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PetView"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or unknown token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No pet yet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/evolution": {
+      "post": {
+        "operationId": "evolve",
+        "summary": "Evolve now into one of the forms whose conditions are met",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Evolve"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Evolved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PetView"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or unknown token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No pet yet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Not ready, or that form's conditions aren't met",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/config": {
+      "get": {
+        "operationId": "getConfig",
+        "summary": "Config version and the events running now or coming up (for banners)",
+        "responses": {
+          "200": {
+            "description": "Current config",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Config"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/title": {
+      "put": {
+        "operationId": "setTitle",
+        "summary": "Wear an earned badge as a title (null: none)",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Title"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PetView"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or unknown token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No pet yet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/topper": {
+      "put": {
+        "operationId": "setTopper",
+        "summary": "Wear an unlocked head topper (null: none)",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Topper"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PetView"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or unknown token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No pet yet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/sky": {
+      "put": {
+        "operationId": "setSky",
+        "summary": "The sky where you are now (kind only, no location): it leans the next morning's wild monsters",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Sky"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PetView"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or unknown token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No pet yet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/goodnight": {
+      "post": {
+        "operationId": "goodnight",
+        "summary": "Say goodnight: a promise to sleep well, checked against tonight's data",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Said",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PetView"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or unknown token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No pet yet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/snack": {
+      "post": {
+        "operationId": "feedSnack",
+        "summary": "Feed it one snack (a few a day)",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Fed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PetView"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or unknown token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No pet yet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "No snacks, or full for today",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/catch": {
+      "post": {
+        "operationId": "playCatch",
+        "summary": "Today's fruit-catching round (once a day)",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Catch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Scored",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatchOutcome"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or unknown token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No pet yet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Already played today",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/partner": {
+      "post": {
+        "operationId": "adoptPartner",
+        "summary": "Adopt the second companion (after 30 active days)",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Partner"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Hatched",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PetView"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or unknown token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No pet yet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Not yet, already have one, or that's your first pet's type",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/partner/swap": {
+      "post": {
+        "operationId": "swapPartner",
+        "summary": "Put the other companion out front",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Swapped",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PetView"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or unknown token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No pet yet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "No second companion",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/name": {
+      "put": {
+        "operationId": "setPetName",
+        "summary": "Name the pet (friends see it)",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PetName"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Named",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PetView"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or unknown token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No pet yet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/friends": {
+      "get": {
+        "operationId": "getFriends",
+        "summary": "Your code, your friends and recent spars",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Friends",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FriendsView"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or unknown token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No pet yet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "addFriend",
+        "summary": "Add a friend by their code (both become friends)",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddFriend"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Added",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FriendsView"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or unknown token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No one has this code, or no pet yet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "That's your own code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many tries; wait a minute",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/friends/{id}": {
+      "delete": {
+        "operationId": "removeFriend",
+        "summary": "Remove a friend (both sides)",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Removed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FriendsView"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or unknown token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No pet yet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/defence": {
+      "put": {
+        "operationId": "setDefence",
+        "summary": "The standing tactic friends meet when they spar with you",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Defence"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FriendsView"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or unknown token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No pet yet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/friends/{id}/spar": {
+      "post": {
+        "operationId": "spar",
+        "summary": "Spar with a friend's pet (their snapshot, their standing defence)",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Spar"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Fought",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SparOutcome"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or unknown token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not a friend, or no pet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Already sparred them today, or no spars left today",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/spars/{id}/react": {
+      "post": {
+        "operationId": "reactToSpar",
+        "summary": "Answer a spar with one emoji (once)",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/React"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Sent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FriendsView"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or unknown token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such spar",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/news/{key}/cheer": {
+      "post": {
+        "operationId": "cheerNews",
+        "summary": "Cheer a friend's big moment (once each); their pet hears about it",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "key",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Cheered",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FriendsView"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or unknown token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not a friend's news",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/friends/{id}/wave": {
+      "post": {
+        "operationId": "waveAtFriend",
+        "summary": "Wave at a friend (once a day): your pet visits their hill; waving back clears theirs off yours",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Waved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FriendsView"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or unknown token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not a friend",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/friends/{id}/together": {
+      "post": {
+        "operationId": "claimTogether",
+        "summary": "Take this week's reward once your steps and theirs close the ring",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Taken",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FriendsView"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or unknown token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not a friend",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The ring isn't closed yet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/friends/{id}/gift": {
+      "post": {
+        "operationId": "sendGift",
+        "summary": "Send a friend today's gift (one per friend per day)",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FriendsView"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or unknown token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not a friend",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Already sent them a gift today",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/gifts/{id}/open": {
+      "post": {
+        "operationId": "openGift",
+        "summary": "Unwrap a gift from a friend: it goes into the collection book",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Opened",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GiftOpened"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or unknown token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such gift, or already opened",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/squad": {
+      "get": {
+        "operationId": "getSquad",
+        "summary": "Your squad, this week's big boss and invites",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Squad",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SquadView"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or unknown token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No pet yet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "leaveSquad",
+        "summary": "Leave your squad",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Left",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SquadView"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or unknown token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/squad/invite": {
+      "post": {
+        "operationId": "inviteToSquad",
+        "summary": "Invite a friend (makes your squad if you have none)",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SquadInvite"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Invited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SquadView"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or unknown token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not a friend",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The squad is full",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/squad/join": {
+      "post": {
+        "operationId": "joinSquad",
+        "summary": "Accept an invite (leaves your current squad)",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SquadJoin"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Joined",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SquadView"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or unknown token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such invite",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The squad is full",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/squad/decline": {
+      "post": {
+        "operationId": "declineSquad",
+        "summary": "Turn down an invite",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SquadJoin"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Declined",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SquadView"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or unknown token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/squad/claim": {
+      "post": {
+        "operationId": "claimSquadReward",
+        "summary": "Take this week's reward once the squad has beaten the boss",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Taken",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SquadView"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or unknown token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Not beaten yet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/data": {
+      "get": {
+        "operationId": "getData",
+        "summary": "Everything uploaded, exactly as stored (the in-app data page)",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Stored data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "history": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": {}
+                      }
+                    },
+                    "uploads": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "date": {
+                            "type": "string"
+                          },
+                          "health": {
+                            "type": "object",
+                            "additionalProperties": {}
+                          },
+                          "filled": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "date",
+                          "health",
+                          "filled"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "history",
+                    "uploads"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or unknown token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "webhooks": {}
+}

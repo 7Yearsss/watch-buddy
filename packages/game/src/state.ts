@@ -9,7 +9,6 @@ import {
   getSkill,
   stageThreshold,
   SUPER,
-  defaultConfig as cfg,
   defaultLoadout,
   evolutionStatus,
   evolve,
@@ -21,6 +20,8 @@ import {
   processDay,
   friendSnapshot,
   runFriendBattle,
+  runSpar,
+  type SparTactic,
   rollEncounter,
   runDailyTrial,
   runWeeklyBoss,
@@ -43,10 +44,15 @@ import {
   type Starter,
   type Tactic,
 } from "@pulseling/engine";
-import { RARITY_NAME, skillName, speciesName, TYPE_NAME, VARIANT_NAME } from "./text";
-import { pickSurprise, TREASURE_ITEMS, type IdleMove, type Surprise } from "./surprise";
+import { activeConfig, eventsOn, flag } from "./config";
+import { speciesMsg, typeMsg } from "./text";
+import { itemIdFromName, itemMsg, ITEMS, pickSurprise, TREASURE_ITEMS, type IdleMove, type Surprise } from "./surprise";
+import { expeditionFor, PLACE_ITEMS, type Expedition } from "./expedition";
+import { CHALLENGE_GROWTH, CHALLENGE_ITEMS, stepChallenge, type Challenge } from "./challenge";
+import { badges } from "./badges";
 import { firstWish, pickWish, wishKept, wishResultLine, wishReward, WISH_GROWTH, type Wish } from "./wish";
-import { CHATS_PER_DAY, promiseKept, promiseLine, replyLine, weeklyLetter, type PromiseKind, type ReplyId } from "./talk";
+import { CAPSULE_DAYS, capsuleLetter, CHATS_PER_DAY, promiseKept, promiseLine, replyLabel, replyLine, weeklyLetter, type PromiseKind, type ReplyId } from "./talk";
+import { asMsg, asMsgOrNull, lines, msg, raw, type Msg } from "./i18n";
 
 
 export interface BattleReport {
@@ -72,10 +78,14 @@ export interface MorningReport {
   wish?: Wish;
   /** Yesterday's wish, checked against yesterday's data. */
   wishResult?: Wish;
-  /** A treasure chest that opened this morning. */
+  /** A treasure chest that opened this morning (item id). */
   treasure?: { item: string; growth: number };
-  /** Why this morning's encounter was different (meteor, kept wish, guest, weather). */
-  boosts: string[];
+  /** Back from last night's expedition (after a workout): where, and the keepsake. */
+  expedition?: Expedition;
+  /** The week's challenge chest opened this morning (its keepsake). */
+  challengeChest?: { item: string; growth: number };
+  /** Why this morning's encounter was different (meteor, kept wish, guest, weather, an event). */
+  boosts: Msg[];
 }
 
 export interface BossReport extends BattleReport {
@@ -110,39 +120,80 @@ export interface GameState {
   bosses: BossReport[];
   loadout: SkillId[] | null;
   tactic: Tactic;
-  feed: { date: string; text: string; kind: "evolve" | "rarity" | "capture" | "boss" | "info" }[];
-  trial: "none" | "offered" | "active";
-  letters: { date: string; text: string; read: boolean }[];
-  chat: { date: string; used: number; log: { from: "me" | "pet"; text: string; date: string }[] };
+  /** All game text is stored as copy keys + params (i18n.ts), never as finished sentences. */
+  feed: { date: string; text: Msg; kind: "evolve" | "rarity" | "capture" | "boss" | "info" }[];
+  /** Pulseling Plus trial. Free players get everything that matters for growth; Plus adds AI talk and letters (06). */
+  trial: "none" | "active";
+  letters: { date: string; text: Msg; read: boolean }[];
+  chat: { date: string; used: number; log: { from: "me" | "pet"; text: Msg; date: string }[] };
   promises: { kind: PromiseKind; due: string; kept?: boolean }[];
   /** Things the pet remembers, newest first. */
-  memories: { date: string; text: string }[];
+  memories: { date: string; text: Msg }[];
+  /** Only in saves from before freemium (decision 68), when the pet hibernated without a trial. Paid back as a gift. */
   hibernatedDays: number;
   /** A line the pet wants to say first thing (e.g. about a kept promise). */
-  pendingLine: string | null;
+  pendingLine: Msg | null;
   /** Watch-sized version of pendingLine. */
-  pendingShort: string | null;
+  pendingShort: Msg | null;
   surprises: Surprise[];
-  /** Collection book: item name → count. */
+  /** Collection book: item id → count. */
   collection: Record<string, number>;
   moves: IdleMove[];
-  friendBattles: { date: string; friendId: string; won: boolean; charge: number }[];
+  friendBattles: { date: string; friendId: string; won: boolean; charge: number; attack?: SparTactic }[];
+  /** This week's challenge (one theme for everyone; four days beating your usual open a chest). */
+  challenge: Challenge | null;
+  /** Weeks (Mondays) whose squad boss reward this player has taken. */
+  raidClaims: string[];
+  /** The second companion (docs/design/02, 第二只伙伴): grows on the same days; `pet` is whichever is out front. */
+  partner: PetState | null;
+  /** An earned badge worn as a title (friends see it). */
+  title: string | null;
+  /** The little pixel thing it wears on its head (null: nothing). */
+  topper: string | null;
+  /** Each form it has had and the day it got there, oldest first (the pet page's album). */
+  album: { stage: string; variant: string | null; date: string }[];
+  /** Fruit saved from the watch game, to feed on the phone; and today's feeds. */
+  snacks: number;
+  fed: { date: string; n: number };
+  /** Friends' news this player has cheered (keys), and cheers this pet has had. */
+  cheered: string[];
+  cheers: number;
+  /** Friends who waved at this pet (newest first, one per friend per day): their pets come to the hill, waving. */
+  waves: { from: string; date: string }[];
+  /** "friendId:date" for each wave this player sent, so it's once per friend per day. */
+  waved: string[];
+  /** "friendId:monday" for each week's walk-together ring this player has taken the reward from. */
+  togetherClaims: string[];
+  /** The real sky where the player is, sent by the phone for the coming morning (no location, just the kind). */
+  sky: { date: string; kind: SkyKind } | null;
+  /** The day of the last fruit-catching game (once a day, on the watch) and the most ever caught. */
+  played: string | null;
+  bestCatch: number;
+  /** The standing tactic friends meet when they spar with this pet (set on the phone; stays until changed). */
+  defence: SparTactic;
+  /** What its owner calls it; friends see this. Null until named (then the stage name stands in). */
+  petName: string | null;
   /** The weekly boss waits all day for a tap on the watch; unfought by night, it resolves on its own (no charge). */
   bossPending: { date: string; type: EchoType } | null;
   /** Daily wishes, newest first. */
   wishes: Wish[];
   /** Effects queued for one specific morning's encounter roll. */
-  tomorrow: { date: string; luck?: string; guest?: string; weather?: EchoType } | null;
+  tomorrow: { date: string; luck?: "wish" | "meteor"; guest?: string; weather?: EchoType } | null;
   /** Treasure maps waiting to open. */
   treasures: { opensOn: string }[];
+  /** Which config version settled which days: one entry each time the version changes, so a replay can use the same one. */
+  configLog: { from: string; version: string }[];
 }
 
 export type DayInput = Omit<DailyHealth, "date">;
 
+/** The engine numbers of the config this call runs under (see withConfig). */
+const E = () => activeConfig().engine;
+
 /** A new game from the Health history read at install (28 days, possibly all unworn if access was denied). */
 export function createGame(input: { userId: string; starter: Starter; installDate: string; history: DailyHealth[]; persona?: string }): GameState {
   const { userId, starter, installDate, history, persona } = input;
-  const { pet, facts } = hatch({ id: userId, starter, date: installDate, history }, cfg);
+  const { pet, facts } = hatch({ id: userId, starter, date: installDate, history }, E());
   return {
     version: 1,
     userId,
@@ -163,7 +214,7 @@ export function createGame(input: { userId: string; starter: Starter; installDat
     bosses: [],
     loadout: null,
     tactic: "balanced",
-    feed: [{ date: installDate, text: "孵化了！", kind: "info" }],
+    feed: [{ date: installDate, text: msg("feed.hatched"), kind: "info" }],
     trial: "none",
     letters: [],
     chat: { date: installDate, used: 0, log: [] },
@@ -176,17 +227,39 @@ export function createGame(input: { userId: string; starter: Starter; installDat
     collection: {},
     moves: [],
     friendBattles: [],
+    defence: "guard",
+    petName: null,
+    challenge: null,
+    raidClaims: [],
+    partner: null,
+    title: null,
+    played: null,
+    bestCatch: 0,
+    sky: null,
+    togetherClaims: [],
+    cheered: [],
+    cheers: 0,
+    waves: [],
+    waved: [],
+    snacks: 0,
+    fed: { date: installDate, n: 0 },
+    album: [{ stage: "baby", variant: null, date: installDate }],
+    topper: null,
     bossPending: null,
     wishes: [firstWish(installDate)],
     tomorrow: null,
     treasures: [],
+    configLog: [{ from: installDate, version: activeConfig().version }],
   };
 }
 
 export const dayNumber = (s: GameState) => daysBetween(s.installDate, s.today);
 
+/** Days together worth celebrating. */
+export const MILESTONES = [7, 30, 100, 200, 365, 500, 730, 1000];
+
 export function status(s: GameState) {
-  return evolutionStatus(s.pet, s.history, addDays(s.today, -1), cfg);
+  return evolutionStatus(s.pet, s.history, addDays(s.today, -1), E());
 }
 
 export function currentLoadout(s: GameState): SkillId[] {
@@ -194,12 +267,13 @@ export function currentLoadout(s: GameState): SkillId[] {
   return defaultLoadout(s.pet);
 }
 
-export const condition = (s: GameState) => conditionMultiplier(s.qualities.slice(-3), cfg);
+export const condition = (s: GameState) => conditionMultiplier(s.qualities.slice(-3), E());
 
 function bump(s: GameState, before: PetState) {
+  if (s.pet.stage !== before.stage) s.album = [...(s.album ?? []), { stage: s.pet.stage, variant: s.pet.adultVariant ?? null, date: s.today }];
   if (s.pet.stage !== before.stage)
-    s.feed.unshift({ date: s.today, text: s.pet.stage === "juvenile" ? "进化成了成长体！" : `进化成了成熟体（${VARIANT_NAME[s.pet.adultVariant ?? "pure"]}）！`, kind: "evolve" });
-  if (s.pet.rarity !== before.rarity) s.feed.unshift({ date: s.today, text: `稀有度提升到 ${RARITY_NAME[s.pet.rarity]}！`, kind: "rarity" });
+    s.feed.unshift({ date: s.today, text: s.pet.stage === "juvenile" ? msg("feed.evolve.juvenile") : msg("feed.evolve.adult", { variant: msg(`variant.${s.pet.adultVariant ?? "pure"}`) }), kind: "evolve" });
+  if (s.pet.rarity !== before.rarity) s.feed.unshift({ date: s.today, text: msg("feed.rarity", { rarity: msg(`rarity.${s.pet.rarity}`) }), kind: "rarity" });
 }
 
 /** Live one day with the given data, then run the next morning: encounter, daily trial and (on boss days) the weekly boss. */
@@ -207,10 +281,16 @@ export function liveDay(prev: GameState, input: DayInput): GameState {
   const s: GameState = structuredClone(prev);
   const date = s.today;
   const day: DailyHealth = { ...input, date };
+  const version = activeConfig().version;
+  if (s.configLog.at(-1)?.version !== version) s.configLog.push({ from: date, version });
   const before = s.pet;
 
   if (s.bossPending) resolveBoss(s, 0);
-  const settled = processDay(s.pet, day, s.history, { active: s.trial !== "offered" }, cfg);
+  const settled = processDay(s.pet, day, s.history, { active: true }, E());
+  // The companion lives the same day (same data, its own growth), before the day joins the history.
+  if (s.partner) s.partner = processDay(s.partner, day, s.history, { active: true }, E()).pet;
+  const step = stepChallenge(s.challenge, day, s.history);
+  s.challenge = step.challenge;
   s.history.push(day);
   s.pendingLine = null;
   s.pendingShort = null;
@@ -218,8 +298,11 @@ export function liveDay(prev: GameState, input: DayInput): GameState {
     if (p.due !== date || p.kept !== undefined) continue;
     p.kept = promiseKept(p.kind, day);
     s.pendingLine = promiseLine(s.pet.personality, p.kind, p.kept);
-    s.pendingShort = p.kept ? "说到做到了！" : "没关系，再试试";
-    if (p.kept) remember(s, p.kind === "sleep" ? "你答应过早点睡，真的做到了" : "你答应过去运动，真的去了");
+    s.pendingShort = msg(p.kept ? "promise.kept.short" : "promise.missed.short");
+    if (p.kept) {
+      remember(s, msg(`memory.${p.kind}`));
+      addGrowth(s, PROMISE_GROWTH);
+    }
   }
   s.pet = settled.pet;
   s.results.push(settled.result);
@@ -232,35 +315,37 @@ export function liveDay(prev: GameState, input: DayInput): GameState {
     if (wish.kept) {
       wish.reward = wishReward(s.userId, wish);
       addGrowth(s, WISH_GROWTH);
-      if (wish.reward === "luck") queueFor(s, addDays(date, 1), { luck: "心愿实现" });
+      if (wish.reward === "luck") queueFor(s, addDays(date, 1), { luck: "wish" });
       const line = wishResultLine(wish);
       s.pendingShort ??= line.short;
       s.feed.unshift({ date: addDays(date, 1), text: line.text, kind: "info" });
     }
   }
 
-  const st = evolutionStatus(s.pet, s.history, date, cfg);
+  const st = evolutionStatus(s.pet, s.history, date, E());
   if (st.auto) s.pet = evolve(s.pet, st, st.auto, date);
   bump(s, before);
 
   const morning = addDays(date, 1);
   s.today = morning;
-  if (s.trial === "offered") {
-    s.morning = null;
-    s.hibernatedDays++;
-    return s;
-  }
 
   const recent7 = s.history.slice(-7);
-  const aff7 = lifestyleAffinity(recent7, cfg);
-  const aff14 = lifestyleAffinity(s.history.slice(-14), cfg);
+  const aff7 = lifestyleAffinity(recent7, E());
+  const aff14 = lifestyleAffinity(s.history.slice(-14), E());
   // Effects queued by yesterday's events: a lucky morning (meteor / kept wish), a guest, or weather.
   const fx = s.tomorrow?.date === morning ? s.tomorrow : null;
   if (s.tomorrow && s.tomorrow.date <= morning) s.tomorrow = null;
-  const boosts: string[] = [];
+  const boosts: Msg[] = [];
   const guest = fx?.guest ? WILD_ROSTER.find((sp) => sp.id === fx.guest) : undefined;
-  const rollCfg = fx?.luck ? { ...cfg, encounter: { ...cfg.encounter, chance: Math.min(0.9, cfg.encounter.chance * 2) } } : cfg;
-  const affinity = fx?.weather ? { ...aff7, [fx.weather]: (aff7[fx.weather] ?? 0) + 1.5 } : aff7;
+  const events = eventsOn(morning);
+  const chanceBoost = (fx?.luck ? 2 : 1) * events.reduce((m, e) => m * (e.effect.encounterChance ?? 1), 1);
+  const shinyBoost = events.reduce((m, e) => m * Math.max(1, e.effect.shinyBoost ?? 1), 1);
+  const rollCfg =
+    chanceBoost !== 1 || shinyBoost !== 1
+      ? { ...E(), encounter: { ...E().encounter, chance: Math.min(0.9, E().encounter.chance * chanceBoost), shinyOdds: Math.max(4, E().encounter.shinyOdds / shinyBoost) } }
+      : E();
+  const affinity = { ...aff7 };
+  for (const t of [fx?.weather, ...events.map((e) => e.effect.weather)]) if (t) affinity[t] = (affinity[t] ?? 0) + 1.5;
   const encounter = guest
     ? { species: guest, shiny: false }
     : rollEncounter(
@@ -270,18 +355,19 @@ export function liveDay(prev: GameState, input: DayInput): GameState {
           daysSinceLastEncounter: s.daysSinceEncounter,
           affinity,
           echoes: settled.result.echoes,
-          weeklyEnergyFraction: weeklyEnergyFraction(weeklyEnergy(s.results, date), cfg),
-          dragonEligible: adultOptions(aff7, aff14, cfg).find((o) => o.variant === "dragon")!.met,
+          weeklyEnergyFraction: weeklyEnergyFraction(weeklyEnergy(s.results, date), E()),
+          dragonEligible: adultOptions(aff7, aff14, E()).find((o) => o.variant === "dragon")!.met,
         },
         rollCfg,
       );
-  if (guest) boosts.push("借宿的野怪来比试了");
-  else if (fx?.luck) boosts.push(`${fx.luck}的好运：遇到野怪的机会翻倍`);
-  if (!guest && fx?.weather) boosts.push(`${TYPE_NAME[fx.weather]}系野怪变多了`);
+  if (guest) boosts.push(msg("boost.guest"));
+  else if (fx?.luck) boosts.push(msg("boost.luck", { why: msg(`luck.${fx.luck}`) }));
+  if (!guest && fx?.weather) boosts.push(msg("boost.weather", { type: typeMsg(fx.weather) }));
+  if (!guest) for (const e of events) boosts.push(raw(e.text));
   s.daysSinceEncounter = encounter ? 0 : s.daysSinceEncounter + 1;
   s.lastEchoes = settled.result.echoes;
 
-  const trial = runDailyTrial(s.pet, { userId: s.userId, date: morning, wild: encounter?.species ?? null, recentQualities: s.qualities.slice(-3), loadout: currentLoadout(s), tactic: s.tactic }, cfg);
+  const trial = runDailyTrial(s.pet, { userId: s.userId, date: morning, wild: encounter?.species ?? null, recentQualities: s.qualities.slice(-3), loadout: currentLoadout(s), tactic: s.tactic }, E());
   let newSpecies = false;
   let newSkill: SkillId | undefined;
   if (encounter) {
@@ -295,7 +381,7 @@ export function liveDay(prev: GameState, input: DayInput): GameState {
           s.learned.push(encounter.species.teaches);
           newSkill = encounter.species.teaches;
         }
-        s.feed.unshift({ date: morning, text: `收服了 ${speciesName(id)}！`, kind: "capture" });
+        s.feed.unshift({ date: morning, text: msg("feed.capture", { name: speciesMsg(id) }), kind: "capture" });
       }
       if (encounter.shiny) entry.shiny = true;
     }
@@ -310,10 +396,10 @@ export function liveDay(prev: GameState, input: DayInput): GameState {
     if (surprise.item) s.collection[surprise.item] = (s.collection[surprise.item] ?? 0) + 1;
     if (surprise.move) {
       s.moves.push(surprise.move);
-      s.feed.unshift({ date: morning, text: surprise.text.replace("！点点我看看", "！"), kind: "info" });
+      s.feed.unshift({ date: morning, text: msg("surprise.move.feed", { move: msg(`move.${surprise.move}`) }), kind: "info" });
     }
     const next = addDays(morning, 1);
-    if (surprise.kind === "meteor") queueFor(s, next, { luck: "流星雨" });
+    if (surprise.kind === "meteor") queueFor(s, next, { luck: "meteor" });
     if (surprise.guest) queueFor(s, next, { guest: surprise.guest });
     if (surprise.weather) queueFor(s, next, { weather: surprise.weather });
     if (surprise.opensOn) s.treasures.push({ opensOn: surprise.opensOn });
@@ -327,7 +413,26 @@ export function liveDay(prev: GameState, input: DayInput): GameState {
     s.collection[item] = (s.collection[item] ?? 0) + 1;
     addGrowth(s, TREASURE_GROWTH);
     treasure = { item, growth: TREASURE_GROWTH };
-    s.feed.unshift({ date: morning, text: `宝箱打开了：「${item}」，成长值 +${TREASURE_GROWTH}`, kind: "info" });
+    s.feed.unshift({ date: morning, text: msg("feed.treasure", { item: itemMsg(item), n: TREASURE_GROWTH }), kind: "info" });
+  }
+
+  // Four days of the week beat its usual: the chest opens this morning.
+  let challengeChest: MorningReport["challengeChest"];
+  if (step.finished) {
+    const item = CHALLENGE_ITEMS[step.challenge.kind];
+    s.collection[item] = (s.collection[item] ?? 0) + 1;
+    addGrowth(s, CHALLENGE_GROWTH);
+    challengeChest = { item, growth: CHALLENGE_GROWTH };
+    s.feed.unshift({ date: morning, text: msg("feed.challenge", { name: msg(`challenge.${step.challenge.kind}`), item: itemMsg(item) }), kind: "info" });
+  }
+
+  // After a workout it went out for the night; back now with a keepsake.
+  const expedition = expeditionFor(day) ?? undefined;
+  if (expedition) {
+    const first = !Object.keys(s.collection).some((id) => PLACE_ITEMS_FLAT.has(id) && placeOf(id) === expedition.place);
+    s.collection[expedition.item] = (s.collection[expedition.item] ?? 0) + 1;
+    s.feed.unshift({ date: morning, text: msg("feed.expedition", { place: msg(`place.${expedition.place}`), item: itemMsg(expedition.item) }), kind: "info" });
+    if (first) remember(s, msg("memory.expedition", { place: msg(`place.${expedition.place}`) }));
   }
 
   const todayWish = pickWish(s.userId, morning, s.history, s.wishes);
@@ -335,8 +440,28 @@ export function liveDay(prev: GameState, input: DayInput): GameState {
     s.wishes.unshift(todayWish);
     s.wishes = s.wishes.slice(0, 30);
   }
+  // Days together: a few round numbers become memories and something it says first thing.
+  const together = daysBetween(s.installDate, morning);
+  if (MILESTONES.includes(together)) {
+    remember(s, msg("memory.together", { n: together }));
+    s.pendingLine = msg("line.together", { n: together });
+    s.pendingShort = msg("short.together", { n: together });
+  }
+  // A few of them also bring a letter looking back over everything so far.
+  if (CAPSULE_DAYS.includes(together)) {
+    addLetter(s, morning, capsuleLetter({
+        personality: s.pet.personality,
+        n: together,
+        days: s.history.filter((d) => d.date >= s.installDate),
+        captured: Object.values(s.dex).filter((e) => e.captured).length,
+        firstMemory: s.memories.at(-1)?.text ?? null,
+      }));
+  }
+
   s.morning = {
     surprise,
+    expedition,
+    challengeChest,
     wish: todayWish ?? undefined,
     wishResult: wish,
     treasure,
@@ -360,19 +485,21 @@ export function liveDay(prev: GameState, input: DayInput): GameState {
   if (isBossDay(morning, s.pet.hatchedOn)) {
     const type = bossTypeForWeek(s.userId, morning);
     s.bossPending = { date: morning, type };
-    s.feed.unshift({ date: morning, text: `这周的 Boss 来了：${TYPE_NAME[type]}系！`, kind: "boss" });
+    s.feed.unshift({ date: morning, text: msg("feed.boss.arrived", { type: typeMsg(type) }), kind: "boss" });
   }
 
-  if (dayNumber(s) === 3 && s.trial === "none") s.trial = "offered";
   return s;
 }
+
+const PLACE_ITEMS_FLAT = new Set(Object.values(PLACE_ITEMS).flat());
+const placeOf = (item: string) => (Object.entries(PLACE_ITEMS) as [string, string[]][]).find(([, items]) => items.includes(item))?.[0];
 
 const WAKE_GIFT = 15;
 const TREASURE_GROWTH = 10;
 
 /** Extra growth from gifts (wake-up, wishes, treasure); never pushes past the current evolution threshold. */
 function addGrowth(s: GameState, n: number) {
-  const t = stageThreshold(s.pet.stage, cfg);
+  const t = stageThreshold(s.pet.stage, E());
   s.pet.progress = t ? Math.min(t.threshold, s.pet.progress + n) : s.pet.progress;
   s.pet.totalGrowth += n;
 }
@@ -388,21 +515,38 @@ function hashStr(str: string): number {
   return h >>> 0;
 }
 
-/** Waking from hibernation never punishes: the pet keeps everything and brings a small gift. */
+export type TrialInvite = "talk" | "letter" | "evolve";
+
+/**
+ * When to gently invite a free player to try Plus (06): the first time it "wants to talk" (day 3), the first weekly
+ * letter, and the day of the first evolution. Never a wall: free play goes on either way. Clients show it as a card
+ * the player can put away, at most once every 3 days.
+ */
+export function trialInvite(s: GameState): TrialInvite | null {
+  if (s.trial === "active") return null;
+  const yesterday = addDays(s.today, -1);
+  if (s.pet.stage === "juvenile" && s.feed.some((f) => f.kind === "evolve" && f.date >= yesterday)) return "evolve";
+  if (s.letters.length === 1 && s.letters[0]!.date >= yesterday) return "letter";
+  // A/B (06): first invitation on day 3 or day 6. Flag "firstInviteDay", built-in day 3.
+  if (dayNumber(s) === flag("firstInviteDay", s.userId, 3)) return "talk";
+  return null;
+}
+
+/** Start the Plus trial. A save from the hibernation era gets the days it slept back as a small gift. */
 export function startTrial(prev: GameState): GameState {
   const s: GameState = structuredClone(prev);
   s.trial = "active";
   if (s.hibernatedDays > 0) {
     addGrowth(s, WAKE_GIFT);
-    s.pendingLine = `我睡了 ${s.hibernatedDays} 天，梦里一直在找你。送你一份礼物！`;
-    s.pendingShort = "我醒啦！";
-    s.feed.unshift({ date: s.today, text: `醒来了，带回一份礼物：成长值 +${WAKE_GIFT}`, kind: "info" });
+    s.pendingLine = msg("line.wake", { n: s.hibernatedDays });
+    s.pendingShort = msg("short.wake");
+    s.feed.unshift({ date: s.today, text: msg("feed.wake", { n: WAKE_GIFT }), kind: "info" });
     s.hibernatedDays = 0;
   }
   return s;
 }
 
-function remember(s: GameState, text: string) {
+function remember(s: GameState, text: Msg) {
   s.memories.unshift({ date: s.today, text });
   s.memories = s.memories.slice(0, 12);
 }
@@ -410,16 +554,16 @@ function remember(s: GameState, text: string) {
 export const chatsLeft = (s: GameState) => (s.chat.date === s.today ? CHATS_PER_DAY - s.chat.used : CHATS_PER_DAY);
 
 /** One of the day's three short exchanges. Promises are checked against the data of the day they were made for. */
-export function chat(prev: GameState, reply: ReplyId, label: string): GameState {
-  if (chatsLeft(prev) <= 0 || prev.trial === "offered") return prev;
+export function chat(prev: GameState, reply: ReplyId): GameState {
+  if (chatsLeft(prev) <= 0) return prev;
   const s: GameState = structuredClone(prev);
   if (s.chat.date !== s.today) s.chat = { date: s.today, used: 0, log: s.chat.log };
   s.chat.used++;
-  s.chat.log.push({ from: "me", text: label, date: s.today }, { from: "pet", text: replyLine(s.pet.personality, reply), date: s.today });
+  s.chat.log.push({ from: "me", text: replyLabel(reply), date: s.today }, { from: "pet", text: replyLine(s.pet.personality, reply), date: s.today });
   s.chat.log = s.chat.log.slice(-30);
   if (reply === "sleep-early") s.promises.push({ kind: "sleep", due: s.today });
   if (reply === "move") s.promises.push({ kind: "move", due: addDays(s.today, 1) });
-  if (reply === "tired") remember(s, "你说过那天好累");
+  if (reply === "tired") remember(s, msg("memory.tired"));
   s.promises = s.promises.slice(-10);
   return s;
 }
@@ -436,7 +580,7 @@ export function chooseEvolution(prev: GameState, variant: AdultVariant): GameSta
   const s = structuredClone(prev);
   const before = s.pet;
   const date = addDays(s.today, -1);
-  s.pet = evolve(s.pet, evolutionStatus(s.pet, s.history, date, cfg), variant, date);
+  s.pet = evolve(s.pet, evolutionStatus(s.pet, s.history, date, E()), variant, date);
   bump(s, before);
   return s;
 }
@@ -473,30 +617,41 @@ function resolveBoss(s: GameState, charge: number) {
   if (!pending) return;
   const { date, type } = pending;
   s.bossPending = null;
-  const { opponent, result } = runWeeklyBoss(s.pet, { userId: s.userId, date, type, recentQualities: s.qualities.slice(-3), loadout: currentLoadout(s), tactic: s.tactic, charge }, cfg);
+  const { opponent, result } = runWeeklyBoss(s.pet, { userId: s.userId, date, type, recentQualities: s.qualities.slice(-3), loadout: currentLoadout(s), tactic: s.tactic, charge }, E());
   s.boss = { date, opponentName: opponent.name, opponentType: type, result, matchup: bossMatchup(type, petTypes(s.pet)) };
   s.bosses.unshift(s.boss);
   const won = result.winner === "a";
-  s.feed.unshift({ date, text: won ? `打赢了${TYPE_NAME[type]}系周 Boss！` : `${TYPE_NAME[type]}系周 Boss 没打过，下周再来`, kind: "boss" });
-  if (s.today === date) s.pendingShort = won ? "打赢 Boss 啦！" : "Boss 好强……";
+  s.feed.unshift({ date, text: msg(won ? "feed.boss.won" : "feed.boss.lost", { type: typeMsg(type) }), kind: "boss" });
+  if (s.today === date) s.pendingShort = msg(won ? "short.boss.won" : "short.boss.lost");
   const weekStart = addDays(date, -7);
   const counter = s.learned.find((id) => effectiveness(getSkill(id).type, [type]) >= SUPER);
-  s.letters.unshift({
-    date,
-    read: false,
-    text: weeklyLetter({
+  addLetter(s, date, weeklyLetter({
       personality: s.pet.personality,
       days: s.history.filter((d) => d.date >= weekStart && d.date < date),
       growth: s.results.filter((r) => r.date >= weekStart && r.date < date).reduce((a, r) => a + r.gain, 0),
-      captures: Object.entries(s.dex).filter(([, e]) => e.captured && e.captured > weekStart).map(([id]) => speciesName(id)),
+      captures: Object.entries(s.dex).filter(([, e]) => e.captured && e.captured > weekStart).map(([id]) => id),
       bossType: type,
       bossWon: won,
       bossAdvantage: s.boss.matchup,
       nextBossType: bossTypeForWeek(s.userId, addDays(date, 1)),
-      counterHint: counter ? skillName(counter) : null,
-    }),
-  });
-  s.feed.unshift({ date, text: "收到了一封来信", kind: "info" });
+      counterHint: counter ?? null,
+      places: [...new Set(s.history.filter((d) => d.date >= weekStart && d.date < date).map((d) => expeditionFor(d)?.place).filter((p): p is NonNullable<typeof p> => !!p))],
+      sparWins: s.friendBattles.filter((b) => b.won && b.date >= weekStart && b.date < date).length,
+      challengeDone: s.challenge?.done && s.challenge.week >= weekStart ? s.challenge.kind : undefined,
+      squadWon: s.raidClaims.some((w) => w >= weekStart),
+    }));
+}
+
+/** Letters are known by their date, so a second one the same day joins the first as one unread letter. */
+function addLetter(s: GameState, date: string, text: Msg) {
+  const same = s.letters.findIndex((l) => l.date === date);
+  if (same >= 0) {
+    const [old] = s.letters.splice(same, 1);
+    s.letters.unshift({ date, read: false, text: lines(old!.text, "", text) });
+    return;
+  }
+  s.letters.unshift({ date, read: false, text });
+  s.feed.unshift({ date, text: msg("feed.letter"), kind: "info" });
 }
 
 /** What a friend's pet looks like to the server: saved after each settled day, read when someone challenges it. */
@@ -516,14 +671,260 @@ export const foughtFriendToday = (s: GameState, id: string) => s.friendBattles.s
 export function fightFriend(prev: GameState, friend: { id: string; name: string }, other: FriendPetSnapshot, charge: number): { state: GameState; report: BattleReport } {
   const s: GameState = structuredClone(prev);
   const theirs = { ...prev, pet: other.pet, learned: other.learned, loadout: other.loadout, tactic: other.tactic } as GameState;
-  const snap = friendSnapshot(friend.id, s.today, other.pet, { loadout: counterLoadout(theirs, petTypes(s.pet)), tactic: other.tactic, recentQualities: other.qualities }, cfg);
-  const result = runFriendBattle(s.pet, { userId: s.userId, date: s.today, loadout: counterLoadout(s, petTypes(other.pet)), tactic: s.tactic, recentQualities: s.qualities.slice(-3), charge }, snap, cfg);
+  const snap = friendSnapshot(friend.id, s.today, other.pet, { loadout: counterLoadout(theirs, petTypes(s.pet)), tactic: other.tactic, recentQualities: other.qualities }, E());
+  const result = runFriendBattle(s.pet, { userId: s.userId, date: s.today, loadout: counterLoadout(s, petTypes(other.pet)), tactic: s.tactic, recentQualities: s.qualities.slice(-3), charge }, snap, E());
   const won = result.winner === "a";
   s.friendBattles.unshift({ date: s.today, friendId: friend.id, won, charge });
   s.friendBattles = s.friendBattles.slice(0, 60);
-  s.feed.unshift({ date: s.today, text: won ? `切磋赢了${friend.name}！` : `跟${friend.name}切磋，下次再来`, kind: "info" });
-  s.pendingShort = won ? `赢了${friend.name}！` : `${friend.name}好强…`;
+  // A friend's name is their own text: passed through as is, never translated.
+  s.feed.unshift({ date: s.today, text: msg(won ? "feed.friend.won" : "feed.friend.lost", { name: friend.name }), kind: "info" });
+  s.pendingShort = msg(won ? "short.friend.won" : "short.friend.lost", { name: friend.name });
   return { state: s, report: { date: s.today, opponentName: friend.name, opponentType: petTypes(other.pet)[0] ?? null, result } };
+}
+
+/** Spar v2 against a friend's snapshot: tactic guess, equalised build, grudge. Both sides auto-bring a counter skill. */
+export function sparFriend(
+  prev: GameState,
+  friend: { id: string; name: string },
+  other: FriendPetSnapshot & { defence: SparTactic },
+  attack: SparTactic,
+  charge: number,
+  grudge: number,
+): { state: GameState; report: BattleReport & { guess: "a" | "b" | null } } {
+  const s: GameState = structuredClone(prev);
+  const theirs = { ...prev, pet: other.pet, learned: other.learned, loadout: other.loadout, tactic: other.tactic } as GameState;
+  const snap = { ...friendSnapshot(friend.id, s.today, other.pet, { loadout: counterLoadout(theirs, petTypes(s.pet)), tactic: other.tactic, recentQualities: other.qualities }, E()), defence: other.defence };
+  const result = runSpar(s.pet, { userId: s.userId, date: s.today, loadout: counterLoadout(s, petTypes(other.pet)), tactic: s.tactic, recentQualities: s.qualities.slice(-3), charge, attack, grudge }, snap, E());
+  const won = result.winner === "a";
+  s.friendBattles.unshift({ date: s.today, friendId: friend.id, won, charge, attack });
+  s.friendBattles = s.friendBattles.slice(0, 60);
+  s.feed.unshift({ date: s.today, text: msg(won ? "feed.friend.won" : "feed.friend.lost", { name: friend.name }), kind: "info" });
+  s.pendingShort = msg(won ? "short.friend.won" : "short.friend.lost", { name: friend.name });
+  const { guess, ...battle } = result;
+  return { state: s, report: { date: s.today, opponentName: friend.name, opponentType: petTypes(other.pet)[0] ?? null, result: battle, guess } };
+}
+
+export const setDefence = (prev: GameState, defence: SparTactic): GameState => ({ ...prev, defence });
+
+/** Wear an earned badge as a title, or null to take it off. Unearned badges are ignored. */
+export function setTitle(prev: GameState, id: string | null): GameState {
+  if (id !== null && !badges(prev).some((b) => b.id === id && b.progress >= 1)) return prev;
+  return { ...prev, title: id };
+}
+
+/** Head toppers, unlocked one per earned badge in this order. Looks only. */
+export const TOPPERS = ["leaf", "flower", "bow", "star", "party", "crown", "halo", "antenna"];
+export const toppersUnlocked = (s: GameState) => TOPPERS.slice(0, badges(s).filter((b) => b.progress >= 1).length);
+
+/** Wear an unlocked topper, or none (null). */
+export function setTopper(prev: GameState, id: string | null): GameState {
+  if (id !== null && !toppersUnlocked(prev).includes(id)) return prev;
+  return { ...prev, topper: id };
+}
+
+/** Active days (in total, never reset) before a second companion can be adopted. */
+export const PARTNER_ACTIVE_DAYS = 30;
+
+/** Starters the second companion can be: the two the player didn't pick. Empty once there's a partner or too early. */
+export function partnerChoices(s: GameState): Starter[] {
+  if (s.partner || s.pet.activeDays < PARTNER_ACTIVE_DAYS) return [];
+  return (["grass", "water", "fire"] as Starter[]).filter((x) => x !== s.pet.starter);
+}
+
+/** Adopt the second companion: it hatches today and grows on the same days from now on. */
+export function adoptPartner(prev: GameState, starter: Starter): GameState {
+  if (!partnerChoices(prev).includes(starter)) return prev;
+  const s: GameState = structuredClone(prev);
+  s.partner = hatch({ id: `${s.userId}:partner`, starter, date: s.today, history: s.history }, E()).pet;
+  s.feed.unshift({ date: s.today, text: msg("feed.partner"), kind: "evolve" });
+  remember(s, msg("memory.partner"));
+  return s;
+}
+
+/** Swap which companion is out front (on the watch, in fights). Its own skills are used, so the loadout resets. */
+export function swapPartner(prev: GameState): GameState {
+  if (!prev.partner) return prev;
+  const s: GameState = structuredClone(prev);
+  [s.pet, s.partner] = [s.partner!, s.pet];
+  s.loadout = null;
+  return s;
+}
+
+export const RAID_GROWTH = 25;
+/** Keepsakes from squad bosses, one per boss type. */
+export const RAID_ITEM = "squad-banner";
+
+/** The squad beat this week's boss: everyone takes the reward once (a banner and growth). */
+export function claimRaid(prev: GameState, week: string): GameState {
+  if (prev.raidClaims.includes(week)) return prev;
+  const s: GameState = structuredClone(prev);
+  s.raidClaims = [week, ...s.raidClaims].slice(0, 20);
+  s.collection[RAID_ITEM] = (s.collection[RAID_ITEM] ?? 0) + 1;
+  addGrowth(s, RAID_GROWTH);
+  s.feed.unshift({ date: s.today, text: msg("feed.raid"), kind: "boss" });
+  remember(s, msg("memory.raid"));
+  return s;
+}
+
+/** One friend gift a day per friend; about one in GIFT_RARE_ODDS is a treasure instead of an everyday find. */
+export const GIFT_RARE_ODDS = 16;
+
+/** What `sender` gives `receiverId` on `date`: a find of the sender's own type, sometimes a treasure. Fixed per day. */
+export function giftFor(sender: GameState, receiverId: string, date: string): { item: string; rare: boolean } {
+  const h = hashStr(`${sender.userId}:${receiverId}:${date}:gift`);
+  if (h % GIFT_RARE_ODDS === 0) return { item: TREASURE_ITEMS[(h >>> 8) % TREASURE_ITEMS.length]!, rare: true };
+  const type = (petTypes(sender.pet)[0] ?? sender.pet.starter) as keyof typeof ITEMS;
+  const list = ITEMS[type] ?? ITEMS.grass;
+  return { item: list[(h >>> 8) % list.length]!, rare: false };
+}
+
+/** A friend's gift unwrapped: into the collection book, and a line in the feed. */
+export function openGift(prev: GameState, gift: { item: string; from: Parameters<typeof raw>[0] }): GameState {
+  const s: GameState = structuredClone(prev);
+  s.collection[gift.item] = (s.collection[gift.item] ?? 0) + 1;
+  s.feed.unshift({ date: s.today, text: msg("feed.gift", { name: raw(gift.from), item: itemMsg(gift.item) }), kind: "info" });
+  return s;
+}
+
+/** Remember a cheer this player sent, so each piece of news is cheered once. */
+export function noteCheer(prev: GameState, key: string): GameState {
+  if (prev.cheered.includes(key)) return prev;
+  return { ...prev, cheered: [key, ...prev.cheered].slice(0, 100) };
+}
+
+/** A friend cheered this pet's news: counted, and a line in the feed. */
+export function receiveCheer(prev: GameState, from: Parameters<typeof raw>[0]): GameState {
+  const s: GameState = structuredClone(prev);
+  s.cheers = (s.cheers ?? 0) + 1;
+  s.feed.unshift({ date: s.today, text: msg("feed.cheer", { name: raw(from) }), kind: "info" });
+  s.feed = s.feed.slice(0, 200);
+  return s;
+}
+
+/** Waves stay on the hill for today and yesterday. */
+export const WAVE_DAYS = 2;
+
+/** This player waved at a friend (once per friend per day); waving back also sends their wave off the hill. */
+export function sendWave(prev: GameState, friendId: string): GameState {
+  const key = `${friendId}:${prev.today}`;
+  const s: GameState = structuredClone(prev);
+  if (!s.waved.includes(key)) s.waved = [key, ...s.waved].slice(0, 100);
+  s.waves = s.waves.filter((w) => w.from !== friendId);
+  return s;
+}
+
+/** A friend waved at this pet: they come to visit the hill (one per friend per day). */
+export function receiveWave(prev: GameState, fromId: string, name: Parameters<typeof raw>[0]): GameState {
+  if (prev.waves.some((w) => w.from === fromId && w.date === prev.today)) return prev;
+  const s: GameState = structuredClone(prev);
+  s.waves = [{ from: fromId, date: s.today }, ...s.waves.filter((w) => w.from !== fromId)].slice(0, 30);
+  s.feed.unshift({ date: s.today, text: msg("feed.wave", { name: raw(name) }), kind: "info" });
+  s.feed = s.feed.slice(0, 200);
+  return s;
+}
+
+/** Waves still on the hill today (from today or yesterday). */
+export const wavesNow = (s: GameState, since: string) => s.waves.filter((w) => w.date >= since);
+
+/** The keepsake for closing a walk-together ring with a friend. */
+export const TOGETHER_ITEM = "friend-band";
+export const TOGETHER_GROWTH = 10;
+
+/** Take this week's walk-together reward with one friend (once per friend per week): a band and some growth. */
+export function claimTogether(prev: GameState, key: string, friendName: Parameters<typeof raw>[0]): GameState {
+  if (prev.togetherClaims.includes(key)) return prev;
+  const s: GameState = structuredClone(prev);
+  s.togetherClaims = [key, ...s.togetherClaims].slice(0, 60);
+  s.collection[TOGETHER_ITEM] = (s.collection[TOGETHER_ITEM] ?? 0) + 1;
+  addGrowth(s, TOGETHER_GROWTH);
+  s.feed.unshift({ date: s.today, text: msg("feed.together", { name: raw(friendName) }), kind: "info" });
+  return s;
+}
+
+/** Real weather (docs/design/12, 真实天气): the phone sends only what kind of sky it is. */
+export type SkyKind = "clear" | "cloudy" | "rain" | "snow" | "storm";
+export const SKY_KINDS: SkyKind[] = ["clear", "cloudy", "rain", "snow", "storm"];
+/** Which wild type the sky brings out, like the weather surprise. */
+export const SKY_TYPE: Record<SkyKind, EchoType> = { clear: "fire", cloudy: "flying", rain: "water", snow: "shadow", storm: "electric" };
+
+/** The sky for the coming morning (the one the next settled day opens). A weather surprise already queued wins. */
+export function setSky(prev: GameState, kind: SkyKind): GameState {
+  const s: GameState = structuredClone(prev);
+  const morning = addDays(s.today, 1);
+  s.sky = { date: morning, kind };
+  if (!(s.tomorrow?.date === morning && s.tomorrow.weather)) queueFor(s, morning, { weather: SKY_TYPE[kind] });
+  return s;
+}
+
+/** A kept promise (sleep early, move tomorrow) is worth a little growth. */
+export const PROMISE_GROWTH = 2;
+
+/** Said goodnight tonight: a promise to sleep well, checked against tonight's data like the chat one. */
+export const saidGoodnight = (s: GameState) => s.promises.some((p) => p.kind === "sleep" && p.due === s.today);
+
+export function goodnight(prev: GameState): GameState {
+  if (saidGoodnight(prev)) return prev;
+  const s: GameState = structuredClone(prev);
+  s.promises = [...s.promises, { kind: "sleep" as const, due: s.today }].slice(-10);
+  return s;
+}
+
+export const SNACKS_PER_ROUND = 5;
+export const SNACKS_MAX = 15;
+export const FEEDS_PER_DAY = 3;
+export const SNACK_GROWTH = 1;
+
+/** Feeds left today (each takes a snack). */
+export const feedsLeft = (s: GameState) => (s.snacks > 0 ? Math.min(s.snacks, FEEDS_PER_DAY - (s.fed?.date === s.today ? s.fed.n : 0)) : 0);
+
+/** Feed it one snack: a bite of growth, a few times a day. */
+export function feedSnack(prev: GameState): GameState {
+  if (feedsLeft(prev) <= 0) return prev;
+  const s: GameState = structuredClone(prev);
+  s.snacks -= 1;
+  s.fed = { date: s.today, n: (s.fed?.date === s.today ? s.fed.n : 0) + 1 };
+  addGrowth(s, SNACK_GROWTH);
+  return s;
+}
+
+/** The fruit game: one 10-second round a day. Catch at least CATCH_GOAL for a find of its type. */
+export const CATCH_GOAL = 8;
+/** More than a 10-second round can drop. */
+export const CATCH_MAX = 20;
+
+export interface CatchResult {
+  item: string | null;
+  growth: number;
+  best: boolean;
+}
+
+/** Score today's round: a little growth for every two caught, a find at the goal, a new best remembered. */
+export function playCatch(prev: GameState, caught: number): { state: GameState; result: CatchResult } {
+  if (prev.played === prev.today) return { state: prev, result: { item: null, growth: 0, best: false } };
+  const s: GameState = structuredClone(prev);
+  const n = Math.max(0, Math.min(CATCH_MAX, Math.round(caught)));
+  s.played = s.today;
+  const best = n > s.bestCatch;
+  if (best) s.bestCatch = n;
+  const growth = Math.floor(n / 2);
+  if (growth) addGrowth(s, growth);
+  // Some of the catch is kept as snacks for the phone.
+  s.snacks = Math.min(SNACKS_MAX, (s.snacks ?? 0) + Math.min(SNACKS_PER_ROUND, n));
+  let item: string | null = null;
+  if (n >= CATCH_GOAL) {
+    const type = (petTypes(s.pet)[0] ?? s.pet.starter) as keyof typeof ITEMS;
+    const list = ITEMS[type] ?? ITEMS.grass;
+    item = list[hashStr(`${s.userId}:${s.today}:catch`) % list.length]!;
+    s.collection[item] = (s.collection[item] ?? 0) + 1;
+  }
+  s.feed.unshift({ date: s.today, text: item ? msg("feed.catch.item", { n, item: itemMsg(item) }) : msg("feed.catch", { n }), kind: "info" });
+  return { state: s, result: { item, growth, best } };
+}
+
+/** 1–12 characters, trimmed; the owner's own text, shown to friends as is. */
+export function setPetName(prev: GameState, name: string): GameState {
+  const clean = name.trim().replace(/\s+/g, " ").slice(0, 12);
+  return { ...prev, petName: clean.length ? clean : null };
 }
 
 /** Fill fields added after a save was written, so old saves keep loading. */
@@ -533,16 +934,69 @@ export function migrate(s: GameState): GameState {
   s.promises ??= [];
   s.memories ??= [];
   s.hibernatedDays ??= 0;
+  if ((s.trial as string) === "offered") s.trial = "none"; // the old paywall state
   s.pendingLine ??= null;
   s.pendingShort ??= null;
   s.surprises ??= [];
   s.collection ??= {};
+  s.played ??= null;
+  s.sky ??= null;
+  s.togetherClaims ??= [];
+  s.cheered ??= [];
+  s.cheers ??= 0;
+  s.waves ??= [];
+  s.waved ??= [];
+  s.snacks ??= 0;
+  s.topper ??= null;
+  // Saves from before the album: rebuilt from the hatch day and the evolutions still in the feed.
+  s.album ??= [
+    { stage: "baby", variant: null, date: s.installDate },
+    ...s.feed
+      .filter((f) => f.kind === "evolve")
+      .reverse()
+      .map((f) => {
+        const m = f.text as { k?: string; p?: { variant?: { k?: string } } };
+        const adult = m.k === "feed.evolve.adult";
+        return { stage: adult ? "adult" : "juvenile", variant: adult ? (m.p?.variant?.k?.replace("variant.", "") ?? null) : null, date: f.date };
+      }),
+  ];
+  s.fed ??= { date: s.today, n: 0 };
+  s.bestCatch ??= 0;
   s.moves ??= [];
   s.friendBattles ??= [];
+  s.defence ??= "guard";
+  s.challenge ??= null;
+  s.raidClaims ??= [];
+  s.partner ??= null;
+  s.title ??= null;
+  s.petName ??= null;
   s.bossPending ??= null;
   s.wishes ??= [];
   s.tomorrow ??= null;
   s.treasures ??= [];
+  s.configLog ??= [{ from: s.installDate, version: "builtin" }];
   if (s.morning) s.morning.boosts ??= [];
+  // Saves from before copy keys hold finished Chinese sentences: keep them as raw text, and map item names to ids.
+  for (const f of s.feed) f.text = asMsg(f.text);
+  for (const l of s.letters) l.text = asMsg(l.text);
+  for (const l of s.chat.log) l.text = asMsg(l.text);
+  for (const m of s.memories) m.text = asMsg(m.text);
+  s.pendingLine = asMsgOrNull(s.pendingLine);
+  s.pendingShort = asMsgOrNull(s.pendingShort);
+  const oldSurprise = (x: Surprise) => {
+    x.text = asMsg(x.text);
+    x.short = asMsg(x.short);
+    if (x.item) x.item = itemIdFromName(x.item);
+  };
+  s.surprises.forEach(oldSurprise);
+  for (const w of s.wishes) { w.text = asMsg(w.text); w.short = asMsg(w.short); }
+  s.collection = Object.fromEntries(Object.entries(s.collection).map(([k, n]) => [itemIdFromName(k), n]));
+  if (s.tomorrow?.luck && s.tomorrow.luck !== "wish" && s.tomorrow.luck !== "meteor") s.tomorrow.luck = (s.tomorrow.luck as string) === "流星雨" ? "meteor" : "wish";
+  if (s.morning) {
+    s.morning.boosts = s.morning.boosts.map(asMsg);
+    if (s.morning.surprise) oldSurprise(s.morning.surprise);
+    for (const w of [s.morning.wish, s.morning.wishResult]) if (w) { w.text = asMsg(w.text); w.short = asMsg(w.short); }
+    if (s.morning.treasure) s.morning.treasure.item = itemIdFromName(s.morning.treasure.item);
+  }
   return s;
 }

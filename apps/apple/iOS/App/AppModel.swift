@@ -1,0 +1,585 @@
+import ActivityKit
+import Foundation
+import Observation
+import PulselingKit
+import WidgetKit
+
+/// What the phone shows and where it comes from. Live: the server (rules only run there, decision 67). Demo: a real
+/// 24-day game exported by apps/server/test/contract.test.ts, for screenshots and trying the app without an account.
+///
+/// Launch arguments (also used by CI screenshots): `-demo YES`, `-screen today|pet|dex|data|settings|onboarding`,
+/// `-onboardingStep egg|health|reading`, `-tour YES`.
+@MainActor
+@Observable
+final class AppModel {
+    enum Phase: Equatable { case loading, onboarding, ready, failed(String) }
+    enum Tab: String, CaseIterable { case today, pet, dex, friends, data }
+
+    var phase: Phase = .loading
+    var view: PetView? {
+        didSet {
+            // Every answer from the server goes on to the watch too (its face, and the token so it can fight).
+            guard !demo, let view, view != oldValue else { return }
+            Self.cache(view)
+            if view.usualBedtime != oldValue?.usualBedtime || view.petName != oldValue?.petName {
+                Task { await BedtimeNudge.update(view) }
+            }
+            // Its rarity went up with this answer: play it (unless a bigger moment is already on screen).
+            if let before = oldValue?.display.rarityStars, view.display.rarityStars > before, ceremony == nil {
+                ceremony = .rarity(look: .init(view.display), from: before, to: view.display.rarityStars)
+            }
+            DaySync.note(view)
+            BossLive.update(view)
+            var glance = Glance(view)
+            // An event's festive topper reaches the watch and the widgets too, unless one is picked.
+            if glance.topper == nil { glance.topper = events.first { $0.isOn(Self.dayString(.now)) && $0.topper != nil }?.topper }
+            // The phone's own widgets read the same glance from the App Group.
+            try? GlanceStore(appGroup: AppInfo.appGroup).save(glance)
+            WidgetCenter.shared.reloadAllTimelines()
+            WatchLink.shared.share(token: service.token, glance: glance)
+        }
+    }
+    var tab: Tab = .today
+    var showSettings = false
+    /// The boss fight, full screen (before, replay, result).
+    var showBattle = false
+    /// Friends, codes and spars (GET /v1/friends); loaded when the tab first shows.
+    var friends: FriendsView?
+    /// A spar playing full screen (just fought, or one picked from the list).
+    var sparShown: SparSummary?
+    /// The squad and this week's big boss (GET /v1/squad).
+    var squad: SquadView?
+    /// Limited-time events from the remote config; the Today header shows the one running today.
+    var events: [GameEvent] = []
+    /// A friend code from an invite link (pulseling://f/CODE), waiting for the friends page to add it.
+    var invite: String?
+    /// Free talk with the pet, answered on the device (docs/design/05).
+    let talk = PetTalk()
+
+    /// Invite links: pulseling://f/CODE or https://…/f/CODE; the boss Live Activity: pulseling://boss.
+    func open(_ url: URL) {
+        if url.host == "boss" {
+            tab = .today
+            if view?.bossPending != nil || view?.battle != nil { showBattle = true }
+            return
+        }
+        let parts = (url.host.map { [$0] } ?? []) + url.pathComponents.filter { $0 != "/" }
+        guard let i = parts.firstIndex(of: "f"), parts.indices.contains(i + 1) else { return }
+        invite = parts[i + 1].uppercased()
+        tab = .friends
+    }
+    /// Work in progress for one control at a time, so the right button shows a spinner.
+    var busy: String?
+    var error: String?
+    /// A big moment playing full screen (evolution, capture).
+    var ceremony: Ceremony?
+
+    enum Ceremony: Equatable {
+        case evolution(from: PetFigure.Look, to: PetFigure.Look, tint: String, title: String)
+        case capture(id: String, name: String, tint: String)
+        case rarity(look: PetFigure.Look, from: Int, to: Int)
+    }
+    /// Today so far, read on the phone (docs/design/11, "白天这层"); never uploaded.
+    var stepsSoFar: Double?
+    /// Today's resting heart rate (Health), for the heartbeat you feel holding the pet.
+    var restingHr: Double?
+
+    let demo: Bool
+    let fixedScreen: String?
+    /// Demo only: the app plays itself (pick an egg, hatch, the morning card, every tab) for CI's screen recording.
+    let tour: Bool
+    /// Screenshots: which page of the morning story to open on (`-storyPage 0…3`).
+    let storyPage: Int
+    private let service: PulselingService
+    private let reader = HealthReader()
+
+    init(arguments: UserDefaults = .standard) {
+        demo = arguments.bool(forKey: "demo")
+        fixedScreen = arguments.string(forKey: "screen")
+        tour = demo && arguments.bool(forKey: "tour")
+        storyPage = arguments.integer(forKey: "storyPage")
+        service = PulselingService(tokens: demo ? MemoryTokenStore() : KeychainTokenStore())
+        if let screen = fixedScreen, let tab = Tab(rawValue: screen) { self.tab = tab }
+        if fixedScreen?.hasPrefix("friends") == true { tab = .friends }
+        if fixedScreen == "dex-items" { tab = .dex }
+        showSettings = fixedScreen == "settings"
+        showBattle = fixedScreen?.hasPrefix("battle") == true
+        if !demo { WatchLink.shared.activate() }
+    }
+
+    var language: String {
+        Locale.preferredLanguages.first?.hasPrefix("zh") == true ? "zh" : "en"
+    }
+
+    func start() async {
+        if demo {
+            if fixedScreen == "onboarding" || tour { phase = .onboarding; return }
+            view = Self.demoView(language)
+            if fixedScreen == "evolve", let d = view?.display {
+                ceremony = .evolution(from: .init(d), to: .pet(starter: d.starter.rawValue, stage: "adult", variant: "flying", shiny: false), tint: "flying", title: String(localized: "成熟体 · 飞行"))
+            }
+            if fixedScreen == "battle-prep" || fixedScreen == "battle-skills", let v = view, v.bossPending == nil, let bossType = v.battle?.opponentType {
+                // Demo: put this week's boss back so the screen before the fight can be shown.
+                view = Self.withBossPending(v, type: bossType)
+            }
+            // Demo: the milestone screen also shows a snowy day (the pile of snow over the party hat).
+            if fixedScreen == "today-cake", let v = view { view = Self.patched(v) { $0["sky"] = "snow" } }
+            if fixedScreen == "capture" { ceremony = .capture(id: "knuckle", name: String(localized: "拳拳"), tint: "fighting") }
+            if fixedScreen == "rarity", let d = view?.display { ceremony = .rarity(look: .init(d), from: max(1, d.rarityStars), to: max(1, d.rarityStars) + 1) }
+            stepsSoFar = view?.wish.map { $0.target * 0.68 }
+            let today = Self.dayString(.now)
+            events = [GameEvent(id: "demo", text: String(localized: "流星雨周末"), start: today, end: today, weather: "shadow", encounterChance: 1.5, shinyBoost: 2, topper: "santa")]
+            phase = .ready
+            return
+        }
+        // The last game this phone saw, on screen at once (and all there is offline); the server's copy replaces it.
+        if view == nil, service.hasAccount, let cached = Self.cached() {
+            view = cached
+            phase = .ready
+        }
+        do {
+            try await service.signUpIfNeeded()
+            if let v = try await service.pet() {
+                view = v
+                phase = .ready
+                DaySync.shared.onUpdate = { [weak self] in self?.view = $0 }
+                // Yesterday's data goes up now if it hasn't yet; the morning card comes back with it.
+                if let synced = await DaySync.shared.run() { view = synced }
+                await refreshToday()
+                await loadSquad()
+                if let e = try? await service.events() { events = e }
+                await DaySync.shared.requestNotifications()
+            } else {
+                phase = .onboarding
+            }
+        } catch {
+            // Offline with a saved game: keep showing it, say so quietly. Only a first launch has nothing to show.
+            if phase == .ready { self.error = Self.describe(error) } else { phase = .failed(Self.describe(error)) }
+        }
+    }
+
+    // MARK: The saved copy
+
+    private static var cacheURL: URL? {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?.appendingPathComponent("pet.json")
+    }
+
+    static func cache(_ view: PetView) {
+        guard let url = cacheURL, let data = try? JSONEncoder().encode(view) else { return }
+        try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? data.write(to: url, options: .atomic)
+    }
+
+    static func cached() -> PetView? {
+        guard let url = cacheURL, let data = try? Data(contentsOf: url) else { return nil }
+        return try? JSONDecoder().decode(PetView.self, from: data)
+    }
+
+    // MARK: Onboarding
+
+    /// Reads up to 28 days (empty if Health access was denied) and hatches. The caller switches to the tabs.
+    func hatch(_ starter: Starter, healthAllowed: Bool) async throws {
+        if demo {
+            try? await Task.sleep(for: .seconds(1))
+            view = Self.demoView(language)
+            return
+        }
+        var history: [DailyHealth] = []
+        if healthAllowed, HealthReader.isAvailable {
+            try? await reader.requestAccess()
+            let cal = Calendar.current
+            for back in (1...28).reversed() {
+                guard let date = cal.date(byAdding: .day, value: -back, to: .now) else { continue }
+                if let day = try? await reader.day(Self.dayString(date)) { history.append(day) }
+            }
+        }
+        view = try await service.hatch(starter: starter, installDate: Self.dayString(.now), history: history)
+        DaySync.shared.onUpdate = { [weak self] in self?.view = $0 }
+        // Asked right after hatching, when it's clear what for: tomorrow morning's reveal.
+        await DaySync.shared.requestNotifications()
+    }
+
+    /// Back to the app: send any finished day, and today's steps so far.
+    func becameActive() async {
+        guard !demo, phase == .ready else { return }
+        if let synced = await DaySync.shared.run() { view = synced }
+        await refreshToday()
+    }
+
+    // MARK: Actions (each replaces the whole view with the server's answer)
+
+    func chat(_ reply: String) async {
+        await act("chat") {
+            if self.demo { return self.view! }
+            return try await self.service.chat(reply)
+        }
+    }
+
+    func readLetter(_ date: String) async {
+        guard let v = view, v.letters.contains(where: { $0.date == date && !$0.read }) else { return }
+        if demo { return }
+        await act("letter") { try await self.service.readLetter(date) }
+    }
+
+    func setTarget(_ variant: String?) async {
+        await act("target-\(variant ?? "none")") {
+            if self.demo { return self.view! }
+            return try await self.service.setTarget(variant)
+        }
+    }
+
+    func evolve(_ variant: String) async {
+        let before = view?.display
+        await act("evolve-\(variant)") { try await self.service.evolve(variant) }
+        if error == nil, let before, let after = view?.display, after.stage != before.stage || after.adultVariant != before.adultVariant {
+            let title = [after.stageName, after.variantName].compactMap { $0?.localizedCapitalized }.joined(separator: " · ")
+            ceremony = .evolution(from: .init(before), to: .init(after), tint: after.types.last ?? after.starter.rawValue, title: title)
+        }
+    }
+
+    func fightBoss() async {
+        await act("boss") {
+            if self.demo { return self.view! }
+            return try await self.service.fightBoss(charge: 0)
+        }
+    }
+
+    func setLoadout(_ skills: [String]) async {
+        guard let v = view, v.loadout != skills else { return }
+        if demo { view?.loadout = skills; return }
+        await act("loadout") { try await self.service.setLoadout(skills: skills, tactic: v.tactic) }
+    }
+
+    func setTactic(_ tactic: String) async {
+        guard let v = view, v.tactic != tactic else { return }
+        if demo { view?.tactic = tactic; return }
+        await act("tactic") { try await self.service.setLoadout(skills: v.loadout, tactic: tactic) }
+    }
+
+    // MARK: Friends
+
+    func loadFriends() async {
+        if demo {
+            friends = friends ?? Self.demoFriends(language)
+            // The friend with no gift waiting has waved instead: they visit the hill too.
+            if let f = friends, view?.waves.isEmpty == true, let waver = f.friends.first(where: { fr in !f.gifts.contains { $0.fromId == fr.id } }) {
+                view?.waves = [waver.id]
+            }
+            return
+        }
+        if let next = try? await service.friends() { friends = next }
+    }
+
+    /// False if no one has that code; the add sheet shakes.
+    func addFriend(_ code: String) async -> Bool {
+        if demo { return code.count == 6 }
+        busy = "add-friend"
+        defer { busy = nil }
+        guard let next = try? await service.addFriend(code: code) else { return false }
+        friends = next
+        return true
+    }
+
+    func removeFriend(_ id: String) async {
+        if demo { return }
+        if let next = try? await service.removeFriend(id) { friends = next }
+    }
+
+    func setDefence(_ tactic: String) async {
+        guard friends?.defence.rawValue != tactic else { return }
+        if demo, let t = SparTactic(rawValue: tactic) { friends?.defence = t; return }
+        if let next = try? await service.setDefence(tactic) { friends = next }
+    }
+
+    /// Fights and returns the spar to play; nil if it didn't go through.
+    func spar(_ friendID: String, attack: String, charge: Double) async -> SparSummary? {
+        if demo { return friends?.recent.first { $0.friendId == friendID && $0.challenged } ?? friends?.recent.first }
+        busy = "spar"
+        defer { busy = nil }
+        do {
+            let out = try await service.spar(friend: friendID, attack: attack, charge: charge)
+            friends = out.friends
+            if let v = try? await service.pet() { view = v }
+            return out.spar
+        } catch {
+            self.error = Self.describe(error)
+            return nil
+        }
+    }
+
+    /// Cheer a friend's news; the heart fills at once, empties again if it didn't go through.
+    /// Wave at a friend (or back at one on the hill): theirs leaves the hill at once, and the button shows it's sent.
+    func wave(at id: String) async {
+        guard let i = friends?.friends.firstIndex(where: { $0.id == id }), friends?.friends[i].wavedToday == false else {
+            view?.waves.removeAll { $0 == id }
+            return
+        }
+        friends?.friends[i].wavedToday = true
+        view?.waves.removeAll { $0 == id }
+        if demo { return }
+        if let next = try? await service.wave(at: id) {
+            friends = next
+        } else if let j = friends?.friends.firstIndex(where: { $0.id == id }) {
+            friends?.friends[j].wavedToday = false
+        }
+    }
+
+    func cheer(_ key: String) async {
+        guard let i = friends?.news.firstIndex(where: { $0.key == key }), friends?.news[i].cheered == false else { return }
+        friends?.news[i].cheered = true
+        if demo { return }
+        if let next = try? await service.cheer(key) {
+            friends = next
+        } else if let j = friends?.news.firstIndex(where: { $0.key == key }) {
+            friends?.news[j].cheered = false
+        }
+    }
+
+    /// Take the walk-together reward with a friend; the ring settles at once, back if it didn't go through.
+    func claimTogether(_ friendID: String) async {
+        guard let i = friends?.friends.firstIndex(where: { $0.id == friendID }), friends?.friends[i].togetherClaimed == false else { return }
+        friends?.friends[i].togetherClaimed = true
+        if demo { return }
+        if let next = try? await service.claimTogether(with: friendID) {
+            friends = next
+            if let v = try? await service.pet() { view = v }
+        } else if let j = friends?.friends.firstIndex(where: { $0.id == friendID }) {
+            friends?.friends[j].togetherClaimed = false
+        }
+    }
+
+    /// Today's gift to a friend; the button flips to a check at once and flips back if it didn't go through.
+    func sendGift(_ friendID: String) async {
+        guard let i = friends?.friends.firstIndex(where: { $0.id == friendID }), friends?.friends[i].giftedToday == false else { return }
+        friends?.friends[i].giftedToday = true
+        if demo { return }
+        if let next = try? await service.sendGift(to: friendID) {
+            friends = next
+        } else if let j = friends?.friends.firstIndex(where: { $0.id == friendID }) {
+            friends?.friends[j].giftedToday = false
+        }
+    }
+
+    /// Unwrap a friend's gift; returns what was inside (nil if it didn't go through).
+    func openGift(_ gift: Gift) async -> GiftOpened? {
+        if demo, let f = friends {
+            let type = f.friends.first { $0.id == gift.fromId }?.types.first
+            let found = view?.itemBook.first { $0.kind == type } ?? view?.itemBook.first
+            var after = f
+            after.gifts.removeAll { $0.id == gift.id }
+            friends = after
+            return GiftOpened(item: found?.id ?? "clover", itemName: found?.name ?? "", rare: gift.rare, fromName: gift.fromName, friends: after)
+        }
+        guard let out = try? await service.openGift(gift.id) else { return nil }
+        friends = out.friends
+        if let v = try? await service.pet() { view = v }
+        return out
+    }
+
+    func react(_ sparID: String, emoji: String) async {
+        if demo { return }
+        if let next = try? await service.react(spar: sparID, emoji: emoji) { friends = next }
+    }
+
+    func setPetName(_ name: String) async {
+        if demo { return }
+        await act("name") { try await self.service.setPetName(name) }
+    }
+
+    /// Wear a badge as a title, or take it off (tap the worn one again).
+    /// Put a topper on (or take it off: the worn one again).
+    func setTopper(_ id: String?) async {
+        view?.topper = id
+        if demo { return }
+        await act("topper") { try await self.service.setTopper(id) }
+    }
+
+    func setTitle(_ id: String?) async {
+        if demo { view?.title = id; return }
+        await act("title") { try await self.service.setTitle(id) }
+    }
+
+    // MARK: Second companion
+
+    /// Hatches the second companion, with the hatching played full screen.
+    func adoptPartner(_ starter: String) async {
+        if demo { return }
+        await act("partner") { try await self.service.adoptPartner(starter) }
+        if error == nil, let p = view?.partner {
+            ceremony = .evolution(from: .egg(starter), to: .pet(starter: p.starter, stage: p.stage, variant: p.variant, shiny: p.shiny), tint: starter, title: p.stageName.localizedCapitalized)
+        }
+    }
+
+    func swapPartner() async {
+        if demo { return }
+        await act("swap") { try await self.service.swapPartner() }
+    }
+
+    // MARK: Squad
+
+    func loadSquad() async {
+        if demo {
+            if squad == nil, let url = Bundle.main.url(forResource: "squad-\(language)", withExtension: "json"), let data = try? Data(contentsOf: url) {
+                squad = try? JSONDecoder().decode(SquadView.self, from: data)
+            }
+            return
+        }
+        if let next = try? await service.squad() { squad = next }
+    }
+
+    func squadAction(_ id: String, _ work: @escaping () async throws -> SquadView) async {
+        if demo { return }
+        busy = id
+        defer { busy = nil }
+        do { squad = try await work() } catch { self.error = Self.describe(error) }
+    }
+
+    func inviteToSquad(_ friendID: String) async { await squadAction("squad-invite") { try await self.service.inviteToSquad(friendID) } }
+    func joinSquad(_ squadID: String) async { await squadAction("squad-join") { try await self.service.joinSquad(squadID) } }
+    func declineSquad(_ squadID: String) async { await squadAction("squad-decline") { try await self.service.declineSquad(squadID) } }
+    func leaveSquad() async { await squadAction("squad-leave") { try await self.service.leaveSquad() } }
+    func claimSquad() async {
+        await squadAction("squad-claim") { try await self.service.claimSquadReward() }
+        if !demo, let v = try? await service.pet() { view = v }
+    }
+
+    static func demoFriends(_ language: String) -> FriendsView? {
+        guard let url = Bundle.main.url(forResource: "friends-\(language)", withExtension: "json"),
+              let data = try? Data(contentsOf: url) else { return nil }
+        return try? JSONDecoder().decode(FriendsView.self, from: data)
+    }
+
+    func deleteEverything() async {
+        await act("delete") {
+            if !self.demo { try await self.service.deleteAccount() }
+            return nil
+        }
+        if error == nil {
+            if let url = Self.cacheURL { try? FileManager.default.removeItem(at: url) }
+            view = nil
+            phase = .onboarding
+            showSettings = false
+        }
+    }
+
+    /// Goodnight: the promise is kept on the server; the lights go down on Today right away.
+    func goodnight() async {
+        guard view?.saidGoodnight == false else { return }
+        view?.saidGoodnight = true
+        if demo { return }
+        await act("goodnight") { try await self.service.goodnight() }
+    }
+
+    /// Feed one snack; the count drops at once.
+    func feedSnack() async {
+        guard let v = view, v.feedsLeft > 0 else { return }
+        view?.snacks -= 1
+        view?.feedsLeft -= 1
+        if demo { return }
+        await act("snack") { try await self.service.feedSnack() }
+    }
+
+    /// Steps per hour today, for the chart behind the step line. Demo: a made-up day.
+    func stepsByHour() async -> [Double] {
+        if demo { return [0, 0, 0, 0, 0, 0, 0, 180, 620, 340, 220, 150, 480, 260, 90, 448] }
+        return (try? await reader.stepsByHourToday()) ?? []
+    }
+
+    /// Steps so far today, for the wish's progress. Local only.
+    func refreshToday() async {
+        guard !demo, HealthReader.isAvailable, let input = try? await reader.dayInput(for: Self.dayString(.now)) else { return }
+        stepsSoFar = input.steps
+        if let hr = input.restingHr { restingHr = hr }
+    }
+
+    private func act(_ id: String, _ work: @escaping () async throws -> PetView?) async {
+        busy = id
+        error = nil
+        defer { busy = nil }
+        do {
+            if let next = try await work() { view = next }
+        } catch {
+            self.error = Self.describe(error)
+        }
+    }
+
+    // MARK: Helpers
+
+    static func dayString(_ date: Date) -> String {
+        let f = DateFormatter()
+        f.calendar = Calendar(identifier: .gregorian)
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.timeZone = .current
+        f.dateFormat = "yyyy-MM-dd"
+        return f.string(from: date)
+    }
+
+    static func demoView(_ language: String) -> PetView? {
+        guard let url = Bundle.main.url(forResource: "pet-\(language)", withExtension: "json"),
+              let data = try? Data(contentsOf: url) else { return nil }
+        do {
+            return try JSONDecoder().decode(PetView.self, from: data)
+        } catch {
+            assertionFailure("Demo view doesn't decode: \(error)")
+            return nil
+        }
+    }
+
+    /// Demo only: the same view with a boss waiting today (round-trips through JSON, so it doesn't depend on the
+    /// generator's name for the nested type).
+    static func withBossPending(_ view: PetView, type: String) -> PetView {
+        patched(view) { $0["bossPending"] = ["date": view.today, "type": type] }
+    }
+
+    /// Demo only: the view with some fields changed, through JSON.
+    static func patched(_ view: PetView, _ change: (inout [String: Any]) -> Void) -> PetView {
+        guard let data = try? JSONEncoder().encode(view),
+              var json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return view }
+        change(&json)
+        guard let patched = try? JSONSerialization.data(withJSONObject: json),
+              let next = try? JSONDecoder().decode(PetView.self, from: patched) else { return view }
+        return next
+    }
+
+    static func describe(_ error: Error) -> String {
+        if let e = error as? PulselingError {
+            switch e {
+            case .server(let status): return String(localized: "服务器暂时出了点问题（\(status)），稍后再试")
+            case .rejected: return String(localized: "这一步没成功，稍后再试")
+            }
+        }
+        if (error as? URLError) != nil { return String(localized: "连不上网络，检查一下网络再试") }
+        return error.localizedDescription
+    }
+}
+
+/// Starts the boss Live Activity when a boss arrives and puts the result on it after the fight (then it leaves by itself).
+@MainActor
+enum BossLive {
+    static func update(_ view: PetView) {
+        guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
+        let running = Activity<BossActivityAttributes>.activities
+        if view.bossPending != nil {
+            guard running.isEmpty, let type = BattleScreen.pendingType(view) else { return }
+            let species = view.roster.first { $0.element == type }?.id ?? "pebble"
+            let d = view.display
+            let attributes = BossActivityAttributes(
+                bossSpecies: species, bossType: type,
+                bossName: String(localized: "\(view.roster.first { $0.element == type }?.typeName ?? "")系 Boss"),
+                petStarter: d.starter.rawValue, petStage: d.stage.rawValue, petVariant: d.adultVariant
+            )
+            _ = try? Activity.request(attributes: attributes, content: .init(state: .init(won: nil), staleDate: nil))
+        } else if let battle = view.battle, running.contains(where: { $0.content.state.won == nil }) {
+            let won = battle.won
+            Task { await end(won: won) }
+        }
+    }
+
+    /// Puts the result on any boss activity still waiting; it stays an hour, then goes. Looks the activities up
+    /// itself, so nothing non-Sendable crosses into the task.
+    nonisolated static func end(won: Bool) async {
+        for activity in Activity<BossActivityAttributes>.activities where activity.content.state.won == nil {
+            await activity.end(.init(state: .init(won: won), staleDate: nil), dismissalPolicy: .after(.now.addingTimeInterval(3600)))
+        }
+    }
+}

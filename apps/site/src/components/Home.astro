@@ -1,0 +1,520 @@
+---
+/**
+ * The landing page, in either language. Copy lives in src/i18n; this file only holds structure, art and timing.
+ * src/pages/index.astro renders it in English, src/pages/zh/index.astro in Chinese.
+ */
+import "../styles/site.css";
+import Pet from "./Pet.astro";
+import Watch from "./Watch.astro";
+import Icon from "./Icon.astro";
+import { PHOTOS, src, srcset } from "../data/photos";
+import { STEPS, SLEEP, HR_LINE, HR_RUN, HR_RUN_AREA, HRV, HRV_USUAL, hrvTop, TAG_AT } from "../data/day";
+import { DICTS, LANGS, PATHS, HREFLANG, langOf } from "../i18n";
+import { heartbeat } from "../data/heartbeat";
+
+const lang = langOf(Astro.currentLocale);
+const t = DICTS[lang];
+const abs = (p: string) => (Astro.site ? new URL(p, Astro.site).href : null);
+
+// ── the four lines of a day (viewBox 0 0 1000 100, x = time of day) ──
+const smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+const path = (fn: (t: number) => number, n = 320) =>
+  Array.from({ length: n + 1 }, (_, i) => `${i ? "L" : "M"}${((i / n) * 1000).toFixed(1)} ${fn(i / n).toFixed(1)}`).join("");
+const h = (hh: number) => hh / 24;
+
+const mainline = path(heartbeat, 420);
+// the four lanes of yesterday, drawn the way the Health app draws them (data: src/data/day.ts)
+const ROW_COLORS = ["#7ee0a2", "#8db8ff", "#ff9a62", "#ff86ad"];
+const rows = ROW_COLORS.map((color, i) => ({ color, ...t.film.rows[i]!, tags: TAG_AT[i]!.map((at, k) => ({ at, text: t.film.rows[i]!.tags[k]! })) }));
+const stepMax = Math.max(...STEPS);
+const pct = (x: number) => `${(x * 100).toFixed(2)}%`;
+// small line icons that sit inside the hero sentence, each in the colour of its lane below
+const ICONS: Record<string, string> = {
+  watch: '<svg class="ico ico-watch" viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="6" width="11" height="12" rx="3.2"/><path d="M9 6l.7-3h4.6l.7 3M9 18l.7 3h4.6l.7-3"/></svg>',
+  steps: '<svg class="ico ico-steps" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 3.5c1.6 0 2.4 1.9 2.4 4.1 0 2.1-.9 3.7-2.4 3.7S6 9.7 6 7.6c0-2.2.9-4.1 2.5-4.1zM6.6 13.6h3.8v1.8a1.9 1.9 0 0 1-3.8 0zM15.5 7.5c1.6 0 2.5 1.9 2.5 4.1 0 2.1-1 3.7-2.5 3.7s-2.4-1.6-2.4-3.7c0-2.2.8-4.1 2.4-4.1zM13.6 17.6h3.8v.6a1.9 1.9 0 0 1-3.8 0z"/></svg>',
+  sleep: '<svg class="ico ico-sleep" viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 14.6A7.8 7.8 0 1 1 9.4 4.5a6.3 6.3 0 0 0 10.1 10.1z"/></svg>',
+  heart: '<svg class="ico ico-heart" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>',
+};
+// each icon and the word it labels never part across a line break (Chinese and Japanese would otherwise split the word)
+const ledeHtml = t.film.lede.replace(/\{(\w+)\}\s?([^\s、，。,.]*)/g, (_, k: string, word: string) => `<span class="nw">${ICONS[k] ?? ""}${word}</span>`);
+const egg = "M100 18 C142 18 170 92 170 142 C170 194 138 224 100 224 C62 224 30 194 30 142 C30 92 58 18 100 18 Z";
+
+const dayPhotos = [PHOTOS.morning, PHOTOS.walk, PHOTOS.run, PHOTOS.sleep, PHOTOS.cycle];
+const day = t.day.items.map((d, i) => ({ ...d, photo: dayPhotos[i]! }));
+
+const formArt = [
+  { kind: "flying", photo: PHOTOS.cycle },
+  { kind: "fighting", photo: PHOTOS.strength },
+  { kind: "ground", photo: PHOTOS.walk },
+  { kind: "dragon", photo: PHOTOS.yoga },
+] as const;
+const forms = formArt.map((f, i) => ({ ...f, ...t.mirror.forms[i]! }));
+
+const playVigs = ["morning", "guide", "boss", "comp", "letter"] as const;
+const play = t.play.cards.map((c, i) => ({ ...c, vig: playVigs[i]! }));
+// the field guide: a few creatures found, the rest still silhouettes
+const guide = (["water", "fire", "grass", "flying", "fighting", "ground", "dragon", "egg"] as const).map((kind) => ({ kind, found: kind === "grass" || kind === "flying" || kind === "water" }));
+const raw = t.privacy.raw;
+
+const chapterIds = ["#top", "#day", "#mirror", "#privacy", "#join"];
+const chapters = chapterIds.map((href, i) => ({ href, label: t.ui.chapters[i]! }));
+---
+<!doctype html>
+<html lang={t.htmlLang}>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>{t.meta.title}</title>
+  <meta name="description" content={t.meta.description} />
+  <meta name="theme-color" content="#060607" />
+  <script is:inline>document.documentElement.classList.add("js");</script>
+  {abs(PATHS[lang]) && <link rel="canonical" href={abs(PATHS[lang])} />}
+  {LANGS.map((l) => abs(PATHS[l]) && <link rel="alternate" hreflang={HREFLANG[l]} href={abs(PATHS[l])} />)}
+  {abs("/") && <link rel="alternate" hreflang="x-default" href={abs("/")} />}
+  <link rel="preload" as="image" href={src(PHOTOS.morning)} />
+  {lang === "en" && (
+    /* First visit to /: follow the browser's preferred languages to the first one we have. English, or a language
+       picked by hand earlier (the language menu stores it), stays put. */
+    <script is:inline>
+      try {
+        if (!localStorage.getItem("lang")) {
+          var prefs = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || ""];
+          for (var i = 0; i < prefs.length; i++) {
+            var p = String(prefs[i]).toLowerCase(), to = null;
+            if (/^en\b/.test(p)) break;
+            if (/^zh-(tw|hk|mo|hant)\b/.test(p)) to = "zh-hant";
+            else if (/^zh\b/.test(p)) to = "zh";
+            else if (/^(ja|ko|de|fr|es)\b/.test(p)) to = p.slice(0, 2);
+            if (to) { location.replace("/" + to + "/" + location.hash); break; }
+          }
+        }
+      } catch (e) {}
+    </script>
+  )}
+</head>
+<body>
+  <a class="skip" href="#main">{t.ui.skip}</a>
+
+  <header class="nav" data-nav>
+    <a class="brand" href="#top" aria-label={t.ui.home}>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l2-5 4 10 2-5h6" /></svg>
+      Pulseling
+    </a>
+    <div class="nav-end">
+      <a class="nav-link" href="#faq">{t.ui.faq}</a>
+      <a class="nav-link" href="#privacy">{t.ui.privacy}</a>
+      <button class="lang-btn" type="button" popovertarget="langs" aria-label={`${t.ui.language}: ${t.langName}`}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z" /></svg>
+        <span>{t.langName}</span>
+      </button>
+      <div class="lang-menu" id="langs" popover aria-label={t.ui.language}>
+        <ul>
+          {LANGS.map((l) => (
+            <li><a href={PATHS[l]} hreflang={HREFLANG[l]} lang={DICTS[l].htmlLang} data-lang={l} aria-current={l === lang ? "page" : undefined}>
+              <span>{DICTS[l].langName}</span>
+              {l === lang && <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>}
+            </a></li>
+          ))}
+        </ul>
+      </div>
+      <a class="btn btn-small" href="#join">{t.ui.join}</a>
+    </div>
+  </header>
+
+  <nav class="chapters" data-chapters aria-label={t.ui.chaptersLabel}>
+    {chapters.map((c) => <a href={c.href} data-chapter={c.href}><span>{c.label}</span><i aria-hidden="true"></i></a>)}
+  </nav>
+
+  <main id="main">
+    <!--
+      1. Opening film. One continuous object: a field of particles gathers into a heartbeat line, the line splits into
+      the four lines of your day, the four lines wind into an egg (each line becomes one arc of it), the egg fills with
+      light and hatches, the watch lands around the pet, and the whole scene shrinks into a card.
+    -->
+    <section class="film" id="top" data-scene data-tone="dark" aria-label={t.film.label}>
+      <div class="stage" data-scrub="card:0.9,1">
+        <canvas class="pulse" data-pulse data-scrub="cout:0.11,0.14" aria-hidden="true"></canvas>
+
+        <div class="film-intro" data-scrub="out:0.03,0.1">
+          <h1 class="hero-title" set:html={t.film.h1} />
+          <p class="hero-lede" style="--n:1" set:html={ledeHtml} />
+          <div class="hero-cta" style="--n:2">
+            <a class="btn btn-primary btn-large" href="#join">{t.ui.join}</a>
+            <p class="hero-note"><span>{t.film.ctaNote[0]}</span><span>{t.film.ctaNote[1]}</span></p>
+          </div>
+        </div>
+
+        <div class="mainline" data-mainline data-scrub="a:0.09,0.13;f:0.145,0.19;b:0.19,0.215" aria-hidden="true">
+          <svg viewBox="0 0 1000 100" preserveAspectRatio="none"><path d={mainline} /></svg>
+        </div>
+
+        <p class="cap cap-1" data-scrub="a:0.17,0.22;b:0.32,0.36" set:html={t.film.cap1} />
+        <p class="cap cap-2" data-scrub="a:0.38,0.42;b:0.54,0.58" set:html={t.film.cap2} />
+
+        <div class="rows" data-scrub="split:0.175,0.235;conv:0.345,0.375;wind:0.375,0.47" aria-hidden="true">
+          {rows.map((r, i) => (
+            <div class={`row row-${i}`} style={`--c:${r.color}`} data-scrub={`draw:${0.215 + i * 0.02},${0.29 + i * 0.02};lab:${0.235 + i * 0.02},${0.28 + i * 0.02}`}>
+              <div class="row-label"><span>{r.label}</span><b>{r.value}</b></div>
+              <div class="lane">
+                <div class="lane-data">
+                  {i === 0 && (
+                    <div class="bars">{STEPS.map((v, k) => <i style={`--h:${(v / stepMax).toFixed(3)};--k:${k}`}></i>)}</div>
+                  )}
+                  {i === 1 && SLEEP.map((s) => <i class={`seg seg-${s.stage}`} style={`left:${pct(s.x)};width:${pct(s.w)};--lv:${s.level}`}></i>)}
+                  {i === 2 && (
+                    <svg viewBox="0 0 1000 100" preserveAspectRatio="none">
+                      <defs><linearGradient id="runFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff9a62" stop-opacity=".45" /><stop offset="1" stop-color="#ff9a62" stop-opacity="0" /></linearGradient></defs>
+                      <path class="hr" d={HR_LINE} />
+                      <path class="hr-area" d={HR_RUN_AREA} fill="url(#runFill)" />
+                      <path class="hr-run" d={HR_RUN} />
+                    </svg>
+                  )}
+                  {i === 3 && (
+                    <>
+                      <i class="usual" style={`top:${hrvTop(HRV_USUAL.hi).toFixed(1)}%;bottom:${(100 - hrvTop(HRV_USUAL.lo)).toFixed(1)}%`}></i>
+                      {HRV.map((d) => <i class="dot" style={`left:${pct(d.x)};top:${hrvTop(d.ms).toFixed(1)}%`}></i>)}
+                    </>
+                  )}
+                </div>
+                {r.tags.map((tag) => <span class={`row-tag${tag.at > 0.9 ? " end" : ""}`} style={`left:${pct(tag.at)}`}>{tag.text}</span>)}
+              </div>
+            </div>
+          ))}
+          <div class="row row-axis"><span></span><div class="axis">{["00:00", "06:00", "12:00", "18:00", "24:00"].map((x) => <span>{x}</span>)}</div></div>
+        </div>
+
+        <svg class="wind" data-wind data-scrub="wind:0.375,0.47;arc:0.468,0.476" aria-hidden="true">{rows.map((r) => <path stroke={r.color} />)}</svg>
+
+        <div class="hatch" data-scrub="egg:0.4,0.48;arc:0.468,0.476;fill:0.49,0.56;fi:0.555,0.575;fo:0.575,0.64;pet:0.56,0.64;lift:0.64,0.72;land:0.72,0.8">
+          <div class="glow" aria-hidden="true"></div>
+          <Watch class="bezel" time={t.film.watchTime} />
+          <svg class="egg" viewBox="0 0 200 240" aria-hidden="true">
+            <defs><radialGradient id="eggLight" cx="50%" cy="58%" r="60%"><stop offset="0" stop-color="#fffdf5" /><stop offset=".7" stop-color="#f4ecd8" /><stop offset="1" stop-color="#d9cdb2" /></radialGradient></defs>
+            <path class="egg-fill" d={egg} fill="url(#eggLight)" />
+            {rows.map((r, i) => <path class="egg-arc" d={egg} pathLength="100" style={`--c:${r.color};--i:${i}`} />)}
+            <path class="egg-crack" d="M70 120 L86 108 L96 124 L110 104 L122 122 L134 110" />
+          </svg>
+          <div class="hatch-pet"><Pet kind="water" mood="happy" label={t.film.hatched} /></div>
+          <div class="flash" aria-hidden="true"></div>
+        </div>
+
+        <div class="film-outro" data-scrub="outro:0.77,0.85;cta:0.81,0.88">
+          <h2 class="display" set:html={t.film.outro} />
+          <p class="lede" set:html={t.film.outroLede} />
+          <div class="cta-row">
+            <a class="btn btn-primary" href="#join">{t.ui.join}</a>
+            <a class="btn btn-ghost" href="#day">{t.film.seeDay}</a>
+          </div>
+        </div>
+
+        <div class="hero-trust" data-scrub="out:0.02,0.08" role="group" aria-label={t.film.factsLabel}>
+          <div class="trust-side">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12.5l4.5 4.5L20 6" /></svg>
+            <p><b>{t.film.trust.left.title}</b><span>{t.film.trust.left.text}</span></p>
+          </div>
+          <p class="trust-quote">{t.film.trust.quote}</p>
+          <div class="trust-side">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.6" /><path d="M10.5 18.5h3" /></svg>
+            <p><b>{t.film.trust.right.title}</b><span>{t.film.trust.right.text}</span></p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. A day on the wrist: the photo behind is that moment of your day; the watch shows what it's doing. -->
+    <section class="day" id="day" data-scene data-steps={day.length} data-tone="dark" aria-labelledby="day-title">
+      <div class="stage">
+        <div class="day-photos" data-scrub="zoom:0,1" aria-hidden="true">
+          {day.map((d, i) => <img class="day-photo" data-i={i} src={src(d.photo)} srcset={srcset(d.photo)} sizes="100vw" alt="" loading={i ? "lazy" : "eager"} decoding="async" />)}
+          <div class="scrim"></div>
+        </div>
+        <div class="day-inner">
+          <div class="day-copy">
+            <p class="eyebrow">{t.day.eyebrow}</p>
+            <h2 id="day-title" class="h2" set:html={t.day.h2} />
+            <ol class="day-times">
+              {day.map((d, i) => <li data-i={i}><span data-clock={d.clock}>{d.chip}</span></li>)}
+            </ol>
+            <div class="day-texts">
+              {day.map((d, i) => (
+                <div class="day-text" data-i={i}>
+                  <h3>{d.title}</h3>
+                  <p>{d.text}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+          <Watch class="day-watch" time="--:--" timeSlot>
+            <div class="scr" data-i="0">
+              <div class="mini-ring"><Pet kind="water" mood="happy" /></div>
+              <p class="scr-big">+14<small>{t.day.screen.growth}</small></p>
+              <p class="scr-cap">{t.day.screen.slept}</p>
+            </div>
+            <div class="scr" data-i="1">
+              <div class="bubble">{t.day.screen.steps}</div>
+              <Pet kind="water" />
+            </div>
+            <div class="scr" data-i="2">
+              <div class="bubble">{t.day.screen.ran}</div>
+              <Pet kind="water" mood="happy" class="hop" />
+              <p class="scr-cap">{t.day.screen.off}</p>
+            </div>
+            <div class="scr scr-night" data-i="3">
+              <div class="bubble dim">zzz…</div>
+              <Pet kind="water" mood="sleep" />
+            </div>
+            <div class="scr" data-i="4">
+              <div class="postcard">
+                <svg viewBox="0 0 120 56" aria-hidden="true"><path d="M0 44 C20 30 34 34 50 26 C66 18 82 26 120 14 L120 56 L0 56 Z" fill="#7FB389" /><circle cx="94" cy="14" r="7" fill="#FFD98A" /></svg>
+                <span>{t.day.screen.place}</span>
+              </div>
+              <p class="scr-cap">{t.day.screen.brought}</p>
+            </div>
+          </Watch>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. Try it. -->
+    <section class="try" data-tone="dark" aria-labelledby="try-title">
+      <div class="wrap try-grid">
+        <div data-reveal>
+          <p class="eyebrow">{t.try.eyebrow}</p>
+          <h2 id="try-title" class="h2" set:html={t.try.h2} />
+          <p class="lede">{t.try.lede}</p>
+        </div>
+        <div class="try-watch" data-reveal style="--d:120ms">
+          <Watch time={t.try.watchTime}>
+            <button class="try-pet" type="button" data-try aria-label={t.try.button}>
+              <span class="try-bubble" data-try-line aria-live="polite">{t.try.first}</span>
+              <span class="try-body"><Pet kind="water" class="face-idle" /><Pet kind="water" mood="happy" class="face-happy" /></span>
+              <span class="try-heart" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" /></svg>
+              </span>
+            </button>
+          </Watch>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. Same egg, different lives. -->
+    <section class="mirror" id="mirror" data-scene aria-labelledby="mirror-title">
+      <div class="stage wrap">
+        <div class="center" data-reveal>
+          <p class="eyebrow">{t.mirror.eyebrow}</p>
+          <h2 id="mirror-title" class="h2" set:html={t.mirror.h2} />
+          <p class="lede">{t.mirror.lede}</p>
+        </div>
+        <div class="forms-wrap">
+        <div class="mirror-egg" data-scrub="egg:0.3,0.46" aria-hidden="true"><Pet kind="egg" /></div>
+        <ul class="forms">
+          {forms.map((f, i) => (
+            <li class="form" data-reveal style={`--d:${i * 90}ms;--i:${i}`} data-scrub={`fan:${(0.06 + i * 0.05).toFixed(2)},${(0.34 + i * 0.05).toFixed(2)};grow:${(0.44 + i * 0.05).toFixed(2)},${(0.66 + i * 0.05).toFixed(2)}`}>
+              <div class="form-photo">
+                <img src={src(f.photo)} srcset={srcset(f.photo)} sizes="(max-width: 760px) 90vw, 25vw" alt={t.alts[f.photo.file]} loading="lazy" decoding="async" />
+                <span class="form-life">{f.life}</span>
+              </div>
+              <div class="form-pet"><span class="form-egg" aria-hidden="true"><Pet kind="egg" /></span><i class="form-flash" aria-hidden="true"></i><Pet kind={f.kind} class="form-grown" /></div>
+              <b>{f.name}</b>
+              <span class="muted">{f.look}</span>
+            </li>
+          ))}
+        </ul>
+        </div>
+        <p class="titles" data-reveal data-scrub="tl:0.8,0.92">{t.mirror.titlesLead}<span>{t.mirror.titles}</span></p>
+      </div>
+    </section>
+
+    <!-- 5. What there is to do. -->
+    <section class="play" aria-labelledby="play-title">
+      <div class="wrap">
+        <div data-reveal>
+          <p class="eyebrow">{t.play.eyebrow}</p>
+          <h2 id="play-title" class="h2" set:html={t.play.h2} />
+        </div>
+        <figure class="band" data-reveal data-view data-scrub="v:0,1">
+          <img src={src(PHOTOS.friends)} srcset={srcset(PHOTOS.friends)} sizes="(max-width: 1120px) 100vw, 1120px" alt={t.alts.friends} loading="lazy" decoding="async" />
+          <figcaption>
+            <Icon name="users" />
+            <h3>{t.play.friendsTitle}</h3>
+            <p>{t.play.friendsText}</p>
+          </figcaption>
+        </figure>
+        <ul class="bento">
+          {play.map((c, i) => (
+            <li class={`tile tile-${c.vig}`} data-reveal style={`--d:${(i % 3) * 80}ms`}>
+              <div class="vig" aria-hidden="true">
+                {c.vig === "morning" && (
+                  <div class="mc-stack">
+                    <span class="mc mc-dream"><svg viewBox="0 0 48 48"><path d="M28 9a15 15 0 1 0 11 26A17 17 0 0 1 28 9z" fill="#F4E3A6" /><circle cx="36" cy="13" r="1.6" fill="#F4E3A6" /><circle cx="41" cy="22" r="1.1" fill="#F4E3A6" /><circle cx="11" cy="11" r="1.1" fill="#F4E3A6" /></svg></span>
+                    <span class="mc mc-find"><svg viewBox="0 0 48 48"><path d="M37 7C24 9 14 20 13 34l-3 6 2.4 1.2 3-6C29 34 39 24 40 11c-3 1.6-6 2.4-10 2.6C34 12 36 10 37 7z" fill="#7FB6F0" /><path d="M33 14 14 38" stroke="#2F74C4" stroke-width="1.6" stroke-linecap="round" /></svg></span>
+                    <span class="mc mc-sky"><svg viewBox="0 0 48 48"><circle cx="19" cy="18" r="8" fill="#FFC94A" /><path d="M16 36h19a7 7 0 0 0 0-14 9 9 0 0 0-17 3 5.5 5.5 0 0 0-2 11z" fill="#fff" /></svg></span>
+                  </div>
+                )}
+                {c.vig === "guide" && (
+                  <div class="guide">
+                    {guide.map((g) => (
+                      <span class={`g-slot${g.found ? " g-found" : ""}`}>
+                        <Pet kind={g.kind} class="g-sil" />
+                        {g.found && <Pet kind={g.kind} class="g-col" />}
+                      </span>
+                    ))}
+                  </div>
+                )}
+                {c.vig === "boss" && (
+                  <div class="boss">
+                    <span class="boss-hp"><i></i></span>
+                    <Pet kind="dragon" class="boss-pet" />
+                    <Pet kind="fire" mood="happy" class="boss-me" />
+                    <Pet kind="water" mood="happy" class="boss-me boss-me2" />
+                  </div>
+                )}
+                {c.vig === "comp" && (
+                  <div class="face">
+                    <span class="face-time">10:09</span>
+                    <span class="comps">
+                      <span class="comp comp-grow"><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="17" /><circle class="comp-arc" cx="20" cy="20" r="17" pathLength="100" /></svg><Pet kind="egg" /></span>
+                      <span class="comp comp-boss"><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="17" /><circle class="comp-arc" cx="20" cy="20" r="17" pathLength="100" /></svg><Pet kind="dragon" /></span>
+                    </span>
+                  </div>
+                )}
+                {c.vig === "letter" && (
+                  <div class="letter">
+                    <span class="env-back"></span>
+                    <span class="paper"><i></i><i></i><i></i><i></i><Pet kind="water" mood="happy" /></span>
+                    <svg class="env-front" viewBox="0 0 160 104" preserveAspectRatio="none"><path d="M0 26 80 70 160 26V104H0z" /><path class="env-fold" d="M0 104 64 60M160 104 96 60" /></svg>
+                  </div>
+                )}
+              </div>
+              <h3>{c.title}</h3>
+              <p>{c.text}</p>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+
+    <!-- 6. No pressure. -->
+    <section class="promise" data-tone="dark" aria-labelledby="promise-title">
+      <div class="wrap">
+        <div data-reveal>
+          <p class="eyebrow">{t.promise.eyebrow}</p>
+          <h2 id="promise-title" class="h2" set:html={t.promise.h2} />
+        </div>
+        <ul class="promises">
+          {t.promise.items.map((p) => (
+            <li data-view data-scrub="lit:0.22,0.42"><h3>{p.title}</h3><p>{p.text}</p></li>
+          ))}
+        </ul>
+      </div>
+    </section>
+
+    <!-- 7. Privacy: a day of raw readings (computed on the phone) collapses into the one line that is uploaded. -->
+    <section class="privacy" id="privacy" data-scene aria-labelledby="privacy-title">
+      <div class="stage wrap">
+        <div class="privacy-copy">
+          <p class="eyebrow">{t.privacy.eyebrow}</p>
+          <h2 id="privacy-title" class="h2" set:html={t.privacy.h2} />
+          <p class="lede">{t.privacy.lede}</p>
+        </div>
+        <figure class="ledger" aria-label={t.privacy.ledgerLabel}>
+          <figcaption class="ledger-head">
+            <span data-scrub="h1:0.42,0.5">{t.privacy.head1}</span>
+            <span data-scrub="h2:0.56,0.64">{t.privacy.head2}</span>
+          </figcaption>
+          <ol class="raw">
+            {raw.map((x, k) => (
+              <li data-scrub={`in:${(0.02 + k * 0.025).toFixed(3)},${(0.12 + k * 0.025).toFixed(3)};c:${(0.4 + (raw.length - 1 - k) * 0.018).toFixed(3)},${(0.52 + (raw.length - 1 - k) * 0.018).toFixed(3)}`} style={`--k:${k}`}>
+                <span>{x.what}</span><span class="raw-how">{x.how}</span><b>{x.n}</b>
+              </li>
+            ))}
+          </ol>
+          <p class="sum" data-scrub="s:0.54,0.64"><span class="sum-tag">{t.privacy.uploadTag}</span><span>{t.privacy.upload}</span></p>
+          <p class="ledger-n" data-scrub="n:0.5,0.58"><span class="num" data-count="19819" data-scrub="cnt:0.5,0.68">1</span><span class="ledger-unit" data-scrub="u:0.66,0.74">{t.privacy.unit}<small>{t.privacy.unitNote}</small></span></p>
+        </figure>
+      </div>
+    </section>
+    <section class="privacy-checks" aria-label={t.privacy.checksLabel}>
+      <ul class="checks wrap">
+        {t.privacy.checks.map((c, i) => <li data-reveal style={`--d:${i * 70}ms`}><Icon name="check" />{c}</li>)}
+      </ul>
+    </section>
+
+    <!-- 8. Price. -->
+    <section class="price" aria-labelledby="price-title">
+      <div class="wrap">
+        <div class="center" data-reveal>
+          <p class="eyebrow">{t.price.eyebrow}</p>
+          <h2 id="price-title" class="h2" set:html={t.price.h2} />
+        </div>
+        <div class="plans">
+          <div class="plan" data-reveal>
+            <h3>{t.price.freeName}</h3>
+            <p class="plan-price">{t.price.freePrice}</p>
+            <ul>{t.price.free.map((x) => <li>{x}</li>)}</ul>
+          </div>
+          <div class="plan plan-plus" data-reveal style="--d:90ms">
+            <h3>Pulseling Plus</h3>
+            <p class="plan-price">{t.price.plusPrice}</p>
+            <p class="muted">{t.price.plusTerms}</p>
+            <ul>{t.price.plus.map((x) => <li>{x}</li>)}</ul>
+          </div>
+        </div>
+        <p class="center muted small" data-reveal>{t.price.note}</p>
+      </div>
+    </section>
+
+    <!-- 9. FAQ. -->
+    <section class="faq" id="faq" aria-labelledby="faq-title">
+      <div class="wrap faq-grid">
+        <h2 id="faq-title" class="h2" data-reveal>{t.faq.h2}</h2>
+        <div class="faq-list">
+          {t.faq.items.map((f, i) => (
+            <details data-reveal style={`--d:${i * 50}ms`}>
+              <summary>{f.q}<Icon name="plus" /></summary>
+              <p>{f.a}</p>
+            </details>
+          ))}
+        </div>
+      </div>
+    </section>
+
+    <!-- 10. Waitlist. -->
+    <section class="join" id="join" data-tone="dark" aria-labelledby="join-title">
+      <div class="join-line" data-view data-scrub="d:0.08,0.5" aria-hidden="true"><svg viewBox="0 0 1000 100" preserveAspectRatio="none"><path d={mainline} pathLength="100" /></svg></div>
+      <div class="wrap narrow center" data-reveal>
+        <h2 id="join-title" class="h2" set:html={t.join.h2} />
+        <p class="lede">{t.join.lede}</p>
+        <form class="join-form" data-join novalidate>
+          <label class="sr" for="email">{t.join.label}</label>
+          <input id="email" name="email" type="email" inputmode="email" autocomplete="email" placeholder={t.join.placeholder} required />
+          <button class="btn btn-primary" type="submit">{t.ui.join}</button>
+        </form>
+        <p class="join-msg" data-join-msg role="status" aria-live="polite"></p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <div class="wrap">
+      <div class="foot-top">
+        <a class="brand" href="#top" aria-label={t.ui.home}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l2-5 4 10 2-5h6" /></svg>Pulseling</a>
+        <nav class="foot-links" aria-label="Pulseling">
+          <a href="#faq">{t.ui.faq}</a>
+          <a href="#privacy">{t.ui.privacy}</a>
+          <a href="#join">{t.ui.join}</a>
+        </nav>
+      </div>
+      <div class="foot-row">
+        <span>© 2026 Pulseling · {t.foot.tagline}</span>
+        <span>{t.foot.photos}{Object.values(PHOTOS).map((p) => p.author).join(t.foot.sep)}</span>
+      </div>
+    </div>
+  </footer>
+
+  <script type="application/json" id="i18n" set:html={JSON.stringify(t.client).replace(/</g, "\\u003c")} />
+  <script>
+    import "../scripts/site.ts";
+  </script>
+</body>
+</html>

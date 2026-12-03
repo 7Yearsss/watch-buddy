@@ -1,0 +1,81 @@
+import Foundation
+
+/// The little the watch face and widgets need, saved in the App Group so the widget extension can read it without
+/// the network (docs/design/11, App Group). The phone writes it after every server reply; the watch after GET /v1/game.
+public struct Glance: Codable, Equatable, Sendable {
+    public var dayNumber: Int
+    /// Watch-sized line in the user's language, from the server.
+    public var short: String?
+    /// 0–1 toward the next evolution (1 once adult).
+    public var progress: Double
+    /// Which sprite to draw: starter, stage and adult form.
+    public var starter: String
+    public var stage: String
+    public var variant: String?
+    public var updatedAt: Date
+    /// The weekly boss is waiting today (the Smart Stack puts the pet on top, docs/design/04).
+    public var bossDate: String?
+    /// What the owner named it (older saves have none).
+    public var petName: String?
+    /// The topper on its head, if any.
+    public var topper: String?
+    /// This morning's real sky (rain, snow...), if the phone sent it.
+    public var sky: String?
+
+    public init(dayNumber: Int, short: String?, progress: Double = 0, starter: String = "water", stage: String = "baby", variant: String? = nil, updatedAt: Date = .now, bossDate: String? = nil, petName: String? = nil, topper: String? = nil, sky: String? = nil) {
+        self.sky = sky
+        self.bossDate = bossDate
+        self.petName = petName
+        self.topper = topper
+        self.dayNumber = dayNumber
+        self.short = short
+        self.progress = progress
+        self.starter = starter
+        self.stage = stage
+        self.variant = variant
+        self.updatedAt = updatedAt
+    }
+
+    public init(_ view: PetView, at date: Date = .now) {
+        let d = view.display
+        self.init(
+            dayNumber: view.dayNumber, short: view.short ?? view.wish?.short ?? view.card?.headline,
+            progress: d.evolution.nextStage == nil ? 1 : d.evolution.progress,
+            starter: d.starter.rawValue, stage: d.stage.rawValue, variant: d.adultVariant, updatedAt: date,
+            bossDate: view.bossPending == nil ? nil : view.today,
+            petName: view.petName,
+            // A milestone day: a party hat everywhere, unless one is picked.
+            topper: view.topper ?? (Self.milestones.contains(view.dayNumber) ? "party" : view.festiveTopper),
+            sky: view.sky?.rawValue
+        )
+    }
+
+    /// Days together worth celebrating (packages/game MILESTONES).
+    public static let milestones = [7, 30, 100, 200, 365, 500, 730, 1000]
+
+    public static let placeholder = Glance(dayNumber: 1, short: nil, updatedAt: .distantPast)
+}
+
+#if os(iOS) || os(watchOS) || os(macOS)
+public struct GlanceStore: Sendable {
+    public let appGroup: String
+
+    public init(appGroup: String) {
+        self.appGroup = appGroup
+    }
+
+    private var url: URL? {
+        FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroup)?.appendingPathComponent("glance.json")
+    }
+
+    public func load() -> Glance? {
+        guard let url, let data = try? Data(contentsOf: url) else { return nil }
+        return try? JSONDecoder().decode(Glance.self, from: data)
+    }
+
+    public func save(_ glance: Glance) throws {
+        guard let url else { return }
+        try JSONEncoder().encode(glance).write(to: url, options: .atomic)
+    }
+}
+#endif

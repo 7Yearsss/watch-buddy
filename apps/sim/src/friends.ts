@@ -1,5 +1,5 @@
 /** Friend-battle fairness check (env: USERS, FRIEND_GAP_KEPT, NO_COND, COUNTER): win rate between personas at day 30 and day 90. Run: pnpm --filter @pulseling/sim exec tsx src/friends.ts */
-import { defaultConfig as cfg, friendSnapshot, petTypes, runFriendBattle } from "@pulseling/engine";
+import { defaultConfig as cfg, friendSnapshot, petTypes, runFriendBattle, runSpar, SPAR_TACTICS } from "@pulseling/engine";
 import { makeUser, PERSONAS, type PersonaId } from "./personas";
 import { pickLoadout, simulateUser } from "./run";
 
@@ -25,7 +25,10 @@ for (const day of DAYS) {
         const xs = x.snapshots.get(day)!, ys = y.snapshots.get(day)!;
         const snap = friendSnapshot(y.user.id, "d", ys.pet, { recentQualities: process.env.NO_COND ? [] : ys.qualities }, cfg);
         const loadout = process.env.COUNTER ? pickLoadout(xs.pet, xs.learned, petTypes(ys.pet), true).loadout : undefined;
-        const r = runFriendBattle(xs.pet, { userId: x.user.id, date: `d${k}`, loadout, gapKept: process.env.FRIEND_GAP_KEPT ? Number(process.env.FRIEND_GAP_KEPT) : undefined, recentQualities: process.env.NO_COND ? [] : xs.qualities, charge: 0.5 }, snap, cfg);
+        // SPAR=1: spar v2 (equal build, tactic guess), random tactics on both sides.
+        const r = process.env.SPAR
+          ? runSpar(xs.pet, { userId: x.user.id, date: `d${k}`, loadout, recentQualities: process.env.NO_COND ? [] : xs.qualities, charge: 0.5, attack: SPAR_TACTICS[k % 3]!, grudge: 0 }, { ...snap, defence: SPAR_TACTICS[(k * 5 + 1) % 3]! }, cfg)
+          : runFriendBattle(xs.pet, { userId: x.user.id, date: `d${k}`, loadout, gapKept: process.env.FRIEND_GAP_KEPT ? Number(process.env.FRIEND_GAP_KEPT) : undefined, recentQualities: process.env.NO_COND ? [] : xs.qualities, charge: 0.5 }, snap, cfg);
         n++;
         if (r.winner === "a") wins++;
         else if (r.winner === "draw") wins += 0.5;

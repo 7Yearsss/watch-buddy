@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { addDays, type DailyHealth } from "@pulseling/engine";
-import { createGame, liveDay, migrate, pickWish, startTrial, wishKept, WISH_CHANCE, WISH_GROWTH, type GameState, type Wish } from "../src";
+import { addDays, daysBetween, type DailyHealth } from "@pulseling/engine";
+import { createGame, liveDay, migrate, pickWish, raw, startTrial, wishKept, WISH_CHANCE, WISH_GROWTH, type GameState, type Wish } from "../src";
 
 const day = (i: number, over: Partial<DailyHealth> = {}): Omit<DailyHealth, "date"> => ({
   worn: true, steps: 6000 + (i % 5) * 800, standHours: 10, activeEnergyKcal: 420, flightsClimbed: 6,
@@ -12,7 +12,6 @@ const history = (n: number, over: Partial<DailyHealth> = {}) => Array.from({ len
 const newGame = (id = "u1") => createGame({ userId: id, starter: "fire", installDate: start, history: history(28) });
 const play = (s: GameState, n: number) => {
   for (let i = 0; i < n; i++) {
-    if (s.trial === "offered") s = startTrial(s);
     s = liveDay(s, day(i));
   }
   return s;
@@ -51,19 +50,31 @@ describe("daily wishes", () => {
       const w = pickWish("u9", addDays(start, i), h, recent);
       if (!w) continue;
       offered++;
-      expect(recent.slice(0, 3).map((r) => r.kind)).not.toContain(w.kind);
+      expect(recent.filter((r) => daysBetween(r.date, w.date) < 3).map((r) => r.kind)).not.toContain(w.kind);
       recent.unshift(w);
     }
     expect(offered / 400).toBeGreaterThan(WISH_CHANCE - 0.08);
     expect(offered / 400).toBeLessThan(WISH_CHANCE + 0.08);
   });
 
+  // Most people charge the watch at night: no sleep data, so only walk / move / stairs can be asked for.
+  it("keeps offering wishes to people without sleep data", () => {
+    const h = history(14, { sleepMinutes: undefined, bedtimeMinutes: undefined, deepSleepRatio: undefined, nightHrvMs: undefined });
+    const recent: Wish[] = [];
+    for (let i = 0; i < 120; i++) {
+      const w = pickWish("u7", addDays(start, i), h, recent);
+      if (w) recent.unshift(w);
+    }
+    expect(recent.length / 120).toBeGreaterThan(0.4);
+    expect(daysBetween(recent[0]!.date, addDays(start, 119))).toBeLessThan(7);
+  });
+
   it("checks each kind against the day's data", () => {
     const d = { date: start, ...day(0, { steps: 9000, bedtimeMinutes: -60, flightsClimbed: 3 }) };
-    expect(wishKept({ date: start, kind: "walk", target: 8000, text: "", short: "" }, d)).toBe(true);
-    expect(wishKept({ date: start, kind: "early", target: -50, text: "", short: "" }, d)).toBe(true);
-    expect(wishKept({ date: start, kind: "stairs", target: 5, text: "", short: "" }, d)).toBe(false);
-    expect(wishKept({ date: start, kind: "walk", target: 8000, text: "", short: "" }, { ...d, worn: false })).toBe(false);
+    expect(wishKept({ date: start, kind: "walk", target: 8000, text: raw(""), short: raw("") }, d)).toBe(true);
+    expect(wishKept({ date: start, kind: "early", target: -50, text: raw(""), short: raw("") }, d)).toBe(true);
+    expect(wishKept({ date: start, kind: "stairs", target: 5, text: raw(""), short: raw("") }, d)).toBe(false);
+    expect(wishKept({ date: start, kind: "walk", target: 8000, text: raw(""), short: raw("") }, { ...d, worn: false })).toBe(false);
   });
 });
 
@@ -92,7 +103,7 @@ describe("random events that change tomorrow", () => {
       const s = play(newGame(`luck${k}`), 1);
       const tomorrow = addDays(s.today, 1);
       if (liveDay(s, day(1)).morning?.encounter) plain++;
-      if (liveDay({ ...s, tomorrow: { date: tomorrow, luck: "流星雨" } }, day(1)).morning?.encounter) lucky++;
+      if (liveDay({ ...s, tomorrow: { date: tomorrow, luck: "meteor" } }, day(1)).morning?.encounter) lucky++;
     }
     expect(lucky).toBeGreaterThan(plain);
   });

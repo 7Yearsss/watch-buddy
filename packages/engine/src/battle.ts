@@ -63,11 +63,13 @@ interface Fighter {
   slowed: boolean;
   /** Exponent on type effectiveness for this battle (1 = full chart). */
   typeScale: number;
+  /** Added to this fighter's defence in the damage formula (smaller = defence counts for more). */
+  defenseOffset: number;
 }
 
-const fighter = (c: Combatant, typeScale: number): Fighter => {
+const fighter = (c: Combatant, typeScale: number, defenseOffset = BATTLE.defenseOffset): Fighter => {
   const maxHp = Math.round(c.stats.hp * BATTLE.hpPerStat);
-  return { c, maxHp, hp: maxHp, energy: 0, shieldHits: 0, heals: 0, shields: 0, slowed: false, typeScale };
+  return { c, maxHp, hp: maxHp, energy: 0, shieldHits: 0, heals: 0, shields: 0, slowed: false, typeScale, defenseOffset };
 };
 
 const speedOf = (f: Fighter) => f.c.stats.speed * (f.slowed ? BATTLE.slowFactor : 1);
@@ -75,7 +77,7 @@ const speedOf = (f: Fighter) => f.c.stats.speed * (f.slowed ? BATTLE.slowFactor 
 function powerAgainst(user: Fighter, target: Fighter, skill: Skill): number {
   const offType = skill.type !== null && !user.c.types.includes(skill.type) ? OFF_TYPE_PENALTY : 1;
   return (
-    ((skill.power * user.c.stats.attack) / (target.c.stats.defense + BATTLE.defenseOffset)) *
+    ((skill.power * user.c.stats.attack) / (target.c.stats.defense + target.defenseOffset)) *
     Math.pow(effectiveness(skill.type, target.c.types), user.typeScale) *
     offType *
     (user.c.damageBonus ?? 1)
@@ -155,19 +157,28 @@ export interface BattleOptions {
    * again and again; at full strength a 1.6× vs 0.625× pairing decides the result before it starts.
    */
   typeScale?: number;
+  /** One side moves first for the opening turns, whatever the speeds (a spar's guessed tactic). */
+  lead?: { side: "a" | "b"; turns: number };
+  /** Spars only: a smaller defence offset makes defence count for more (default BATTLE.defenseOffset). */
+  defenseOffset?: number;
+  /** Spars only: multiplies the per-turn regeneration from recovery. */
+  regenScale?: number;
+  /** Spars only: how much luck goes into who moves first (default BATTLE.speedJitter). */
+  speedJitter?: number;
 }
 
 export function simulateBattle(a: Combatant, b: Combatant, seed: string, opts: BattleOptions = {}): BattleResult {
   const rng = createRng(seed);
-  const fa = fighter(a, opts.typeScale ?? 1);
-  const fb = fighter(b, opts.typeScale ?? 1);
+  const fa = fighter(a, opts.typeScale ?? 1, opts.defenseOffset);
+  const fb = fighter(b, opts.typeScale ?? 1, opts.defenseOffset);
   const log: BattleEvent[] = [];
   let turn = 0;
 
   while (turn < BATTLE.maxTurns && fa.hp > 0 && fb.hp > 0) {
     turn++;
-    const jitter = () => 1 - BATTLE.speedJitter + 2 * BATTLE.speedJitter * rng();
-    const aFirst = speedOf(fa) * jitter() >= speedOf(fb) * jitter();
+    const sj = opts.speedJitter ?? BATTLE.speedJitter;
+    const jitter = () => 1 - sj + 2 * sj * rng();
+    const aFirst = opts.lead && turn <= opts.lead.turns ? opts.lead.side === "a" : speedOf(fa) * jitter() >= speedOf(fb) * jitter();
     const order: [Fighter, Fighter, Side][] = aFirst
       ? [[fa, fb, "a"], [fb, fa, "b"]]
       : [[fb, fa, "b"], [fa, fb, "a"]];
@@ -178,7 +189,7 @@ export function simulateBattle(a: Combatant, b: Combatant, seed: string, opts: B
       log.push({ ...e, hp: [fa.hp, fb.hp] });
     }
     for (const f of [fa, fb])
-      if (f.hp > 0) f.hp = Math.min(f.maxHp, f.hp + Math.round(f.c.stats.recovery * BATTLE.regenPerRecovery));
+      if (f.hp > 0) f.hp = Math.min(f.maxHp, f.hp + Math.round(f.c.stats.recovery * BATTLE.regenPerRecovery * (opts.regenScale ?? 1)));
   }
 
   const hpLeft: [number, number] = [fa.hp / fa.maxHp, fb.hp / fb.maxHp];

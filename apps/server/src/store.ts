@@ -1,0 +1,476 @@
+import type { DayInput, GameState } from "@pulseling/game";
+
+export interface DayRow {
+  date: string;
+  input: DayInput;
+  /** What POST /v1/days answered for this day; null for days filled in as "not worn". */
+  response: unknown | null;
+  filled: boolean;
+  /** The remote config version this day was settled with (replays use the same one). */
+  configVersion: string;
+}
+
+export interface ConfigRow {
+  version: string;
+  /** JSON: { engine?: partial EngineConfig, events?: GameEvent[] } */
+  body: string;
+}
+
+/** One spar between two friends. `result` is the engine's BattleResult plus the guess and both pets' looks, as JSON. */
+export interface SparRow {
+  id: string;
+  challenger: string;
+  defender: string;
+  date: string;
+  attack: string;
+  defence: string;
+  result: string;
+  challengerReaction: string | null;
+  defenderReaction: string | null;
+  createdAt: string;
+}
+
+/** A gift from one friend to another: one per pair per day, unwrapped by the receiver. */
+export interface GiftRow {
+  id: string;
+  sender: string;
+  receiver: string;
+  date: string;
+  item: string;
+  rare: boolean;
+  openedAt: string | null;
+  createdAt: string;
+}
+
+/** Everything the API needs from storage. D1 in production, an in-memory map in tests. */
+export interface Store {
+  createUser(id: string, tokenHash: string, now: string): Promise<void>;
+  userIdForToken(tokenHash: string): Promise<string | null>;
+  getGame(userId: string): Promise<{ state: GameState; rev: number } | null>;
+  /** Inserts when `rev` is 0, otherwise updates only if the stored rev still matches. Returns false on a lost race. */
+  saveGame(userId: string, state: GameState, rev: number, now: string, days?: DayRow[]): Promise<boolean>;
+  getDay(userId: string, date: string): Promise<DayRow | null>;
+  listDays(userId: string): Promise<DayRow[]>;
+  deleteUser(userId: string): Promise<void>;
+  /** The config every settle uses right now, or null for the numbers built into packages/game. */
+  activeConfig(): Promise<ConfigRow | null>;
+  getConfig(version: string): Promise<ConfigRow | null>;
+  /** Store a config version and make it the active one. */
+  publishConfig(row: ConfigRow, now: string): Promise<void>;
+
+  // Friends
+  friendCode(userId: string): Promise<string | null>;
+  /** False if another account already has this code. */
+  setFriendCode(userId: string, code: string): Promise<boolean>;
+  userIdForCode(code: string): Promise<string | null>;
+  addFriendship(a: string, b: string, now: string): Promise<void>;
+  removeFriendship(a: string, b: string): Promise<void>;
+  friendIds(userId: string): Promise<string[]>;
+  addSpar(row: SparRow): Promise<void>;
+  /** Spars this player is in (either side) on or after `since`, newest first. */
+  sparsFor(userId: string, since: string): Promise<SparRow[]>;
+  /** Spars between two players (either direction), newest first. */
+  sparsBetween(a: string, b: string, limit: number): Promise<SparRow[]>;
+  /** Sets this player's reaction once; returns the row, or null if it isn't theirs or they already answered. */
+  react(id: string, userId: string, emoji: string): Promise<SparRow | null>;
+
+  // Gifts
+  /** False if the sender already gave this friend something that day. */
+  addGift(row: GiftRow): Promise<boolean>;
+  /** Unopened gifts waiting for this player, newest first. */
+  giftsWaiting(receiver: string): Promise<GiftRow[]>;
+  /** Who this player has given a gift to on `date`. */
+  giftedOn(sender: string, date: string): Promise<string[]>;
+  /** Marks the gift opened; returns it, or null if it isn't theirs or was already opened. */
+  openGift(id: string, receiver: string, now: string): Promise<GiftRow | null>;
+
+  // Squads
+  squadOf(userId: string): Promise<string | null>;
+  squadMembers(squadId: string): Promise<string[]>;
+  createSquad(id: string, userId: string, now: string): Promise<void>;
+  /** Moves the player into the squad (leaving any other); empty squads are removed. */
+  joinSquad(squadId: string, userId: string, now: string): Promise<void>;
+  leaveSquad(userId: string): Promise<void>;
+  invite(squadId: string, from: string, to: string, now: string): Promise<void>;
+  invitesFor(userId: string): Promise<{ squadId: string; from: string }[]>;
+  invitesFrom(squadId: string): Promise<string[]>;
+  dropInvite(squadId: string, to: string): Promise<void>;
+}
+
+const sparRow = (r: Record<string, unknown>): SparRow => ({
+  id: r.id as string,
+  challenger: r.challenger as string,
+  defender: r.defender as string,
+  date: r.date as string,
+  attack: r.attack as string,
+  defence: r.defence as string,
+  result: r.result as string,
+  challengerReaction: (r.challenger_reaction as string | null) ?? null,
+  defenderReaction: (r.defender_reaction as string | null) ?? null,
+  createdAt: r.created_at as string,
+});
+
+const giftRow = (r: Record<string, unknown>): GiftRow => ({
+  id: r.id as string,
+  sender: r.sender as string,
+  receiver: r.receiver as string,
+  date: r.date as string,
+  item: r.item as string,
+  rare: r.rare === 1,
+  openedAt: (r.opened_at as string | null) ?? null,
+  createdAt: r.created_at as string,
+});
+
+export function d1Store(db: D1Database): Store {
+  const dayRow = (r: Record<string, unknown>): DayRow => ({
+    date: r.date as string,
+    input: JSON.parse(r.input as string),
+    response: r.response == null ? null : JSON.parse(r.response as string),
+    filled: r.filled === 1,
+    configVersion: (r.config_version as string | null) ?? "builtin",
+  });
+  return {
+    async createUser(id, tokenHash, now) {
+      await db.prepare("INSERT INTO users (id, token_hash, created_at) VALUES (?, ?, ?)").bind(id, tokenHash, now).run();
+    },
+    async userIdForToken(tokenHash) {
+      const r = await db.prepare("SELECT id FROM users WHERE token_hash = ?").bind(tokenHash).first<{ id: string }>();
+      return r?.id ?? null;
+    },
+    async getGame(userId) {
+      const r = await db.prepare("SELECT state, rev FROM games WHERE user_id = ?").bind(userId).first<{ state: string; rev: number }>();
+      return r ? { state: JSON.parse(r.state), rev: r.rev } : null;
+    },
+    async saveGame(userId, state, rev, now, days = []) {
+      const json = JSON.stringify(state);
+      const writeId = crypto.randomUUID();
+      const write =
+        rev === 0
+          ? db.prepare("INSERT INTO games (user_id, state, rev, write_id, updated_at) VALUES (?, ?, 1, ?, ?) ON CONFLICT(user_id) DO NOTHING").bind(userId, json, writeId, now)
+          : db.prepare("UPDATE games SET state = ?, rev = rev + 1, write_id = ?, updated_at = ? WHERE user_id = ? AND rev = ?").bind(json, writeId, now, userId, rev);
+      // One transaction. A lost race makes the state write change 0 rows without failing the batch, so each
+      // day row is only inserted if the game row now carries this write's id.
+      const inserts = days.map((d) =>
+        db
+          .prepare(
+            "INSERT OR REPLACE INTO days (user_id, date, input, response, filled, created_at, config_version) " +
+              "SELECT ?, ?, ?, ?, ?, ?, ? WHERE (SELECT write_id FROM games WHERE user_id = ?) = ?",
+          )
+          .bind(userId, d.date, JSON.stringify(d.input), d.response == null ? null : JSON.stringify(d.response), d.filled ? 1 : 0, now, d.configVersion, userId, writeId),
+      );
+      const [res] = await db.batch([write, ...inserts]);
+      return res!.meta.changes === 1;
+    },
+    async getDay(userId, date) {
+      const r = await db.prepare("SELECT date, input, response, filled, config_version FROM days WHERE user_id = ? AND date = ?").bind(userId, date).first();
+      return r ? dayRow(r) : null;
+    },
+    async listDays(userId) {
+      const { results } = await db.prepare("SELECT date, input, response, filled, config_version FROM days WHERE user_id = ? ORDER BY date").bind(userId).all();
+      return results.map(dayRow);
+    },
+    async deleteUser(userId) {
+      await db.batch([
+        db.prepare("DELETE FROM squad_invites WHERE from_id = ? OR to_id = ?").bind(userId, userId),
+        db.prepare("DELETE FROM squad_members WHERE user_id = ?").bind(userId),
+        db.prepare("DELETE FROM spars WHERE challenger = ? OR defender = ?").bind(userId, userId),
+        db.prepare("DELETE FROM gifts WHERE sender = ? OR receiver = ?").bind(userId, userId),
+        db.prepare("DELETE FROM friends WHERE user_id = ? OR friend_id = ?").bind(userId, userId),
+        db.prepare("DELETE FROM days WHERE user_id = ?").bind(userId),
+        db.prepare("DELETE FROM games WHERE user_id = ?").bind(userId),
+        db.prepare("DELETE FROM users WHERE id = ?").bind(userId),
+      ]);
+    },
+    async activeConfig() {
+      return (await db.prepare("SELECT version, body FROM configs WHERE active = 1").first<ConfigRow>()) ?? null;
+    },
+    async getConfig(version) {
+      return (await db.prepare("SELECT version, body FROM configs WHERE version = ?").bind(version).first<ConfigRow>()) ?? null;
+    },
+    async publishConfig(row, now) {
+      await db.batch([
+        db.prepare("UPDATE configs SET active = 0 WHERE active = 1"),
+        db.prepare("INSERT INTO configs (version, body, active, created_at) VALUES (?, ?, 1, ?) ON CONFLICT(version) DO UPDATE SET active = 1").bind(row.version, row.body, now),
+      ]);
+    },
+    async friendCode(userId) {
+      return (await db.prepare("SELECT code FROM users WHERE id = ?").bind(userId).first<{ code: string | null }>())?.code ?? null;
+    },
+    async setFriendCode(userId, code) {
+      try {
+        await db.prepare("UPDATE users SET code = ? WHERE id = ? AND code IS NULL").bind(code, userId).run();
+        return true;
+      } catch {
+        return false; // unique index: someone has it
+      }
+    },
+    async userIdForCode(code) {
+      return (await db.prepare("SELECT id FROM users WHERE code = ?").bind(code).first<{ id: string }>())?.id ?? null;
+    },
+    async addFriendship(a, b, now) {
+      await db.batch([
+        db.prepare("INSERT OR IGNORE INTO friends (user_id, friend_id, created_at) VALUES (?, ?, ?)").bind(a, b, now),
+        db.prepare("INSERT OR IGNORE INTO friends (user_id, friend_id, created_at) VALUES (?, ?, ?)").bind(b, a, now),
+      ]);
+    },
+    async removeFriendship(a, b) {
+      await db.prepare("DELETE FROM friends WHERE (user_id = ? AND friend_id = ?) OR (user_id = ? AND friend_id = ?)").bind(a, b, b, a).run();
+    },
+    async friendIds(userId) {
+      const { results } = await db.prepare("SELECT friend_id FROM friends WHERE user_id = ? ORDER BY created_at").bind(userId).all<{ friend_id: string }>();
+      return results.map((r) => r.friend_id);
+    },
+    async addSpar(row) {
+      await db
+        .prepare("INSERT INTO spars (id, challenger, defender, date, attack, defence, result, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
+        .bind(row.id, row.challenger, row.defender, row.date, row.attack, row.defence, row.result, row.createdAt)
+        .run();
+    },
+    async sparsFor(userId, since) {
+      const { results } = await db
+        .prepare("SELECT * FROM spars WHERE (challenger = ? OR defender = ?) AND date >= ? ORDER BY created_at DESC LIMIT 50")
+        .bind(userId, userId, since)
+        .all();
+      return results.map(sparRow);
+    },
+    async sparsBetween(a, b, limit) {
+      const { results } = await db
+        .prepare("SELECT * FROM spars WHERE (challenger = ? AND defender = ?) OR (challenger = ? AND defender = ?) ORDER BY created_at DESC LIMIT ?")
+        .bind(a, b, b, a, limit)
+        .all();
+      return results.map(sparRow);
+    },
+    async react(id, userId, emoji) {
+      await db
+        .prepare(
+          "UPDATE spars SET challenger_reaction = CASE WHEN challenger = ?1 AND challenger_reaction IS NULL THEN ?2 ELSE challenger_reaction END, " +
+            "defender_reaction = CASE WHEN defender = ?1 AND defender_reaction IS NULL THEN ?2 ELSE defender_reaction END WHERE id = ?3",
+        )
+        .bind(userId, emoji, id)
+        .run();
+      const r = await db.prepare("SELECT * FROM spars WHERE id = ?").bind(id).first();
+      return r ? sparRow(r) : null;
+    },
+    async addGift(row) {
+      const r = await db
+        .prepare("INSERT OR IGNORE INTO gifts (id, sender, receiver, date, item, rare, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
+        .bind(row.id, row.sender, row.receiver, row.date, row.item, row.rare ? 1 : 0, row.createdAt)
+        .run();
+      return r.meta.changes === 1;
+    },
+    async giftsWaiting(receiver) {
+      const { results } = await db.prepare("SELECT * FROM gifts WHERE receiver = ? AND opened_at IS NULL ORDER BY created_at DESC LIMIT 30").bind(receiver).all();
+      return results.map(giftRow);
+    },
+    async giftedOn(sender, date) {
+      const { results } = await db.prepare("SELECT receiver FROM gifts WHERE sender = ? AND date = ?").bind(sender, date).all<{ receiver: string }>();
+      return results.map((r) => r.receiver);
+    },
+    async openGift(id, receiver, now) {
+      const r = await db.prepare("UPDATE gifts SET opened_at = ? WHERE id = ? AND receiver = ? AND opened_at IS NULL").bind(now, id, receiver).run();
+      if (r.meta.changes !== 1) return null;
+      const row = await db.prepare("SELECT * FROM gifts WHERE id = ?").bind(id).first();
+      return row ? giftRow(row) : null;
+    },
+    async squadOf(userId) {
+      return (await db.prepare("SELECT squad_id FROM squad_members WHERE user_id = ?").bind(userId).first<{ squad_id: string }>())?.squad_id ?? null;
+    },
+    async squadMembers(squadId) {
+      const { results } = await db.prepare("SELECT user_id FROM squad_members WHERE squad_id = ? ORDER BY joined_at").bind(squadId).all<{ user_id: string }>();
+      return results.map((r) => r.user_id);
+    },
+    async createSquad(id, userId, now) {
+      await db.batch([
+        db.prepare("INSERT INTO squads (id, created_at) VALUES (?, ?)").bind(id, now),
+        db.prepare("INSERT INTO squad_members (user_id, squad_id, joined_at) VALUES (?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET squad_id = excluded.squad_id, joined_at = excluded.joined_at").bind(userId, id, now),
+      ]);
+    },
+    async joinSquad(squadId, userId, now) {
+      await db.batch([
+        db.prepare("INSERT INTO squad_members (user_id, squad_id, joined_at) VALUES (?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET squad_id = excluded.squad_id, joined_at = excluded.joined_at").bind(userId, squadId, now),
+        db.prepare("DELETE FROM squad_invites WHERE squad_id = ? AND to_id = ?").bind(squadId, userId),
+        db.prepare("DELETE FROM squads WHERE id NOT IN (SELECT squad_id FROM squad_members)"),
+      ]);
+    },
+    async leaveSquad(userId) {
+      await db.batch([
+        db.prepare("DELETE FROM squad_members WHERE user_id = ?").bind(userId),
+        db.prepare("DELETE FROM squads WHERE id NOT IN (SELECT squad_id FROM squad_members)"),
+      ]);
+    },
+    async invite(squadId, from, to, now) {
+      await db.prepare("INSERT OR REPLACE INTO squad_invites (squad_id, from_id, to_id, created_at) VALUES (?, ?, ?, ?)").bind(squadId, from, to, now).run();
+    },
+    async invitesFor(userId) {
+      const { results } = await db.prepare("SELECT squad_id, from_id FROM squad_invites WHERE to_id = ? ORDER BY created_at DESC").bind(userId).all<{ squad_id: string; from_id: string }>();
+      return results.map((r) => ({ squadId: r.squad_id, from: r.from_id }));
+    },
+    async invitesFrom(squadId) {
+      const { results } = await db.prepare("SELECT to_id FROM squad_invites WHERE squad_id = ?").bind(squadId).all<{ to_id: string }>();
+      return results.map((r) => r.to_id);
+    },
+    async dropInvite(squadId, to) {
+      await db.prepare("DELETE FROM squad_invites WHERE squad_id = ? AND to_id = ?").bind(squadId, to).run();
+    },
+  };
+}
+
+/** For tests and local scripts. Stores copies so callers can't mutate what's "in the database". */
+export function memoryStore(): Store {
+  const users = new Map<string, string>(); // token hash → user id
+  const games = new Map<string, { state: string; rev: number }>();
+  const days = new Map<string, Map<string, DayRow>>();
+  const configs = new Map<string, ConfigRow>();
+  const codes = new Map<string, string>(); // user id → code
+  const friendships = new Map<string, Map<string, string>>(); // user id → friend id → since
+  const spars: SparRow[] = [];
+  const gifts: GiftRow[] = [];
+  const members = new Map<string, { squad: string; at: string }>(); // user id → squad
+  let invites: { squadId: string; from: string; to: string; at: string }[] = [];
+  let active: string | null = null;
+  const copy = <T>(x: T): T => structuredClone(x);
+  return {
+    async createUser(id, tokenHash) {
+      users.set(tokenHash, id);
+    },
+    async userIdForToken(tokenHash) {
+      return users.get(tokenHash) ?? null;
+    },
+    async getGame(userId) {
+      const g = games.get(userId);
+      return g ? { state: JSON.parse(g.state), rev: g.rev } : null;
+    },
+    async saveGame(userId, state, rev, _now, newDays = []) {
+      const g = games.get(userId);
+      if (rev === 0 ? g : g?.rev !== rev) return false;
+      games.set(userId, { state: JSON.stringify(state), rev: rev + 1 });
+      const mine = days.get(userId) ?? new Map<string, DayRow>();
+      for (const d of newDays) mine.set(d.date, copy(d));
+      days.set(userId, mine);
+      return true;
+    },
+    async getDay(userId, date) {
+      const d = days.get(userId)?.get(date);
+      return d ? copy(d) : null;
+    },
+    async listDays(userId) {
+      return [...(days.get(userId)?.values() ?? [])].sort((a, b) => a.date.localeCompare(b.date)).map(copy);
+    },
+    async deleteUser(userId) {
+      for (const [hash, id] of users) if (id === userId) users.delete(hash);
+      games.delete(userId);
+      days.delete(userId);
+      codes.delete(userId);
+      friendships.delete(userId);
+      for (const m of friendships.values()) m.delete(userId);
+      for (let i = spars.length - 1; i >= 0; i--) if (spars[i].challenger === userId || spars[i].defender === userId) spars.splice(i, 1);
+      for (let i = gifts.length - 1; i >= 0; i--) if (gifts[i].sender === userId || gifts[i].receiver === userId) gifts.splice(i, 1);
+      members.delete(userId);
+      invites = invites.filter((i) => i.from !== userId && i.to !== userId);
+    },
+    async activeConfig() {
+      return active ? copy(configs.get(active)!) : null;
+    },
+    async getConfig(version) {
+      const c = configs.get(version);
+      return c ? copy(c) : null;
+    },
+    async publishConfig(row) {
+      if (!configs.has(row.version)) configs.set(row.version, copy(row));
+      active = row.version;
+    },
+    async friendCode(userId) {
+      return codes.get(userId) ?? null;
+    },
+    async setFriendCode(userId, code) {
+      if ([...codes.values()].includes(code) || codes.has(userId)) return false;
+      codes.set(userId, code);
+      return true;
+    },
+    async userIdForCode(code) {
+      return [...codes.entries()].find(([, c]) => c === code)?.[0] ?? null;
+    },
+    async addFriendship(a, b, now) {
+      for (const [x, y] of [[a, b], [b, a]]) {
+        const m = friendships.get(x) ?? new Map<string, string>();
+        if (!m.has(y)) m.set(y, now);
+        friendships.set(x, m);
+      }
+    },
+    async removeFriendship(a, b) {
+      friendships.get(a)?.delete(b);
+      friendships.get(b)?.delete(a);
+    },
+    async friendIds(userId) {
+      return [...(friendships.get(userId)?.entries() ?? [])].sort((x, y) => x[1].localeCompare(y[1])).map(([id]) => id);
+    },
+    async addSpar(row) {
+      spars.push(copy(row));
+    },
+    async sparsFor(userId, since) {
+      return spars.filter((r) => (r.challenger === userId || r.defender === userId) && r.date >= since).sort((x, y) => y.createdAt.localeCompare(x.createdAt)).slice(0, 50).map(copy);
+    },
+    async sparsBetween(a, b, limit) {
+      return spars
+        .filter((r) => (r.challenger === a && r.defender === b) || (r.challenger === b && r.defender === a))
+        .sort((x, y) => y.createdAt.localeCompare(x.createdAt))
+        .slice(0, limit)
+        .map(copy);
+    },
+    async react(id, userId, emoji) {
+      const r = spars.find((x) => x.id === id);
+      if (!r) return null;
+      if (r.challenger === userId && !r.challengerReaction) r.challengerReaction = emoji;
+      if (r.defender === userId && !r.defenderReaction) r.defenderReaction = emoji;
+      return copy(r);
+    },
+    async addGift(row) {
+      if (gifts.some((g) => g.sender === row.sender && g.receiver === row.receiver && g.date === row.date)) return false;
+      gifts.push(copy(row));
+      return true;
+    },
+    async giftsWaiting(receiver) {
+      return gifts.filter((g) => g.receiver === receiver && !g.openedAt).sort((x, y) => y.createdAt.localeCompare(x.createdAt)).slice(0, 30).map(copy);
+    },
+    async giftedOn(sender, date) {
+      return gifts.filter((g) => g.sender === sender && g.date === date).map((g) => g.receiver);
+    },
+    async openGift(id, receiver, now) {
+      const g = gifts.find((x) => x.id === id && x.receiver === receiver && !x.openedAt);
+      if (!g) return null;
+      g.openedAt = now;
+      return copy(g);
+    },
+    async squadOf(userId) {
+      return members.get(userId)?.squad ?? null;
+    },
+    async squadMembers(squadId) {
+      return [...members.entries()].filter(([, m]) => m.squad === squadId).sort((a, b) => a[1].at.localeCompare(b[1].at)).map(([id]) => id);
+    },
+    async createSquad(id, userId, now) {
+      members.set(userId, { squad: id, at: now });
+    },
+    async joinSquad(squadId, userId, now) {
+      members.set(userId, { squad: squadId, at: now });
+      invites = invites.filter((i) => !(i.squadId === squadId && i.to === userId));
+    },
+    async leaveSquad(userId) {
+      const squad = members.get(userId)?.squad;
+      members.delete(userId);
+      if (squad && ![...members.values()].some((m) => m.squad === squad)) invites = invites.filter((i) => i.squadId !== squad);
+    },
+    async invite(squadId, from, to, now) {
+      invites = invites.filter((i) => !(i.squadId === squadId && i.to === to));
+      invites.push({ squadId, from, to, at: now });
+    },
+    async invitesFor(userId) {
+      return invites.filter((i) => i.to === userId).map(({ squadId, from }) => ({ squadId, from }));
+    },
+    async invitesFrom(squadId) {
+      return invites.filter((i) => i.squadId === squadId).map((i) => i.to);
+    },
+    async dropInvite(squadId, to) {
+      invites = invites.filter((i) => !(i.squadId === squadId && i.to === to));
+    },
+  };
+}

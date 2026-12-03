@@ -1,0 +1,478 @@
+import Foundation
+import HTTPTypes
+import OpenAPIRuntime
+import OpenAPIURLSession
+import PulselingAPI
+
+public typealias PetView = Components.Schemas.PetView
+public typealias DayResponse = Components.Schemas.DayResponse
+public typealias PetDisplay = Components.Schemas.PetDisplay
+public typealias MorningCard = Components.Schemas.MorningCard
+public typealias BattleReplay = Components.Schemas.BattleReplay
+public typealias FriendsView = Components.Schemas.FriendsView
+public typealias Friend = Components.Schemas.Friend
+public typealias SparSummary = Components.Schemas.SparSummary
+public typealias SparOutcome = Components.Schemas.SparOutcome
+public typealias SparTactic = Components.Schemas.SparTactic
+public typealias SquadView = Components.Schemas.SquadView
+public typealias Gift = Components.Schemas.Gift
+public typealias FriendNews = Components.Schemas.FriendNews
+public typealias GiftOpened = Components.Schemas.GiftOpened
+
+public enum PulselingServer {
+    public static let production = URL(string: "https://api.pulseling.workers.dev")!
+}
+
+/// A limited-time event from the remote config (dates are "YYYY-MM-DD", inclusive).
+public struct GameEvent: Equatable, Sendable, Codable {
+    public let id: String
+    public let text: String
+    public let start: String
+    public let end: String
+    /// What it does: a wild type that shows up more, more monsters, more shinies (nil: unchanged).
+    public var weather: String?
+    public var encounterChance: Double?
+    public var shinyBoost: Double?
+    /// A festive topper pets wear while it runs (unless one is picked).
+    public var topper: String?
+    public init(id: String, text: String, start: String, end: String, weather: String? = nil, encounterChance: Double? = nil, shinyBoost: Double? = nil, topper: String? = nil) {
+        self.id = id; self.text = text; self.start = start; self.end = end
+        self.weather = weather; self.encounterChance = encounterChance; self.shinyBoost = shinyBoost; self.topper = topper
+    }
+    public func isOn(_ day: String) -> Bool { start <= day && day <= end }
+}
+
+public enum Starter: String, Codable, Sendable, CaseIterable {
+    case grass, water, fire
+}
+
+public enum PulselingError: Error, Equatable {
+    /// A status the API doesn't document (5xx, proxies).
+    case server(status: Int)
+    /// A documented refusal (401, 404, 409, 422, 429); the description names it.
+    case rejected(String)
+}
+
+/// The phone's and the watch's way to the server. Signs up anonymously on first use, keeps the token in `tokens`,
+/// and asks for game text in the device's language (decision 6, option B: the server sends finished sentences).
+public struct PulselingService: Sendable {
+    let client: Client
+    let tokens: TokenStore
+
+    public init(serverURL: URL = PulselingServer.production, tokens: TokenStore, languages: [String] = Locale.preferredLanguages) {
+        self.tokens = tokens
+        self.client = Client(
+            serverURL: serverURL,
+            transport: URLSessionTransport(),
+            middlewares: [Headers(tokens: tokens, acceptLanguage: languages.prefix(3).joined(separator: ","))]
+        )
+    }
+
+    public var hasAccount: Bool { tokens.load() != nil }
+
+    /// The account's token, for the phone to hand to the watch (the Keychain doesn't sync between them).
+    public var token: String? { tokens.load() }
+
+    /// Creates the anonymous account once; later calls do nothing.
+    public func signUpIfNeeded() async throws {
+        guard tokens.load() == nil else { return }
+        switch try await client.createAccount() {
+        case .created(let r): tokens.save(try r.body.json.token)
+        case .undocumented(let status, _): throw PulselingError.server(status: status)
+        case let other: throw PulselingError.rejected("\(other)")
+        }
+    }
+
+    /// Picks the egg and sends up to 28 days of history (empty if Health access was denied).
+    public func hatch(starter: Starter, installDate: String, history: [DailyHealth]) async throws -> PetView {
+        let body: Components.Schemas.NewGame = try Self.decode(
+            JSONEncoder().encode(NewGameJSON(starter: starter, installDate: installDate, history: history))
+        )
+        switch try await client.createGame(body: .json(body)) {
+        case .created(let r): return try r.body.json
+        case .undocumented(let status, _): throw PulselingError.server(status: status)
+        case let other: throw PulselingError.rejected("\(other)")
+        }
+    }
+
+    /// Uploads one finished day. Safe to retry: the server settles each date once.
+    public func upload(_ day: DailyHealth) async throws -> DayResponse {
+        let health: Components.Schemas.DayHealth = try Self.decode(Self.undated(day))
+        switch try await client.uploadDay(body: .json(.init(date: day.date, health: health))) {
+        case .ok(let r): return try r.body.json
+        case .undocumented(let status, _): throw PulselingError.server(status: status)
+        case let other: throw PulselingError.rejected("\(other)")
+        }
+    }
+
+    /// The current pet, or nil before hatching.
+    public func pet() async throws -> PetView? {
+        switch try await client.getGame() {
+        case .ok(let r): return try r.body.json
+        case .notFound: return nil
+        case .undocumented(let status, _): throw PulselingError.server(status: status)
+        case let other: throw PulselingError.rejected("\(other)")
+        }
+    }
+
+    /// Says one of today's quick replies (`PetView.replies[].id`).
+    public func chat(_ reply: String) async throws -> PetView {
+        let body: Components.Schemas.Chat = try Self.decode(JSONEncoder().encode(["reply": reply]))
+        switch try await client.chat(body: .json(body)) {
+        case .ok(let r): return try r.body.json
+        case .undocumented(let status, _): throw PulselingError.server(status: status)
+        case let other: throw PulselingError.rejected("\(other)")
+        }
+    }
+
+    public func readLetter(_ date: String) async throws -> PetView {
+        switch try await client.readLetter(path: .init(date: date)) {
+        case .ok(let r): return try r.body.json
+        case .undocumented(let status, _): throw PulselingError.server(status: status)
+        case let other: throw PulselingError.rejected("\(other)")
+        }
+    }
+
+    /// Aim for an adult form, or nil to clear the target.
+    public func setTarget(_ variant: String?) async throws -> PetView {
+        let json = variant.map { #"{"variant":"\#($0)"}"# } ?? #"{"variant":null}"#
+        let body: Components.Schemas.Target = try Self.decode(Data(json.utf8))
+        switch try await client.setTarget(body: .json(body)) {
+        case .ok(let r): return try r.body.json
+        case .undocumented(let status, _): throw PulselingError.server(status: status)
+        case let other: throw PulselingError.rejected("\(other)")
+        }
+    }
+
+    public func evolve(_ variant: String) async throws -> PetView {
+        let body: Components.Schemas.Evolve = try Self.decode(JSONEncoder().encode(["variant": variant]))
+        switch try await client.evolve(body: .json(body)) {
+        case .ok(let r): return try r.body.json
+        case .undocumented(let status, _): throw PulselingError.server(status: status)
+        case let other: throw PulselingError.rejected("\(other)")
+        }
+    }
+
+    /// Fights today's boss. `charge` (0–1) is how far the watch's crown was wound up; the phone sends 0.
+    public func fightBoss(charge: Double) async throws -> PetView {
+        let body: Components.Schemas.Charge = try Self.decode(JSONEncoder().encode(["charge": max(0, min(1, charge))]))
+        switch try await client.fightBoss(body: .json(body)) {
+        case .ok(let r): return try r.body.json
+        case .undocumented(let status, _): throw PulselingError.server(status: status)
+        case let other: throw PulselingError.rejected("\(other)")
+        }
+    }
+
+    /// The four skills to fight with and the tactic (aggressive, balanced or cautious).
+    public func setLoadout(skills: [String], tactic: String) async throws -> PetView {
+        struct Body: Encodable { let skills: [String]; let tactic: String }
+        let body: Components.Schemas.Loadout = try Self.decode(JSONEncoder().encode(Body(skills: skills, tactic: tactic)))
+        switch try await client.setLoadout(body: .json(body)) {
+        case .ok(let r): return try r.body.json
+        case .undocumented(let status, _): throw PulselingError.server(status: status)
+        case let other: throw PulselingError.rejected("\(other)")
+        }
+    }
+
+    // MARK: Friends
+
+    public func setPetName(_ name: String) async throws -> PetView {
+        let body: Components.Schemas.PetName = try Self.decode(JSONEncoder().encode(["name": name]))
+        switch try await client.setPetName(body: .json(body)) {
+        case .ok(let r): return try r.body.json
+        case .undocumented(let status, _): throw PulselingError.server(status: status)
+        case let other: throw PulselingError.rejected("\(other)")
+        }
+    }
+
+    /// The sky where you are (clear, cloudy, rain, snow, storm), for the next morning's wild monsters.
+    @discardableResult
+    public func setSky(_ kind: String) async throws -> PetView {
+        let body: Components.Schemas.Sky = try Self.decode(JSONEncoder().encode(["kind": kind]))
+        switch try await client.setSky(body: .json(body)) {
+        case .ok(let r): return try r.body.json
+        case .undocumented(let status, _): throw PulselingError.server(status: status)
+        case let other: throw PulselingError.rejected("\(other)")
+        }
+    }
+
+    /// Say goodnight: a promise to sleep well tonight.
+    public func goodnight() async throws -> PetView {
+        switch try await client.goodnight() {
+        case .ok(let r): return try r.body.json
+        case .undocumented(let status, _): throw PulselingError.server(status: status)
+        case let other: throw PulselingError.rejected("\(other)")
+        }
+    }
+
+    /// Feed it one snack saved from the watch game.
+    public func feedSnack() async throws -> PetView {
+        switch try await client.feedSnack() {
+        case .ok(let r): return try r.body.json
+        case .undocumented(let status, _): throw PulselingError.server(status: status)
+        case let other: throw PulselingError.rejected("\(other)")
+        }
+    }
+
+    /// Today's fruit-catching round (once a day).
+    public func playCatch(caught: Int) async throws -> Components.Schemas.CatchOutcome {
+        let body: Components.Schemas.Catch = try Self.decode(JSONEncoder().encode(["caught": caught]))
+        switch try await client.playCatch(body: .json(body)) {
+        case .ok(let r): return try r.body.json
+        case .undocumented(let status, _): throw PulselingError.server(status: status)
+        case let other: throw PulselingError.rejected("\(other)")
+        }
+    }
+
+    public func friends() async throws -> FriendsView {
+        switch try await client.getFriends() {
+        case .ok(let r): return try r.body.json
+        case .undocumented(let status, _): throw PulselingError.server(status: status)
+        case let other: throw PulselingError.rejected("\(other)")
+        }
+    }
+
+    /// Adds a friend by their code. `nil` if no one has that code (or it's your own).
+    public func addFriend(code: String) async throws -> FriendsView? {
+        let body: Components.Schemas.AddFriend = try Self.decode(JSONEncoder().encode(["code": code]))
+        switch try await client.addFriend(body: .json(body)) {
+        case .ok(let r): return try r.body.json
+        case .notFound, .conflict: return nil
+        case .undocumented(let status, _): throw PulselingError.server(status: status)
+        case let other: throw PulselingError.rejected("\(other)")
+        }
+    }
+
+    public func removeFriend(_ id: String) async throws -> FriendsView {
+        switch try await client.removeFriend(path: .init(id: id)) {
+        case .ok(let r): return try r.body.json
+        case .undocumented(let status, _): throw PulselingError.server(status: status)
+        case let other: throw PulselingError.rejected("\(other)")
+        }
+    }
+
+    /// assault, ambush or guard.
+    public func setDefence(_ tactic: String) async throws -> FriendsView {
+        let body: Components.Schemas.Defence = try Self.decode(JSONEncoder().encode(["tactic": tactic]))
+        switch try await client.setDefence(body: .json(body)) {
+        case .ok(let r): return try r.body.json
+        case .undocumented(let status, _): throw PulselingError.server(status: status)
+        case let other: throw PulselingError.rejected("\(other)")
+        }
+    }
+
+    public func spar(friend id: String, attack: String, charge: Double) async throws -> SparOutcome {
+        struct Body: Encodable { let attack: String; let charge: Double }
+        let body: Components.Schemas.Spar = try Self.decode(JSONEncoder().encode(Body(attack: attack, charge: max(0, min(1, charge)))))
+        switch try await client.spar(path: .init(id: id), body: .json(body)) {
+        case .ok(let r): return try r.body.json
+        case .undocumented(let status, _): throw PulselingError.server(status: status)
+        case let other: throw PulselingError.rejected("\(other)")
+        }
+    }
+
+    /// grr, respect or lol; once per spar.
+    public func react(spar id: String, emoji: String) async throws -> FriendsView {
+        let body: Components.Schemas.React = try Self.decode(JSONEncoder().encode(["emoji": emoji]))
+        switch try await client.reactToSpar(path: .init(id: id), body: .json(body)) {
+        case .ok(let r): return try r.body.json
+        case .undocumented(let status, _): throw PulselingError.server(status: status)
+        case let other: throw PulselingError.rejected("\(other)")
+        }
+    }
+
+    /// This week's reward for closing the walk-together ring with a friend.
+    public func claimTogether(with id: String) async throws -> FriendsView {
+        switch try await client.claimTogether(path: .init(id: id)) {
+        case .ok(let r): return try r.body.json
+        case .undocumented(let status, _): throw PulselingError.server(status: status)
+        case let other: throw PulselingError.rejected("\(other)")
+        }
+    }
+
+    /// Cheer a friend's big moment (once each).
+    public func cheer(_ key: String) async throws -> FriendsView {
+        switch try await client.cheerNews(path: .init(key: key)) {
+        case .ok(let r): return try r.body.json
+        case .undocumented(let status, _): throw PulselingError.server(status: status)
+        case let other: throw PulselingError.rejected("\(other)")
+        }
+    }
+
+    /// Wave at a friend (once a day): your pet visits their hill; waving back clears theirs off yours.
+    public func wave(at id: String) async throws -> FriendsView {
+        switch try await client.waveAtFriend(path: .init(id: id)) {
+        case .ok(let r): return try r.body.json
+        case .undocumented(let status, _): throw PulselingError.server(status: status)
+        case let other: throw PulselingError.rejected("\(other)")
+        }
+    }
+
+    /// Today's gift to a friend (one per friend per day).
+    public func sendGift(to id: String) async throws -> FriendsView {
+        switch try await client.sendGift(path: .init(id: id)) {
+        case .ok(let r): return try r.body.json
+        case .undocumented(let status, _): throw PulselingError.server(status: status)
+        case let other: throw PulselingError.rejected("\(other)")
+        }
+    }
+
+    /// Unwrap a friend's gift: what was inside, and the friends page after.
+    public func openGift(_ id: String) async throws -> GiftOpened {
+        switch try await client.openGift(path: .init(id: id)) {
+        case .ok(let r): return try r.body.json
+        case .undocumented(let status, _): throw PulselingError.server(status: status)
+        case let other: throw PulselingError.rejected("\(other)")
+        }
+    }
+
+    // MARK: Events
+
+    /// Events running or coming up (remote config), in the request's language.
+    public func events() async throws -> [GameEvent] {
+        switch try await client.getConfig() {
+        case .ok(let r): return try r.body.json.events.map {
+            GameEvent(id: $0.id, text: $0.text, start: $0.start, end: $0.end, weather: $0.weather, encounterChance: $0.encounterChance, shinyBoost: $0.shinyBoost, topper: $0.topper)
+        }
+        case .undocumented(let status, _): throw PulselingError.server(status: status)
+        }
+    }
+
+    /// Wear an earned badge as a title (nil: none).
+    /// Wear an unlocked head topper (nil: none).
+    public func setTopper(_ id: String?) async throws -> PetView {
+        let json = id.map { #"{"id":"\#($0)"}"# } ?? #"{"id":null}"#
+        let body: Components.Schemas.Topper = try Self.decode(Data(json.utf8))
+        switch try await client.setTopper(body: .json(body)) {
+        case .ok(let r): return try r.body.json
+        case .undocumented(let status, _): throw PulselingError.server(status: status)
+        case let other: throw PulselingError.rejected("\(other)")
+        }
+    }
+
+    public func setTitle(_ id: String?) async throws -> PetView {
+        let json = id.map { #"{"id":"\#($0)"}"# } ?? #"{"id":null}"#
+        let body: Components.Schemas.Title = try Self.decode(Data(json.utf8))
+        switch try await client.setTitle(body: .json(body)) {
+        case .ok(let r): return try r.body.json
+        case .undocumented(let status, _): throw PulselingError.server(status: status)
+        case let other: throw PulselingError.rejected("\(other)")
+        }
+    }
+
+    // MARK: Second companion
+
+    public func adoptPartner(_ starter: String) async throws -> PetView {
+        let body: Components.Schemas.Partner = try Self.decode(JSONEncoder().encode(["starter": starter]))
+        switch try await client.adoptPartner(body: .json(body)) {
+        case .ok(let r): return try r.body.json
+        case .undocumented(let status, _): throw PulselingError.server(status: status)
+        case let other: throw PulselingError.rejected("\(other)")
+        }
+    }
+
+    public func swapPartner() async throws -> PetView {
+        switch try await client.swapPartner() {
+        case .ok(let r): return try r.body.json
+        case .undocumented(let status, _): throw PulselingError.server(status: status)
+        case let other: throw PulselingError.rejected("\(other)")
+        }
+    }
+
+    // MARK: Squad
+
+    public func squad() async throws -> SquadView {
+        switch try await client.getSquad() {
+        case .ok(let r): return try r.body.json
+        case .undocumented(let status, _): throw PulselingError.server(status: status)
+        case let other: throw PulselingError.rejected("\(other)")
+        }
+    }
+
+    public func inviteToSquad(_ friendID: String) async throws -> SquadView {
+        let body: Components.Schemas.SquadInvite = try Self.decode(JSONEncoder().encode(["friendId": friendID]))
+        switch try await client.inviteToSquad(body: .json(body)) {
+        case .ok(let r): return try r.body.json
+        case .undocumented(let status, _): throw PulselingError.server(status: status)
+        case let other: throw PulselingError.rejected("\(other)")
+        }
+    }
+
+    public func joinSquad(_ squadID: String) async throws -> SquadView {
+        let body: Components.Schemas.SquadJoin = try Self.decode(JSONEncoder().encode(["squadId": squadID]))
+        switch try await client.joinSquad(body: .json(body)) {
+        case .ok(let r): return try r.body.json
+        case .undocumented(let status, _): throw PulselingError.server(status: status)
+        case let other: throw PulselingError.rejected("\(other)")
+        }
+    }
+
+    public func declineSquad(_ squadID: String) async throws -> SquadView {
+        let body: Components.Schemas.SquadJoin = try Self.decode(JSONEncoder().encode(["squadId": squadID]))
+        switch try await client.declineSquad(body: .json(body)) {
+        case .ok(let r): return try r.body.json
+        case .undocumented(let status, _): throw PulselingError.server(status: status)
+        case let other: throw PulselingError.rejected("\(other)")
+        }
+    }
+
+    public func leaveSquad() async throws -> SquadView {
+        switch try await client.leaveSquad() {
+        case .ok(let r): return try r.body.json
+        case .undocumented(let status, _): throw PulselingError.server(status: status)
+        case let other: throw PulselingError.rejected("\(other)")
+        }
+    }
+
+    public func claimSquadReward() async throws -> SquadView {
+        switch try await client.claimSquadReward() {
+        case .ok(let r): return try r.body.json
+        case .undocumented(let status, _): throw PulselingError.server(status: status)
+        case let other: throw PulselingError.rejected("\(other)")
+        }
+    }
+
+    /// Deletes the account and everything stored for it, then forgets the token.
+    public func deleteAccount() async throws {
+        switch try await client.deleteAccount() {
+        case .noContent: tokens.clear()
+        case .undocumented(let status, _): throw PulselingError.server(status: status)
+        case let other: throw PulselingError.rejected("\(other)")
+        }
+    }
+
+    // The generated types mirror the server's JSON exactly, so building them from JSON keeps this file independent of
+    // the generator's initializer order.
+    static func decode<T: Decodable>(_ data: Data) throws -> T {
+        try JSONDecoder().decode(T.self, from: data)
+    }
+
+    /// The day's JSON without `date`: the server's DayHealth is strict.
+    static func undated(_ day: DailyHealth) throws -> Data {
+        var object = try JSONSerialization.jsonObject(with: JSONEncoder().encode(day)) as? [String: Any] ?? [:]
+        object.removeValue(forKey: "date")
+        return try JSONSerialization.data(withJSONObject: object)
+    }
+}
+
+private struct NewGameJSON: Encodable {
+    let starter: Starter
+    let installDate: String
+    let history: [DailyHealth]
+}
+
+/// Adds the token and the language to every request.
+struct Headers: ClientMiddleware {
+    let tokens: TokenStore
+    let acceptLanguage: String
+
+    func intercept(
+        _ request: HTTPRequest, body: HTTPBody?, baseURL: URL, operationID: String,
+        next: @Sendable (HTTPRequest, HTTPBody?, URL) async throws -> (HTTPResponse, HTTPBody?)
+    ) async throws -> (HTTPResponse, HTTPBody?) {
+        var request = request
+        if !acceptLanguage.isEmpty { request.headerFields[.acceptLanguage] = acceptLanguage }
+        if let token = tokens.load() { request.headerFields[.authorization] = "Bearer \(token)" }
+        return try await next(request, body, baseURL)
+    }
+}

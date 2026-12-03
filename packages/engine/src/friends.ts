@@ -64,3 +64,82 @@ export function runFriendBattle(
   const [a, b] = levelPair(me, friend.combatant, opts.gapKept ?? FRIEND_GAP_KEPT);
   return simulateBattle(a, b, `${opts.userId}:${opts.date}:friend:${friend.friendId}`, { typeScale: opts.typeScale ?? FRIEND_TYPE_SCALE });
 }
+
+// ── Spar v2 (docs/design/04, 切磋：比风格，不比体格) ───────────────────────────────────────────────────────────────
+// Build is equalised (both totals pulled to the same height; each pet keeps its own spread), and what decides the
+// rest is a tactic guess: each player keeps a standing defence tactic, the challenger picks an attack tactic, and
+// assault beats ambush beats guard beats assault. The side that guessed right moves first for 3 turns with +10%
+// damage. Losing to the same friend builds a grudge (+5% each, up to 3) that a win clears.
+
+export type SparTactic = "assault" | "ambush" | "guard";
+export const SPAR_TACTICS: SparTactic[] = ["assault", "ambush", "guard"];
+const BEATS: Record<SparTactic, SparTactic> = { assault: "ambush", ambush: "guard", guard: "assault" };
+export const SPAR_GUESS_BONUS = 0.1;
+/** The friend-battle type chart (1.6× → ~1.18×). */
+export const SPAR_TYPE_SCALE = 0.35;
+/**
+ * How much of each pet's stat spread a spar keeps. With the speed gap narrowed too, keeping 60% brings day-90 spars to
+ * 40–72% between any two lifestyles (docs/design/04, 再收一步).
+ */
+export const SPAR_STYLE_KEPT = 0.6;
+/** Spars weigh defence and recovery more than wild and boss fights do (see docs/design/04, 再查). */
+export const SPAR_DEFENSE_OFFSET = 20;
+export const SPAR_REGEN_SCALE = 1;
+/** Share of the speed gap a spar keeps (docs/design/04, 再查). */
+export const SPAR_SPEED_KEPT = 0.6;
+/** Luck in who moves first in a spar (wild and boss fights use BATTLE.speedJitter). */
+export const SPAR_SPEED_JITTER = 0.5;
+
+/** Pull each stat toward the combatant's own mean, keeping `kept` of its distance (total unchanged). */
+export function softenStyle(c: Combatant, kept: number): Combatant {
+  const values = Object.values(c.stats);
+  const mean = values.reduce((x, y) => x + y, 0) / values.length;
+  return { ...c, stats: Object.fromEntries(Object.entries(c.stats).map(([k, v]) => [k, mean + (v - mean) * kept])) as Combatant["stats"] };
+}
+export const SPAR_LEAD_TURNS = 3;
+export const SPAR_GRUDGE_STEP = 0.05;
+export const SPAR_GRUDGE_MAX = 3;
+/** Spars per friend per day, and in all per day. */
+export const SPARS_PER_FRIEND_PER_DAY = 1;
+export const SPARS_PER_DAY = 3;
+
+/** Who wins the guess: "a" (the challenger), "b" (the defender) or null for the same tactic. */
+export function sparGuess(attack: SparTactic, defence: SparTactic): "a" | "b" | null {
+  if (attack === defence) return null;
+  return BEATS[attack] === defence ? "a" : "b";
+}
+
+export interface SparResult extends BattleResult {
+  guess: "a" | "b" | null;
+}
+
+export function runSpar(
+  pet: PetState,
+  opts: { userId: string; date: string; loadout?: SkillId[]; tactic?: Tactic; recentQualities?: number[]; charge?: number; attack: SparTactic; grudge?: number },
+  friend: FriendSnapshot & { defence: SparTactic },
+  cfg: EngineConfig,
+): SparResult {
+  const me = petCombatant(pet, opts, cfg);
+  const them: Combatant = { ...friend.combatant };
+  const charge = Math.max(0, Math.min(1, opts.charge ?? 0));
+  const grudge = Math.max(0, Math.min(SPAR_GRUDGE_MAX, opts.grudge ?? 0));
+  me.damageBonus = (me.damageBonus ?? 1) * (1 + CHARGE_MAX_BONUS * charge) * (1 + SPAR_GRUDGE_STEP * grudge);
+  const guess = sparGuess(opts.attack, friend.defence);
+  if (guess === "a") me.damageBonus *= 1 + SPAR_GUESS_BONUS;
+  if (guess === "b") them.damageBonus = (them.damageBonus ?? 1) * (1 + SPAR_GUESS_BONUS);
+  let [a, b] = levelPair(me, them, 0).map((c) => softenStyle(c, Number(globalThis.process?.env?.SPAR_STYLE_KEPT ?? SPAR_STYLE_KEPT))) as [Combatant, Combatant];
+  // Speed decides who moves first every turn and who dodges, so in a spar it would decide too much (lifter vs walker
+  // ~80% on speed alone): keep only part of the gap.
+  const kept = Number(globalThis.process?.env?.SPAR_SPEED_KEPT ?? SPAR_SPEED_KEPT);
+  const mid = (a.stats.speed + b.stats.speed) / 2;
+  a = { ...a, stats: { ...a.stats, speed: mid + (a.stats.speed - mid) * kept } };
+  b = { ...b, stats: { ...b.stats, speed: mid + (b.stats.speed - mid) * kept } };
+  const result = simulateBattle(a, b, `${opts.userId}:${opts.date}:spar:${friend.friendId}`, {
+    typeScale: Number(globalThis.process?.env?.SPAR_TYPE_SCALE ?? SPAR_TYPE_SCALE),
+    lead: guess ? { side: guess, turns: SPAR_LEAD_TURNS } : undefined,
+    defenseOffset: Number(globalThis.process?.env?.SPAR_DEF_OFFSET ?? SPAR_DEFENSE_OFFSET),
+    regenScale: Number(globalThis.process?.env?.SPAR_REGEN ?? SPAR_REGEN_SCALE),
+    speedJitter: Number(globalThis.process?.env?.SPAR_JITTER ?? SPAR_SPEED_JITTER),
+  });
+  return { ...result, guess };
+}
