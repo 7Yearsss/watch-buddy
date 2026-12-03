@@ -20,6 +20,10 @@ on:
         description: "Also record the effect clips and the tour (slow; has hung hosted runners)"
         type: boolean
         default: false
+      store:
+        description: "Screenshots on the 6.9-inch Pro Max (the size App Store Connect asks for)"
+        type: boolean
+        default: false
       testflight:
         description: "Archive and upload to TestFlight"
         type: boolean
@@ -42,6 +46,8 @@ jobs:
       ALLSHOTS: ${{ github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[allshots]') }}
       # Screen recordings load the hosted Mac enough that it has hung several times; only when asked for.
       CLIPS: ${{ (github.event_name == 'workflow_dispatch' && inputs.clips) || contains(github.event.head_commit.message, '[clips]') }}
+      # Which iPhone to prefer: a Pro day to day, the Pro Max for the App Store listing.
+      PHONE_PREFER: ${{ (github.event_name == 'workflow_dispatch' && inputs.store) && 'Pro Max$' || 'Pro$' }}
     steps:
       - uses: actions/checkout@v4
       - name: Xcode
