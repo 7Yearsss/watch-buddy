@@ -54,7 +54,9 @@ targets:
       path: iOS/Info.plist
       properties:
         CFBundleDisplayName: Pulseling
-        UILaunchScreen: {}
+        # The sky's colour while it opens (iOS/Assets.xcassets), so there's no white flash before Today.
+        UILaunchScreen:
+          UIColorName: LaunchBackground
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         UIBackgroundModes: [remote-notification, fetch]
         BGTaskSchedulerPermittedIdentifiers: [$(PRODUCT_BUNDLE_IDENTIFIER).sync]
