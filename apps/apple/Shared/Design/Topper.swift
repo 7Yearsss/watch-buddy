@@ -28,7 +28,9 @@ struct Topper: View {
         "santa": ["....w", "...rr", "..rrr.", ".rrrrr.", "wwwwwww"],
         "lantern": ["..y..", ".rrr.", "rrYrr", "rrYrr", ".rrr.", "..y.."],
         "earmuffs": [".kkkkk.", "k.....k", "w.....w", "ww...ww"],
-        // Not a topper to wear: what it holds over its head when it rains.
+        // Not toppers to wear: the milestone-day cake (its flame is drawn apart, so it can flicker and go out)…
+        "cake": ["....p....", "....w....", "....p....", ".wwwwwww.", "wpwwpwwpw", "ppppppppp", "wwwwwwwww", "rrrrrrrrr", ".bbbbbbb."],
+        // …and what it holds over its head when it rains.
         "umbrella": ["....rrr....", "..rrrrrrr..", ".rRrrRrrRr.", "rrrrrrrrrrr", ".....k.....", ".....k.....", ".....k.....", "....kk....."],
     ]
 

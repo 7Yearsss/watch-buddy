@@ -33,6 +33,8 @@ struct TodayScreen: View {
     @State private var shakeNo = 0
     /// The phone shaken while Today is up: the pet gets dizzy.
     @State private var shakes = 0
+    /// The milestone cake's candle, blown out (by a tap) on this day number.
+    @AppStorage("blownOut") private var blownOut = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Days together worth celebrating (packages/game MILESTONES).
     static let milestones = [7, 30, 100, 200, 365, 500, 730, 1000]
@@ -115,7 +117,7 @@ struct TodayScreen: View {
                             // Beat the boss today: a victory dance as soon as it appears.
                             shaken: shakes,
                             showOff: view.battle.map { $0.won && $0.date >= AppModel.dayString(.now.addingTimeInterval(-86400)) } == true ? "dance" : nil)
-                        .topper(view.topper, size: min(240, geo.size.width * 0.6))
+                        .topper(view.topper ?? (milestone ? "party" : nil), size: min(240, geo.size.width * 0.6))
                         // Full for today and offered more: a little head shake.
                         .keyframeAnimator(initialValue: 0.0, trigger: shakeNo) { content, x in content.offset(x: x) } keyframes: { _ in
                             SpringKeyframe(-10, duration: 0.08)
@@ -138,6 +140,17 @@ struct TodayScreen: View {
                             SpringKeyframe(0.92, duration: 0.1)
                             SpringKeyframe(1.06, duration: 0.14)
                             SpringKeyframe(1.0, duration: 0.25)
+                        }
+                        // A milestone day: a cake at its feet; tap it and the candle goes out in a burst of confetti.
+                        .overlay(alignment: .bottomTrailing) {
+                            if milestone {
+                                MilestoneCake(day: view.dayNumber, lit: blownOut != view.dayNumber, size: min(240, geo.size.width * 0.6) * 0.42) {
+                                    blownOut = view.dayNumber
+                                    wishReached = true
+                                }
+                                .offset(x: min(240, geo.size.width * 0.6) * 0.36, y: 4)
+                                .transition(.scale(scale: 0.3, anchor: .bottom).combined(with: .opacity))
+                            }
                         }
                         // The second companion, a step behind and smaller, to its side.
                         .overlay(alignment: .bottomLeading) {
@@ -230,7 +243,7 @@ struct TodayScreen: View {
         }
         // A milestone day: confetti, once.
         .overlay {
-            if Self.milestones.contains(view.dayNumber) && celebrated != view.dayNumber {
+            if milestone && celebrated != view.dayNumber {
                 ConfettiBurst().ignoresSafeArea()
                     .task {
                         try? await Task.sleep(for: .seconds(4))
@@ -238,7 +251,7 @@ struct TodayScreen: View {
                     }
             }
         }
-        // The walk wish reached while you're looking: confetti and a hop, then it's gone.
+        // The walk wish reached while you're looking (or the cake's candle blown out): confetti and a hop, then it's gone.
         .overlay {
             if wishReached {
                 ConfettiBurst().ignoresSafeArea()
@@ -1207,5 +1220,70 @@ extension UIWindow {
     open override func motionEnded(_ motion: UIEvent.EventSubtype, with event: UIEvent?) {
         if motion == .motionShake { NotificationCenter.default.post(name: .deviceDidShake, object: nil) }
         super.motionEnded(motion, with: event)
+    }
+}
+
+private extension TodayScreen {
+    var milestone: Bool { Self.milestones.contains(view.dayNumber) || UserDefaults.standard.string(forKey: "screen") == "today-cake" }
+}
+
+/// The cake for a day worth celebrating: the day's number on a little flag, a candle that flickers until it's tapped,
+/// then a puff of smoke and confetti.
+private struct MilestoneCake: View {
+    let day: Int
+    let lit: Bool
+    let size: CGFloat
+    let blow: () -> Void
+    @State private var puff = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        let px = size / 9
+        Button {
+            guard lit else { return }
+            puff += 1
+            withAnimation(.easeOut(duration: 0.25)) { blow() }
+        } label: {
+            VStack(spacing: 2) {
+                Text("\(day)")
+                    .font(.system(size: max(11, px * 3), weight: .heavy, design: .rounded))
+                    .monospacedDigit()
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 6).padding(.vertical, 1)
+                    .background(Capsule().fill(Color(red: 0.92, green: 0.3, blue: 0.35)))
+                Topper(id: "cake", size: size * 24 / 9)
+                    .overlay(alignment: .top) {
+                        if lit {
+                            Flame(still: reduceMotion)
+                                .frame(width: px * 1.1, height: px * 1.8)
+                                .offset(y: -px * 1.6)
+                                .transition(.scale(scale: 0.1, anchor: .bottom).combined(with: .opacity))
+                        }
+                    }
+                    .overlay(alignment: .top) {
+                        Particles(style: .sparkles([.gray.opacity(0.6), .white]), trigger: puff)
+                            .frame(width: size, height: size).offset(y: -size * 0.6)
+                            .allowsHitTesting(false)
+                    }
+            }
+        }
+        .buttonStyle(.plain)
+        .sensoryFeedback(.success, trigger: puff)
+        .accessibilityLabel(Text("\(day)"))
+    }
+}
+
+private struct Flame: View {
+    let still: Bool
+    var body: some View {
+        let shape = Ellipse().fill(LinearGradient(colors: [Color(red: 1, green: 0.9, blue: 0.4), Color(red: 1, green: 0.55, blue: 0.15)], startPoint: .top, endPoint: .bottom))
+        if still {
+            shape
+        } else {
+            shape.phaseAnimator([0.0, 1, 2]) { v, p in
+                v.scaleEffect(x: p == 1 ? 0.85 : 1, y: p == 2 ? 1.12 : 1, anchor: .bottom).rotationEffect(.degrees(p == 1 ? -6 : p == 2 ? 5 : 0), anchor: .bottom)
+            } animation: { _ in .easeInOut(duration: 0.18) }
+            .shadow(color: .orange.opacity(0.7), radius: 4)
+        }
     }
 }
