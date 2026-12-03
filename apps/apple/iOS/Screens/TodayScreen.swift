@@ -108,7 +108,7 @@ struct TodayScreen: View {
                             } animation: { _ in reduceMotion ? nil : .spring(duration: 0.7, bounce: 0.3).delay(0.6) }
                     }
                     .buttonStyle(.plain)
-                    .padding(.bottom, hill * 0.85 - size * 0.38)
+                    .padding(.bottom, hill * 0.85 - size * 0.3)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
                 Hill()
