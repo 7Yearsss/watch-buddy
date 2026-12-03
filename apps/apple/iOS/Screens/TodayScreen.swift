@@ -126,6 +126,8 @@ struct TodayScreen: View {
                             munching = false
                         }
                     }
+                    // Part of the scene: its count badge stays small with big text too.
+                    .dynamicTypeSize(...DynamicTypeSize.large)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.leading, 26)
                     .padding(.bottom, hill * 0.7)
@@ -137,6 +139,7 @@ struct TodayScreen: View {
                     Visitors(visitors: visitors) { v in
                         if v.gift { model.tab = .friends } else { Task { await model.wave(at: v.friend.id) } }
                     }
+                    .dynamicTypeSize(...DynamicTypeSize.large)
                         .frame(maxWidth: .infinity, alignment: .trailing)
                         .padding(.trailing, 22)
                         .padding(.bottom, hill * 0.62)
