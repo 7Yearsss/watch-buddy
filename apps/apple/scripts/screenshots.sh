@@ -48,7 +48,7 @@ app="$derived/Build/Products/Debug-iphonesimulator/Pulseling.app"
 watchapp="$derived/Build/Products/Debug-watchsimulator/PulselingWatch.app"
 has_watch() { [ -n "$wudid" ] && [ "$wudid" != "null" ]; }
 
-state() { xcrun simctl list devices -j | jq -r --arg u "$1" '.devices[][] | select(.udid == $u) | .state'; }
+state() { limit 30 xcrun simctl list devices -j 2>/dev/null | jq -r --arg u "$1" '.devices[][] | select(.udid == $u) | .state' 2>/dev/null; }
 boot() { # device
   # A shutdown is asynchronous: booting while it's still "Shutting Down" fails and leaves it off.
   local i
@@ -58,7 +58,14 @@ boot() { # device
 }
 # Booted, or booted again: a simulator that dropped out mustn't eat the phase in retries.
 ensure() { # device
-  [ "$(state "$1")" = "Booted" ] && return 0
+  local st; st=$(state "$1")
+  [ "$st" = "Booted" ] && return 0
+  # No answer at all: CoreSimulator itself is wedged; restart it before booting.
+  if [ -z "$st" ]; then
+    echo "::warning::simctl not answering, restarting CoreSimulatorService"
+    killall -9 com.apple.CoreSimulator.CoreSimulatorService 2>/dev/null || true
+    sleep 5
+  fi
   echo "::warning::$1 is $(state "$1"), booting it again"
   boot "$1"
   limit 60 xcrun simctl status_bar "$1" override --time "9:41" --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3 || true
@@ -121,7 +128,10 @@ do_phone() {
 
   # Launch time: from launch to the first fully drawn frame, warm, 3 times (a diagnostic: only with ALLSHOTS).
   local runs=3; [ "${ALLSHOTS:-true}" = "true" ] || runs=0
-  for n in $(seq 1 "$runs"); do
+  # (A while loop: macOS's `seq 1 0` counts down and prints two lines.)
+  local n=0
+  while [ "$n" -lt "$runs" ]; do
+    n=$((n + 1))
     limit 20 xcrun simctl terminate "$udid" "$bundle" 2>/dev/null || true
     sleep 1
     local start; start=$(python3 -c 'import time; print(time.time())')
