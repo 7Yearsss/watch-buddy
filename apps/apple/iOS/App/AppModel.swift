@@ -122,6 +122,8 @@ final class AppModel {
                 // Demo: put this week's boss back so the screen before the fight can be shown.
                 view = Self.withBossPending(v, type: bossType)
             }
+            // Demo: the milestone screen also shows a snowy day (the pile of snow over the party hat).
+            if fixedScreen == "today-cake", let v = view { view = Self.patched(v) { $0["sky"] = "snow" } }
             if fixedScreen == "capture" { ceremony = .capture(id: "knuckle", name: String(localized: "拳拳"), tint: "fighting") }
             if fixedScreen == "rarity", let d = view?.display { ceremony = .rarity(look: .init(d), from: max(1, d.rarityStars), to: max(1, d.rarityStars) + 1) }
             stepsSoFar = view?.wish.map { $0.target * 0.68 }
@@ -526,9 +528,14 @@ final class AppModel {
     /// Demo only: the same view with a boss waiting today (round-trips through JSON, so it doesn't depend on the
     /// generator's name for the nested type).
     static func withBossPending(_ view: PetView, type: String) -> PetView {
+        patched(view) { $0["bossPending"] = ["date": view.today, "type": type] }
+    }
+
+    /// Demo only: the view with some fields changed, through JSON.
+    static func patched(_ view: PetView, _ change: (inout [String: Any]) -> Void) -> PetView {
         guard let data = try? JSONEncoder().encode(view),
               var json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return view }
-        json["bossPending"] = ["date": view.today, "type": type]
+        change(&json)
         guard let patched = try? JSONSerialization.data(withJSONObject: json),
               let next = try? JSONDecoder().decode(PetView.self, from: patched) else { return view }
         return next

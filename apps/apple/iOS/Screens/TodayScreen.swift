@@ -33,6 +33,9 @@ struct TodayScreen: View {
     @State private var shakeNo = 0
     /// The phone shaken while Today is up: the pet gets dizzy.
     @State private var shakes = 0
+    /// Snowing: a little pile builds on its head; a shake knocks it off (it builds again after a while).
+    @State private var snowOff = false
+    @State private var snowFell = 0
     /// Screenshots taken of Today: a camera flash, and it waves for the picture.
     @State private var snaps = 0
     @State private var flash = false
@@ -105,7 +108,7 @@ struct TodayScreen: View {
                             } animation: { _ in reduceMotion ? nil : .spring(duration: 0.7, bounce: 0.3).delay(0.6) }
                     }
                     .buttonStyle(.plain)
-                    .padding(.bottom, hill * 0.85 - size * 0.4)
+                    .padding(.bottom, hill * 0.85 - size * 0.2)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
                 Hill()
@@ -172,6 +175,16 @@ struct TodayScreen: View {
                             SpringKeyframe(-7, duration: 0.1)
                             SpringKeyframe(0, duration: 0.15)
                         }
+                        // Snowing where you are: a pile of snow on its head, until the phone is shaken.
+                        .overlay(alignment: .top) {
+                            if view.sky?.rawValue == "snow", !snowOff, !hiding {
+                                let size = min(240, geo.size.width * 0.6)
+                                Topper(id: "snowcap", size: size)
+                                    .offset(y: size * ((view.topper ?? (milestone ? "party" : nil)) == nil ? (sleeping ? 0.42 : 0.18) : (sleeping ? 0.3 : 0.06)))
+                                    .transition(.asymmetric(insertion: .scale(scale: 0.2, anchor: .bottom).combined(with: .opacity), removal: .offset(y: 60).combined(with: .opacity)))
+                            }
+                        }
+                        .overlay(alignment: .top) { Particles(style: .sparkles([.white, .white.opacity(0.7)]), trigger: snowFell).frame(height: 160).allowsHitTesting(false) }
                         // Raining where you are: a little umbrella over its head.
                         .overlay(alignment: .top) {
                             if ["rain", "storm"].contains(view.sky?.rawValue ?? "") {
@@ -319,7 +332,16 @@ struct TodayScreen: View {
         }
         .sensoryFeedback(.success, trigger: wishReached)
         .sensoryFeedback(.impact(weight: .light, intensity: 0.6), trigger: meteors.count) { old, new in new > old }
-        .onReceive(NotificationCenter.default.publisher(for: .deviceDidShake)) { _ in shakes += 1 }
+        .onReceive(NotificationCenter.default.publisher(for: .deviceDidShake)) { _ in
+            shakes += 1
+            guard view.sky?.rawValue == "snow", !snowOff else { return }
+            snowFell += 1
+            withAnimation(.easeIn(duration: 0.35)) { snowOff = true }
+            Task {
+                try? await Task.sleep(for: .seconds(90))
+                withAnimation(.spring(duration: 1.2, bounce: 0.2)) { snowOff = false }
+            }
+        }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.userDidTakeScreenshotNotification)) { _ in
             snaps += 1
             guard !reduceMotion else { return }
@@ -877,12 +899,10 @@ struct ChallengeChip: View {
     let done: Bool
 
     var body: some View {
-        // Name, dots and count; short of room just the dots (the pet's name beside it matters more; the count is in
-        // the card a tap away).
-        ViewThatFits(in: .horizontal) {
-            content(name: true, count: true)
-            content(name: false, count: false)
-        }
+        // Just the week's dots (the name and count are in the card a tap away), at their own width, so the pet's name
+        // beside it keeps the room it needs.
+        content(name: false, count: false)
+        .fixedSize()
         .padding(.horizontal, 12).frame(minHeight: 40)
         .glassCapsule()
         .animation(Motion.pop, value: week)
