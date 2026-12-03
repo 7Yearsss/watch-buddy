@@ -107,7 +107,7 @@ targets:
         CFBundleDisplayName: Pulseling
         WKApplication: true
         WKCompanionAppBundleIdentifier: $(BUNDLE_PREFIX)
-        NSHealthShareUsageDescription: "手表只读取今天的步数、站立和最新的运动记录：显示心愿进度，坐久了叫你起来，运动完让宠物欢呼。"
+        NSHealthShareUsageDescription: "手表只读取今天的步数、站立、静息心率和最新的运动记录：显示心愿进度，坐久了叫你起来，抱着它时按你的心跳跳动，运动完让宠物欢呼。"
         PulselingAppGroup: group.$(BUNDLE_PREFIX).shared
     entitlements:
       path: Watch/PulselingWatch.entitlements

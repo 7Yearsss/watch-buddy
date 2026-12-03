@@ -100,7 +100,7 @@ private struct IconPicker: View {
                     RoundedRectangle(cornerRadius: 16, style: .continuous)
                         .fill(LinearGradient(colors: [o.top, o.bottom], startPoint: .top, endPoint: .bottom))
                         .frame(width: 64, height: 64)
-                        .overlay(alignment: .bottom) { PetFigure(look: .pet(starter: o.starter, stage: "baby", variant: nil, shiny: false), size: 120, action: .happy).offset(y: 24) }
+                        .overlay(alignment: .bottom) { PetFigure(look: .pet(starter: o.starter, stage: "baby", variant: nil, shiny: false), size: 120, action: .happy).offset(y: 12) }
                         .clipShape(.rect(cornerRadius: 16, style: .continuous))
                         .padding(4)
                         .overlay { RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(on ? Color.accentColor : .clear, lineWidth: 3) }
