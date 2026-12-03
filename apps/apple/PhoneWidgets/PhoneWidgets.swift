@@ -34,7 +34,7 @@ struct PhonePetWidget: Widget {
         }
         .configurationDisplayName("Pulseling")
         .description("你的宠物今天怎么样")
-        .supportedFamilies([.systemSmall, .systemMedium, .accessoryCircular, .accessoryRectangular, .accessoryInline])
+        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .accessoryCircular, .accessoryRectangular, .accessoryInline])
     }
 }
 
@@ -48,6 +48,7 @@ struct PhoneGlanceView: View {
         switch family {
         case .systemSmall: small.containerBackground(for: .widget) { background }
         case .systemMedium: medium.containerBackground(for: .widget) { background }
+        case .systemLarge: large.containerBackground(for: .widget) { background }
         default: AccessoryGlanceView(entry: entry).containerBackground(.clear, for: .widget)
         }
     }
@@ -85,6 +86,37 @@ struct PhoneGlanceView: View {
                 ProgressView(value: entry.glance.progress).tint(Palette.good)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .foregroundStyle(entry.asleep ? .white : .primary)
+    }
+
+    /// Its own little scene: the pet big on a hill, what it's saying over its head, and the way to its next form.
+    private var large: some View {
+        VStack(spacing: 10) {
+            HStack {
+                Group {
+                    if let name = entry.glance.petName { Text("\(name) · ") + Text("第 \(entry.glance.dayNumber) 天") } else { Text("第 \(entry.glance.dayNumber) 天") }
+                }
+                .font(.subheadline.weight(.heavy))
+                Spacer()
+            }
+            Spacer(minLength: 0)
+            Text(entry.line)
+                .font(.headline)
+                .multilineTextAlignment(.center)
+                .lineLimit(2)
+                .minimumScaleFactor(0.8)
+                .padding(.horizontal, 14).padding(.vertical, 8)
+                .background(.ultraThinMaterial, in: .capsule)
+            petButton(size: 150)
+                .background(alignment: .bottom) {
+                    Ellipse()
+                        .fill((entry.asleep ? Color.white : tint).opacity(0.22))
+                        .frame(width: 260, height: 60)
+                        .offset(y: 26)
+                }
+            Spacer(minLength: 0)
+            ProgressView(value: entry.glance.progress).tint(Palette.good)
         }
         .foregroundStyle(entry.asleep ? .white : .primary)
     }
