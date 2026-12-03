@@ -33,11 +33,13 @@ struct TodayScreen: View {
     @State private var shakeNo = 0
     /// The phone shaken while Today is up: the pet gets dizzy.
     @State private var shakes = 0
+    /// Tip the phone and it leans to stay upright, like a toy on a shelf.
+    @State private var tilt = Tilt()
     /// The milestone cake's candle, blown out (by a tap) on this day number.
     @AppStorage("blownOut") private var blownOut = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Days together worth celebrating (packages/game MILESTONES).
-    static let milestones = [7, 30, 100, 200, 365, 500, 730, 1000]
+    static let milestones = Glance.milestones
 
     var body: some View {
         GeometryReader { geo in
@@ -117,7 +119,10 @@ struct TodayScreen: View {
                             // Beat the boss today: a victory dance as soon as it appears.
                             shaken: shakes,
                             showOff: view.battle.map { $0.won && $0.date >= AppModel.dayString(.now.addingTimeInterval(-86400)) } == true ? "dance" : nil)
-                        .topper(view.topper ?? (milestone ? "party" : nil), size: min(240, geo.size.width * 0.6))
+                        // Lying down to sleep, its head is lower: the topper comes down with it.
+                        .topper(view.topper ?? (milestone ? "party" : nil), size: min(240, geo.size.width * 0.6), drop: sleeping ? 0.36 : 0.12)
+                        .rotationEffect(.degrees(lightsOff ? 0 : -tilt.lean * 14), anchor: .bottom)
+                        .offset(x: lightsOff ? 0 : tilt.lean * 10)
                         // Full for today and offered more: a little head shake.
                         .keyframeAnimator(initialValue: 0.0, trigger: shakeNo) { content, x in content.offset(x: x) } keyframes: { _ in
                             SpringKeyframe(-10, duration: 0.08)
@@ -144,11 +149,11 @@ struct TodayScreen: View {
                         // A milestone day: a cake at its feet; tap it and the candle goes out in a burst of confetti.
                         .overlay(alignment: .bottomTrailing) {
                             if milestone {
-                                MilestoneCake(day: view.dayNumber, lit: blownOut != view.dayNumber, size: min(240, geo.size.width * 0.6) * 0.42) {
+                                MilestoneCake(day: view.dayNumber, lit: blownOut != view.dayNumber, size: min(240, geo.size.width * 0.6) * 0.3) {
                                     blownOut = view.dayNumber
                                     wishReached = true
                                 }
-                                .offset(x: min(240, geo.size.width * 0.6) * 0.36, y: 4)
+                                .offset(x: min(240, geo.size.width * 0.6) * 0.22, y: 2)
                                 .transition(.scale(scale: 0.3, anchor: .bottom).combined(with: .opacity))
                             }
                         }
@@ -269,6 +274,8 @@ struct TodayScreen: View {
         }
         .sensoryFeedback(.success, trigger: wishReached)
         .onReceive(NotificationCenter.default.publisher(for: .deviceDidShake)) { _ in shakes += 1 }
+        .onAppear { if !reduceMotion, model.fixedScreen == nil { tilt.start() } }
+        .onDisappear { tilt.stop() }
         // At night the whole screen is the night: glass controls and the tab bar go dark with the sky.
         .environment(\.colorScheme, isNight ? .dark : scheme)
         .toolbarColorScheme(isNight ? .dark : nil, for: .tabBar)
@@ -1224,6 +1231,7 @@ extension UIWindow {
 }
 
 private extension TodayScreen {
+    var sleeping: Bool { lightsOff || (!munching && mood.action == .sleep) }
     var milestone: Bool { Self.milestones.contains(view.dayNumber) || UserDefaults.standard.string(forKey: "screen") == "today-cake" }
 }
 
@@ -1244,9 +1252,9 @@ private struct MilestoneCake: View {
             puff += 1
             withAnimation(.easeOut(duration: 0.25)) { blow() }
         } label: {
-            VStack(spacing: 2) {
+            VStack(spacing: px * 2.2) {
                 Text("\(day)")
-                    .font(.system(size: max(11, px * 3), weight: .heavy, design: .rounded))
+                    .font(.system(size: max(11, px * 2), weight: .heavy, design: .rounded))
                     .monospacedDigit()
                     .foregroundStyle(.white)
                     .padding(.horizontal, 6).padding(.vertical, 1)

@@ -44,10 +44,14 @@ public struct Glance: Codable, Equatable, Sendable {
             starter: d.starter.rawValue, stage: d.stage.rawValue, variant: d.adultVariant, updatedAt: date,
             bossDate: view.bossPending == nil ? nil : view.today,
             petName: view.petName,
-            topper: view.topper ?? view.festiveTopper,
+            // A milestone day: a party hat everywhere, unless one is picked.
+            topper: view.topper ?? (Self.milestones.contains(view.dayNumber) ? "party" : view.festiveTopper),
             sky: view.sky?.rawValue
         )
     }
+
+    /// Days together worth celebrating (packages/game MILESTONES).
+    public static let milestones = [7, 30, 100, 200, 365, 500, 730, 1000]
 
     public static let placeholder = Glance(dayNumber: 1, short: nil, updatedAt: .distantPast)
 }
