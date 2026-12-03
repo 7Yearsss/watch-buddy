@@ -95,14 +95,17 @@ struct TodayScreen: View {
                     } label: {
                         PetFigure(look: .init(view.display), size: size, action: .happy)
                             .topper(view.topper ?? (milestone ? "party" : nil), size: size)
-                            .phaseAnimator([0.0, 1, 0, -1]) { content, p in
+                            // Peeks up (eyes over the hill), looks one way, ducks, peeks again, looks the other.
+                            .phaseAnimator([0.0, 1, 2, 3]) { content, p in
+                                let duck = p == 2 ? size * 0.16 : 0
+                                let look = p == 1 ? 6.0 : p == 3 ? -6 : 0
                                 content
-                                    .offset(x: p * size * 0.25, y: abs(p) * size * 0.12)
-                                    .rotationEffect(.degrees(p * 8), anchor: .bottom)
-                            } animation: { _ in reduceMotion ? nil : .easeInOut(duration: 1.1).delay(0.5) }
+                                    .offset(y: duck)
+                                    .rotationEffect(.degrees(look), anchor: .bottom)
+                            } animation: { _ in reduceMotion ? nil : .spring(duration: 0.7, bounce: 0.3).delay(0.6) }
                     }
                     .buttonStyle(.plain)
-                    .padding(.bottom, hill * 0.85 - size * 0.62)
+                    .padding(.bottom, hill * 0.85 - size * 0.4)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
                 Hill()
