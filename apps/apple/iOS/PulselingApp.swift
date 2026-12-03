@@ -1,5 +1,7 @@
+import PulselingKit
 import SwiftUI
 import UIKit
+import UserNotifications
 
 @main
 struct PulselingApp: App {
@@ -26,12 +28,21 @@ struct PulselingApp: App {
     }
 }
 
-/// APNs only reports the device token through the app delegate.
+/// APNs only reports the device token through the app delegate. It also answers the bedtime notification's
+/// "晚安" button (said right from the notification, the app stays closed).
 @MainActor
-final class AppDelegate: NSObject, UIApplicationDelegate {
+final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
     var onToken: ((String) -> Void)?
+    static let goodnightAction = "goodnight"
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+        let center = UNUserNotificationCenter.current()
+        center.delegate = self
+        center.setNotificationCategories([
+            UNNotificationCategory(identifier: BedtimeNudge.category, actions: [
+                UNNotificationAction(identifier: Self.goodnightAction, title: String(localized: "晚安"), icon: UNNotificationActionIcon(systemImageName: "moon.zzz.fill")),
+            ], intentIdentifiers: []),
+        ])
         // HealthKit observer queries must be set up again at every launch, including background launches.
         CheckModel.resumeObservingIfEnabled()
         if !UserDefaults.standard.bool(forKey: "demo") { DaySync.startObserving() }
@@ -44,5 +55,10 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
 
     func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: Error) {
         onToken?("失败：\(error.localizedDescription)")
+    }
+
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+        guard response.actionIdentifier == AppDelegate.goodnightAction else { return }
+        _ = try? await PulselingService(tokens: KeychainTokenStore()).goodnight()
     }
 }
