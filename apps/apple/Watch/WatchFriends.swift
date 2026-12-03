@@ -60,7 +60,7 @@ struct WatchFriendsPage: View {
                         WatchSpar(model: model, friend: friend, names: f.tacticNames.additionalProperties)
                     } label: {
                         HStack(spacing: 8) {
-                            PetFigure(look: .pet(starter: friend.starter, stage: friend.stage, variant: friend.variant, shiny: false), size: 38)
+                            TogetherRing(friend: friend)
                             VStack(alignment: .leading, spacing: 1) {
                                 Text(friend.name).font(.headline).lineLimit(1)
                                 Text("\(friend.wins)–\(friend.losses)").font(.caption2.weight(.semibold).monospacedDigit()).foregroundStyle(.secondary)
@@ -72,7 +72,13 @@ struct WatchFriendsPage: View {
                         }
                     }
                     .disabled(friend.sparredToday || f.sparsLeft == 0)
+                    .sensoryFeedback(.success, trigger: friend.togetherClaimed) { _, claimed in claimed }
                     .swipeActions(edge: .trailing) {
+                        // This week's walk together closed: take it (the ring turns to a check).
+                        if friend.togetherSteps >= friend.togetherGoal && !friend.togetherClaimed {
+                            Button { Task { await model.claimTogether(friend.id) } } label: { Image(systemName: "figure.walk") }
+                                .tint(.yellow)
+                        }
                         if !friend.giftedToday {
                             Button { Task { await model.sendGift(friend.id) } } label: { Image(systemName: "gift.fill") }
                                 .tint(.pink)
@@ -89,6 +95,48 @@ struct WatchFriendsPage: View {
         .task { await model.loadFriends() }
         .animation(.spring(duration: 0.4, bounce: 0.3), value: model.friends?.gifts.map(\.id))
         .sheet(item: $opened) { o in WatchGiftReveal(opened: o) }
+    }
+}
+
+/// This week's walk together with a friend around their pet: your steps and theirs filling one ring as the row
+/// appears; gold once it closes, a check once it's taken.
+private struct TogetherRing: View {
+    let friend: Friend
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var shown = false
+
+    private var progress: Double { min(1, Double(friend.togetherSteps) / Double(max(1, friend.togetherGoal))) }
+    private var closed: Bool { friend.togetherSteps >= friend.togetherGoal }
+
+    var body: some View {
+        PetFigure(look: .pet(starter: friend.starter, stage: friend.stage, variant: friend.variant, shiny: false), size: 34)
+            .frame(width: 44, height: 44)
+            .background {
+                ZStack {
+                    Circle().stroke(.white.opacity(0.15), lineWidth: 3)
+                    Circle().trim(from: 0, to: shown ? progress : 0)
+                        .stroke(closed ? Color.yellow : Color.green, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                }
+                .padding(1.5)
+                // Closed and not yet taken: a soft gold glow (swipe the row to take it).
+                .shadow(color: .yellow.opacity(closed && !friend.togetherClaimed && shown ? 0.7 : 0), radius: 4)
+            }
+            .overlay(alignment: .bottomTrailing) {
+                if friend.togetherClaimed {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.caption2.weight(.bold))
+                        .foregroundStyle(.black, .yellow)
+                        .transition(reduceMotion ? AnyTransition.opacity : AnyTransition.scale(scale: 0.3).combined(with: .opacity))
+                }
+            }
+            .animation(reduceMotion ? .easeInOut(duration: 0.2) : .spring(duration: 0.4, bounce: 0.35), value: friend.togetherClaimed)
+            .onAppear {
+                if reduceMotion { shown = true } else { withAnimation(.smooth(duration: 0.9).delay(0.15)) { shown = true } }
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(verbatim: "\(friend.togetherSteps.formatted()) / \(friend.togetherGoal.formatted())"))
+            .accessibilityAddTraits(friend.togetherClaimed ? .isSelected : [])
     }
 }
 

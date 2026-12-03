@@ -217,6 +217,19 @@ final class WatchModel {
         }
     }
 
+    /// Take this week's walk-together reward with a friend; the ring settles at once, back if it didn't go through.
+    func claimTogether(_ friendID: String) async {
+        guard let i = friends?.friends.firstIndex(where: { $0.id == friendID }), friends?.friends[i].togetherClaimed == false else { return }
+        friends?.friends[i].togetherClaimed = true
+        if demo { return }
+        if let next = try? await service.claimTogether(with: friendID) {
+            friends = next
+            if let fresh = try? await service.pet() { apply(fresh) }
+        } else if let j = friends?.friends.firstIndex(where: { $0.id == friendID }) {
+            friends?.friends[j].togetherClaimed = false
+        }
+    }
+
     /// Unwrap a friend's gift; what was inside, or nil.
     func openGift(_ gift: Gift) async -> GiftOpened? {
         if demo, var f = friends {

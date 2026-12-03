@@ -70,7 +70,11 @@ struct FriendsScreen: View {
         }
         .sheet(item: Binding(get: { profile.map { ProfileID(id: $0) } }, set: { profile = $0?.id })) { p in
             if let friend = model.friends?.friends.first(where: { $0.id == p.id }) {
-                FriendProfile(friend: friend, canSpar: !friend.sparredToday && (model.friends?.sparsLeft ?? 0) > 0) {
+                FriendProfile(
+                    friend: friend,
+                    spars: (model.friends?.recent ?? []).filter { $0.friendId == friend.id },
+                    canSpar: !friend.sparredToday && (model.friends?.sparsLeft ?? 0) > 0
+                ) {
                     profile = nil
                     Task { try? await Task.sleep(for: .milliseconds(350)); sparring = friend }
                 } gift: {
@@ -78,7 +82,7 @@ struct FriendsScreen: View {
                 } wave: {
                     Task { await model.wave(at: friend.id) }
                 }
-                .presentationDetents([.medium])
+                .presentationDetents([.medium, .large])
                 .presentationDragIndicator(.visible)
             }
         }
@@ -836,13 +840,17 @@ private struct Radar: View {
 private struct ProfileID: Identifiable { let id: String }
 
 /// A friend up close: their pet big (with its topper), name and title, how long it's been around, the record between
-/// you, this week's walk together, their best fruit round; a gift and a spar one tap away.
+/// you (and your last few spars with them as pips), this week's walk together, their best fruit round; a gift and a
+/// spar one tap away. A rival (sparred 7 days running) wears the bolt badge, glowing.
 private struct FriendProfile: View {
     let friend: Friend
+    /// Your recent spars with this friend, newest first (FriendsView.recent, last 3 days).
+    let spars: [SparSummary]
     let canSpar: Bool
     let spar: () -> Void
     let gift: () -> Void
     let wave: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var shown = false
     @State private var waved = 0
 
@@ -850,6 +858,19 @@ private struct FriendProfile: View {
         VStack(spacing: 16) {
             PetFigure(look: friend.look, size: 120, action: shown ? .happy : .idle)
                 .topper(friend.topper, size: 120)
+                // Rival: the same bolt badge as on their card, landing a beat after the pet and glowing.
+                .overlay(alignment: .bottomTrailing) {
+                    if friend.rival {
+                        Image(systemName: "bolt.circle.fill")
+                            .font(.system(size: 30))
+                            .foregroundStyle(.yellow, .black.opacity(0.7))
+                            .scaleEffect(shown || reduceMotion ? 1 : 0.01)
+                            .opacity(shown ? 1 : 0)
+                            .animation(reduceMotion ? Motion.base : .spring(duration: 0.45, bounce: 0.5).delay(0.3), value: shown)
+                            .conditionalEffect(.repeat(.glow(color: .yellow, radius: 12), every: 1.6), condition: shown && !reduceMotion)
+                            .accessibilityLabel(Text("宿敌"))
+                    }
+                }
                 // Waved at: it waves back, rocking side to side.
                 .keyframeAnimator(initialValue: 0.0, trigger: waved) { content, a in content.rotationEffect(.degrees(a), anchor: .bottom) } keyframes: { _ in
                     SpringKeyframe(-9, duration: 0.15)
@@ -884,6 +905,7 @@ private struct FriendProfile: View {
                 .frame(width: 46, height: 46)
                 stat(Text(verbatim: "\(friend.bestCatch)"), "basket.fill")
             }
+            if !spars.isEmpty || friend.streak >= 2 { form }
             HStack(spacing: 12) {
                 Button(action: gift) {
                     Image(systemName: friend.giftedToday ? "gift.fill" : "gift").font(.title3.weight(.bold)).frame(width: 56, height: 56)
@@ -928,6 +950,35 @@ private struct FriendProfile: View {
             value.font(.headline.monospacedDigit())
         }
         .frame(minWidth: 56)
+    }
+
+    /// Your recent spars with them as pips, oldest to newest so the latest lands last: a gold crown for a win, a
+    /// grey retry for a loss, an equals for a draw (the same icons as the 最近 list). A win streak ends it in a flame.
+    private var form: some View {
+        let pips = Array(spars.prefix(7).reversed())
+        return HStack(spacing: 6) {
+            ForEach(Array(pips.enumerated()), id: \.element.id) { i, s in
+                Image(systemName: s.won == true ? "crown.fill" : s.won == false ? "arrow.counterclockwise" : "equal")
+                    .font(.system(size: 11, weight: .heavy))
+                    .foregroundStyle(s.won == true ? AnyShapeStyle(Color.white) : AnyShapeStyle(Palette.muted))
+                    .frame(width: 24, height: 24)
+                    .background(s.won == true ? AnyShapeStyle(Color.yellow.gradient) : AnyShapeStyle(Palette.chip), in: .circle)
+                    .scaleEffect(shown || reduceMotion ? 1 : 0.2)
+                    .opacity(shown ? 1 : 0)
+                    .animation(reduceMotion ? Motion.base : .spring(duration: 0.4, bounce: 0.5).delay(0.35 + Double(i) * 0.08), value: shown)
+                    .accessibilityLabel(s.won == true ? Text("赢了") : s.won == false ? Text("差一点") : Text("平局"))
+            }
+            if friend.streak >= 2 {
+                Label("\(friend.streak)", systemImage: "flame.fill")
+                    .font(.caption.weight(.bold).monospacedDigit())
+                    .foregroundStyle(.orange)
+                    .padding(.leading, 2)
+                    .scaleEffect(shown || reduceMotion ? 1 : 0.2)
+                    .opacity(shown ? 1 : 0)
+                    .animation(reduceMotion ? Motion.base : .spring(duration: 0.4, bounce: 0.5).delay(0.35 + Double(pips.count) * 0.08), value: shown)
+            }
+        }
+        .accessibilityElement(children: .combine)
     }
 }
 
