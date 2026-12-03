@@ -8,6 +8,13 @@ struct PetScreen: View {
     @Bindable var model: AppModel
     let view: PetView
     @State private var statsShown = false
+    /// The album page tapped (nil: the newest), and a bump each tap so it hops.
+    @State private var albumPick: Int?
+    @State private var albumHop = 0
+    /// A locked topper the pet is trying on for a moment, and a bump each try.
+    @State private var tryOn: String?
+    @State private var tryCount = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Namespace private var duo
 
     private var d: PetDisplay { view.display }
@@ -154,86 +161,203 @@ struct PetScreen: View {
         }
     }
 
-    /// Things it remembers, newest first: a quiet timeline.
-    /// Head toppers: the unlocked ones to try on (tap the worn one to take it off), the rest still dashed circles,
-    /// one more for each badge earned.
+    /// Head toppers beside the pet wearing one: tap to put it on (tap the worn one to take it off). Locked ones are
+    /// their own shadows, marked with what earns them (one topper per badge): the next carries the badge closest to
+    /// done as a filling ring, later ones how many badges away. Tap a locked one and the pet tries it on for a moment.
     private var toppers: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        let earned = view.badges.filter { $0.progress >= 1 }.count
+        let nearest = view.badges.filter { $0.progress < 1 && $0.hidden != true }.max { $0.progress < $1.progress }
+            .map { (id: $0.id, name: $0.name, progress: $0.progress) }
+        let still = reduceMotion
+        return VStack(alignment: .leading, spacing: 14) {
             SectionHeader(title: "头饰", trailing: "\(view.toppers.count)/\(view.allToppers.count)")
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 12) {
-                    ForEach(view.allToppers, id: \.self) { id in
-                        let open = view.toppers.contains(id)
-                        let worn = view.topper == id
-                        Button {
-                            Task { await model.setTopper(worn ? nil : id) }
-                        } label: {
-                            Group {
-                                if open {
-                                    Topper(id: id, size: 150)
-                                } else {
-                                    Image(systemName: "lock.fill").font(.caption).foregroundStyle(Palette.faint)
-                                }
-                            }
-                            .frame(width: 58, height: 58)
-                            .background(worn ? AnyShapeStyle(Palette.accent.opacity(0.18)) : AnyShapeStyle(Palette.chip), in: .circle)
-                            .overlay {
-                                Circle().strokeBorder(worn ? Palette.accent : .clear, lineWidth: 2)
-                            }
-                            .overlay {
-                                if !open { Circle().strokeBorder(style: StrokeStyle(lineWidth: 1.5, dash: [4, 4])).foregroundStyle(Palette.faint) }
-                            }
+            HStack(spacing: 8) {
+                // The pet itself, right here: what it wears changes on it, with a little bounce.
+                PetFigure(look: .init(d), size: 84)
+                    .topper(view.topper, size: 84)
+                    .overlay(alignment: .top) {
+                        if let tryOn {
+                            Topper(id: tryOn, size: 84)
+                                .colorMultiply(.black).opacity(0.3)
+                                .offset(y: 84 * 0.12)
+                                .id(tryOn)
+                                .transition(.scale(scale: 0.3, anchor: .bottom).combined(with: .opacity))
                         }
-                        .buttonStyle(PressScale())
-                        .disabled(!open)
-                        .animation(Motion.pop, value: worn)
                     }
+                    .keyframeAnimator(initialValue: 1.0, trigger: view.topper) { content, s in
+                        content.scaleEffect(x: still ? 1 : 1 / s, y: still ? 1 : s, anchor: .bottom)
+                    } keyframes: { _ in
+                        SpringKeyframe(0.9, duration: 0.1)
+                        SpringKeyframe(1.08, duration: 0.14)
+                        SpringKeyframe(1.0, duration: 0.25)
+                    }
+                    // Trying on one it can't wear yet: a small shake of the head.
+                    .keyframeAnimator(initialValue: 0.0, trigger: tryCount) { content, a in
+                        content.rotationEffect(.degrees(still ? 0 : a), anchor: .bottom)
+                    } keyframes: { _ in
+                        SpringKeyframe(-6, duration: 0.12)
+                        SpringKeyframe(6, duration: 0.14)
+                        SpringKeyframe(-3, duration: 0.14)
+                        SpringKeyframe(0, duration: 0.18)
+                    }
+                    .frame(width: 92, height: 104, alignment: .bottom)
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 12) {
+                        ForEach(Array(view.allToppers.enumerated()), id: \.element) { i, id in
+                            let open = view.toppers.contains(id)
+                            let worn = view.topper == id
+                            Button {
+                                if open {
+                                    withAnimation(Motion.fast) { tryOn = nil }
+                                    Task { await model.setTopper(worn ? nil : id) }
+                                } else {
+                                    withAnimation(Motion.pop) { tryOn = id }
+                                    tryCount += 1
+                                }
+                            } label: {
+                                Topper(id: id, size: 150)
+                                    .colorMultiply(open ? .white : .black)
+                                    .opacity(open ? 1 : 0.28)
+                                    .frame(width: 58, height: 58)
+                                    .background(worn ? AnyShapeStyle(Palette.accent.opacity(0.18)) : AnyShapeStyle(Palette.chip), in: .circle)
+                                    .overlay {
+                                        Circle().strokeBorder(worn ? Palette.accent : .clear, lineWidth: 2)
+                                    }
+                                    .overlay(alignment: .bottomTrailing) {
+                                        if !open { unlockMark(away: i + 1 - earned, nearest: nearest).offset(x: 4, y: 4) }
+                                    }
+                            }
+                            .buttonStyle(PressScale())
+                            .animation(Motion.pop, value: worn)
+                        }
+                    }
+                    .padding(.vertical, 6)
+                    .padding(.trailing, 4)
                 }
-                .padding(.vertical, 4)
             }
             .surface()
             .sensoryFeedback(.selection, trigger: view.topper)
+            .sensoryFeedback(.impact(weight: .light), trigger: tryCount)
+            // A try-on is only a moment: it comes off by itself.
+            .task(id: tryCount) {
+                guard tryOn != nil else { return }
+                try? await Task.sleep(for: .seconds(1.6))
+                guard !Task.isCancelled else { return }
+                withAnimation(Motion.exit) { tryOn = nil }
+            }
         }
     }
 
-    /// Every form so far, left to right with the day it came; the next one waits as a shadow.
+    /// What a locked topper waits for. The next one: the badge closest to earned, its ring filling. Further ones: a
+    /// rosette with how many badges away.
+    @ViewBuilder
+    private func unlockMark(away: Int, nearest: (id: String, name: String, progress: Double)?) -> some View {
+        if away <= 1, let b = nearest {
+            ZStack {
+                Circle().fill(Palette.card)
+                Circle().stroke(Palette.faint.opacity(0.35), lineWidth: 2.5)
+                Circle().trim(from: 0, to: statsShown ? b.progress : 0)
+                    .stroke(Palette.accent, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                    .animation(.smooth(duration: 0.9), value: statsShown)
+                Image(systemName: BadgeLook.symbol(b.id))
+                    .font(.system(size: 10, weight: .bold))
+                    .foregroundStyle(Palette.muted)
+            }
+            .frame(width: 26, height: 26)
+            .accessibilityLabel(Text(b.name))
+        } else {
+            HStack(spacing: 1) {
+                Image(systemName: "rosette").font(.system(size: 9, weight: .bold))
+                Text(max(1, away), format: .number).font(.system(size: 10, weight: .bold).monospacedDigit())
+            }
+            .foregroundStyle(Palette.muted)
+            .padding(.horizontal, 5)
+            .frame(height: 20)
+            .background(Palette.card, in: .capsule)
+            .overlay { Capsule().strokeBorder(Palette.line, lineWidth: 1) }
+        }
+    }
+
+    /// Every form so far, each a step higher than the last with the day it came on its step; the next one waits as a
+    /// shadow on the step above. Opens on the newest; tap one and it stands up big with a hop.
     private var album: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        let pick = min(albumPick ?? view.album.count - 1, view.album.count - 1)
+        let still = reduceMotion
+        return VStack(alignment: .leading, spacing: 14) {
             SectionHeader(title: "相册")
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(alignment: .bottom, spacing: 10) {
+                HStack(alignment: .bottom, spacing: 4) {
                     ForEach(Array(view.album.enumerated()), id: \.offset) { i, page in
-                        if i > 0 {
-                            Image(systemName: "chevron.right").font(.caption.weight(.bold)).foregroundStyle(Palette.faint).padding(.bottom, 34)
+                        let picked = i == pick
+                        let hops = picked && !still
+                        Button {
+                            withAnimation(Motion.pop) { albumPick = i }
+                            albumHop += 1
+                        } label: {
+                            albumStep(i, delay: Double(i) * 0.08) {
+                                PetFigure(look: .pet(starter: d.starter.rawValue, stage: page.stage, variant: page.variant, shiny: false), size: 64)
+                                    .scaleEffect(picked ? 1.45 : 1, anchor: .bottom)
+                                    .keyframeAnimator(initialValue: 0.0, trigger: albumHop) { content, y in
+                                        content.offset(y: hops ? y : 0)
+                                    } keyframes: { _ in
+                                        SpringKeyframe(-20, duration: 0.16)
+                                        SpringKeyframe(0, duration: 0.32)
+                                    }
+                            } mark: {
+                                Text(page.date.dropFirst(5).replacingOccurrences(of: "-", with: "/"))
+                                    .font(.caption.weight(.semibold).monospacedDigit())
+                                    .foregroundStyle(picked ? Palette.ink : Palette.muted)
+                            }
                         }
-                        VStack(spacing: 6) {
-                            PetFigure(look: .pet(starter: d.starter.rawValue, stage: page.stage, variant: page.variant, shiny: false), size: 64)
-                                .frame(width: 76, height: 76)
-                                .background(Palette.chip, in: .rect(cornerRadius: 18))
-                            Text(page.date.dropFirst(5).replacingOccurrences(of: "-", with: "/"))
-                                .font(.caption.weight(.semibold).monospacedDigit())
-                                .foregroundStyle(Palette.muted)
-                        }
-                        .scaleEffect(statsShown ? 1 : 0.6)
-                        .opacity(statsShown ? 1 : 0)
-                        .animation(Motion.pop.delay(Double(i) * 0.08), value: statsShown)
+                        .buttonStyle(PressScale())
                     }
                     if let next = d.evolution.nextStage {
-                        Image(systemName: "chevron.right").font(.caption.weight(.bold)).foregroundStyle(Palette.faint).padding(.bottom, 34)
-                        VStack(spacing: 6) {
+                        albumStep(view.album.count, dashed: true, delay: Double(view.album.count) * 0.08) {
                             PetFigure(look: .pet(starter: d.starter.rawValue, stage: next.rawValue, variant: next == .adult ? "pure" : nil, shiny: false), size: 64, dim: true)
-                                .frame(width: 76, height: 76)
-                                .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(style: StrokeStyle(lineWidth: 1.5, dash: [4, 4])).foregroundStyle(Palette.faint))
+                        } mark: {
                             Text(verbatim: "?").font(.caption.weight(.heavy)).foregroundStyle(Palette.faint)
                         }
+                        .accessibilityHidden(true)
                     }
                 }
                 .padding(.vertical, 4)
             }
+            .defaultScrollAnchor(.trailing)
             .surface()
+            .sensoryFeedback(.impact(weight: .light), trigger: albumHop)
         }
     }
 
+    /// One stair of the album: the figure standing on a block that rises with `level`, its mark on the block's face.
+    private func albumStep<Figure: View, Mark: View>(
+        _ level: Int, dashed: Bool = false, delay: Double,
+        @ViewBuilder figure: () -> Figure, @ViewBuilder mark: () -> Mark
+    ) -> some View {
+        VStack(spacing: 0) {
+            figure()
+                .frame(width: 84, height: 98, alignment: .bottom)
+                .scaleEffect(statsShown ? 1 : 0.6, anchor: .bottom)
+                .opacity(statsShown ? 1 : 0)
+            mark()
+                .padding(.top, 6)
+                .frame(width: 84, height: CGFloat(26 + 14 * min(level, 4)), alignment: .top)
+                .background {
+                    if dashed {
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .strokeBorder(style: StrokeStyle(lineWidth: 1.5, dash: [4, 4]))
+                            .foregroundStyle(Palette.faint)
+                    } else {
+                        RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Palette.chip)
+                    }
+                }
+                .scaleEffect(y: statsShown ? 1 : 0.2, anchor: .bottom)
+                .opacity(statsShown ? 1 : 0)
+        }
+        .animation(Motion.pop.delay(delay), value: statsShown)
+    }
+
+    /// Things it remembers, newest first: a quiet timeline.
     private var memories: some View {
         VStack(alignment: .leading, spacing: 14) {
             SectionHeader(title: "回忆")
