@@ -325,7 +325,12 @@ struct TodayScreen: View {
             }
         }
         .onChange(of: model.stepsSoFar) { old, new in
-            guard let target = walkTarget, let old, let new, old < target, new >= target else { return }
+            guard let target = walkTarget, let old, let new, old < target else { return }
+            // Each quarter of the way while you watch: a little hop and a puff of hearts.
+            if new < target {
+                if Int(new / target * 4) > Int(old / target * 4) { ate += 1 }
+                return
+            }
             wishReached = true
             munching = true
             Task { try? await Task.sleep(for: .seconds(2)); munching = false }
