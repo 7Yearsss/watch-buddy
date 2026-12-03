@@ -208,6 +208,7 @@ final class WatchModel {
     func wave(_ friendID: String) async {
         guard let i = friends?.friends.firstIndex(where: { $0.id == friendID }), friends?.friends[i].wavedToday == false else { return }
         friends?.friends[i].wavedToday = true
+        view?.waves.removeAll { $0 == friendID }
         if demo { return }
         if let next = try? await service.wave(at: friendID) {
             friends = next
@@ -279,7 +280,9 @@ struct WatchHome: View {
             PetPage(
                 glance: model.glance, ready: model.view?.display.evolution.ready == true, forceDimmed: model.screen == "dimmed",
                 moves: model.view?.moves ?? [], sitting: model.sitting,
-                snacks: model.view?.feedsLeft ?? 0, feed: { Task { await model.feedSnack() } }
+                snacks: model.view?.feedsLeft ?? 0, feed: { Task { await model.feedSnack() } },
+                waved: model.view?.waves.isEmpty == false && model.friends?.friends.isEmpty == false,
+                openFriends: { withAnimation { model.page = 4 } }
             ).tag(0)
             if let card = model.view?.card {
                 MorningPage(card: card).tag(1)
@@ -330,6 +333,9 @@ struct PetPage: View {
     /// Snacks it can still eat today, and feeding one.
     var snacks = 0
     var feed: () -> Void = {}
+    /// A friend waved: a little hand by the ring; tap it to go and wave back.
+    var waved = false
+    var openFriends: () -> Void = {}
     @State private var ate = 0
     @State private var restingHr: Double?
     /// Always On, wrist down: the screen dims and the pet dozes, the ring goes quiet, no words.
@@ -379,6 +385,20 @@ struct PetPage: View {
             }
             .frame(width: 116, height: 116)
             .task { restingHr = await WorkoutWatcher.shared.restingHeartRate() }
+            .overlay(alignment: .topLeading) {
+                if waved, !dimmed {
+                    Button(action: openFriends) {
+                        Image(systemName: "hand.wave.fill")
+                            .font(.body.weight(.bold))
+                            .foregroundStyle(.orange)
+                            .symbolEffect(.wiggle, options: .repeat(.periodic(delay: 1.5)))
+                            .frame(width: 30, height: 30)
+                    }
+                    .buttonStyle(.plain)
+                    .offset(x: -6, y: -2)
+                    .transition(.scale.combined(with: .opacity))
+                }
+            }
             // The real sky over it: rain or snow inside the ring.
             .background {
                 if !dimmed, let sky = glance.sky, ["rain", "storm", "snow"].contains(sky) {
