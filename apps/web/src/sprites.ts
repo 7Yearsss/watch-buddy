@@ -345,7 +345,7 @@ export function drawSprite(canvas: HTMLCanvasElement, spec: SpriteSpec) {
     // little floating "z"
     const zx = cx + rx + 1, zy = top - 1 - (Math.floor(f / 2) % 3);
     ctx.fillStyle = spec.dim ? "#8a8fb0" : "#ffffff";
-    if (action === "sleep" || f % 4 < 2) for (const [x, y] of [[0, 0], [1, 0], [2, 0], [1, 1], [0, 2], [1, 2], [2, 2]]) ctx.fillRect(zx + x!, zy + y!, 1, 1);
+    if (action === "sleep" || f % 4 < 2) for (const [x, y] of [[0, 0], [1, 0], [2, 0], [3, 0], [2, 1], [1, 2], [0, 3], [1, 3], [2, 3], [3, 3]]) ctx.fillRect(zx + x!, zy + y!, 1, 1); // 4×4 with a real diagonal (3×3 read as an "I")
   }
   if (action === "hit" && af === 0) tint(ctx, "rgba(255,255,255,0.7)");
   if (spec.dim) tint(ctx, "rgba(8,10,40,0.6)");
