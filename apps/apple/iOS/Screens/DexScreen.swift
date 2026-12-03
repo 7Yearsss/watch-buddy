@@ -181,7 +181,8 @@ struct DexScreen: View {
     }
 }
 
-/// One species: big on its type's sky, what it is and how to meet it.
+/// One species: big on its type's sky, breathing; tap it and it hops and sings (or, still a shadow, shakes its
+/// question mark). Its rarity fills in star by star, and the day it was met leads to the day it was caught.
 struct DexDetail: View {
     let id: String
     let name: String?
@@ -194,6 +195,28 @@ struct DexDetail: View {
     var seenOn: String?
     var caughtOn: String?
 
+    private let size: CGFloat = 190
+
+    /// Idle: a slow breath (and the halo and the question mark sway with it).
+    @State private var breathe = false
+    /// Hop: how high it is (negative is up) and its squash and stretch.
+    @State private var lift: CGFloat = 0
+    @State private var squash: CGFloat = 1
+    @State private var hops = 0
+    @State private var lands = 0
+    @State private var hopTask: Task<Void, Never>?
+    /// Taps on a shadow it hasn't caught yet.
+    @State private var pokes = 0
+    /// Its shiny colours (only for one caught shiny); on by default, it's the one you have.
+    @State private var shinyOn = true
+    /// How many rarity stars have filled in, and how far the met → caught line has drawn (0, 1 eye, 2 ball).
+    @State private var litStars = 0
+    @State private var step = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var tint: Color { Palette.type(element) }
+    private var showShiny: Bool { caught && shiny && shinyOn }
+
     /// What brings this type out more, as one picture (the dex never explains it in words).
     private var lure: String {
         ["grass": "figure.walk", "water": "bed.double.fill", "shadow": "moon.zzz.fill", "fire": "flame.fill",
@@ -205,41 +228,21 @@ struct DexDetail: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 16) {
-                ZStack(alignment: .bottom) {
-                    SkyMesh(type: element, hour: 12)
-                    Hill().fill(Palette.bg).frame(height: 70)
-                    PetFigure(look: .wild(id: id, caught: caught), size: 190).padding(.bottom, 30)
-                        .shimmer(shiny)
-                }
-                .frame(height: 360)
+                hero
                 Text(caught ? (name ?? "") : "？？？").font(.largeTitle.weight(.bold))
-                HStack(spacing: 8) {
-                    Pill(text: typeName, color: Palette.type(element))
-                    Text(String(repeating: "★", count: stars)).foregroundStyle(.yellow)
+                HStack(spacing: 10) {
+                    Pill(text: typeName, color: tint)
+                    rarity
                 }
-                if caught {
-                    Image(systemName: "checkmark.seal.fill").font(.title).foregroundStyle(Palette.good)
-                        .symbolEffect(.bounce, options: .nonRepeating, value: caught)
-                        .accessibilityLabel(Text("已收服"))
-                }
-                // When it was first met and caught: an eye and a seal, each with its day.
-                HStack(spacing: 18) {
-                    if let seenOn {
-                        Label(short(seenOn), systemImage: "eye.fill")
-                    }
-                    if let caughtOn {
-                        Label(short(caughtOn), systemImage: "checkmark.seal")
-                    }
-                }
-                .font(.subheadline.weight(.semibold).monospacedDigit())
-                .foregroundStyle(Palette.muted)
+                journey
+                    .padding(.top, 4)
                 // Not caught yet: what to do more of to meet it, as its type's colour around an activity.
                 if !caught {
                     Image(systemName: lure)
                         .font(.title2.weight(.semibold))
                         .foregroundStyle(.white)
                         .frame(width: 64, height: 64)
-                        .background(Palette.type(element).gradient, in: .circle)
+                        .background(tint.gradient, in: .circle)
                         .symbolEffect(.pulse, options: .repeating)
                 }
             }
@@ -247,6 +250,255 @@ struct DexDetail: View {
         }
         .background(Palette.bg)
         .ignoresSafeArea(.container, edges: .top)
+        .task { await reveal() }
+        .onDisappear { hopTask?.cancel() }
+    }
+
+    // MARK: Hero
+
+    private var hero: some View {
+        ZStack(alignment: .bottom) {
+            SkyMesh(type: element, hour: 12)
+            // A soft glow of its colour behind it (gold while shiny), breathing with it.
+            Circle()
+                .fill(RadialGradient(colors: [(showShiny ? Color.yellow : tint).opacity(caught ? 0.6 : 0.3), .clear], center: .center, startRadius: 0, endRadius: 150))
+                .frame(width: 300, height: 300)
+                .scaleEffect(breathe ? 1.06 : 0.94)
+                .padding(.bottom, 20)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+            Hill().fill(Palette.bg).frame(height: 70)
+            monster.padding(.bottom, 30)
+        }
+        .frame(height: 360)
+        .overlay(alignment: .bottomTrailing) {
+            if caught && shiny { shinyToggle.padding(.trailing, 20).padding(.bottom, 8) }
+        }
+    }
+
+    private var monster: some View {
+        PetFigure(look: .wild(id: id, caught: caught), size: size)
+            .shimmer(showShiny)
+            .overlay(alignment: .topTrailing) {
+                if showShiny {
+                    Image(systemName: "sparkle").font(.title2.weight(.bold)).foregroundStyle(.yellow)
+                        .symbolEffect(.pulse, options: .repeating)
+                        .transition(.scale.combined(with: .opacity))
+                }
+            }
+            .overlay(alignment: .bottomLeading) {
+                if showShiny {
+                    Image(systemName: "sparkle").font(.headline.weight(.bold)).foregroundStyle(.yellow)
+                        .symbolEffect(.pulse, options: .repeating)
+                        .padding(.bottom, size * 0.2)
+                        .transition(.scale.combined(with: .opacity))
+                }
+            }
+            .overlay {
+                if !caught { mystery }
+            }
+            .scaleEffect(x: 2 - squash, y: squash, anchor: .bottom)
+            .scaleEffect(x: 1, y: breathe ? 1.025 : 0.99, anchor: .bottom)
+            .offset(y: lift)
+            .background(alignment: .bottom) {
+                // Its shadow stays on the ground and shrinks while it's in the air.
+                Ellipse()
+                    .fill(.black.opacity(0.16))
+                    .frame(width: size * 0.5, height: size * 0.07)
+                    .blur(radius: 2)
+                    .scaleEffect(1 + lift / 160)
+                    .offset(y: -size * 0.04)
+            }
+            .changeEffect(.spray(origin: .top) { Image(systemName: "music.note").font(.title3.weight(.bold)).foregroundStyle(tint) }, value: hops, isEnabled: !reduceMotion)
+            .changeEffect(.spray(origin: .center) { Image(systemName: "sparkle").foregroundStyle(.yellow) }, value: shinyOn, isEnabled: shinyOn && !reduceMotion)
+            .changeEffect(.shake(rate: .fast), value: pokes, isEnabled: !reduceMotion)
+            .contentShape(.rect)
+            .onTapGesture { poke() }
+            .sensoryFeedback(.impact(weight: .light), trigger: hops)
+            .sensoryFeedback(.impact(weight: .medium, intensity: 0.6), trigger: lands)
+            .sensoryFeedback(.impact(flexibility: .soft, intensity: 0.5), trigger: pokes)
+            .sound(.tap, trigger: hops, volume: 0.4)
+            .accessibilityElement()
+            .accessibilityLabel(Text("摸摸它"))
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction { poke() }
+    }
+
+    /// Not caught yet: a big question mark over its shadow, swaying; it jumps when the shadow is poked.
+    private var mystery: some View {
+        Image(systemName: "questionmark")
+            .font(.system(size: size * 0.3, weight: .heavy, design: .rounded))
+            .foregroundStyle(.white)
+            .shadow(color: tint.opacity(0.8), radius: 8)
+            .rotationEffect(.degrees(reduceMotion ? 0 : (breathe ? 9 : -9)), anchor: .bottom)
+            .symbolEffect(.bounce, value: pokes)
+            .offset(y: -size * 0.08)
+            .accessibilityHidden(true)
+    }
+
+    private var shinyToggle: some View {
+        Button {
+            withAnimation(reduceMotion ? nil : Motion.pop) { shinyOn.toggle() }
+        } label: {
+            Image(systemName: "sparkles")
+                .font(.title3.weight(.semibold))
+                .foregroundStyle(shinyOn ? AnyShapeStyle(Color.yellow) : AnyShapeStyle(Palette.muted))
+                .symbolEffect(.bounce, value: shinyOn)
+                .frame(width: 48, height: 48)
+                .glassCircle()
+        }
+        .buttonStyle(PressScale())
+        .sensoryFeedback(.selection, trigger: shinyOn)
+        .accessibilityLabel(Text("闪光"))
+        .accessibilityAddTraits(shinyOn ? .isSelected : [])
+    }
+
+    // MARK: Rarity
+
+    /// Its stars, outlined at first, filling in one by one with a tick each.
+    private var rarity: some View {
+        HStack(spacing: 3) {
+            ForEach(0..<max(stars, 0), id: \.self) { i in
+                let on = i < litStars
+                Image(systemName: on ? "star.fill" : "star")
+                    .foregroundStyle(on ? AnyShapeStyle(Color.yellow) : AnyShapeStyle(Palette.faint))
+                    .contentTransition(.symbolEffect(.replace))
+                    .symbolEffect(.bounce, value: on)
+            }
+        }
+        .font(.headline)
+        .sensoryFeedback(.impact(weight: .light, intensity: 0.5), trigger: litStars)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("稀有度"))
+        .accessibilityValue(Text(verbatim: String(repeating: "★", count: max(stars, 0))))
+    }
+
+    // MARK: Met → caught
+
+    /// The day it was first met (an eye) and the day it was caught (a ball), joined by a line drawn from one to
+    /// the other; still dotted, and the ball a grey outline, while it's not caught.
+    private var journey: some View {
+        HStack(alignment: .top, spacing: 6) {
+            node(date: seenOn, shown: step >= 1, label: Text("遇见")) {
+                Image(systemName: "eye.fill")
+                    .font(.system(size: 17, weight: .bold))
+                    .foregroundStyle(.white)
+            }
+            TrailLine()
+                .stroke(caught ? tint : Palette.faint, style: StrokeStyle(lineWidth: 3, lineCap: .round, dash: caught ? [] : [1, 7]))
+                .frame(width: 84, height: 48)
+                .scaleEffect(x: step >= 2 ? 1 : 0.001, y: 1, anchor: .leading)
+                .accessibilityHidden(true)
+            node(date: caughtOn, shown: step >= 2, filled: caught, label: Text("已收服")) {
+                CaptureBall(color: tint)
+                    .saturation(caught ? 1 : 0)
+                    .opacity(caught ? 1 : 0.35)
+            }
+        }
+        .sensoryFeedback(.success, trigger: caught && step == 2)
+    }
+
+    private func node<Icon: View>(date: String?, shown: Bool, filled: Bool = true, label: Text, @ViewBuilder icon: () -> Icon) -> some View {
+        VStack(spacing: 6) {
+            icon()
+                .frame(width: 48, height: 48)
+                .background {
+                    if filled {
+                        Circle().fill(tint.gradient)
+                    } else {
+                        Circle().strokeBorder(style: StrokeStyle(lineWidth: 1.5, dash: [4, 4])).foregroundStyle(Palette.faint)
+                    }
+                }
+            Text(verbatim: date.map(short) ?? "--/--")
+                .font(.caption.weight(.semibold).monospacedDigit())
+                .foregroundStyle(Palette.muted)
+                .opacity(date == nil ? 0 : 1)
+        }
+        .scaleEffect(shown ? 1 : 0.5)
+        .opacity(shown ? 1 : 0)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(label)
+        .accessibilityValue(Text(verbatim: date ?? ""))
+        .accessibilityHidden(date == nil && !filled)
+    }
+
+    // MARK: Motion
+
+    /// On arrival (after the zoom has landed): start breathing, fill the stars, then draw met → caught.
+    private func reveal() async {
+        guard !reduceMotion else {
+            litStars = stars
+            step = 2
+            return
+        }
+        try? await Task.sleep(for: .milliseconds(380))
+        guard !Task.isCancelled else { return }
+        withAnimation(.easeInOut(duration: 1.8).repeatForever(autoreverses: true)) { breathe = true }
+        var n = 0
+        while n < stars {
+            try? await Task.sleep(for: .milliseconds(130))
+            guard !Task.isCancelled else { return }
+            n += 1
+            withAnimation(Motion.pop) { litStars = n }
+        }
+        try? await Task.sleep(for: .milliseconds(120))
+        guard !Task.isCancelled else { return }
+        withAnimation(Motion.pop) { step = 1 }
+        try? await Task.sleep(for: .milliseconds(200))
+        guard !Task.isCancelled else { return }
+        withAnimation(Motion.slow) { step = 2 }
+    }
+
+    /// Caught: it crouches, hops and lands with a little bounce, singing. A shadow just shakes.
+    private func poke() {
+        guard caught else {
+            pokes += 1
+            return
+        }
+        hops += 1
+        guard !reduceMotion else { return }
+        hopTask?.cancel()
+        hopTask = Task {
+            withAnimation(.spring(duration: 0.12, bounce: 0)) { squash = 0.86; lift = 0 }
+            try? await Task.sleep(for: .milliseconds(110))
+            guard !Task.isCancelled else { return }
+            withAnimation(.spring(duration: 0.26, bounce: 0.2)) { squash = 1.08; lift = -size * 0.24 }
+            try? await Task.sleep(for: .milliseconds(250))
+            guard !Task.isCancelled else { return }
+            withAnimation(.spring(duration: 0.42, bounce: 0.55)) { squash = 1; lift = 0 }
+            try? await Task.sleep(for: .milliseconds(120))
+            guard !Task.isCancelled else { return }
+            lands += 1
+        }
+    }
+}
+
+/// A straight line across the middle of its frame (the met → caught trail).
+private struct TrailLine: Shape {
+    func path(in rect: CGRect) -> Path {
+        var p = Path()
+        p.move(to: CGPoint(x: rect.minX + 4, y: rect.midY))
+        p.addLine(to: CGPoint(x: rect.maxX - 4, y: rect.midY))
+        return p
+    }
+}
+
+/// A little capture ball: the top half in the monster's colour, a band and a button.
+private struct CaptureBall: View {
+    let color: Color
+    private let ink = Color(white: 0.15)
+
+    var body: some View {
+        ZStack {
+            Circle().fill(.white)
+            Circle().trim(from: 0.5, to: 1).fill(color)
+            Rectangle().fill(ink).frame(height: 2.5)
+            Circle().fill(.white).frame(width: 9, height: 9)
+                .overlay { Circle().strokeBorder(ink, lineWidth: 2) }
+        }
+        .frame(width: 26, height: 26)
+        .clipShape(.circle)
+        .overlay { Circle().strokeBorder(ink, lineWidth: 2) }
     }
 }
 
