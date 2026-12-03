@@ -126,6 +126,7 @@ struct AccessoryGlanceView: View {
         #if os(watchOS)
         case .accessoryCorner:
             PetFigure(look: entry.look, size: 34, action: entry.action)
+                .topper(g.topper, size: 34, drop: 0.3)
                 .widgetLabel {
                     Gauge(value: g.progress) { Text(verbatim: "Pulseling") }
                 }
@@ -135,6 +136,7 @@ struct AccessoryGlanceView: View {
                 EmptyView()
             } currentValueLabel: {
                 PetFigure(look: entry.look, size: 34, action: entry.action)
+                    .topper(g.topper, size: 34, drop: 0.3)
             }
             .gaugeStyle(.accessoryCircularCapacity)
         }
