@@ -156,6 +156,8 @@ struct LivePet: View {
     var moves: [String] = []
     /// A move to show off as soon as it appears (just learned).
     var showOff: String?
+    /// Bumped from outside (the phone shaken): it spins itself dizzy.
+    var shaken = 0
     @State private var happy = false
     @State private var sx: CGFloat = 1
     @State private var sy: CGFloat = 1
@@ -196,6 +198,7 @@ struct LivePet: View {
             }
         }
         .sensoryFeedback(.warning, trigger: dizzy)
+        .onChange(of: shaken) { spinDizzy() }
         .contentShape(.rect)
         .onTapGesture { tap() }
         .onLongPressGesture(minimumDuration: 0.35, maximumDistance: 60) {
@@ -299,21 +302,26 @@ struct LivePet: View {
         hearts += 1
         let now = Date.now
         taps = taps.filter { now.timeIntervalSince($0) < 2.5 } + [now]
-        if taps.count >= 7, !reduceMotion {
+        if taps.count >= 7 {
             taps = []
-            dizzy += 1
-            withAnimation(.easeInOut(duration: 0.9)) { spin += 720 }
-            Task {
-                try? await Task.sleep(for: .milliseconds(900))
-                for t in [9.0, -8, 6, -4, 2, 0] {
-                    withAnimation(.easeInOut(duration: 0.16)) { tilt = t }
-                    try? await Task.sleep(for: .milliseconds(160))
-                }
-            }
+            spinDizzy()
         }
         Task {
             try? await Task.sleep(for: .seconds(2))
             happy = false
+        }
+    }
+
+    private func spinDizzy() {
+        guard !reduceMotion else { return }
+        dizzy += 1
+        withAnimation(.easeInOut(duration: 0.9)) { spin += 720 }
+        Task {
+            try? await Task.sleep(for: .milliseconds(900))
+            for t in [9.0, -8, 6, -4, 2, 0] {
+                withAnimation(.easeInOut(duration: 0.16)) { tilt = t }
+                try? await Task.sleep(for: .milliseconds(160))
+            }
         }
     }
 

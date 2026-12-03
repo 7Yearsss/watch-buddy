@@ -31,6 +31,8 @@ struct TodayScreen: View {
     @State private var showSky = false
     @State private var wishReached = false
     @State private var shakeNo = 0
+    /// The phone shaken while Today is up: the pet gets dizzy.
+    @State private var shakes = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Days together worth celebrating (packages/game MILESTONES).
     static let milestones = [7, 30, 100, 200, 365, 500, 730, 1000]
@@ -111,6 +113,7 @@ struct TodayScreen: View {
                     }
                     LivePet(look: .init(view.display), size: min(240, geo.size.width * 0.6), mood: lightsOff ? .sleep : munching ? .happy : mood.action, greet: true, moves: view.moves,
                             // Beat the boss today: a victory dance as soon as it appears.
+                            shaken: shakes,
                             showOff: view.battle.map { $0.won && $0.date >= AppModel.dayString(.now.addingTimeInterval(-86400)) } == true ? "dance" : nil)
                         .topper(view.topper, size: min(240, geo.size.width * 0.6))
                         // Full for today and offered more: a little head shake.
@@ -252,6 +255,7 @@ struct TodayScreen: View {
             Task { try? await Task.sleep(for: .seconds(2)); munching = false }
         }
         .sensoryFeedback(.success, trigger: wishReached)
+        .onReceive(NotificationCenter.default.publisher(for: .deviceDidShake)) { _ in shakes += 1 }
         // At night the whole screen is the night: glass controls and the tab bar go dark with the sky.
         .environment(\.colorScheme, isNight ? .dark : scheme)
         .toolbarColorScheme(isNight ? .dark : nil, for: .tabBar)
@@ -1191,5 +1195,17 @@ struct DriftingClouds: View {
             }
         }
         .accessibilityHidden(true)
+    }
+}
+
+extension Notification.Name {
+    static let deviceDidShake = Notification.Name("deviceDidShake")
+}
+
+/// UIKit only reports a shake to the responder chain; the window passes it on as a notification.
+extension UIWindow {
+    open override func motionEnded(_ motion: UIEvent.EventSubtype, with event: UIEvent?) {
+        if motion == .motionShake { NotificationCenter.default.post(name: .deviceDidShake, object: nil) }
+        super.motionEnded(motion, with: event)
     }
 }
