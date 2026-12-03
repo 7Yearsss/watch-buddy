@@ -10,8 +10,17 @@ struct DexScreen: View {
     @Namespace private var tabs
     @State private var filled = false
     @State private var page = UserDefaults.standard.string(forKey: "screen") == "dex-items" ? 1 : 0
+    /// Show only this element type (nil: every monster).
+    @State private var only: String?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private let columns = [GridItem(.adaptive(minimum: 100), spacing: 12)]
+
+    /// The element types in the roster, in roster order, each once.
+    private var types: [String] {
+        var met = Set<String>()
+        return view.roster.map(\.element).filter { met.insert($0).inserted }
+    }
 
     var body: some View {
         ScrollView {
@@ -59,6 +68,9 @@ struct DexScreen: View {
     @ViewBuilder
     private var monsters: some View {
         let captured = view.roster.filter(\.captured).count
+        let types = self.types
+        let active: String? = only.flatMap { t in types.contains(t) ? t : nil }
+        let shown = active.map { t in view.roster.filter { $0.element == t } } ?? view.roster
         VStack(alignment: .leading, spacing: 16) {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Text("\(filled ? captured : 0)").font(.system(size: 44, weight: .heavy, design: .rounded).monospacedDigit())
@@ -75,8 +87,11 @@ struct DexScreen: View {
                     }
                 }
                 ProgressBar(value: filled ? Double(captured) / Double(max(1, view.roster.count)) : 0, color: Palette.good, height: 10)
+                if types.count > 1 {
+                    typeChips(types, active: active)
+                }
                 LazyVGrid(columns: columns, spacing: 12) {
-                    ForEach(view.roster, id: \.id) { sp in
+                    ForEach(shown, id: \.id) { sp in
                         NavigationLink {
                             DexDetail(id: sp.id, name: sp.name, element: sp.element, typeName: sp.typeName, stars: sp.rarityStars, seen: sp.seen, caught: sp.captured, shiny: sp.shiny, seenOn: sp.seenOn, caughtOn: sp.caughtOn)
                                 .navigationTransition(.zoom(sourceID: sp.id, in: zoom))
@@ -86,9 +101,55 @@ struct DexScreen: View {
                         .buttonStyle(PressScale())
                         .disabled(!sp.seen)
                         .matchedTransitionSource(id: sp.id, in: zoom)
+                        .transition(.scale(scale: 0.85).combined(with: .opacity))
                     }
                 }
         }
+    }
+
+    /// One dot per element type in its colour, plus "all"; tapping the lit one again shows everyone.
+    private func typeChips(_ types: [String], active: String?) -> some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: 4) {
+                typeChip(nil, active: active)
+                ForEach(types, id: \.self) { t in
+                    typeChip(t, active: active)
+                }
+            }
+        }
+        .scrollIndicators(.hidden)
+        .scrollClipDisabled()
+        .sensoryFeedback(.selection, trigger: active)
+    }
+
+    private func typeChip(_ t: String?, active: String?) -> some View {
+        let on = active == t
+        let color = t.map { Palette.type($0) } ?? Palette.ink
+        let name: String? = t.map { t in view.roster.first { $0.element == t }?.typeName ?? t }
+        return Button {
+            withAnimation(reduceMotion ? nil : Motion.pop) { only = on ? nil : t }
+        } label: {
+            ZStack {
+                if t == nil {
+                    Circle().fill(Palette.chip)
+                    Image(systemName: "square.grid.2x2.fill")
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(on ? Palette.ink : Palette.muted)
+                } else {
+                    Circle().fill(color.gradient)
+                }
+            }
+            .frame(width: 28, height: 28)
+            .padding(4)
+            .overlay { Circle().strokeBorder(color, lineWidth: 2).opacity(on ? 1 : 0) }
+            .scaleEffect(on ? 1 : 0.86)
+            .opacity(on || active == nil ? 1 : 0.45)
+            .frame(width: 44, height: 44)
+            .contentShape(.circle)
+        }
+        .buttonStyle(PressScale())
+        .accessibilityLabel(name.map { Text($0) } ?? Text("全部显示"))
+        .accessibilityAddTraits(on ? .isSelected : [])
     }
 
     private func tile(_ id: String, name: String?, element: String, stars: Int, seen: Bool, caught: Bool, shiny: Bool = false) -> some View {

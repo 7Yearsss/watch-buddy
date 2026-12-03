@@ -319,16 +319,11 @@ struct PetScreen: View {
         VStack(alignment: .leading, spacing: 14) {
             SectionHeader(title: "属性")
             VStack(spacing: 14) {
-                ForEach(Array(d.stats.enumerated()), id: \.element.id) { i, stat in
-                    HStack(spacing: 12) {
-                        Text(stat.name).font(.subheadline.weight(.medium)).frame(width: 56, alignment: .leading)
-                        ProgressBar(value: statsShown ? Double(stat.value) / 150 : 0, color: Palette.type(d.starter.rawValue), height: 10)
-                            .animation(.smooth(duration: 0.9).delay(Double(i) * 0.06), value: statsShown)
-                        Text("\(statsShown ? stat.value : 0)").font(.subheadline.weight(.semibold).monospacedDigit())
-                            .contentTransition(.numericText(value: Double(statsShown ? stat.value : 0)))
-                            .frame(width: 36, alignment: .trailing)
-                    }
-                }
+                StatRadar(
+                    axes: d.stats.map { StatRadar.Axis(id: $0.id, name: $0.name, value: $0.value) },
+                    color: Palette.type(d.starter.rawValue),
+                    shown: statsShown
+                )
                 if view.condition > 1.001 {
                     Label("×\(view.condition.formatted(.number.precision(.fractionLength(2))))", systemImage: "arrow.up.right")
                         .font(.caption.weight(.semibold).monospacedDigit())

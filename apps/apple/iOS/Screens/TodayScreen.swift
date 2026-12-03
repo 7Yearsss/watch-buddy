@@ -236,6 +236,8 @@ struct TodayScreen: View {
                     if let steps = model.stepsSoFar {
                         Button { showSteps = true } label: { StepLine(steps: steps, target: walkTarget) }
                             .buttonStyle(.plain)
+                            // Grows with big text, but not so tall it climbs over the visitors on the hill.
+                            .dynamicTypeSize(...DynamicTypeSize.xxLarge)
                             .popover(isPresented: $showSteps) {
                                 StepChart(target: walkTarget) { await model.stepsByHour() }
                                     .presentationCompactAdaptation(.popover)

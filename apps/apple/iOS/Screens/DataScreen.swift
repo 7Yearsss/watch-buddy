@@ -33,6 +33,14 @@ struct DataScreen: View {
                         .frame(height: 180)
                         .surface()
                 }
+                if view.calendar.count >= 14 {
+                    VStack(alignment: .leading, spacing: 12) {
+                        SectionHeader(title: "每周平均")
+                        WeeklyQuality(days: view.calendar.map { ($0.date, $0.quality) }, tint: Palette.type(view.display.starter.rawValue))
+                            .frame(height: 180)
+                            .surface()
+                    }
+                }
 
                 VStack(alignment: .leading, spacing: 12) {
                     SectionHeader(title: "昨天上传的一行", trailing: day?.date)
@@ -159,6 +167,111 @@ struct GrowthChart: View {
         }
         .sensoryFeedback(.selection, trigger: selected)
         .onAppear { withAnimation(.smooth(duration: 0.9)) { shown = true } }
+    }
+}
+
+/// The calendar's days averaged per week (Monday first), a bar per week, oldest first: the worn days' score against
+/// a dashed line at 50, an ordinary day. A week without the watch is a faint stub. The bars spring up on appear.
+struct WeeklyQuality: View {
+    struct Week: Hashable {
+        let label: String
+        let start: Date
+        let average: Int?
+        let worn: Int
+        let days: Int
+    }
+
+    let days: [(date: String, quality: Int)]
+    let tint: Color
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var shown = false
+    @State private var selected: String?
+
+    /// Up to the last twelve weeks, Monday-first like the calendar; the latest may be partial.
+    static func weeks(_ days: [(date: String, quality: Int)]) -> [Week] {
+        var cal = Calendar(identifier: .gregorian)
+        cal.firstWeekday = 2
+        var order: [Date] = []
+        var groups: [Date: [Int]] = [:]
+        for day in days {
+            guard let d = QualityCalendar.parse(day.date), let start = cal.dateInterval(of: .weekOfYear, for: d)?.start else { continue }
+            if groups[start] == nil { order.append(start) }
+            groups[start, default: []].append(day.quality)
+        }
+        return order.suffix(12).map { start in
+            let all = groups[start] ?? []
+            let worn = all.filter { $0 >= 0 }
+            let c = cal.dateComponents([.month, .day], from: start)
+            let average = worn.isEmpty ? nil : Int((Double(worn.reduce(0, +)) / Double(worn.count)).rounded())
+            return Week(label: "\(c.month ?? 0)/\(c.day ?? 0)", start: start, average: average, worn: worn.count, days: all.count)
+        }
+    }
+
+    /// The week's average, or how many of its days had the watch on when none did.
+    static func score(_ week: Week) -> String {
+        if let average = week.average { return String(average) }
+        return "\(week.worn)/\(week.days)"
+    }
+
+    var body: some View {
+        let weeks = Self.weeks(days)
+        let latest = weeks.last?.label
+        // Every other week labelled, counting back from the latest so it always has one.
+        let labelled = weeks.indices.filter { (weeks.count - 1 - $0) % 2 == 0 }.map { weeks[$0].label }
+        Chart {
+            ForEach(weeks, id: \.label) { week in
+                BarMark(
+                    x: .value("日期", week.label),
+                    y: .value("状态", shown ? (week.average ?? 2) : 0)
+                )
+                .cornerRadius(6)
+                .foregroundStyle(
+                    week.average == nil ? AnyShapeStyle(Palette.faint.opacity(0.35))
+                    : week.label == latest ? AnyShapeStyle(tint.gradient)
+                    : AnyShapeStyle(tint.opacity(0.45).gradient)
+                )
+                .opacity(selected == nil || selected == week.label ? 1 : 0.4)
+                .annotation(position: .top, spacing: 4) {
+                    if week.average == nil {
+                        Image(systemName: "applewatch.slash").font(.caption2).foregroundStyle(Palette.faint)
+                    }
+                }
+                .accessibilityLabel(Text(week.start, format: .dateTime.month(.wide).day()))
+                .accessibilityValue(Text(Self.score(week)))
+                if selected == week.label {
+                    RuleMark(x: .value("日期", week.label))
+                        .foregroundStyle(Palette.muted.opacity(0.3))
+                        .annotation(position: .top, overflowResolution: .init(x: .fit(to: .chart), y: .disabled)) {
+                            HStack(spacing: 6) {
+                                Text(week.start, format: .dateTime.month(.defaultDigits).day())
+                                    .font(.caption2.weight(.semibold)).foregroundStyle(Palette.muted)
+                                Text(Self.score(week))
+                                    .font(.caption.weight(.bold).monospacedDigit())
+                            }
+                            .padding(.horizontal, 8).padding(.vertical, 4)
+                            .glassCapsule()
+                        }
+                }
+            }
+            RuleMark(y: .value("状态", 50))
+                .foregroundStyle(Palette.muted.opacity(0.5))
+                .lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 4]))
+                .accessibilityHidden(true)
+        }
+        .chartYScale(domain: 0...100)
+        .chartYAxis(.hidden)
+        .chartXSelection(value: $selected)
+        .chartXAxis {
+            AxisMarks(values: labelled) { _ in AxisValueLabel().font(.caption2) }
+        }
+        .sensoryFeedback(.selection, trigger: selected)
+        .onAppear {
+            if reduceMotion {
+                shown = true
+            } else {
+                withAnimation(.spring(duration: 0.7, bounce: 0.25)) { shown = true }
+            }
+        }
     }
 }
 
