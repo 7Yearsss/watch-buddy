@@ -170,7 +170,9 @@ struct QualityCalendar: View {
     let tint: Color
     @State private var shown = false
 
-    private struct Cell: Identifiable { let id: Int; let quality: Int?; let last: Bool }
+    private struct Cell: Identifiable { let id: Int; let quality: Int?; let last: Bool; var date: String? = nil }
+    /// The day tapped: its date and score pop up over it.
+    @State private var picked: Int?
 
     /// Columns of seven (Monday on top), the last column holding the latest day: as many weeks as there are days
     /// (at least four, at most twelve), so a new player doesn't look at a wall of empty squares.
@@ -189,7 +191,7 @@ struct QualityCalendar: View {
         let shown = Array(days.suffix(total - after))
         let before = total - after - shown.count // empty squares ahead of the first day
         var cells: [Cell] = (0..<max(0, before)).map { Cell(id: -1000 - $0, quality: nil, last: false) }
-        for (i, day) in shown.enumerated() { cells.append(Cell(id: i, quality: day.quality, last: i == shown.count - 1)) }
+        for (i, day) in shown.enumerated() { cells.append(Cell(id: i, quality: day.quality, last: i == shown.count - 1, date: day.date)) }
         while cells.count < total { cells.append(Cell(id: -2000 - cells.count, quality: nil, last: false)) }
         return stride(from: 0, to: total, by: 7).map { Array(cells[$0..<$0 + 7]) }
     }
@@ -197,6 +199,20 @@ struct QualityCalendar: View {
     var body: some View {
         let cols = columns
         HStack(alignment: .top, spacing: 4) {
+            // Weekday initials down the side (Monday on top), every other one, so a row reads as a day.
+            // Same squares as a week, so the labels line up with the rows at any size.
+            VStack(spacing: 4) {
+                ForEach(0..<7, id: \.self) { i in
+                    Color.clear
+                        .aspectRatio(1, contentMode: .fit)
+                        .overlay {
+                            if i % 2 == 0 {
+                                Text(Self.weekdays[i]).font(.caption2.weight(.semibold)).foregroundStyle(Palette.muted)
+                            }
+                        }
+                }
+            }
+            .frame(maxWidth: 26)
             ForEach(Array(cols.enumerated()), id: \.offset) { c, column in
                 VStack(spacing: 4) {
                     ForEach(column) { cell in
@@ -207,16 +223,31 @@ struct QualityCalendar: View {
                                 if cell.last { RoundedRectangle(cornerRadius: 4).strokeBorder(Palette.ink, lineWidth: 1.5) }
                             }
                             .aspectRatio(1, contentMode: .fit)
+                            .scaleEffect(picked == cell.id ? 1.25 : 1)
+                            .animation(.spring(duration: 0.25, bounce: 0.4), value: picked)
+                            .contentShape(.rect)
+                            .onTapGesture { if let q = cell.quality, q >= 0 { picked = cell.id } }
+                            .popover(isPresented: Binding(get: { picked == cell.id }, set: { if !$0 { picked = nil } })) {
+                                VStack(spacing: 2) {
+                                    if let d = cell.date.flatMap(Self.parse) {
+                                        Text(d, format: .dateTime.month().day().weekday(.abbreviated)).font(.caption.weight(.semibold)).foregroundStyle(Palette.muted)
+                                    }
+                                    Text("\(cell.quality ?? 0)").font(.title2.weight(.heavy)).monospacedDigit().foregroundStyle(tint)
+                                }
+                                .padding(.horizontal, 14).padding(.vertical, 10)
+                                .presentationCompactAdaptation(.popover)
+                            }
                             .scaleEffect(shown ? 1 : 0.4)
                             .opacity(shown ? 1 : 0)
                             .animation(.spring(duration: 0.4, bounce: 0.3).delay(Double(c) * 0.03), value: shown)
                     }
                 }
-                .frame(maxWidth: 40)
+                .frame(maxWidth: 26)
             }
         }
         .frame(maxWidth: .infinity)
         .onAppear { shown = true }
+        .sensoryFeedback(.selection, trigger: picked) { _, new in new != nil }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("\(days.filter { $0.quality >= 0 }.count)/\(days.count)"))
     }
@@ -224,8 +255,16 @@ struct QualityCalendar: View {
     private func fill(_ cell: Cell) -> Color {
         guard let q = cell.quality else { return Palette.faint.opacity(0.18) }
         guard q >= 0 else { return .clear }
-        return tint.opacity(0.15 + 0.85 * Double(q) / 100)
+        // Most days land in the middle: stretch that band so a good day and an ordinary one look different.
+        let t = min(1, max(0, (Double(q) - 30) / 60))
+        return tint.opacity(0.12 + 0.88 * t)
     }
+
+    /// Monday-first very short weekday names, in the user's language.
+    static let weekdays: [String] = {
+        let s = Calendar.current.veryShortStandaloneWeekdaySymbols
+        return Array(s[1...] + s[..<1])
+    }()
 
     static func parse(_ s: String) -> Date? {
         let f = DateFormatter()
