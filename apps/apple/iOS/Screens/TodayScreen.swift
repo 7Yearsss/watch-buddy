@@ -109,7 +109,9 @@ struct TodayScreen: View {
                         .id(line)
                         .transition(AnyTransition(.blurReplace).combined(with: .scale(scale: 0.9, anchor: .bottom)))
                     }
-                    LivePet(look: .init(view.display), size: min(240, geo.size.width * 0.6), mood: lightsOff ? .sleep : munching ? .happy : mood.action, greet: true, moves: view.moves)
+                    LivePet(look: .init(view.display), size: min(240, geo.size.width * 0.6), mood: lightsOff ? .sleep : munching ? .happy : mood.action, greet: true, moves: view.moves,
+                            // Beat the boss today: a victory dance as soon as it appears.
+                            showOff: view.battle.map { $0.won && $0.date >= AppModel.dayString(.now.addingTimeInterval(-86400)) } == true ? "dance" : nil)
                         .topper(view.topper, size: min(240, geo.size.width * 0.6))
                         // Full for today and offered more: a little head shake.
                         .keyframeAnimator(initialValue: 0.0, trigger: shakeNo) { content, x in content.offset(x: x) } keyframes: { _ in
