@@ -120,6 +120,8 @@ struct FriendsScreen: View {
                     }
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel(Text("名字"))
+                .accessibilityValue(Text(view.petName ?? view.display.stageName.localizedCapitalized))
                 CodeTicket(code: f.code)
             }
             Spacer(minLength: 0)
@@ -310,6 +312,7 @@ private struct CodeTicket: View {
                 Image(systemName: "square.and.arrow.up").font(.subheadline.weight(.semibold))
             }
             .foregroundStyle(Palette.accent)
+            .accessibilityLabel(Text("分享"))
         }
         .padding(.horizontal, 12).padding(.vertical, 6)
         .background(Palette.chip, in: .capsule)
@@ -343,7 +346,6 @@ private struct FriendCard: View {
                             .rotationEffect(.degrees(-90))
                     }
                     .shimmer(p >= 1)
-                    .accessibilityLabel(Text("\(friend.togetherSteps.formatted()) / \(friend.togetherGoal.formatted())"))
                 }
                 .onAppear { withAnimation(.smooth(duration: 1).delay(0.2)) { ringShown = true } }
                 // Closed and not yet taken: the ring glows; tap the pet to take the band.
@@ -351,7 +353,12 @@ private struct FriendCard: View {
                 .changeEffect(.spray(origin: .center) { Image(systemName: "heart.fill").foregroundStyle(.yellow) }, value: friend.togetherClaimed, isEnabled: friend.togetherClaimed && !reduceMotion)
                 .onTapGesture { if ringReady { together() } }
                 .sensoryFeedback(.success, trigger: friend.togetherClaimed)
+                // The walk-together ring as one element; closed and waiting, activating it takes the band.
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text("一起走"))
+                .accessibilityValue(Text(verbatim: "\(friend.togetherSteps.formatted()) / \(friend.togetherGoal.formatted())"))
                 .accessibilityAddTraits(ringReady ? .isButton : [])
+                .accessibilityAction { if ringReady { together() } }
                 .overlay(alignment: .bottomTrailing) {
                     if friend.rival {
                         Image(systemName: "bolt.circle.fill").font(.title3).foregroundStyle(.yellow, .black.opacity(0.7))
@@ -474,6 +481,7 @@ private struct SparRow: View {
                 } label: {
                     Image(systemName: "face.smiling").font(.title3).foregroundStyle(Palette.muted).frame(width: 36, height: 36)
                 }
+                .accessibilityLabel(Text("回应"))
             }
         }
         .padding(.horizontal, 8).padding(.vertical, 8)
@@ -506,6 +514,7 @@ private struct AddFriendSheet: View {
                     .keyboardType(.asciiCapable)
                     .focused($focused)
                     .opacity(0.02)
+                    .accessibilityLabel(Text("加好友"))
                     .onChange(of: typed) { _, new in
                         typed = String(new.uppercased().filter { $0.isLetter || $0.isNumber }.prefix(6))
                         if typed.count == 6 { submit() }
@@ -525,6 +534,7 @@ private struct AddFriendSheet: View {
                     }
                 }
                 .allowsHitTesting(false)
+                .accessibilityHidden(true)
                 .changeEffect(.shake(rate: .fast), value: wrong)
             }
             .onTapGesture { focused = true }
@@ -595,6 +605,7 @@ private struct SparSheet: View {
                 PetFigure(look: .init(view.display), size: 96)
                 Spacer()
                 Image(systemName: "bolt.fill").font(.title2).foregroundStyle(Palette.faint).padding(.bottom, 30)
+                    .accessibilityHidden(true)
                 Spacer()
                 VStack(spacing: 6) {
                     HStack(spacing: 4) {
@@ -605,6 +616,9 @@ private struct SparSheet: View {
                                 .opacity(1 - Double(i) * 0.16)
                         }
                     }
+                    // Their last defences, as on their card.
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(Text(friend.defenceHistory.map { model.friends?.tacticNames.additionalProperties[$0.rawValue] ?? $0.rawValue }.joined(separator: "、")))
                     PetFigure(look: friend.look, size: 96).scaleEffect(x: -1)
                 }
             }
@@ -780,6 +794,7 @@ private struct NewsRow: View {
                 .overlay(alignment: .bottomTrailing) {
                     Image(systemName: icon).font(.system(size: 11, weight: .bold)).foregroundStyle(.white)
                         .padding(4).background(Color.orange.gradient, in: .circle).offset(x: 4, y: 4)
+                        .accessibilityHidden(true)
                 }
             VStack(alignment: .leading, spacing: 2) {
                 Text(news.text).font(.subheadline.weight(.semibold)).lineLimit(2)
@@ -824,6 +839,7 @@ private struct Radar: View {
             Image(systemName: "dot.radiowaves.left.and.right")
                 .font(.title3.weight(.semibold))
                 .foregroundStyle(Palette.accent)
+                .accessibilityHidden(true)
             ForEach(Array(players.enumerated()), id: \.element.id) { i, p in
                 Button { add(p.id) } label: {
                     VStack(spacing: 2) {
@@ -909,6 +925,9 @@ private struct FriendProfile: View {
                     Image(systemName: "figure.2").font(.caption.weight(.bold)).foregroundStyle(Palette.good)
                 }
                 .frame(width: 46, height: 46)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text("一起走"))
+                .accessibilityValue(Text(verbatim: "\(friend.togetherSteps.formatted()) / \(friend.togetherGoal.formatted())"))
                 stat(Text(verbatim: "\(friend.bestCatch)"), "basket.fill")
             }
             if !spars.isEmpty || friend.streak >= 2 { form }
@@ -956,6 +975,7 @@ private struct FriendProfile: View {
             value.font(.headline.monospacedDigit())
         }
         .frame(minWidth: 56)
+        .accessibilityElement(children: .combine)
     }
 
     /// Your recent spars with them as pips, oldest to newest so the latest lands last: a gold crown for a win, a
@@ -997,10 +1017,10 @@ private struct WeekPodium: View {
     let friends: [Friend]
     @State private var shown = false
 
-    private struct Entry: Identifiable { let id: String; let look: PetFigure.Look; let topper: String?; let growth: Int }
+    private struct Entry: Identifiable { let id: String; let look: PetFigure.Look; let topper: String?; let growth: Int; var name: String? = nil }
 
     var body: some View {
-        let all = ([Entry(id: "me", look: me, topper: myTopper, growth: mine)] + friends.map { Entry(id: $0.id, look: $0.look, topper: $0.topper, growth: $0.weekGrowth) })
+        let all = ([Entry(id: "me", look: me, topper: myTopper, growth: mine)] + friends.map { Entry(id: $0.id, look: $0.look, topper: $0.topper, growth: $0.weekGrowth, name: $0.name) })
             .sorted { $0.growth > $1.growth }
             .prefix(5)
         let top = max(1, all.first?.growth ?? 1)
@@ -1014,6 +1034,9 @@ private struct WeekPodium: View {
                         .frame(width: 36, height: shown ? 14 + 70 * Double(e.growth) / Double(top) : 8)
                     Text(verbatim: "\(e.growth)").font(.caption.weight(.bold).monospacedDigit()).foregroundStyle(Palette.muted)
                 }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(e.name.map { Text($0) } ?? Text("我"))
+                .accessibilityValue(Text(verbatim: "\(e.growth)"))
                 .animation(.spring(duration: 0.6, bounce: 0.3).delay(Double(i) * 0.06), value: shown)
             }
         }

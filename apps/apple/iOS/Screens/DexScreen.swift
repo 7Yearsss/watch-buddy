@@ -75,8 +75,11 @@ struct DexScreen: View {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Text("\(filled ? captured : 0)").font(.system(size: 44, weight: .heavy, design: .rounded).monospacedDigit())
                         .contentTransition(.numericText(value: Double(filled ? captured : 0)))
+                        // Read as one: "12 / 30 caught" (the real count, not the one still counting up).
+                        .accessibilityLabel(Text(verbatim: "\(captured) ") + Text("/ \(view.roster.count) 已收服"))
                         .changeEffect(.rise(origin: .top) { Image(systemName: "sparkle").foregroundStyle(Palette.good) }, value: filled)
                     Text("/ \(view.roster.count) 已收服").font(.headline).foregroundStyle(Palette.muted)
+                        .accessibilityHidden(true)
                     Spacer()
                     let shinies = view.roster.filter(\.shiny).count
                     if shinies > 0 {
@@ -87,6 +90,7 @@ struct DexScreen: View {
                     }
                 }
                 ProgressBar(value: filled ? Double(captured) / Double(max(1, view.roster.count)) : 0, color: Palette.good, height: 10)
+                    .accessibilityHidden(true)
                 if types.count > 1 {
                     typeChips(types, active: active)
                 }
@@ -175,6 +179,10 @@ struct DexScreen: View {
         .padding(.vertical, 12)
         .frame(maxWidth: .infinity)
         .background(caught ? Palette.type(element).opacity(0.13) : Palette.card, in: .rect(cornerRadius: 20, style: .continuous))
+        // Caught: its name; seen: met; never seen: question marks. Then its stars (and shiny).
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(caught ? Text(name ?? "") : seen ? Text("遇见") : Text(verbatim: "？？？"))
+        .accessibilityValue(shiny ? Text("\(stars) 星") + Text(verbatim: ", ") + Text("闪光") : Text("\(stars) 星"))
         .scrollTransition(.interactive, axis: .vertical) { content, phase in
             content.opacity(phase.isIdentity ? 1 : 0.5).scaleEffect(phase.isIdentity ? 1 : 0.92)
         }
@@ -258,7 +266,7 @@ struct DexDetail: View {
 
     private var hero: some View {
         ZStack(alignment: .bottom) {
-            SkyMesh(type: element, hour: 12)
+            SkyMesh(type: element, hour: 12).accessibilityHidden(true)
             // A soft glow of its colour behind it (gold while shiny), breathing with it.
             Circle()
                 .fill(RadialGradient(colors: [(showShiny ? Color.yellow : tint).opacity(caught ? 0.6 : 0.3), .clear], center: .center, startRadius: 0, endRadius: 150))
@@ -267,7 +275,7 @@ struct DexDetail: View {
                 .padding(.bottom, 20)
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
-            Hill().fill(Palette.bg).frame(height: 70)
+            Hill().fill(Palette.bg).frame(height: 70).accessibilityHidden(true)
             monster.padding(.bottom, 30)
         }
         .frame(height: 360)
@@ -370,7 +378,7 @@ struct DexDetail: View {
         .sensoryFeedback(.impact(weight: .light, intensity: 0.5), trigger: litStars)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("稀有度"))
-        .accessibilityValue(Text(verbatim: String(repeating: "★", count: max(stars, 0))))
+        .accessibilityValue(Text("\(max(stars, 0)) 星"))
     }
 
     // MARK: Met → caught
@@ -538,6 +546,8 @@ struct CollectionBook: View {
                     .contentTransition(.numericText(value: Double(shown ? found : 0)))
                 Text("/ \(view.itemBook.count)").font(.headline).foregroundStyle(Palette.muted)
             }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(verbatim: "\(found) / \(view.itemBook.count)"))
             ForEach(groups, id: \.type) { group in
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 76), spacing: 10)], spacing: 12) {
                     ForEach(group.items, id: \.id) { item in
@@ -599,9 +609,10 @@ private struct ItemTile: View {
         .onTapGesture { if count > 0 { toggle() } }
         .animation(Motion.pop, value: placed)
         .sensoryFeedback(.selection, trigger: placed)
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(count > 0 ? Text(name) : Text(verbatim: "？？？"))
+        .accessibilityValue(placed ? Text("在小山坡上") : count > 1 ? Text(verbatim: "×\(count)") : Text(verbatim: ""))
         .accessibilityAddTraits(count > 0 ? .isButton : [])
-        .accessibilityValue(placed ? Text("在小山坡上") : Text(""))
     }
 }
 

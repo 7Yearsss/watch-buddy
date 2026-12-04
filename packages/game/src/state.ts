@@ -712,8 +712,9 @@ export function setTitle(prev: GameState, id: string | null): GameState {
   return { ...prev, title: id };
 }
 
-/** Head toppers, unlocked one per earned badge in this order. Looks only. */
-export const TOPPERS = ["leaf", "flower", "bow", "star", "party", "crown", "halo", "antenna"];
+/** Head toppers, unlocked one per earned badge in this order. Looks only. New ones only ever go on the end, so the
+ * ones a player already has never change. */
+export const TOPPERS = ["leaf", "flower", "bow", "star", "party", "crown", "halo", "antenna", "sun-visor", "nightcap", "flower-crown", "detective"];
 export const toppersUnlocked = (s: GameState) => TOPPERS.slice(0, badges(s).filter((b) => b.progress >= 1).length);
 
 /** Wear an unlocked topper, or none (null). */

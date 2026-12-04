@@ -297,10 +297,14 @@ struct GrowthChart: View {
             .annotation(position: .top, spacing: 4) {
                 if !day.worn {
                     Image(systemName: "applewatch.slash").font(.caption2).foregroundStyle(Palette.faint)
+                        .accessibilityHidden(true)
                 } else if day.date == best, selected == nil {
                     Image(systemName: "star.fill").font(.caption2).foregroundStyle(.yellow).opacity(shown ? 1 : 0)
+                        .accessibilityHidden(true)
                 }
             }
+            .accessibilityLabel(Text(QualityCalendar.parse(day.date) ?? .now, format: .dateTime.month(.wide).day()))
+            .accessibilityValue(day.worn ? Text(verbatim: "+\(day.gain)") : Text("没戴手表"))
             if selected == String(day.date.suffix(2)) {
                 RuleMark(x: .value("日期", String(day.date.suffix(2))))
                     .foregroundStyle(Palette.muted.opacity(0.3))
@@ -385,6 +389,7 @@ struct WeeklyQuality: View {
                 .annotation(position: .top, spacing: 4) {
                     if week.average == nil {
                         Image(systemName: "applewatch.slash").font(.caption2).foregroundStyle(Palette.faint)
+                            .accessibilityHidden(true)
                     }
                 }
                 .accessibilityLabel(Text(week.start, format: .dateTime.month(.wide).day()))
@@ -555,6 +560,17 @@ struct WeekCompare: View {
         ["steps": "figure.walk", "sleep": "bed.double.fill", "workouts": "flame.fill", "stand": "figure.stand"][m] ?? "circle"
     }
 
+    /// The measure in words, for VoiceOver (on screen it's only the icon).
+    private func name(_ m: String) -> Text {
+        switch m {
+        case "steps": Text("步数")
+        case "sleep": Text("睡眠")
+        case "workouts": Text("运动")
+        case "stand": Text("站立")
+        default: Text(verbatim: m)
+        }
+    }
+
     private func value(_ m: String, _ v: Double) -> String {
         switch m {
         case "sleep": String(format: "%d:%02d", Int(v) / 60, Int(v) % 60)
@@ -583,7 +599,9 @@ struct WeekCompare: View {
                         .foregroundStyle(r.now > r.before ? Palette.good : r.now < r.before ? Palette.bad : Palette.muted)
                         .frame(width: 18)
                 }
-                .accessibilityElement(children: .combine)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(name(r.metric))
+                .accessibilityValue(Text("这周 \(value(r.metric, r.now))，上周 \(value(r.metric, r.before))"))
             }
         }
         .onAppear { withAnimation(.smooth(duration: 0.8).delay(0.1)) { shown = true } }

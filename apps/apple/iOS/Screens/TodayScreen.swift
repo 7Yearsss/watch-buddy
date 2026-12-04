@@ -56,9 +56,9 @@ struct TodayScreen: View {
         GeometryReader { geo in
             let hill = geo.size.height * 0.42
             ZStack(alignment: .bottom) {
-                SkyMesh(type: starter).ignoresSafeArea()
+                SkyMesh(type: starter).ignoresSafeArea().accessibilityHidden(true)
                 if isNight {
-                    Stars().ignoresSafeArea()
+                    Stars().ignoresSafeArea().accessibilityHidden(true)
                     // Tap the night sky: a shooting star from there.
                     Color.clear.contentShape(.rect).ignoresSafeArea()
                         .onTapGesture(coordinateSpace: .named("today")) { p in
@@ -66,7 +66,8 @@ struct TodayScreen: View {
                             meteors.append(m)
                             Task { try? await Task.sleep(for: .seconds(1.2)); meteors.removeAll { $0.id == m.id } }
                         }
-                    ForEach(meteors) { MeteorStreak(meteor: $0) }
+                        .accessibilityHidden(true)
+                    ForEach(meteors) { MeteorStreak(meteor: $0) }.accessibilityHidden(true)
                     // Fireflies in the sky only, fading out before they reach the pet.
                     Fireflies().opacity(0.6).ignoresSafeArea()
                         .mask(LinearGradient(stops: [.init(color: .white, location: 0), .init(color: .white, location: 0.2), .init(color: .clear, location: 0.35)], startPoint: .top, endPoint: .bottom))
@@ -89,6 +90,7 @@ struct TodayScreen: View {
                 // The hill sits inside the safe area (so the pet stands on its top); its colour carries on under the tab bar.
                 VStack(spacing: 0) { Spacer(minLength: 0); ground.frame(height: hill * 0.5) }
                     .ignoresSafeArea(edges: .bottom)
+                    .accessibilityHidden(true)
                 // Hiding: only the top of its head shows over the hill, peeking and ducking.
                 if hiding {
                     let size = min(240, geo.size.width * 0.6)
@@ -108,12 +110,14 @@ struct TodayScreen: View {
                             } animation: { _ in reduceMotion ? nil : .spring(duration: 0.7, bounce: 0.3).delay(0.6) }
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel(Text("找到它"))
                     .padding(.bottom, hill * 0.85 - size * 0.3)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
                 Hill()
                     .fill(LinearGradient(colors: [ground.mix(with: .white, by: scheme == .dark ? 0.08 : 0.25), ground], startPoint: .top, endPoint: .bottom))
                     .frame(height: hill)
+                    .accessibilityHidden(true)
 
                 // Fruit from the watch game: drag one onto the pet to feed it.
                 if view.snacks > 0 {
@@ -265,6 +269,10 @@ struct TodayScreen: View {
                 if lightsOff {
                     Color.black.opacity(0.55).ignoresSafeArea()
                         .onTapGesture { withAnimation(.easeInOut(duration: 0.6)) { lightsOff = false } }
+                        .accessibilityElement()
+                        .accessibilityLabel(Text("开灯"))
+                        .accessibilityAddTraits(.isButton)
+                        .accessibilityAction { withAnimation(.easeInOut(duration: 0.6)) { lightsOff = false } }
                         .transition(.opacity)
                 }
             }
@@ -577,6 +585,9 @@ struct TodayScreen: View {
                 .glassCapsule()
                 .layoutPriority(1)
                 .shimmer(Self.milestones.contains(view.dayNumber))
+                // Whichever variant fits, VoiceOver hears the name and the day.
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(view.petName.map { Text("\($0) · ") + Text("第 \(view.dayNumber) 天") } ?? Text("第 \(view.dayNumber) 天"))
             if let c = view.challenge {
                 Button { showChallenge = true } label: { ChallengeChip(name: c.name, week: c.week, goal: c.goal, done: c.done) }
                     .buttonStyle(.plain)
@@ -596,6 +607,8 @@ struct TodayScreen: View {
                 }
                 .buttonStyle(.plain)
                 .glassCircle()
+                .accessibilityLabel(Text("真实天气"))
+                .accessibilityValue(SkyLook.name(sky))
                 .transition(.scale.combined(with: .opacity))
                 // The sky's effect as a picture: the sky, an arrow, the type it brings out.
                 .popover(isPresented: $showSky) {
@@ -606,6 +619,8 @@ struct TodayScreen: View {
                             .overlay(Image(systemName: "arrow.up").font(.headline.weight(.heavy)).foregroundStyle(.white))
                     }
                     .padding(20)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(SkyLook.name(sky))
                     .presentationCompactAdaptation(.popover)
                 }
             }
@@ -679,7 +694,10 @@ struct StepLine: View {
         .frame(maxWidth: 320)
         .glassCapsule()
         .onAppear { withAnimation(.smooth(duration: 1.0).delay(0.3)) { shown = true } }
-        .accessibilityElement(children: .combine)
+        // One element whatever variant fits: the steps, against the wish when there is one.
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("步数"))
+        .accessibilityValue(target.map { Text("\(Int(steps).formatted()) / \(Int($0).formatted()) 步") } ?? Text("今天 \(Int(steps).formatted()) 步"))
     }
 }
 
@@ -1116,7 +1134,8 @@ struct ChatSection: View {
                     }
                 }
                 .animation(Motion.pop, value: view.chatsLeft)
-                .accessibilityLabel(Text("\(view.chatsLeft)"))
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text("今天还能说 \(view.chatsLeft) 句"))
             }
             VStack(alignment: .leading, spacing: 8) {
                 let lines = said
@@ -1527,6 +1546,18 @@ enum SkyLook {
         ["clear": "fire", "cloudy": "flying", "rain": "water", "snow": "shadow", "storm": "electric"][kind] ?? "grass"
     }
 
+    /// The sky in words, for VoiceOver (on screen it's only the symbol).
+    static func name(_ kind: String) -> Text {
+        switch kind {
+        case "clear": Text("晴天")
+        case "cloudy": Text("多云")
+        case "rain": Text("下雨")
+        case "snow": Text("下雪")
+        case "storm": Text("雷雨")
+        default: Text("真实天气")
+        }
+    }
+
     static func symbol(_ kind: String) -> String {
         ["clear": "sun.max.fill", "cloudy": "cloud.fill", "rain": "cloud.rain.fill", "snow": "cloud.snow.fill", "storm": "cloud.bolt.rain.fill"][kind] ?? "cloud.sun.fill"
     }
@@ -1596,10 +1627,12 @@ struct SnackBasket: View {
                 .animation(reduceMotion ? nil : .interactiveSpring, value: drag)
         }
         .animation(Motion.pop, value: count)
+        // Feeding is a drag on screen; VoiceOver gets it as the default action (full for today: the head shake).
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(verbatim: "🍎 \(count)"))
-        .accessibilityAction { if canEat { eat() } }
-        .accessibilityAddTraits(canEat ? .isButton : [])
+        .accessibilityLabel(Text("零食 \(count)"))
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction { if canEat { eat() } else { full() } }
+        .accessibilityAction(named: Text("喂它")) { if canEat { eat() } else { full() } }
     }
 }
 
@@ -1838,6 +1871,7 @@ struct Visitors: View {
                 }
                 .buttonStyle(PressScale())
                 .accessibilityLabel(Text(v.friend.name))
+                .accessibilityValue(v.gift ? Text("带着礼物") : Text("打招呼"))
                 // Waved back: it hops off home to the right.
                 .transition(.asymmetric(insertion: .scale(scale: 0.5).combined(with: .opacity), removal: .move(edge: .trailing).combined(with: .opacity)))
             }
@@ -1942,7 +1976,8 @@ private struct MilestoneCake: View {
         }
         .buttonStyle(.plain)
         .sensoryFeedback(.success, trigger: puff)
-        .accessibilityLabel(Text("\(day)"))
+        .accessibilityLabel(Text("第 \(day) 天"))
+        .accessibilityHint(lit ? Text("吹蜡烛") : Text(verbatim: ""))
     }
 }
 

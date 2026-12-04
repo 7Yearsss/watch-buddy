@@ -5,6 +5,7 @@ import WidgetKit
 struct PulselingWidgets: WidgetBundle {
     var body: some Widget {
         PetWidget()
+        NextFormWidget()
     }
 }
 

@@ -43,15 +43,15 @@ struct PetScreen: View {
 
     private var hero: some View {
         ZStack(alignment: .bottom) {
-            SkyMesh(type: d.starter.rawValue)
-            Hill().fill(Palette.bg).frame(height: 90)
+            SkyMesh(type: d.starter.rawValue).accessibilityHidden(true)
+            Hill().fill(Palette.bg).frame(height: 90).accessibilityHidden(true)
             VStack(spacing: 10) {
                 HStack(alignment: .bottom, spacing: -24) {
                     LivePet(look: .init(d), size: 180, moves: view.moves)
                         .topper(view.topper, size: 180)
                         .shimmer(d.shiny || d.rarityStars >= 3)
                         .background {
-                            if d.evolution.ready { MagicRing().frame(width: 260, height: 260) }
+                            if d.evolution.ready { MagicRing().frame(width: 260, height: 260).accessibilityHidden(true) }
                         }
                         .matchedGeometryEffect(id: d.starter.rawValue, in: duo)
                     // The second companion stands beside it, smaller; tap to put it out front.
@@ -153,6 +153,7 @@ struct PetScreen: View {
                         Task { await model.setTitle(worn ? nil : b.id) }
                     }
                     .accessibilityAddTraits(earned ? .isButton : [])
+                    .accessibilityAddTraits(worn ? .isSelected : [])
                     .animation(Motion.pop, value: worn)
                 }
             }
@@ -206,6 +207,7 @@ struct PetScreen: View {
                         ForEach(Array(view.allToppers.enumerated()), id: \.element) { i, id in
                             let open = view.toppers.contains(id)
                             let worn = view.topper == id
+                            let away = i + 1 - earned
                             Button {
                                 if open {
                                     withAnimation(Motion.fast) { tryOn = nil }
@@ -224,10 +226,14 @@ struct PetScreen: View {
                                         Circle().strokeBorder(worn ? Palette.accent : .clear, lineWidth: 2)
                                     }
                                     .overlay(alignment: .bottomTrailing) {
-                                        if !open { unlockMark(away: i + 1 - earned, nearest: nearest).offset(x: 4, y: 4) }
+                                        if !open { unlockMark(away: away, nearest: nearest).offset(x: 4, y: 4) }
                                     }
                             }
                             .buttonStyle(PressScale())
+                            // The topper drawn is all there is on screen: its name, and while locked what earns it.
+                            .accessibilityLabel(Self.topperName(id))
+                            .accessibilityValue(open ? Text(verbatim: "") : away <= 1 && nearest != nil ? Text(nearest?.name ?? "") : Text("还差 \(max(1, away)) 个徽章"))
+                            .accessibilityAddTraits(worn ? .isSelected : [])
                             .animation(Motion.pop, value: worn)
                         }
                     }
@@ -311,6 +317,7 @@ struct PetScreen: View {
                             }
                         }
                         .buttonStyle(PressScale())
+                        .accessibilityAddTraits(picked ? .isSelected : [])
                     }
                     if let next = d.evolution.nextStage {
                         albumStep(view.album.count, dashed: true, delay: Double(view.album.count) * 0.08) {
@@ -377,6 +384,25 @@ struct PetScreen: View {
                 }
             }
             .surface()
+        }
+    }
+
+    /// A topper's name, for VoiceOver (on screen each is only its drawing).
+    static func topperName(_ id: String) -> Text {
+        switch id {
+        case "leaf": Text("叶子")
+        case "flower": Text("小花")
+        case "bow": Text("蝴蝶结")
+        case "star": Text("星星")
+        case "party": Text("派对帽")
+        case "crown": Text("王冠")
+        case "halo": Text("光环")
+        case "antenna": Text("天线")
+        case "sun-visor": Text("遮阳帽")
+        case "nightcap": Text("睡帽")
+        case "flower-crown": Text("花环")
+        case "detective": Text("侦探帽")
+        default: Text("头饰")
         }
     }
 
@@ -592,6 +618,8 @@ enum BadgeLook {
             "spar": "figure.boxing", "squad": "person.3.fill", "active": "calendar", "adult": "sparkles",
             "climber": "figure.stairs", "half-marathon": "figure.run", "twenty-k": "shoeprints.fill",
             "good-sleep-week": "moon.zzz.fill", "stand-tall": "figure.stand", "fruit": "basket.fill",
+            "keepsakes": "archivebox.fill", "early-bird": "bed.double.fill", "weekend-walker": "figure.walk",
+            "shiny-hunter": "sparkle.magnifyingglass",
         ][id] ?? "star.fill"
     }
 }
