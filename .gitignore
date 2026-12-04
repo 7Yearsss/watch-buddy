@@ -4,3 +4,7 @@ coverage/
 *.log
 .DS_Store
 apps/sim/out/
+
+# Apple keys never go in the repo
+*.p8
+AuthKey_*

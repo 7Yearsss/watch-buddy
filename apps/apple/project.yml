@@ -71,6 +71,8 @@ targets:
         NSLocationDefaultAccuracyReduced: true
         NSLocalNetworkUsageDescription: "在身边的朋友打开加好友页时，互相看见对方的宠物。"
         NSBonjourServices: [_pulseling-fr._tcp, _pulseling-fr._udp]
+        # Only HTTPS through the system: exempt, so TestFlight doesn't ask the export-compliance question per build.
+        ITSAppUsesNonExemptEncryption: false
         PulselingAppGroup: group.$(BUNDLE_PREFIX).shared
     entitlements:
       path: iOS/Pulseling.entitlements
@@ -110,6 +112,9 @@ targets:
         WKApplication: true
         WKCompanionAppBundleIdentifier: $(BUNDLE_PREFIX)
         NSHealthShareUsageDescription: "手表只读取今天的步数、站立、静息心率和最新的运动记录：显示心愿进度，坐久了叫你起来，抱着它时按你的心跳跳动，运动完让宠物欢呼。"
+        # App Store upload validation requires this whenever HealthKit is entitled, even though nothing is written.
+        NSHealthUpdateUsageDescription: "Pulseling 不会写入健康数据。"
+        ITSAppUsesNonExemptEncryption: false
         PulselingAppGroup: group.$(BUNDLE_PREFIX).shared
     entitlements:
       path: Watch/PulselingWatch.entitlements

@@ -15,7 +15,7 @@ on:
       shots:
         description: "Also take screenshots (~30 min)"
         type: boolean
-        default: true
+        default: false
       clips:
         description: "Also record the effect clips and the tour (slow; has hung hosted runners)"
         type: boolean
