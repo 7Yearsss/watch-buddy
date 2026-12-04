@@ -3,10 +3,16 @@
   "version": "0.0.1",
   "private": true,
   "type": "module",
+  "scripts": {
+    "copy:zh-hant": "node scripts/zh-hant.mjs"
+  },
   "exports": {
     ".": "./src/index.ts"
   },
   "dependencies": {
     "@pulseling/engine": "workspace:*"
+  },
+  "devDependencies": {
+    "opencc-js": "1.4.2"
   }
 }

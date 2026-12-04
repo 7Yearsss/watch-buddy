@@ -243,6 +243,23 @@ describe("languages", () => {
     expect((await t.call("GET", "/v1/game?lang=en", undefined, { "accept-language": "zh-CN" })).body.locale).toBe("en");
   });
 
+  it("says Traditional Chinese to zh-TW / zh-HK / zh-Hant, Simplified to zh-CN", async () => {
+    const t = await played();
+    const label = (body: { replies: { id: string; label: string }[] }) => body.replies.find((r) => r.id === "move")!.label;
+    const cn = await t.call("GET", "/v1/game", undefined, { "accept-language": "zh-CN,zh;q=0.9" });
+    expect(cn.body.locale).toBe("zh");
+    expect(cn.headers.get("content-language")).toBe("zh-Hans");
+    expect(label(cn.body)).toBe("我明天去运动");
+    for (const lang of ["zh-TW", "zh-HK", "zh-Hant-TW"]) {
+      const tw = await t.call("GET", "/v1/game", undefined, { "accept-language": lang });
+      expect(tw.body.locale, lang).toBe("zh-Hant");
+      expect(tw.headers.get("content-language"), lang).toBe("zh-Hant");
+      expect(label(tw.body), lang).toBe("我明天去運動");
+      expect(tw.body.feed.length).toBe(cn.body.feed.length);
+    }
+    expect((await t.call("GET", "/v1/game?lang=zh-Hant")).body.locale).toBe("zh-Hant");
+  });
+
   it("takes copy overrides and per-language event text from remote config", async () => {
     // Published before the first request: servers cache the active config for a minute.
     const t = await played((t) =>

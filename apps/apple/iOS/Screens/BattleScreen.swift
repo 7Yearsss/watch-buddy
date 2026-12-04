@@ -74,6 +74,95 @@ struct BattleScreen: View {
 
 // MARK: - Before the fight
 
+/// The engine's type chart (packages/engine/src/typechart.ts `BEATS`, and `bossMatchup` in opponents.ts), so the
+/// face-off can show who has the edge before this week's fight has a replay. Keep in step with the engine.
+private enum TypeChart {
+    static let beats: [String: [String]] = [
+        "grass": ["water", "ground"],
+        "water": ["fire", "ground"],
+        "fire": ["grass", "shadow"],
+        "electric": ["water", "flying"],
+        "ground": ["electric", "fire"],
+        "flying": ["grass", "fighting"],
+        "fighting": ["shadow", "electric"],
+        "shadow": ["dragon", "flying"],
+        "dragon": ["dragon", "fighting"],
+    ]
+
+    /// ×1.6 / ×0.625 / ×1 in the engine; only the direction matters here.
+    static func single(_ attack: String, _ defend: String) -> Double {
+        if beats[attack]?.contains(defend) == true { return 1.6 }
+        if beats[defend]?.contains(attack) == true { return 0.625 }
+        return 1
+    }
+
+    /// +1 the pet has the edge, −1 the boss does, 0 neither. Same order as the server: the boss's edge wins a tie.
+    static func matchup(pet: [String], boss: String) -> Int {
+        guard !pet.isEmpty else { return 0 }
+        let incoming = pet.map({ single(boss, $0) }).reduce(0, +) / Double(pet.count)
+        if incoming > 1 { return -1 }
+        if pet.contains(where: { single($0, boss) > 1 }) { return 1 }
+        return 0
+    }
+
+    static func symbol(_ type: String) -> String {
+        switch type {
+        case "grass": "leaf.fill"
+        case "water": "drop.fill"
+        case "fire": "flame.fill"
+        case "electric": "bolt.fill"
+        case "ground": "mountain.2.fill"
+        case "flying": "wind"
+        case "fighting": "figure.boxing"
+        case "shadow": "moon.fill"
+        case "dragon": "lizard.fill"
+        default: "circle.fill"
+        }
+    }
+}
+
+/// One skill as a card: its name, a dot when it's of the pet's own type, and a small up / down badge when that type
+/// hits this boss hard or weakly.
+private struct SkillCard: View {
+    enum Style { case solid, glass, plain }
+    let name: String
+    let own: Bool
+    let edge: Int
+    let tint: Color
+    let style: Style
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
+        VStack(spacing: 3) {
+            HStack(spacing: 4) {
+                if own { Circle().fill(style == .solid ? Color.white : tint).frame(width: 7, height: 7) }
+                if edge != 0 {
+                    Image(systemName: edge > 0 ? "arrow.up.circle.fill" : "arrow.down.circle.fill")
+                        .font(.caption2.weight(.black))
+                        .symbolRenderingMode(.palette)
+                        .foregroundStyle(.white, edge > 0 ? Palette.good : Palette.bad)
+                }
+            }
+            .frame(height: 11)
+            Text(name)
+                .font(.subheadline.weight(.heavy))
+                .lineLimit(1).minimumScaleFactor(0.6)
+        }
+        .padding(.horizontal, 6)
+        .frame(maxWidth: .infinity, minHeight: 52)
+        .foregroundStyle(style == .plain ? Color.primary : Color.white)
+        .background {
+            switch style {
+            case .solid: shape.fill(tint.gradient)
+            case .glass: shape.fill(.ultraThinMaterial.opacity(0.6))
+            case .plain: shape.fill(.quaternary)
+            }
+        }
+        .overlay { shape.strokeBorder(.white.opacity(style == .plain ? 0 : 0.22)) }
+        .contentShape(shape)
+    }
+}
+
 private struct BattlePrep: View {
     @Bindable var model: AppModel
     let view: PetView
@@ -81,6 +170,19 @@ private struct BattlePrep: View {
     let close: () -> Void
     let start: () -> Void
     @State private var picking = UserDefaults.standard.string(forKey: "screen") == "battle-skills"
+    /// The face-off: pet and boss slide in from either side and the VS lands. Screenshots open on the settled frame.
+    @State private var squaredUp = UserDefaults.standard.string(forKey: "screen") != nil
+    /// The instant the VS lands: the flash and the thud.
+    @State private var clash = 0
+    /// The fight button winding up (0…1), and the steps of it, for the rising haptics.
+    @State private var charge: CGFloat = 0
+    @State private var charging = false
+    @State private var ticks = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private static let up = Color(red: 0.62, green: 0.94, blue: 0.77)
+    private static let down = Color(red: 1, green: 0.7, blue: 0.62)
+    private static let gold = Color(red: 0.96, green: 0.72, blue: 0.25)
 
     var body: some View {
         VStack(spacing: 0) {
@@ -90,31 +192,39 @@ private struct BattlePrep: View {
             }
             .padding(.horizontal, 16)
 
-            VStack(spacing: 8) {
-                Text(bossName).font(.system(size: 30, weight: .black, design: .rounded))
-                if let matchup {
-                    Text(matchup.text)
-                        .font(.subheadline.weight(.bold))
-                        .foregroundStyle(matchup.good ? Color(red: 0.62, green: 0.94, blue: 0.77) : Color(red: 1, green: 0.7, blue: 0.62))
-                        .padding(.horizontal, 12).padding(.vertical, 6)
-                        .glassCapsule()
+            VStack(spacing: 10) {
+                Text(bossName)
+                    .font(.system(size: 30, weight: .black, design: .rounded))
+                    .lineLimit(1).minimumScaleFactor(0.6)
+                if matchup != 0 {
+                    matchupBadge
+                        .scaleEffect(squaredUp ? 1 : 0.8)
+                        .opacity(squaredUp ? 1 : 0)
                 }
             }
             .padding(.top, 12)
+            .padding(.horizontal, 24)
 
             PetFigure(look: .wild(id: boss.id, caught: true), size: 200)
                 .scaleEffect(x: -1)
                 .conditionalEffect(.repeat(.glow(color: Palette.type(boss.type), radius: 40), every: 2.2), condition: true)
+                .offset(x: squaredUp || reduceMotion ? 0 : 160)
+                .opacity(squaredUp ? 1 : 0)
                 .padding(.vertical, 18)
+                // Between the two of them, where they meet.
+                .overlay(alignment: .bottomLeading) { versus.offset(x: 18, y: -4) }
 
             HStack(alignment: .bottom, spacing: 12) {
-                PetFigure(look: .init(view.display), size: 120)
+                PetFigure(look: .init(view.display), size: 120, action: charging ? .attack : .idle)
+                    .offset(x: squaredUp || reduceMotion ? 0 : -160)
+                    .opacity(squaredUp ? 1 : 0)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(view.display.stageName).font(.headline.weight(.heavy))
                     Text(statsLine).font(.footnote.weight(.semibold)).opacity(0.75)
                 }
                 .padding(.bottom, 14)
-                Spacer()
+                .opacity(squaredUp ? 1 : 0)
+                Spacer(minLength: 0)
             }
             .padding(.horizontal, 24)
 
@@ -123,24 +233,15 @@ private struct BattlePrep: View {
             VStack(spacing: 10) {
                 // The four skills it brings; tap to change them (only worth it once it knows more than four).
                 Button { picking = true } label: {
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 8) {
+                    HStack(spacing: 8) {
                         ForEach(view.loadout, id: \.self) { skill in
-                            Text(view.skillNames.additionalProperties[skill] ?? skill)
-                                .font(.subheadline.weight(.heavy))
-                                .lineLimit(1).minimumScaleFactor(0.7)
-                                .frame(maxWidth: .infinity, minHeight: 40)
-                                .glassCapsule()
-                                .overlay(alignment: .topTrailing) {
-                                    if view.ownTypeSkills.contains(skill) {
-                                        Circle().fill(Palette.type(view.display.starter.rawValue)).frame(width: 7, height: 7).offset(x: -6, y: 6)
-                                    }
-                                }
+                            card(skill, style: .glass)
                                 .transition(.scale(scale: 0.8).combined(with: .opacity))
                         }
                     }
                     .animation(Motion.pop, value: view.loadout)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(PressScale())
                 .disabled(view.knownSkills.count <= 4)
                 .accessibilityLabel(Text("招式：\(view.loadout.map { view.skillNames.additionalProperties[$0] ?? $0 }.joined(separator: "、"))"))
                 .accessibilityHint(Text("换招式"))
@@ -148,28 +249,123 @@ private struct BattlePrep: View {
             }
             .padding(.horizontal, 16)
 
-            Button(action: fight) {
-                Label("开打", systemImage: "bolt.fill")
-                    .font(.title3.weight(.black))
-                    .frame(maxWidth: .infinity)
-            }
-            .primaryButton()
-            .tint(Color(red: 0.96, green: 0.72, blue: 0.25))
-            .disabled(model.busy == "boss")
-            .changeEffect(.shine(duration: 1.2), value: model.busy == nil, isEnabled: model.busy == nil)
-            .padding(.horizontal, 24)
-            .padding(.top, 18)
-            .padding(.bottom, 12)
+            fightButton
+                .padding(.horizontal, 24)
+                .padding(.top, 18)
+                .padding(.bottom, 12)
         }
         .foregroundStyle(.white)
+        // The VS landing lights the screen for an instant.
+        .overlay {
+            Rectangle().fill(Palette.type(boss.type).mix(with: .white, by: 0.6))
+                .blendMode(.plusLighter)
+                .keyframeAnimator(initialValue: 0.0, trigger: clash) { [reduceMotion] content, a in
+                    content.opacity(reduceMotion ? a * 0.4 : a)
+                } keyframes: { _ in
+                    KeyframeTrack {
+                        LinearKeyframe(0.38, duration: 0.03)
+                        CubicKeyframe(0, duration: 0.42)
+                    }
+                }
+                .ignoresSafeArea()
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
+        .sensoryFeedback(.impact(weight: .heavy), trigger: clash)
+        .sensoryFeedback(trigger: ticks) { _, n in
+            // Each step of the wind-up a little harder; the release is the heaviest.
+            if n == 0 { return nil }
+            return n > 3 ? SensoryFeedback.impact(weight: .heavy, intensity: 1) : SensoryFeedback.impact(weight: .medium, intensity: 0.35 + Double(n) * 0.2)
+        }
+        .task { await faceOff() }
         .sheet(isPresented: $picking) {
-            SkillPicker(view: view) { skills in
+            SkillPicker(view: view, edges: edges) { skills in
                 Task { await model.setLoadout(skills) }
             }
             .presentationDetents([.medium, .large])
             .presentationDragIndicator(.visible)
         }
     }
+
+    // MARK: Pieces
+
+    /// The pet's type(s), an arrow showing which way the advantage runs, the boss's type.
+    private var matchupBadge: some View {
+        let good = matchup > 0
+        return HStack(spacing: 8) {
+            ForEach(petTypes, id: \.self) { typeDot($0) }
+            Image(systemName: good ? "chevron.right.2" : "chevron.left.2")
+                .font(.subheadline.weight(.black))
+                .foregroundStyle(good ? Self.up : Self.down)
+                .symbolEffect(.pulse, options: .repeating, isActive: !reduceMotion)
+            typeDot(boss.type)
+        }
+        .padding(.horizontal, 8).padding(.vertical, 5)
+        .glassCapsule()
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(good ? Text("属性占优") : Text("属性被克制"))
+    }
+
+    private func typeDot(_ type: String) -> some View {
+        Image(systemName: TypeChart.symbol(type))
+            .font(.caption.weight(.heavy))
+            .foregroundStyle(.white)
+            .frame(width: 26, height: 26)
+            .background(Palette.type(type).gradient, in: .circle)
+    }
+
+    private var versus: some View {
+        Text(verbatim: "VS")
+            .font(.system(size: 22, weight: .black, design: .rounded).italic())
+            .foregroundStyle(.white)
+            .padding(.horizontal, 12).padding(.vertical, 5)
+            .background(Self.gold.gradient, in: .capsule)
+            .overlay { Capsule().strokeBorder(.white.opacity(0.5), lineWidth: 1.5) }
+            .shadow(color: .black.opacity(0.35), radius: 8, y: 4)
+            .rotationEffect(.degrees(-8))
+            .scaleEffect(squaredUp || reduceMotion ? 1 : 2.6)
+            .opacity(squaredUp ? 1 : 0)
+            .accessibilityHidden(true)
+    }
+
+    private var fightButton: some View {
+        Button(action: fight) {
+            Label("开打", systemImage: "bolt.fill")
+                .font(.title3.weight(.black))
+                .frame(maxWidth: .infinity)
+                .symbolEffect(.bounce, value: ticks)
+        }
+        .primaryButton()
+        .buttonBorderShape(.capsule)
+        .tint(Self.gold)
+        .disabled(model.busy == "boss" && !charging)
+        // The wind-up: light fills the button from the leading edge while the fight is fetched.
+        .overlay {
+            GeometryReader { g in
+                Capsule().fill(.white.opacity(0.42))
+                    .frame(width: g.size.width * charge)
+            }
+            .clipShape(.capsule)
+            .blendMode(.plusLighter)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+        }
+        .scaleEffect(charging && !reduceMotion ? 1.03 : 1)
+        .animation(Motion.pop, value: charging)
+        .changeEffect(.shine(duration: 1.2), value: model.busy == nil, isEnabled: model.busy == nil && !charging)
+    }
+
+    private func card(_ skill: String, style: SkillCard.Style) -> some View {
+        SkillCard(
+            name: view.skillNames.additionalProperties[skill] ?? skill,
+            own: view.ownTypeSkills.contains(skill),
+            edge: edges[skill] ?? 0,
+            tint: Palette.type(view.display.starter.rawValue),
+            style: style
+        )
+    }
+
+    // MARK: Data
 
     private var bossName: String {
         view.lastBossName.flatMap { view.battle?.opponentType == boss.type ? $0 : nil }
@@ -180,34 +376,80 @@ private struct BattlePrep: View {
         view.display.stats.prefix(3).map { "\($0.name) \($0.value)" }.joined(separator: " · ")
     }
 
-    private var matchup: (text: String, good: Bool)? {
-        guard let m = view.battle?.matchup.rawValue, view.battle?.opponentType == boss.type else { return nil }
-        switch m {
-        case "petAdvantage": return (String(localized: "属性占优"), true)
-        case "bossAdvantage": return (String(localized: "属性被克制"), false)
-        default: return nil
-        }
+    private var petTypes: [String] {
+        view.display.types.isEmpty ? [view.display.starter.rawValue] : view.display.types
     }
 
+    /// The server's verdict once this boss has a replay; before that, the same rule from the type chart.
+    private var matchup: Int {
+        if let m = view.battle?.matchup.rawValue, view.battle?.opponentType == boss.type {
+            return m == "petAdvantage" ? 1 : m == "bossAdvantage" ? -1 : 0
+        }
+        return TypeChart.matchup(pet: petTypes, boss: boss.type)
+    }
+
+    /// Up / down per skill. Only the pet's own-type skills have a known type; they get an arrow when every one of the
+    /// pet's types agrees on it against this boss.
+    private var edges: [String: Int] {
+        let hits = petTypes.map { TypeChart.single($0, boss.type) }
+        let edge = hits.allSatisfy({ $0 > 1 }) ? 1 : hits.allSatisfy({ $0 < 1 }) ? -1 : 0
+        guard edge != 0 else { return [:] }
+        return Dictionary(view.ownTypeSkills.map { ($0, edge) }, uniquingKeysWith: { a, _ in a })
+    }
+
+    // MARK: Motion
+
+    private func faceOff() async {
+        guard !squaredUp else { return }
+        try? await Task.sleep(for: .milliseconds(120))
+        withAnimation(reduceMotion ? Motion.base : .spring(duration: 0.42, bounce: 0.22)) { squaredUp = true }
+        try? await Task.sleep(for: .milliseconds(reduceMotion ? 120 : 260))
+        clash += 1
+    }
+
+    /// Press: the button winds up (three rising taps) while the fight is fetched, then lets go. If the fetch fails, the
+    /// charge drains back out.
     private func fight() {
+        guard !charging else { return }
+        charging = true
+        withAnimation(reduceMotion ? Motion.fast : .easeIn(duration: 0.5)) { charge = 1 }
         Task {
+            let windUp = Task { @MainActor in
+                for _ in 0..<3 {
+                    try? await Task.sleep(for: .milliseconds(150))
+                    ticks += 1
+                }
+            }
             await model.fightBoss()
-            if model.error == nil { start() }
+            await windUp.value
+            if model.error == nil {
+                ticks += 1
+                try? await Task.sleep(for: .milliseconds(70))
+                start()
+            } else {
+                withAnimation(Motion.base) { charge = 0 }
+                charging = false
+            }
         }
     }
 }
 
-/// Pick the four skills to bring. Tap to add or take one out; a full hand swaps out the oldest pick. The server's rule
-/// (four different skills, at least two of the pet's own type) is shown by the UI, no words: four slots fill up, and
-/// while fewer than two own-type skills are in, those chips glow in the pet's colour and 好 stays off.
+/// Pick the four skills to bring. Tap a card to equip it: it flies up into the next slot and snaps in; tap a slot to
+/// send it back. A full hand swaps out the oldest pick. The server's rule (four different skills, at least two of the
+/// pet's own type) is shown by the UI, no words: four slots fill up, and while fewer than two own-type skills are in,
+/// those cards glow in the pet's colour and 好 stays off.
 private struct SkillPicker: View {
     let view: PetView
+    let edges: [String: Int]
     let save: ([String]) -> Void
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Namespace private var hand
     @State private var chosen: [String]
 
-    init(view: PetView, save: @escaping ([String]) -> Void) {
+    init(view: PetView, edges: [String: Int], save: @escaping ([String]) -> Void) {
         self.view = view
+        self.edges = edges
         self.save = save
         _chosen = State(initialValue: view.loadout)
     }
@@ -244,7 +486,34 @@ private struct SkillPicker: View {
                 }
             }
         }
-        .sensoryFeedback(.selection, trigger: chosen)
+        // Equipping clicks in firmer than taking one out; a hand that's ready to go lands with a success tap.
+        .sensoryFeedback(trigger: chosen) { old, new in
+            new.count < old.count ? SensoryFeedback.impact(weight: .light, intensity: 0.6) : SensoryFeedback.impact(weight: .medium, intensity: 0.9)
+        }
+        .sensoryFeedback(trigger: valid) { _, now in now ? SensoryFeedback.success : nil }
+    }
+
+    /// The same card flies between its place in the list and its slot. With Reduce Motion the ids differ, so it fades.
+    private func flight(_ skill: String, inSlot: Bool) -> String {
+        reduceMotion ? (inSlot ? "slot:" : "list:") + skill : skill
+    }
+
+    private func card(_ skill: String, style: SkillCard.Style) -> SkillCard {
+        SkillCard(
+            name: view.skillNames.additionalProperties[skill] ?? skill,
+            own: view.ownTypeSkills.contains(skill),
+            edge: edges[skill] ?? 0,
+            tint: tint,
+            style: style
+        )
+    }
+
+    /// An empty place a card fits into.
+    private func socket(_ style: some ShapeStyle) -> some View {
+        RoundedRectangle(cornerRadius: 14, style: .continuous)
+            .strokeBorder(style: StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
+            .foregroundStyle(style)
+            .frame(maxWidth: .infinity, minHeight: 52)
     }
 
     /// The hand: four slots, filled in the order picked; an empty one is a dashed outline.
@@ -252,60 +521,47 @@ private struct SkillPicker: View {
         HStack(spacing: 8) {
             ForEach(0..<4, id: \.self) { i in
                 ZStack {
+                    socket(.tertiary)
                     if let skill = chosen[safe: i] {
-                        HStack(spacing: 5) {
-                            if view.ownTypeSkills.contains(skill) { Circle().fill(.white).frame(width: 6, height: 6) }
-                            Text(view.skillNames.additionalProperties[skill] ?? skill)
-                                .font(.subheadline.weight(.heavy))
-                                .lineLimit(1).minimumScaleFactor(0.6)
-                        }
-                        .foregroundStyle(.white)
-                        .frame(maxWidth: .infinity, minHeight: 48)
-                        .background(tint.gradient, in: .rect(cornerRadius: 14))
-                        .id(skill)
-                        .transition(.movingParts.pop(tint))
-                    } else {
-                        RoundedRectangle(cornerRadius: 14)
-                            .strokeBorder(style: StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
-                            .foregroundStyle(.tertiary)
-                            .frame(maxWidth: .infinity, minHeight: 48)
+                        Button { toggle(skill) } label: { card(skill, style: .solid) }
+                            .buttonStyle(PressScale())
+                            .matchedGeometryEffect(id: flight(skill, inSlot: true), in: hand)
+                            .accessibilityAddTraits(.isSelected)
+                            .accessibilityHint(view.ownTypeSkills.contains(skill) ? Text("本属性") : Text(""))
                     }
                 }
             }
         }
-        .animation(Motion.pop, value: chosen)
     }
 
     private func chip(_ skill: String) -> some View {
         let on = chosen.contains(skill)
-        let mine = view.ownTypeSkills.contains(skill)
         // Still short of two own-type skills: the ones that would help glow.
-        let wanted = mine && !on && own < 2
-        return Button {
-            withAnimation(Motion.pop) {
-                if let i = chosen.firstIndex(of: skill) {
-                    chosen.remove(at: i)
-                } else {
-                    if chosen.count == 4 { chosen.removeFirst() }
-                    chosen.append(skill)
+        let wanted = view.ownTypeSkills.contains(skill) && !on && own < 2
+        return ZStack {
+            // Where it sits in the list stays marked while it's in the hand, so nothing reflows.
+            socket(.quaternary)
+            if !on {
+                Button { toggle(skill) } label: {
+                    card(skill, style: .plain)
+                        .conditionalEffect(.repeat(.glow(color: tint, radius: 14), every: 1.6), condition: wanted)
                 }
+                .buttonStyle(PressScale())
+                .matchedGeometryEffect(id: flight(skill, inSlot: false), in: hand)
+                .accessibilityHint(view.ownTypeSkills.contains(skill) ? Text("本属性") : Text(""))
             }
-        } label: {
-            HStack(spacing: 6) {
-                if mine { Circle().fill(tint).frame(width: 8, height: 8) }
-                Text(view.skillNames.additionalProperties[skill] ?? skill)
-                    .font(.subheadline.weight(.heavy))
-                    .lineLimit(1).minimumScaleFactor(0.7)
-            }
-            .frame(maxWidth: .infinity, minHeight: 44)
-            .foregroundStyle(on ? Color.white : Color.primary)
-            .background(on ? AnyShapeStyle(tint.gradient) : AnyShapeStyle(.quaternary), in: .capsule)
-            .scaleEffect(on ? 1 : 0.97)
-            .conditionalEffect(.repeat(.glow(color: tint, radius: 14), every: 1.6), condition: wanted)
         }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(on ? .isSelected : [])
-        .accessibilityHint(mine ? Text("本属性") : Text(""))
+    }
+
+    private func toggle(_ skill: String) {
+        withAnimation(Motion.pop) {
+            if let i = chosen.firstIndex(of: skill) {
+                chosen.remove(at: i)
+            } else {
+                if chosen.count == 4 { chosen.removeFirst() }
+                chosen.append(skill)
+            }
+        }
     }
 }
 

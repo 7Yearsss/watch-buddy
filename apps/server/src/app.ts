@@ -52,7 +52,7 @@ import {
 } from "@pulseling/game";
 import { hashToken, newToken } from "./auth";
 import { Account, ApiError, ConfigBody, PublicConfig, Charge, ChatBody, DayResponse, DayUpload, EvolveBody, LoadoutBody, NewGame, PetView, TargetBody, AddFriendBody, DefenceBody, FriendsView, NameBody, ReactBody, SparBody, SparOutcome } from "./schema";
-import { friendsView, nameOf, TOGETHER_GOAL, togetherKey, weekSteps, record, sparSummary, type StoredSpar } from "./friends";
+import { friendsView, nameOf, namesOf, TOGETHER_GOAL, togetherKey, weekSteps, record, sparSummary, type StoredSpar } from "./friends";
 import { squadView, SQUAD_MAX } from "./squads";
 import { TopperBody, SkyBody, CatchBody, CatchOutcome, GiftOpened, PartnerBody, SquadInviteBody, SquadJoinBody, SquadView, TitleBody } from "./schema";
 import type { DayRow, Store } from "./store";
@@ -590,7 +590,7 @@ export function createApp(deps: Deps) {
       const first = await mutate(userId, (s) => (s.cheered.includes(key) ? { done: false } : { state: noteCheer(s, key), result: true }));
       if (first) {
         const me = (await load(userId)).state;
-        await mutate(friendId, (s) => ({ state: receiveCheer(s, { zh: nameOf(me, "zh"), en: nameOf(me, "en") }), result: null }));
+        await mutate(friendId, (s) => ({ state: receiveCheer(s, namesOf(me)), result: null }));
       }
       return c.json(await friendsFor(userId, c.get("locale")), 200);
     },
@@ -611,7 +611,7 @@ export function createApp(deps: Deps) {
       });
       if (first) {
         const me = (await load(userId)).state;
-        await mutate(friendId, (s) => ({ state: receiveWave(s, userId, { zh: nameOf(me, "zh"), en: nameOf(me, "en") }), result: null }));
+        await mutate(friendId, (s) => ({ state: receiveWave(s, userId, namesOf(me)), result: null }));
       }
       return c.json(await friendsFor(userId, c.get("locale")), 200);
     },
@@ -630,7 +630,7 @@ export function createApp(deps: Deps) {
       const other = migrate(theirs.state);
       await mutate(userId, (s) => {
         if (weekSteps(s) + weekSteps(other, weekStart(s.today)) < TOGETHER_GOAL) throw new ApiFailure(409, "not_closed", "The ring isn't closed yet");
-        return { state: claimTogether(s, togetherKey(friendId, s.today), { zh: nameOf(other, "zh"), en: nameOf(other, "en") }), result: null };
+        return { state: claimTogether(s, togetherKey(friendId, s.today), namesOf(other)), result: null };
       });
       return c.json(await friendsFor(userId, c.get("locale")), 200);
     },
@@ -661,7 +661,7 @@ export function createApp(deps: Deps) {
       if (!gift) throw new ApiFailure(404, "no_gift", "No such gift");
       const sender = await store.getGame(gift.sender);
       const fromName = sender ? nameOf(migrate(sender.state), locale) : "";
-      await mutate(userId, (s) => ({ state: openGift(s, { item: gift.item, from: sender ? { zh: nameOf(migrate(sender.state), "zh"), en: nameOf(migrate(sender.state), "en") } : "" }), result: null }));
+      await mutate(userId, (s) => ({ state: openGift(s, { item: gift.item, from: sender ? namesOf(migrate(sender.state)) : "" }), result: null }));
       return c.json({ item: gift.item, itemName: t(itemMsg(gift.item), locale), rare: gift.rare, fromName, friends: await friendsFor(userId, locale) }, 200);
     },
   );
@@ -766,8 +766,8 @@ export function createApp(deps: Deps) {
     const locale = pickLocale(c.req.header("accept-language"));
     const name = g ? nameOf(migrate(g.state), locale) : "Pulseling";
     const esc = (x: string) => x.replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
-    const open = locale === "zh" ? "打开 Pulseling" : "Open Pulseling";
-    const html = `<!doctype html><html lang="${locale === "zh" ? "zh-Hans" : "en"}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+    const open = locale === "zh" ? "打开 Pulseling" : locale === "zh-Hant" ? "打開 Pulseling" : "Open Pulseling";
+    const html = `<!doctype html><html lang="${locale === "zh" ? "zh-Hans" : locale}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(name)} · Pulseling</title>
 <style>body{margin:0;min-height:100vh;display:grid;place-items:center;font-family:-apple-system,system-ui,sans-serif;background:linear-gradient(#bfdcff,#f4f2ee);color:#1f1d1a;text-align:center}
 main{padding:32px}h1{font-size:34px;margin:0 0 18px}code{display:inline-block;font:700 34px ui-monospace,monospace;letter-spacing:6px;background:#fff;border-radius:16px;padding:14px 22px;box-shadow:0 8px 24px #0001}

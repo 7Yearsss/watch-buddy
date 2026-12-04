@@ -416,47 +416,48 @@ struct PetScreen: View {
     @ViewBuilder
     private var evolution: some View {
         let e = d.evolution
+        // The form being aimed at (juvenile only): its silhouette waits at the end of the bar.
+        let goal = d.stage == .juvenile ? e.options.first(where: { $0.variant == e.target }) : nil
         VStack(alignment: .leading, spacing: 14) {
             SectionHeader(title: "进化", trailing: e.nextStageName.map { "→ \($0.localizedCapitalized)" })
             if e.nextStage != nil {
                 // Two things to fill, no words: the bar (growth) and one dot per day it has to spend in this stage.
-                VStack(alignment: .leading, spacing: 10) {
-                    ProgressBar(value: statsShown ? e.progress : 0, color: Palette.good, height: 10)
-                        .conditionalEffect(.repeat(.glow(color: Palette.good, radius: 12), every: 1.8), condition: e.ready)
-                    DayDots(days: e.daysInStage, needed: e.minDays, shown: statsShown)
+                HStack(spacing: 14) {
+                    VStack(alignment: .leading, spacing: 10) {
+                        ProgressBar(value: statsShown ? e.progress : 0, color: Palette.good, height: 10)
+                            .conditionalEffect(.repeat(.glow(color: Palette.good, radius: 12), every: 1.8), condition: e.ready)
+                        DayDots(days: e.daysInStage, needed: e.minDays, shown: statsShown)
+                    }
+                    if let goal {
+                        GoalMark(starter: d.starter.rawValue, variant: goal.variant, met: goal.met)
+                            .id(goal.variant)
+                            .transition(reduceMotion ? AnyTransition.opacity : AnyTransition.scale(scale: 0.4).combined(with: .opacity))
+                    }
                 }
+                .animation(reduceMotion ? Motion.base : .spring(duration: 0.5, bounce: 0.3), value: goal?.variant)
                 .surface()
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(Text("\(Int((e.progress * 100).rounded()))%，\(e.daysInStage)/\(e.minDays) 天"))
+                .accessibilityValue(Text(verbatim: goal?.name ?? ""))
             } else {
                 ProgressBar(value: statsShown ? 1 : 0, color: .yellow, height: 10)
                     .surface()
             }
             if d.stage == .juvenile {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 12) {
-                        ForEach(e.options, id: \.variant) { option in
-                            FormCard(
-                                starter: d.starter.rawValue, variant: option.variant, name: option.name, met: option.met,
-                                isTarget: e.target == option.variant, canEvolve: e.ready && option.met, busy: model.busy != nil
-                            ) { aim in
-                                Task { await model.setTarget(aim ? option.variant : nil) }
-                            } evolve: {
-                                Task { await model.evolve(option.variant) }
-                            }
-                            .containerRelativeFrame(.horizontal, count: 5, span: 3, spacing: 12)
-                            .scrollTransition(.interactive, axis: .horizontal) { content, phase in
-                                content
-                                    .scaleEffect(phase.isIdentity ? 1 : 0.9)
-                                    .opacity(phase.isIdentity ? 1 : 0.55)
-                                    .rotation3DEffect(.degrees(phase.value * -12), axis: (x: 0, y: 1, z: 0))
-                            }
-                        }
-                    }
-                    .scrollTargetLayout()
+                EvolutionPaths(
+                    starter: d.starter.rawValue,
+                    routes: e.options.map {
+                        EvolutionPaths.Route(variant: $0.variant, name: $0.name, met: $0.met, raisesRarity: $0.raisesRarity)
+                    },
+                    target: e.target,
+                    ready: e.ready,
+                    busy: model.busy != nil,
+                    shown: statsShown
+                ) { variant in
+                    Task { await model.setTarget(variant) }
+                } evolve: { variant in
+                    Task { await model.evolve(variant) }
                 }
-                .scrollTargetBehavior(.viewAligned)
-                .contentMargins(.horizontal, 16, for: .scrollContent)
                 .padding(.horizontal, -16)
             }
         }
@@ -526,28 +527,134 @@ struct PetScreen: View {
     }
 }
 
-/// One adult form in the carousel: its real sprite (a silhouette until met), name, and aim / evolve.
+/// The adult forms as a snapping carousel: one card centred at a time, the goal brought to the middle when it's set.
+/// The goal's ribbon is one piece that flies from card to card.
+private struct EvolutionPaths: View {
+    struct Route: Identifiable {
+        let variant: String
+        let name: String
+        let met: Bool
+        let raisesRarity: Bool
+        var id: String { variant }
+    }
+
+    let starter: String
+    let routes: [Route]
+    let target: String?
+    let ready: Bool
+    let busy: Bool
+    let shown: Bool
+    let setTarget: (String?) -> Void
+    let evolve: (String) -> Void
+
+    @State private var centered: String?
+    @State private var width: CGFloat = 0
+    @Namespace private var ribbon
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var cardWidth: CGFloat { min(max(width * 0.6, 180), 260) }
+    /// Equal margins either side, so a card snapped to the leading margin sits in the middle.
+    private var margin: CGFloat { max(16, (width - cardWidth) / 2) }
+
+    var body: some View {
+        let tilt: Double = reduceMotion ? 0 : -12
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 12) {
+                ForEach(routes) { route in
+                    FormCard(
+                        starter: starter, route: route, isTarget: target == route.variant,
+                        canEvolve: ready && route.met, busy: busy, shown: shown, ribbon: reduceMotion ? nil : ribbon
+                    ) { aim in
+                        setTarget(aim ? route.variant : nil)
+                    } evolve: {
+                        evolve(route.variant)
+                    }
+                    .frame(width: cardWidth)
+                    .scrollTransition(.interactive, axis: .horizontal) { content, phase in
+                        content
+                            .scaleEffect(phase.isIdentity ? 1 : 0.9)
+                            .opacity(phase.isIdentity ? 1 : 0.55)
+                            .rotation3DEffect(.degrees(phase.value * tilt), axis: (x: 0, y: 1, z: 0))
+                    }
+                }
+            }
+            // Room above for the lifted goal card and its ribbon, below for its glow.
+            .padding(.top, 16)
+            .padding(.bottom, 12)
+            .scrollTargetLayout()
+        }
+        .scrollTargetBehavior(.viewAligned)
+        .scrollPosition(id: $centered, anchor: .center)
+        .contentMargins(.horizontal, margin, for: .scrollContent)
+        .scrollClipDisabled()
+        .onGeometryChange(for: CGFloat.self) { proxy in
+            proxy.size.width
+        } action: { w in
+            let first = width == 0
+            width = w
+            // Open on the goal (or the first form) without a visible scroll.
+            if first { centered = target ?? routes.first?.variant }
+        }
+        .onChange(of: target) { _, new in
+            guard let new else { return }
+            withAnimation(reduceMotion ? nil : .smooth(duration: 0.45)) { centered = new }
+        }
+        .animation(reduceMotion ? Motion.base : .spring(duration: 0.55, bounce: 0.28), value: target)
+        .sensoryFeedback(trigger: target) { _, new in
+            new == nil ? .selection : .impact(weight: .medium)
+        }
+    }
+
+    /// What feeds each path, as the same pictures the dex uses (engine affinity inputs, strongest first).
+    static func feeds(_ variant: String, starter: String) -> [String] {
+        switch variant == "pure" ? starter : variant {
+        case "grass": ["figure.walk", "figure.stand"]
+        case "water": ["bed.double.fill", "alarm.fill"]
+        case "shadow": ["moon.zzz.fill"]
+        case "fire": ["flame.fill", "figure.highintensity.intervaltraining"]
+        case "fighting": ["dumbbell.fill"]
+        case "flying": ["figure.run", "map.fill"]
+        case "electric": ["bolt.heart.fill"]
+        case "ground": ["calendar", "figure.stairs"]
+        case "dragon": ["flame.fill", "dumbbell.fill", "figure.run", "bolt.heart.fill"]
+        default: ["sparkles"]
+        }
+    }
+
+    static func tint(_ variant: String, starter: String) -> Color {
+        Palette.type(variant == "pure" ? starter : variant)
+    }
+}
+
+/// One adult form in the carousel: its real sprite (a silhouette until met), name, what feeds it, and aim / evolve.
+/// The goal lifts, glows in its own colour and wears the ribbon.
 private struct FormCard: View {
     let starter: String
-    let variant: String
-    let name: String
-    let met: Bool
+    let route: EvolutionPaths.Route
     let isTarget: Bool
     let canEvolve: Bool
     let busy: Bool
+    let shown: Bool
+    let ribbon: Namespace.ID?
     let setTarget: (Bool) -> Void
     let evolve: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var tint: Color { EvolutionPaths.tint(route.variant, starter: starter) }
+    private var card: RoundedRectangle { RoundedRectangle(cornerRadius: 24, style: .continuous) }
 
     var body: some View {
         VStack(spacing: 10) {
-            PetFigure(look: .pet(starter: starter, stage: "adult", variant: variant, shiny: false), size: 104, dim: !met)
+            PetFigure(look: .pet(starter: starter, stage: "adult", variant: route.variant, shiny: false), size: 104, dim: !route.met)
                 .padding(.top, 8)
-            Text(name).font(.headline)
-            Image(systemName: met ? "checkmark.circle.fill" : "circle.dotted")
+            Text(route.name).font(.headline).lineLimit(1).minimumScaleFactor(0.8)
+            FeedRings(symbols: EvolutionPaths.feeds(route.variant, starter: starter), met: route.met, tint: tint, shown: shown)
+                .accessibilityHidden(true)
+            Image(systemName: route.met ? "checkmark.circle.fill" : "circle.dotted")
                 .font(.body.weight(.semibold))
-                .foregroundStyle(met ? Palette.good : Palette.muted)
-                .symbolEffect(.bounce, value: met)
-                .accessibilityLabel(met ? Text("已达标") : Text("还没达标"))
+                .foregroundStyle(route.met ? Palette.good : Palette.muted)
+                .symbolEffect(.bounce, value: route.met)
+                .accessibilityLabel(route.met ? Text("已达标") : Text("还没达标"))
             if canEvolve {
                 Button("现在进化", action: evolve).primaryButtonSmall().disabled(busy)
                     .changeEffect(.shine(duration: 1.2).delay(0.4), value: canEvolve)
@@ -559,24 +666,115 @@ private struct FormCard: View {
                         .contentTransition(.symbolEffect(.replace))
                 }
                 .secondaryButtonSmall()
+                .tint(isTarget ? tint : nil)
                 .disabled(busy)
-                .sensoryFeedback(.selection, trigger: isTarget)
             }
         }
         .padding(14)
         .frame(maxWidth: .infinity)
         .background {
-            RoundedRectangle(cornerRadius: 24, style: .continuous)
-                .fill(isTarget ? Palette.accent.opacity(0.12) : Palette.card)
+            card
+                .fill(isTarget ? tint.opacity(0.14) : Palette.card)
                 .overlay {
-                    if isTarget {
-                        RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(Palette.accent, lineWidth: 2)
-                    }
+                    if isTarget { card.strokeBorder(tint, lineWidth: 2) }
                 }
         }
-        .animation(.snappy, value: isTarget)
-        .changeEffect(.spray(origin: .top) { Image(systemName: "sparkle").foregroundStyle(Palette.accent) }, value: isTarget, isEnabled: isTarget)
-        .changeEffect(.ping(shape: RoundedRectangle(cornerRadius: 24, style: .continuous), count: 2), value: isTarget, isEnabled: isTarget)
+        // A form that would raise rarity carries a star in its corner.
+        .overlay(alignment: .topLeading) {
+            if route.raisesRarity {
+                Image(systemName: "star.fill")
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(.yellow)
+                    .padding(12)
+                    .accessibilityLabel(Text("稀有度"))
+            }
+        }
+        .overlay(alignment: .topTrailing) {
+            if isTarget {
+                GoalRibbon(tint: tint, space: ribbon)
+                    .padding(.trailing, 18)
+                    .offset(y: -6)
+                    .transition(
+                        reduceMotion
+                            ? AnyTransition.opacity
+                            : AnyTransition.asymmetric(insertion: .scale(scale: 0.3, anchor: .top).combined(with: .opacity), removal: .opacity)
+                    )
+            }
+        }
+        .shadow(color: tint.opacity(isTarget ? 0.35 : 0), radius: 16, y: 8)
+        .offset(y: isTarget && !reduceMotion ? -8 : 0)
+        .changeEffect(.spray(origin: .top) { Image(systemName: "sparkle").foregroundStyle(tint) }, value: isTarget, isEnabled: isTarget && !reduceMotion)
+        .changeEffect(.ping(shape: card, count: 2), value: isTarget, isEnabled: isTarget && !reduceMotion)
+    }
+}
+
+/// The goal's ribbon. With a shared namespace it's one ribbon that flies between cards.
+private struct GoalRibbon: View {
+    let tint: Color
+    let space: Namespace.ID?
+
+    var body: some View {
+        if let space {
+            mark.matchedGeometryEffect(id: "goal-ribbon", in: space)
+        } else {
+            mark
+        }
+    }
+
+    private var mark: some View {
+        Image(systemName: "bookmark.fill")
+            .font(.title2)
+            .foregroundStyle(tint)
+            .shadow(color: tint.opacity(0.45), radius: 4, y: 2)
+            .accessibilityHidden(true)
+    }
+}
+
+/// What feeds a path: one small icon per input in a ring, drawn full in the path's colour once its conditions are met.
+private struct FeedRings: View {
+    let symbols: [String]
+    let met: Bool
+    let tint: Color
+    let shown: Bool
+
+    var body: some View {
+        HStack(spacing: 6) {
+            ForEach(Array(symbols.enumerated()), id: \.offset) { i, symbol in
+                ZStack {
+                    Circle().stroke(Palette.faint.opacity(0.5), lineWidth: 2.5)
+                    Circle()
+                        .trim(from: 0, to: met && shown ? 1 : 0)
+                        .stroke(tint, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                        .animation(.smooth(duration: 0.6).delay(0.2 + Double(i) * 0.08), value: met && shown)
+                    Image(systemName: symbol)
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(met ? tint : Palette.muted)
+                }
+                .frame(width: 26, height: 26)
+            }
+        }
+    }
+}
+
+/// The goal form's silhouette at the end of the progress bar (in colour once it's within reach).
+private struct GoalMark: View {
+    let starter: String
+    let variant: String
+    let met: Bool
+
+    var body: some View {
+        let tint = EvolutionPaths.tint(variant, starter: starter)
+        PetFigure(look: .pet(starter: starter, stage: "adult", variant: variant, shiny: false), size: 40, dim: !met)
+            .frame(width: 52, height: 52)
+            .background(tint.opacity(0.14), in: .circle)
+            .overlay { Circle().strokeBorder(tint.opacity(0.6), lineWidth: 1.5) }
+            .overlay(alignment: .topTrailing) {
+                Image(systemName: "bookmark.fill")
+                    .font(.caption2)
+                    .foregroundStyle(tint)
+                    .offset(x: 2, y: -4)
+            }
     }
 }
 

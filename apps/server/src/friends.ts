@@ -1,5 +1,5 @@
 import { addDays, petTypes, weekStart, SPARS_PER_DAY, SPAR_GRUDGE_MAX, type BattleResult, type SparTactic } from "@pulseling/engine";
-import { dayNumber, msg, skillMsg, t, type GameState, type Locale } from "@pulseling/game";
+import { dayNumber, LOCALES, msg, skillMsg, t, type GameState, type Locale } from "@pulseling/game";
 import type { SparRow, Store } from "./store";
 
 /** What a spar row's `result` holds: the engine's result (side "a" = challenger) and the guess. */
@@ -34,6 +34,8 @@ export async function friendCodeFor(store: Store, userId: string): Promise<strin
 
 /** The pet's name as friends see it: the owner's name for it, else its stage name. */
 export const nameOf = (s: GameState, locale: Locale) => s.petName ?? t(msg(`stage.${s.pet.stage}`), locale);
+/** The same name in every language, for text stored in a friend's save and read later in their language. */
+export const namesOf = (s: GameState) => Object.fromEntries(LOCALES.map((l) => [l, nameOf(s, l)])) as Record<Locale, string>;
 
 /** One spar from the viewer's side: the engine's a/b turned into "pet" (viewer) and "boss" (the friend). */
 export function sparSummary(row: SparRow, viewer: string, friendName: string, locale: Locale) {
