@@ -51,7 +51,7 @@ import { expeditionFor, PLACE_ITEMS, type Expedition } from "./expedition";
 import { CHALLENGE_GROWTH, CHALLENGE_ITEMS, stepChallenge, type Challenge } from "./challenge";
 import { badges } from "./badges";
 import { firstWish, pickWish, wishKept, wishResultLine, wishReward, WISH_GROWTH, type Wish } from "./wish";
-import { CAPSULE_DAYS, capsuleLetter, CHATS_PER_DAY, promiseKept, promiseLine, replyLabel, replyLine, weeklyLetter, type PromiseKind, type ReplyId } from "./talk";
+import { CAPSULE_DAYS, capsuleLetter, CHATS_PER_DAY, mondayLetter, promiseKept, promiseLine, replyLabel, replyLine, weeklyLetter, type PromiseKind, type ReplyId } from "./talk";
 import { asMsg, asMsgOrNull, lines, msg, raw, type Msg } from "./i18n";
 
 
@@ -456,6 +456,19 @@ export function liveDay(prev: GameState, input: DayInput): GameState {
         captured: Object.values(s.dex).filter((e) => e.captured).length,
         firstMemory: s.memories.at(-1)?.text ?? null,
       }));
+  } else if (isMonday(morning) && together >= 7) {
+    // Every Monday a short look back at last week (Mon–Sun), once a full week has been lived together and some day of
+    // it was worn. A capsule letter that morning already looks back, so it takes the day (one letter a day).
+    const from = addDays(morning, -7);
+    const days = s.history.filter((d) => d.date >= from && d.date < morning);
+    const letter = mondayLetter({
+      personality: s.pet.personality,
+      days,
+      growth: s.results.filter((r) => r.date >= from && r.date < morning).reduce((a, r) => a + r.gain, 0),
+      captures: Object.entries(s.dex).filter(([, e]) => e.captured && e.captured >= from && e.captured < morning).map(([id]) => id),
+      found: s.surprises.filter((x) => x.item && x.date >= from && x.date < morning).length + days.filter((d) => expeditionFor(d)).length,
+    });
+    if (letter) addLetter(s, morning, letter);
   }
 
   s.morning = {
@@ -545,6 +558,8 @@ export function startTrial(prev: GameState): GameState {
   }
   return s;
 }
+
+const isMonday = (date: string) => new Date(`${date}T00:00:00Z`).getUTCDay() === 1;
 
 function remember(s: GameState, text: Msg) {
   s.memories.unshift({ date: s.today, text });
@@ -712,8 +727,9 @@ export function setTitle(prev: GameState, id: string | null): GameState {
   return { ...prev, title: id };
 }
 
-/** Head toppers, unlocked one per earned badge in this order. Looks only. */
-export const TOPPERS = ["leaf", "flower", "bow", "star", "party", "crown", "halo", "antenna"];
+/** Head toppers, unlocked one per earned badge in this order. Looks only. New ones only ever go on the end, so the
+ * ones a player already has never change. */
+export const TOPPERS = ["leaf", "flower", "bow", "star", "party", "crown", "halo", "antenna", "sun-visor", "nightcap", "flower-crown", "detective"];
 export const toppersUnlocked = (s: GameState) => TOPPERS.slice(0, badges(s).filter((b) => b.progress >= 1).length);
 
 /** Wear an unlocked topper, or none (null). */

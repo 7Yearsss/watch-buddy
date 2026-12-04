@@ -32,12 +32,13 @@ install() { # device app
   limit 300 xcrun simctl install "$1" "$2"
 }
 
-# An iPhone on the newest iOS runtime installed (so Liquid Glass shows), preferring a Pro model.
-udid=$(xcrun simctl list devices available -j | jq -r '
+# An iPhone on the newest iOS runtime installed (so Liquid Glass shows), preferring a Pro model (PHONE_PREFER: a
+# regex on the name, "Pro Max$" for the App Store's 6.9-inch screenshots).
+udid=$(xcrun simctl list devices available -j | jq -r --arg prefer "${PHONE_PREFER:-Pro\$}" '
   [.devices | to_entries[] | select(.key | test("iOS"))
    | {v: (.key | capture("iOS-(?<a>[0-9]+)-(?<b>[0-9]+)") | [(.a|tonumber), (.b|tonumber)]), d: .value[]}
    | select(.d.name | test("^iPhone"))]
-  | sort_by(.v) | reverse | (map(select(.d.name | test("Pro$"))) + .) | .[0].d.udid')
+  | sort_by(.v) | reverse | (map(select(.d.name | test($prefer))) + .) | .[0].d.udid')
 # The newest Apple Watch, preferring an Ultra.
 wudid=$(xcrun simctl list devices available -j | jq -r '
   [.devices | to_entries[] | select(.key | test("watchOS"))

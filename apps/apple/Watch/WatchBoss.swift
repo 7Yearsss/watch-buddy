@@ -1,9 +1,14 @@
 import PulselingKit
 import SwiftUI
+import WatchKit
 
 /// 打 Boss on the wrist (design board 手表 · "Boss 蓄力"): turn the crown to wind up (a click per notch, a thump when
 /// full), tap to fight. The server settles the fight (POST /v1/boss/fight) and the charge adds up to 6% damage; the
 /// watch plays its three biggest moments, then the result. Sparks and confetti are Vortex.
+/// The wind-up builds: a glow swells behind the pet, the pet crouches, the arc burns brighter and every quarter taps
+/// harder, a pulse when it's full. Tapping lets it go (a lunge and a ring of light); each hit lands with a flash and a
+/// tap on the wrist (a gold one for a crit); the end has the boss toppled grey and the pet hopping, or the boss looming
+/// and the pet slumped. Reduce Motion keeps the haptics and colours, drops the movement; Always On drops the light.
 struct WatchBossPage: View {
     let view: PetView
     /// A boss is waiting today. Otherwise the page opens on the last fight's result.
@@ -29,6 +34,19 @@ struct WatchBossPage: View {
     @State private var waiting = false
     @State private var failed = false
     @State private var failures = 0
+    /// Bumps when the wind-up is let go: the pet lunges, a ring of light flies off it.
+    @State private var releases = 0
+    /// Bumps on every landed hit: the screen flashes `flashTint`.
+    @State private var flashes = 0
+    @State private var flashTint = Color.white
+    /// Bumps a beat after the result lands: the winner's hop.
+    @State private var cheer = 0
+    /// The result has settled: the boss has toppled (a win) or loomed (a loss), the pet slumped.
+    @State private var settled = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.isLuminanceReduced) private var dimmed
+
+    private static let gold = Color(red: 1, green: 0.84, blue: 0.42)
 
     private var shown: PetView { after ?? view }
 
@@ -43,7 +61,7 @@ struct WatchBossPage: View {
         }
         .onAppear {
             charge = startCharge
-            if !ready && !autoplay && after == nil { stage = .result }
+            if !ready && !autoplay && after == nil { stage = .result; settled = true }
             if autoplay { Task { await windUpAndFight() } }
         }
     }
@@ -55,8 +73,34 @@ struct WatchBossPage: View {
             if stage == .charge {
                 ChargeArc().stroke(.white.opacity(0.15), style: StrokeStyle(lineWidth: 7, lineCap: .round))
                 ChargeArc().trim(from: 0, to: charge)
-                    .stroke(Color(red: 1, green: 0.84, blue: 0.42), style: StrokeStyle(lineWidth: 7, lineCap: .round))
+                    .stroke(Self.gold, style: StrokeStyle(lineWidth: 7, lineCap: .round))
+                    // The arc burns hotter the further it's wound.
+                    .shadow(color: Self.gold.opacity(dimmed ? 0 : 0.9), radius: 1 + charge * 6)
                     .animation(.snappy, value: charge)
+                if !dimmed {
+                    // The glow builds behind the pet with the charge; let go, it's drawn into the pet.
+                    Circle()
+                        .fill(RadialGradient(colors: [Self.gold.opacity(0.75), Self.gold.opacity(0)], center: .center, startRadius: 0, endRadius: 55))
+                        .frame(width: 110, height: 110)
+                        .scaleEffect(0.35 + charge * 0.75)
+                        .opacity(charge)
+                        .blendMode(.plusLighter)
+                        .animation(.smooth(duration: 0.25), value: charge)
+                        .allowsHitTesting(false)
+                        .position(x: 54, y: 82)
+                        .transition(.scale(scale: 0.2).combined(with: .opacity))
+                }
+                if charge >= 1, !reduceMotion, !dimmed {
+                    // Full: rings keep pulsing off the pet until it's let go.
+                    Circle().stroke(Self.gold.opacity(0.8), lineWidth: 2)
+                        .frame(width: 80, height: 80)
+                        .phaseAnimator([0.0, 1.0]) { view, p in
+                            view.scaleEffect(0.85 + p * 0.45).opacity((1 - p) * 0.9)
+                        } animation: { p in p == 1 ? Animation.easeOut(duration: 0.9) : Animation.linear(duration: 0.05) }
+                        .allowsHitTesting(false)
+                        .position(x: 54, y: 82)
+                        .transition(.opacity)
+                }
             }
             VStack(spacing: 0) {
                 HStack {
@@ -79,7 +123,7 @@ struct WatchBossPage: View {
                                 if charge > 0 {
                                     Text("+\(Int((charge * 6).rounded()))%")
                                         .monospacedDigit()
-                                        .foregroundStyle(Color(red: 1, green: 0.84, blue: 0.42))
+                                        .foregroundStyle(Self.gold)
                                         .contentTransition(.numericText(value: charge))
                                 }
                             }
@@ -99,11 +143,41 @@ struct WatchBossPage: View {
 
             PetFigure(look: .wild(id: bossID, caught: true), size: 72)
                 .scaleEffect(x: -1)
-                .modifier(Recoil(trigger: bossHit))
+                .modifier(Recoil(trigger: reduceMotion ? 0 : bossHit))
                 .overlay { HitSparks(trigger: bossHit).frame(width: 110, height: 110) }
                 .position(x: 128, y: 70)
-            PetFigure(look: pet, size: 68, action: petHit > 0 && beat >= 0 && !(beats[safe: beat]?.pet ?? true) ? .hit : .idle)
-                .modifier(Recoil(trigger: petHit))
+            // The release: a ring of light flies off the pet, bigger than the pet.
+            Circle().stroke(Self.gold, lineWidth: 3)
+                .frame(width: 60, height: 60)
+                .keyframeAnimator(initialValue: Wave(), trigger: reduceMotion || dimmed ? 0 : releases) { view, w in
+                    view.scaleEffect(w.scale).opacity(w.opacity)
+                } keyframes: { _ in
+                    KeyframeTrack(\.scale) {
+                        LinearKeyframe(0.5, duration: 0.01)
+                        CubicKeyframe(2.6, duration: 0.5)
+                    }
+                    KeyframeTrack(\.opacity) {
+                        LinearKeyframe(1, duration: 0.01)
+                        CubicKeyframe(0, duration: 0.5)
+                    }
+                }
+                .allowsHitTesting(false)
+                .position(x: 54, y: stage == .charge ? 82 : 118)
+            PetFigure(look: pet, size: 68, action: petAction)
+                .modifier(Recoil(trigger: reduceMotion ? 0 : petHit))
+                // Let go: a step back, then a lunge at the boss.
+                .keyframeAnimator(initialValue: 0.0, trigger: reduceMotion ? 0 : releases) { view, x in
+                    view.offset(x: x)
+                } keyframes: { _ in
+                    KeyframeTrack {
+                        CubicKeyframe(-6, duration: 0.1)
+                        CubicKeyframe(26, duration: 0.1)
+                        SpringKeyframe(0, duration: 0.45, spring: .bouncy)
+                    }
+                }
+                // Winding up: the pet crouches into it, a little bigger the more it's charged.
+                .scaleEffect(stage == .charge && !reduceMotion ? 1 + charge * 0.12 : 1, anchor: .bottom)
+                .animation(.snappy, value: charge)
                 .overlay { HitSparks(trigger: petHit, cool: true).frame(width: 100, height: 100) }
                 .position(x: 54, y: stage == .charge ? 82 : 118)
             if let b = beats[safe: beat] {
@@ -114,14 +188,45 @@ struct WatchBossPage: View {
                     .transition(.asymmetric(insertion: .scale(scale: 0.5).combined(with: .opacity), removal: .move(edge: .top).combined(with: .opacity)))
                     .position(x: b.pet ? 128 : 54, y: b.pet ? 34 : 82)
             }
+            // A hit lands: the whole screen flashes for an instant (gold on a crit, cold when the pet is hit).
+            flashTint
+                .keyframeAnimator(initialValue: 0.0, trigger: reduceMotion || dimmed ? 0 : flashes) { view, o in
+                    view.opacity(o)
+                } keyframes: { _ in
+                    KeyframeTrack {
+                        LinearKeyframe(0.4, duration: 0.04)
+                        CubicKeyframe(0, duration: 0.3)
+                    }
+                }
+                .blendMode(.plusLighter)
+                .ignoresSafeArea()
+                .allowsHitTesting(false)
         }
         .focusable(stage == .charge)
         .digitalCrownRotation($charge, from: 0, through: 1, by: 0.05, sensitivity: .low, isContinuous: false, isHapticFeedbackEnabled: true)
-        .sensoryFeedback(.success, trigger: charge >= 1) { _, full in full }
-        .sensoryFeedback(.impact(weight: .heavy), trigger: bossHit)
+        // Every quarter of the wind-up taps harder than the last, the full charge hardest.
+        .onChange(of: charge) { old, new in
+            // (Not the jump to a screenshot's starting charge.)
+            guard stage == .charge, new > old, !(old == 0 && new == startCharge) else { return }
+            let was = Int(old * 4 + 0.001), now = Int(new * 4 + 0.001)
+            guard now > was else { return }
+            WKInterfaceDevice.current().play(now >= 4 ? .success : now >= 2 ? .directionUp : .click)
+        }
         .sound(.hit, trigger: bossHit)
-        .sensoryFeedback(.impact(weight: .light), trigger: petHit)
         .sensoryFeedback(.error, trigger: failures)
+    }
+
+    /// Winding up the pet stands ready; in the fight it attacks on its own beats and flinches on the boss's.
+    private var petAction: PetFigure.Action {
+        guard stage == .fight, let b = beats[safe: beat] else { return .idle }
+        if b.pet { return .attack }
+        return b.dodged ? .idle : .hit
+    }
+
+    /// The release ring: how big and how visible.
+    private struct Wave {
+        var scale = 0.5
+        var opacity = 0.0
     }
 
     private func bar(_ value: Double, _ color: Color) -> some View {
@@ -140,10 +245,36 @@ struct WatchBossPage: View {
     @ViewBuilder
     private var result: some View {
         let won = shown.battle?.won ?? false
+        let fallen = won && settled
+        let loomed = !won && settled
         ZStack {
-            if won { ConfettiBurst() }
+            if won && !dimmed { ConfettiBurst() }
             VStack(spacing: 4) {
-                PetFigure(look: pet, size: 84, action: won ? .happy : .sleepy)
+                ZStack(alignment: .bottom) {
+                    // The boss: toppled over and grey when beaten, looming a little larger when it won.
+                    PetFigure(look: .wild(id: bossID, caught: true), size: 46)
+                        .scaleEffect(x: -1)
+                        .saturation(fallen ? 0 : 1)
+                        .opacity(fallen ? 0.4 : 0.85)
+                        .rotationEffect(.degrees(fallen && !reduceMotion ? 70 : 0), anchor: .bottom)
+                        .scaleEffect(loomed && !reduceMotion ? 1.15 : 1, anchor: .bottom)
+                        .offset(x: 40)
+                    // The pet: two hops on a win; slumped on a loss.
+                    PetFigure(look: pet, size: 84, action: won ? .happy : .sleepy)
+                        .keyframeAnimator(initialValue: 0.0, trigger: won && !reduceMotion ? cheer : 0) { view, y in
+                            view.offset(y: y)
+                        } keyframes: { _ in
+                            KeyframeTrack {
+                                CubicKeyframe(-20, duration: 0.18)
+                                SpringKeyframe(0, duration: 0.26)
+                                CubicKeyframe(-10, duration: 0.14)
+                                SpringKeyframe(0, duration: 0.3, spring: .bouncy)
+                            }
+                        }
+                        .scaleEffect(x: 1, y: loomed && !reduceMotion ? 0.9 : 1, anchor: .bottom)
+                        .rotationEffect(.degrees(loomed && !reduceMotion ? -6 : 0), anchor: .bottom)
+                        .offset(x: -14)
+                }
                 Text(won ? "赢了！" : "差一点！").font(.title3.weight(.black))
                 if !won, let b = shown.battle {
                     let dealt = 1 - (b.log.last?.hp.last ?? 0) / max(1, b.maxHp.last ?? 1)
@@ -158,7 +289,6 @@ struct WatchBossPage: View {
                 }
             }
         }
-        .sensoryFeedback(won ? .success : .warning, trigger: stage)
     }
 
     // MARK: Playback
@@ -186,6 +316,9 @@ struct WatchBossPage: View {
 
     /// Fights on the server (live) and plays it; if the call fails, stays wound up and says so.
     private func start() async {
+        // Let go: the lunge and the ring play at once, a harder tap when it was fully wound.
+        releases += 1
+        WKInterfaceDevice.current().play(charge >= 1 ? .notification : .start)
         if let fight {
             waiting = true
             let next = await fight(charge)
@@ -208,17 +341,37 @@ struct WatchBossPage: View {
         beat = -1
         petHP = 1
         bossHP = 1
+        settled = false
         withAnimation(.smooth) { stage = .fight }
         try? await Task.sleep(for: .milliseconds(500))
         let maxHp = shown.battle?.maxHp ?? [1, 1]
         for (i, m) in beats.enumerated() {
             withAnimation(.spring(duration: 0.35, bounce: 0.3)) { beat = i }
-            if !m.dodged { if m.pet { bossHit += 1 } else { petHit += 1 } }
+            if m.dodged {
+                WKInterfaceDevice.current().play(.click)
+            } else if m.pet {
+                bossHit += 1
+                flashTint = m.crit ? Self.gold : .white
+                flashes += 1
+                WKInterfaceDevice.current().play(m.crit ? .notification : .directionUp)
+            } else {
+                petHit += 1
+                flashTint = Color(red: 0.55, green: 0.8, blue: 1)
+                flashes += 1
+                WKInterfaceDevice.current().play(.directionDown)
+            }
             petHP = max(0, (m.hp.first ?? 0) / max(1, maxHp.first ?? 1))
             bossHP = max(0, (m.hp.last ?? 0) / max(1, maxHp.last ?? 1))
             try? await Task.sleep(for: .seconds(1.2))
         }
+        let won = shown.battle?.won ?? false
         withAnimation(.spring(duration: 0.5, bounce: 0.3)) { stage = .result }
+        WKInterfaceDevice.current().play(won ? .success : .directionDown)
+        if won { Sound.win.play() }
+        // A beat later the ending settles: the boss topples (or looms), the pet hops (or slumps).
+        try? await Task.sleep(for: .milliseconds(280))
+        cheer += 1
+        withAnimation(.spring(duration: 0.6, bounce: won ? 0.3 : 0.05)) { settled = true }
     }
 
     private func windUpAndFight() async {

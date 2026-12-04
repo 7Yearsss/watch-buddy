@@ -119,8 +119,9 @@ struct HatchCeremony: View {
     }
 }
 
-/// Rarity up (docs/design/07 §3): the old stars are already lit, a pause, then the new one flares in with a white
-/// flash and fireworks; the pet shines. Only ever up, never a take-back. Tap to close once it has landed.
+/// Rarity up (docs/design/07 §3): the stars it already had take their places, a beat, then each new star flies in
+/// from above, spinning, and slots into its empty place with a knock, a spark and a flash; once the last lands, the
+/// pet shines under fireworks. Only ever up, never a take-back. About three seconds; tap to skip, tap again to close.
 struct RarityCeremony: View {
     let pet: PetFigure.Look
     let from: Int
@@ -128,10 +129,16 @@ struct RarityCeremony: View {
     var size: CGFloat = 170
     let done: () -> Void
 
+    /// Stars sent to their places (the new ones are still in flight until `seated` catches up).
     @State private var lit = 0
+    /// Stars that have arrived.
+    @State private var seated = 0
     @State private var flash = 0.0
     @State private var landed = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var total: Int { max(1, to) }
+    private var old: Int { min(max(0, from), total) }
 
     var body: some View {
         ZStack {
@@ -142,38 +149,84 @@ struct RarityCeremony: View {
                 PetFigure(look: pet, size: size, action: landed ? .happy : .idle)
                     .shimmer(landed, period: 1.4)
                 HStack(spacing: 10) {
-                    ForEach(0..<max(1, to), id: \.self) { i in
-                        Image(systemName: "star.fill")
-                            .font(.largeTitle)
-                            .foregroundStyle(i < lit ? Color.yellow : Color.white.opacity(0.15))
-                            .scaleEffect(i < lit ? (i >= from ? 1.15 : 1) : 0.7)
-                            .shadow(color: .white.opacity(i < lit && i >= from ? 1 : 0), radius: 12)
+                    ForEach(0..<total, id: \.self) { i in
+                        slot(i)
                     }
                 }
             }
             Color.white.opacity(flash).ignoresSafeArea().allowsHitTesting(false)
         }
         .contentShape(.rect)
-        .onTapGesture { if landed { done() } }
-        .sensoryFeedback(.impact(weight: .light), trigger: lit)
+        .onTapGesture { landed ? done() : finish() }
+        // The old stars tick in lightly; each new one lands with a heavy knock.
+        .sensoryFeedback(trigger: seated) { [old = self.old] _, n in
+            guard n > 0 else { return nil }
+            return n > old ? .impact(weight: .heavy, intensity: 1) : .impact(weight: .light, intensity: 0.5)
+        }
         .sensoryFeedback(.success, trigger: landed)
-        .sound(.star, trigger: lit, volume: 0.45)
+        .sound(.star, trigger: seated, volume: 0.45)
         .sound(.win, trigger: landed)
         .hidingStatusBar()
-        .task {
-            if reduceMotion { lit = to; landed = true; return }
-            for i in 1...max(1, from) {
-                try? await Task.sleep(for: .seconds(0.25))
-                withAnimation(.spring(duration: 0.3, bounce: 0.4)) { lit = i }
-            }
-            try? await Task.sleep(for: .seconds(1.0)) // the beat before the new star
-            for i in (from + 1)...max(from + 1, to) {
-                withAnimation(.easeOut(duration: 0.1)) { flash = 0.9 }
-                withAnimation(.spring(duration: 0.45, bounce: 0.55)) { lit = i }
-                withAnimation(.easeOut(duration: 0.7).delay(0.1)) { flash = 0 }
-                try? await Task.sleep(for: .seconds(0.6))
-            }
-            withAnimation(.smooth) { landed = true }
+        .task { await play() }
+    }
+
+    /// One place in the row: an empty socket, the star itself (flying in from above if it's new), and a spark
+    /// where a new one lands.
+    private func slot(_ i: Int) -> some View {
+        let isNew = i >= old
+        let sent = i < lit
+        let arrived = i < seated
+        // New stars wait above the screen, big and turned, a little to the side they'll come in from.
+        let side = CGFloat(i) - CGFloat(total - 1) / 2
+        return ZStack {
+            Image(systemName: "star.fill")
+                .font(.largeTitle)
+                .foregroundStyle(Color.white.opacity(0.12))
+            Image(systemName: "star.fill")
+                .font(.largeTitle)
+                .foregroundStyle(Color.yellow)
+                .shadow(color: .white.opacity(isNew && arrived ? 1 : 0), radius: 12)
+                .scaleEffect(sent ? (isNew && arrived ? 1.15 : 1) : (isNew ? 2.6 : 0.5))
+                .rotationEffect(.degrees(sent || !isNew ? 0 : -200))
+                .offset(sent || !isNew ? .zero : CGSize(width: side * 70, height: -size * 2.2))
+                .opacity(sent ? 1 : 0)
         }
+        .overlay {
+            // Outside the layout, so the spark can spread past the row without pushing the stars apart.
+            if isNew && arrived {
+                Particles(style: .sparkles([.white, .yellow]))
+                    .frame(width: 220, height: 220)
+            }
+        }
+    }
+
+    /// Sleeps, then says whether the ceremony should go on (not skipped, not closed).
+    private func wait(_ seconds: Double) async -> Bool {
+        try? await Task.sleep(for: .seconds(seconds))
+        return !Task.isCancelled && !landed
+    }
+
+    private func play() async {
+        if reduceMotion { lit = total; seated = total; landed = true; return }
+        for i in stride(from: 1, through: old, by: 1) {
+            guard await wait(0.16) else { return }
+            withAnimation(.spring(duration: 0.3, bounce: 0.4)) { lit = i; seated = i }
+        }
+        guard await wait(0.6) else { return } // the beat before the new stars
+        for i in stride(from: old + 1, through: total, by: 1) {
+            withAnimation(.spring(duration: 0.55, bounce: 0.3)) { lit = i }
+            guard await wait(0.4) else { return } // in flight
+            withAnimation(.easeOut(duration: 0.08)) { flash = 0.5 }
+            withAnimation(.spring(duration: 0.3, bounce: 0.5)) { seated = i }
+            guard await wait(0.08) else { flash = 0; return }
+            withAnimation(.easeOut(duration: 0.5)) { flash = 0 }
+            guard await wait(0.3) else { return }
+        }
+        withAnimation(.smooth) { landed = true }
+    }
+
+    private func finish() {
+        flash = 0
+        withAnimation(.smooth) { lit = total; seated = total; landed = true }
     }
 }

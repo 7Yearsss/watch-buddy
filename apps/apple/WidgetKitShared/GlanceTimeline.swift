@@ -21,7 +21,8 @@ struct GlanceEntry: TimelineEntry {
 
 /// What the face shows comes from the glance the app saves (from the server, or on the watch from the phone over
 /// WatchConnectivity) — the app reloads the timelines whenever it changes. The timeline itself only adds the pet's
-/// day: one entry now, then one at the next bedtime and wake-up, so the face sleeps and wakes on time without the app.
+/// day: one entry now, then one at the next bedtime and wake-up (and where the phone's sky changes colour), so the face
+/// sleeps and wakes on time without the app.
 struct GlanceProvider: TimelineProvider {
     func placeholder(in context: Context) -> GlanceEntry { GlanceEntry(date: .now, glance: .placeholder) }
 
@@ -38,7 +39,8 @@ struct GlanceProvider: TimelineProvider {
         // Back to idle a few seconds after a pet from the widget.
         let pettedAt = Date(timeIntervalSince1970: WidgetPets.defaults.double(forKey: WidgetPets.atKey))
         if pettedAt.addingTimeInterval(WidgetPets.happyFor) > .now { dates.append(pettedAt.addingTimeInterval(WidgetPets.happyFor)) }
-        for hour in [23, 6] {
+        // Bedtime and wake-up, plus where the phone's sky turns (day 8:00, dusk 17:00, evening 20:00).
+        for hour in [23, 6, 8, 17, 20] {
             if let next = cal.nextDate(after: .now, matching: DateComponents(hour: hour, minute: 0), matchingPolicy: .nextTime) {
                 dates.append(next)
             }
@@ -87,7 +89,7 @@ enum WidgetPets {
 
 extension Glance {
     /// For the widget gallery before there's a pet.
-    static let preview = Glance(dayNumber: 12, short: String(localized: "今天想多走走"), progress: 0.62, starter: "water", stage: "child", updatedAt: .now)
+    static let preview = Glance(dayNumber: 12, short: String(localized: "今天想多走走"), progress: 0.62, starter: "water", stage: "juvenile", updatedAt: .now)
 }
 
 extension GlanceEntry {

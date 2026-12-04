@@ -8,10 +8,13 @@
     "typecheck": "tsc -p packages/engine --noEmit && tsc -p packages/game --noEmit && tsc -p apps/sim --noEmit && tsc -p apps/web --noEmit && tsc -p apps/server --noEmit",
     "sim": "pnpm --filter @pulseling/sim sim",
     "web": "pnpm --filter @pulseling/web dev",
-    "server": "pnpm --filter @pulseling/server dev"
+    "server": "pnpm --filter @pulseling/server dev",
+    "copy:zh-hant": "pnpm --filter @pulseling/game copy:zh-hant",
+    "xcstrings:zh-hant": "node scripts/xcstrings-zh-hant.mjs"
   },
   "devDependencies": {
     "@types/node": "22.10.2",
+    "opencc-js": "1.4.2",
     "typescript": "5.6.3",
     "vitest": "2.1.8"
   }

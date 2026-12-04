@@ -8,6 +8,13 @@ struct PetScreen: View {
     @Bindable var model: AppModel
     let view: PetView
     @State private var statsShown = false
+    /// The album page tapped (nil: the newest), and a bump each tap so it hops.
+    @State private var albumPick: Int?
+    @State private var albumHop = 0
+    /// A locked topper the pet is trying on for a moment, and a bump each try.
+    @State private var tryOn: String?
+    @State private var tryCount = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Namespace private var duo
 
     private var d: PetDisplay { view.display }
@@ -36,15 +43,15 @@ struct PetScreen: View {
 
     private var hero: some View {
         ZStack(alignment: .bottom) {
-            SkyMesh(type: d.starter.rawValue)
-            Hill().fill(Palette.bg).frame(height: 90)
+            SkyMesh(type: d.starter.rawValue).accessibilityHidden(true)
+            Hill().fill(Palette.bg).frame(height: 90).accessibilityHidden(true)
             VStack(spacing: 10) {
                 HStack(alignment: .bottom, spacing: -24) {
                     LivePet(look: .init(d), size: 180, moves: view.moves)
                         .topper(view.topper, size: 180)
                         .shimmer(d.shiny || d.rarityStars >= 3)
                         .background {
-                            if d.evolution.ready { MagicRing().frame(width: 260, height: 260) }
+                            if d.evolution.ready { MagicRing().frame(width: 260, height: 260).accessibilityHidden(true) }
                         }
                         .matchedGeometryEffect(id: d.starter.rawValue, in: duo)
                     // The second companion stands beside it, smaller; tap to put it out front.
@@ -146,6 +153,7 @@ struct PetScreen: View {
                         Task { await model.setTitle(worn ? nil : b.id) }
                     }
                     .accessibilityAddTraits(earned ? .isButton : [])
+                    .accessibilityAddTraits(worn ? .isSelected : [])
                     .animation(Motion.pop, value: worn)
                 }
             }
@@ -154,86 +162,209 @@ struct PetScreen: View {
         }
     }
 
-    /// Things it remembers, newest first: a quiet timeline.
-    /// Head toppers: the unlocked ones to try on (tap the worn one to take it off), the rest still dashed circles,
-    /// one more for each badge earned.
+    /// Head toppers beside the pet wearing one: tap to put it on (tap the worn one to take it off). Locked ones are
+    /// their own shadows, marked with what earns them (one topper per badge): the next carries the badge closest to
+    /// done as a filling ring, later ones how many badges away. Tap a locked one and the pet tries it on for a moment.
     private var toppers: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        let earned = view.badges.filter { $0.progress >= 1 }.count
+        let nearest = view.badges.filter { $0.progress < 1 && $0.hidden != true }.max { $0.progress < $1.progress }
+            .map { (id: $0.id, name: $0.name, progress: $0.progress) }
+        let still = reduceMotion
+        return VStack(alignment: .leading, spacing: 14) {
             SectionHeader(title: "头饰", trailing: "\(view.toppers.count)/\(view.allToppers.count)")
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 12) {
-                    ForEach(view.allToppers, id: \.self) { id in
-                        let open = view.toppers.contains(id)
-                        let worn = view.topper == id
-                        Button {
-                            Task { await model.setTopper(worn ? nil : id) }
-                        } label: {
-                            Group {
-                                if open {
-                                    Topper(id: id, size: 150)
-                                } else {
-                                    Image(systemName: "lock.fill").font(.caption).foregroundStyle(Palette.faint)
-                                }
-                            }
-                            .frame(width: 58, height: 58)
-                            .background(worn ? AnyShapeStyle(Palette.accent.opacity(0.18)) : AnyShapeStyle(Palette.chip), in: .circle)
-                            .overlay {
-                                Circle().strokeBorder(worn ? Palette.accent : .clear, lineWidth: 2)
-                            }
-                            .overlay {
-                                if !open { Circle().strokeBorder(style: StrokeStyle(lineWidth: 1.5, dash: [4, 4])).foregroundStyle(Palette.faint) }
-                            }
+            HStack(spacing: 8) {
+                // The pet itself, right here: what it wears changes on it, with a little bounce.
+                PetFigure(look: .init(d), size: 84)
+                    .topper(view.topper, size: 84)
+                    .overlay(alignment: .top) {
+                        if let tryOn {
+                            Topper(id: tryOn, size: 84)
+                                .colorMultiply(.black).opacity(0.3)
+                                .offset(y: 84 * 0.12)
+                                .id(tryOn)
+                                .transition(.scale(scale: 0.3, anchor: .bottom).combined(with: .opacity))
                         }
-                        .buttonStyle(PressScale())
-                        .disabled(!open)
-                        .animation(Motion.pop, value: worn)
                     }
+                    .keyframeAnimator(initialValue: 1.0, trigger: view.topper) { content, s in
+                        content.scaleEffect(x: still ? 1 : 1 / s, y: still ? 1 : s, anchor: .bottom)
+                    } keyframes: { _ in
+                        SpringKeyframe(0.9, duration: 0.1)
+                        SpringKeyframe(1.08, duration: 0.14)
+                        SpringKeyframe(1.0, duration: 0.25)
+                    }
+                    // Trying on one it can't wear yet: a small shake of the head.
+                    .keyframeAnimator(initialValue: 0.0, trigger: tryCount) { content, a in
+                        content.rotationEffect(.degrees(still ? 0 : a), anchor: .bottom)
+                    } keyframes: { _ in
+                        SpringKeyframe(-6, duration: 0.12)
+                        SpringKeyframe(6, duration: 0.14)
+                        SpringKeyframe(-3, duration: 0.14)
+                        SpringKeyframe(0, duration: 0.18)
+                    }
+                    .frame(width: 92, height: 104, alignment: .bottom)
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 12) {
+                        ForEach(Array(view.allToppers.enumerated()), id: \.element) { i, id in
+                            let open = view.toppers.contains(id)
+                            let worn = view.topper == id
+                            let away = i + 1 - earned
+                            Button {
+                                if open {
+                                    withAnimation(Motion.fast) { tryOn = nil }
+                                    Task { await model.setTopper(worn ? nil : id) }
+                                } else {
+                                    withAnimation(Motion.pop) { tryOn = id }
+                                    tryCount += 1
+                                }
+                            } label: {
+                                Topper(id: id, size: 150)
+                                    .colorMultiply(open ? .white : .black)
+                                    .opacity(open ? 1 : 0.28)
+                                    .frame(width: 58, height: 58)
+                                    .background(worn ? AnyShapeStyle(Palette.accent.opacity(0.18)) : AnyShapeStyle(Palette.chip), in: .circle)
+                                    .overlay {
+                                        Circle().strokeBorder(worn ? Palette.accent : .clear, lineWidth: 2)
+                                    }
+                                    .overlay(alignment: .bottomTrailing) {
+                                        if !open { unlockMark(away: away, nearest: nearest).offset(x: 4, y: 4) }
+                                    }
+                            }
+                            .buttonStyle(PressScale())
+                            // The topper drawn is all there is on screen: its name, and while locked what earns it.
+                            .accessibilityLabel(Self.topperName(id))
+                            .accessibilityValue(open ? Text(verbatim: "") : away <= 1 && nearest != nil ? Text(nearest?.name ?? "") : Text("还差 \(max(1, away)) 个徽章"))
+                            .accessibilityAddTraits(worn ? .isSelected : [])
+                            .animation(Motion.pop, value: worn)
+                        }
+                    }
+                    .padding(.vertical, 6)
+                    .padding(.trailing, 4)
                 }
-                .padding(.vertical, 4)
             }
             .surface()
             .sensoryFeedback(.selection, trigger: view.topper)
+            .sensoryFeedback(.impact(weight: .light), trigger: tryCount)
+            // A try-on is only a moment: it comes off by itself.
+            .task(id: tryCount) {
+                guard tryOn != nil else { return }
+                try? await Task.sleep(for: .seconds(1.6))
+                guard !Task.isCancelled else { return }
+                withAnimation(Motion.exit) { tryOn = nil }
+            }
         }
     }
 
-    /// Every form so far, left to right with the day it came; the next one waits as a shadow.
+    /// What a locked topper waits for. The next one: the badge closest to earned, its ring filling. Further ones: a
+    /// rosette with how many badges away.
+    @ViewBuilder
+    private func unlockMark(away: Int, nearest: (id: String, name: String, progress: Double)?) -> some View {
+        if away <= 1, let b = nearest {
+            ZStack {
+                Circle().fill(Palette.card)
+                Circle().stroke(Palette.faint.opacity(0.35), lineWidth: 2.5)
+                Circle().trim(from: 0, to: statsShown ? b.progress : 0)
+                    .stroke(Palette.accent, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                    .animation(.smooth(duration: 0.9), value: statsShown)
+                Image(systemName: BadgeLook.symbol(b.id))
+                    .font(.system(size: 10, weight: .bold))
+                    .foregroundStyle(Palette.muted)
+            }
+            .frame(width: 26, height: 26)
+            .accessibilityLabel(Text(b.name))
+        } else {
+            HStack(spacing: 1) {
+                Image(systemName: "rosette").font(.system(size: 9, weight: .bold))
+                Text(max(1, away), format: .number).font(.system(size: 10, weight: .bold).monospacedDigit())
+            }
+            .foregroundStyle(Palette.muted)
+            .padding(.horizontal, 5)
+            .frame(height: 20)
+            .background(Palette.card, in: .capsule)
+            .overlay { Capsule().strokeBorder(Palette.line, lineWidth: 1) }
+        }
+    }
+
+    /// Every form so far, each a step higher than the last with the day it came on its step; the next one waits as a
+    /// shadow on the step above. Opens on the newest; tap one and it stands up big with a hop.
     private var album: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        let pick = min(albumPick ?? view.album.count - 1, view.album.count - 1)
+        let still = reduceMotion
+        return VStack(alignment: .leading, spacing: 14) {
             SectionHeader(title: "相册")
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(alignment: .bottom, spacing: 10) {
+                HStack(alignment: .bottom, spacing: 4) {
                     ForEach(Array(view.album.enumerated()), id: \.offset) { i, page in
-                        if i > 0 {
-                            Image(systemName: "chevron.right").font(.caption.weight(.bold)).foregroundStyle(Palette.faint).padding(.bottom, 34)
+                        let picked = i == pick
+                        let hops = picked && !still
+                        Button {
+                            withAnimation(Motion.pop) { albumPick = i }
+                            albumHop += 1
+                        } label: {
+                            albumStep(i, delay: Double(i) * 0.08) {
+                                PetFigure(look: .pet(starter: d.starter.rawValue, stage: page.stage, variant: page.variant, shiny: false), size: 64)
+                                    .scaleEffect(picked ? 1.45 : 1, anchor: .bottom)
+                                    .keyframeAnimator(initialValue: 0.0, trigger: albumHop) { content, y in
+                                        content.offset(y: hops ? y : 0)
+                                    } keyframes: { _ in
+                                        SpringKeyframe(-20, duration: 0.16)
+                                        SpringKeyframe(0, duration: 0.32)
+                                    }
+                            } mark: {
+                                Text(page.date.dropFirst(5).replacingOccurrences(of: "-", with: "/"))
+                                    .font(.caption.weight(.semibold).monospacedDigit())
+                                    .foregroundStyle(picked ? Palette.ink : Palette.muted)
+                            }
                         }
-                        VStack(spacing: 6) {
-                            PetFigure(look: .pet(starter: d.starter.rawValue, stage: page.stage, variant: page.variant, shiny: false), size: 64)
-                                .frame(width: 76, height: 76)
-                                .background(Palette.chip, in: .rect(cornerRadius: 18))
-                            Text(page.date.dropFirst(5).replacingOccurrences(of: "-", with: "/"))
-                                .font(.caption.weight(.semibold).monospacedDigit())
-                                .foregroundStyle(Palette.muted)
-                        }
-                        .scaleEffect(statsShown ? 1 : 0.6)
-                        .opacity(statsShown ? 1 : 0)
-                        .animation(Motion.pop.delay(Double(i) * 0.08), value: statsShown)
+                        .buttonStyle(PressScale())
+                        .accessibilityAddTraits(picked ? .isSelected : [])
                     }
                     if let next = d.evolution.nextStage {
-                        Image(systemName: "chevron.right").font(.caption.weight(.bold)).foregroundStyle(Palette.faint).padding(.bottom, 34)
-                        VStack(spacing: 6) {
+                        albumStep(view.album.count, dashed: true, delay: Double(view.album.count) * 0.08) {
                             PetFigure(look: .pet(starter: d.starter.rawValue, stage: next.rawValue, variant: next == .adult ? "pure" : nil, shiny: false), size: 64, dim: true)
-                                .frame(width: 76, height: 76)
-                                .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(style: StrokeStyle(lineWidth: 1.5, dash: [4, 4])).foregroundStyle(Palette.faint))
+                        } mark: {
                             Text(verbatim: "?").font(.caption.weight(.heavy)).foregroundStyle(Palette.faint)
                         }
+                        .accessibilityHidden(true)
                     }
                 }
                 .padding(.vertical, 4)
             }
+            .defaultScrollAnchor(.trailing)
             .surface()
+            .sensoryFeedback(.impact(weight: .light), trigger: albumHop)
         }
     }
 
+    /// One stair of the album: the figure standing on a block that rises with `level`, its mark on the block's face.
+    private func albumStep<Figure: View, Mark: View>(
+        _ level: Int, dashed: Bool = false, delay: Double,
+        @ViewBuilder figure: () -> Figure, @ViewBuilder mark: () -> Mark
+    ) -> some View {
+        VStack(spacing: 0) {
+            figure()
+                .frame(width: 84, height: 98, alignment: .bottom)
+                .scaleEffect(statsShown ? 1 : 0.6, anchor: .bottom)
+                .opacity(statsShown ? 1 : 0)
+            mark()
+                .padding(.top, 6)
+                .frame(width: 84, height: CGFloat(26 + 14 * min(level, 4)), alignment: .top)
+                .background {
+                    if dashed {
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .strokeBorder(style: StrokeStyle(lineWidth: 1.5, dash: [4, 4]))
+                            .foregroundStyle(Palette.faint)
+                    } else {
+                        RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Palette.chip)
+                    }
+                }
+                .scaleEffect(y: statsShown ? 1 : 0.2, anchor: .bottom)
+                .opacity(statsShown ? 1 : 0)
+        }
+        .animation(Motion.pop.delay(delay), value: statsShown)
+    }
+
+    /// Things it remembers, newest first: a quiet timeline.
     private var memories: some View {
         VStack(alignment: .leading, spacing: 14) {
             SectionHeader(title: "回忆")
@@ -256,6 +387,25 @@ struct PetScreen: View {
         }
     }
 
+    /// A topper's name, for VoiceOver (on screen each is only its drawing).
+    static func topperName(_ id: String) -> Text {
+        switch id {
+        case "leaf": Text("叶子")
+        case "flower": Text("小花")
+        case "bow": Text("蝴蝶结")
+        case "star": Text("星星")
+        case "party": Text("派对帽")
+        case "crown": Text("王冠")
+        case "halo": Text("光环")
+        case "antenna": Text("天线")
+        case "sun-visor": Text("遮阳帽")
+        case "nightcap": Text("睡帽")
+        case "flower-crown": Text("花环")
+        case "detective": Text("侦探帽")
+        default: Text("头饰")
+        }
+    }
+
     private var title: String {
         if let variant = d.variantName, d.stage == .adult { return "\(d.stageName.localizedCapitalized) · \(variant)" }
         return d.stageName.localizedCapitalized
@@ -266,47 +416,48 @@ struct PetScreen: View {
     @ViewBuilder
     private var evolution: some View {
         let e = d.evolution
+        // The form being aimed at (juvenile only): its silhouette waits at the end of the bar.
+        let goal = d.stage == .juvenile ? e.options.first(where: { $0.variant == e.target }) : nil
         VStack(alignment: .leading, spacing: 14) {
             SectionHeader(title: "进化", trailing: e.nextStageName.map { "→ \($0.localizedCapitalized)" })
             if e.nextStage != nil {
                 // Two things to fill, no words: the bar (growth) and one dot per day it has to spend in this stage.
-                VStack(alignment: .leading, spacing: 10) {
-                    ProgressBar(value: statsShown ? e.progress : 0, color: Palette.good, height: 10)
-                        .conditionalEffect(.repeat(.glow(color: Palette.good, radius: 12), every: 1.8), condition: e.ready)
-                    DayDots(days: e.daysInStage, needed: e.minDays, shown: statsShown)
+                HStack(spacing: 14) {
+                    VStack(alignment: .leading, spacing: 10) {
+                        ProgressBar(value: statsShown ? e.progress : 0, color: Palette.good, height: 10)
+                            .conditionalEffect(.repeat(.glow(color: Palette.good, radius: 12), every: 1.8), condition: e.ready)
+                        DayDots(days: e.daysInStage, needed: e.minDays, shown: statsShown)
+                    }
+                    if let goal {
+                        GoalMark(starter: d.starter.rawValue, variant: goal.variant, met: goal.met)
+                            .id(goal.variant)
+                            .transition(reduceMotion ? AnyTransition.opacity : AnyTransition.scale(scale: 0.4).combined(with: .opacity))
+                    }
                 }
+                .animation(reduceMotion ? Motion.base : .spring(duration: 0.5, bounce: 0.3), value: goal?.variant)
                 .surface()
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(Text("\(Int((e.progress * 100).rounded()))%，\(e.daysInStage)/\(e.minDays) 天"))
+                .accessibilityValue(Text(verbatim: goal?.name ?? ""))
             } else {
                 ProgressBar(value: statsShown ? 1 : 0, color: .yellow, height: 10)
                     .surface()
             }
             if d.stage == .juvenile {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 12) {
-                        ForEach(e.options, id: \.variant) { option in
-                            FormCard(
-                                starter: d.starter.rawValue, variant: option.variant, name: option.name, met: option.met,
-                                isTarget: e.target == option.variant, canEvolve: e.ready && option.met, busy: model.busy != nil
-                            ) { aim in
-                                Task { await model.setTarget(aim ? option.variant : nil) }
-                            } evolve: {
-                                Task { await model.evolve(option.variant) }
-                            }
-                            .containerRelativeFrame(.horizontal, count: 5, span: 3, spacing: 12)
-                            .scrollTransition(.interactive, axis: .horizontal) { content, phase in
-                                content
-                                    .scaleEffect(phase.isIdentity ? 1 : 0.9)
-                                    .opacity(phase.isIdentity ? 1 : 0.55)
-                                    .rotation3DEffect(.degrees(phase.value * -12), axis: (x: 0, y: 1, z: 0))
-                            }
-                        }
-                    }
-                    .scrollTargetLayout()
+                EvolutionPaths(
+                    starter: d.starter.rawValue,
+                    routes: e.options.map {
+                        EvolutionPaths.Route(variant: $0.variant, name: $0.name, met: $0.met, raisesRarity: $0.raisesRarity)
+                    },
+                    target: e.target,
+                    ready: e.ready,
+                    busy: model.busy != nil,
+                    shown: statsShown
+                ) { variant in
+                    Task { await model.setTarget(variant) }
+                } evolve: { variant in
+                    Task { await model.evolve(variant) }
                 }
-                .scrollTargetBehavior(.viewAligned)
-                .contentMargins(.horizontal, 16, for: .scrollContent)
                 .padding(.horizontal, -16)
             }
         }
@@ -319,16 +470,11 @@ struct PetScreen: View {
         VStack(alignment: .leading, spacing: 14) {
             SectionHeader(title: "属性")
             VStack(spacing: 14) {
-                ForEach(Array(d.stats.enumerated()), id: \.element.id) { i, stat in
-                    HStack(spacing: 12) {
-                        Text(stat.name).font(.subheadline.weight(.medium)).frame(width: 56, alignment: .leading)
-                        ProgressBar(value: statsShown ? Double(stat.value) / 150 : 0, color: Palette.type(d.starter.rawValue), height: 10)
-                            .animation(.smooth(duration: 0.9).delay(Double(i) * 0.06), value: statsShown)
-                        Text("\(statsShown ? stat.value : 0)").font(.subheadline.weight(.semibold).monospacedDigit())
-                            .contentTransition(.numericText(value: Double(statsShown ? stat.value : 0)))
-                            .frame(width: 36, alignment: .trailing)
-                    }
-                }
+                StatRadar(
+                    axes: d.stats.map { StatRadar.Axis(id: $0.id, name: $0.name, value: $0.value) },
+                    color: Palette.type(d.starter.rawValue),
+                    shown: statsShown
+                )
                 if view.condition > 1.001 {
                     Label("×\(view.condition.formatted(.number.precision(.fractionLength(2))))", systemImage: "arrow.up.right")
                         .font(.caption.weight(.semibold).monospacedDigit())
@@ -381,28 +527,134 @@ struct PetScreen: View {
     }
 }
 
-/// One adult form in the carousel: its real sprite (a silhouette until met), name, and aim / evolve.
+/// The adult forms as a snapping carousel: one card centred at a time, the goal brought to the middle when it's set.
+/// The goal's ribbon is one piece that flies from card to card.
+private struct EvolutionPaths: View {
+    struct Route: Identifiable {
+        let variant: String
+        let name: String
+        let met: Bool
+        let raisesRarity: Bool
+        var id: String { variant }
+    }
+
+    let starter: String
+    let routes: [Route]
+    let target: String?
+    let ready: Bool
+    let busy: Bool
+    let shown: Bool
+    let setTarget: (String?) -> Void
+    let evolve: (String) -> Void
+
+    @State private var centered: String?
+    @State private var width: CGFloat = 0
+    @Namespace private var ribbon
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var cardWidth: CGFloat { min(max(width * 0.6, 180), 260) }
+    /// Equal margins either side, so a card snapped to the leading margin sits in the middle.
+    private var margin: CGFloat { max(16, (width - cardWidth) / 2) }
+
+    var body: some View {
+        let tilt: Double = reduceMotion ? 0 : -12
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 12) {
+                ForEach(routes) { route in
+                    FormCard(
+                        starter: starter, route: route, isTarget: target == route.variant,
+                        canEvolve: ready && route.met, busy: busy, shown: shown, ribbon: reduceMotion ? nil : ribbon
+                    ) { aim in
+                        setTarget(aim ? route.variant : nil)
+                    } evolve: {
+                        evolve(route.variant)
+                    }
+                    .frame(width: cardWidth)
+                    .scrollTransition(.interactive, axis: .horizontal) { content, phase in
+                        content
+                            .scaleEffect(phase.isIdentity ? 1 : 0.9)
+                            .opacity(phase.isIdentity ? 1 : 0.55)
+                            .rotation3DEffect(.degrees(phase.value * tilt), axis: (x: 0, y: 1, z: 0))
+                    }
+                }
+            }
+            // Room above for the lifted goal card and its ribbon, below for its glow.
+            .padding(.top, 16)
+            .padding(.bottom, 12)
+            .scrollTargetLayout()
+        }
+        .scrollTargetBehavior(.viewAligned)
+        .scrollPosition(id: $centered, anchor: .center)
+        .contentMargins(.horizontal, margin, for: .scrollContent)
+        .scrollClipDisabled()
+        .onGeometryChange(for: CGFloat.self) { proxy in
+            proxy.size.width
+        } action: { w in
+            let first = width == 0
+            width = w
+            // Open on the goal (or the first form) without a visible scroll.
+            if first { centered = target ?? routes.first?.variant }
+        }
+        .onChange(of: target) { _, new in
+            guard let new else { return }
+            withAnimation(reduceMotion ? nil : .smooth(duration: 0.45)) { centered = new }
+        }
+        .animation(reduceMotion ? Motion.base : .spring(duration: 0.55, bounce: 0.28), value: target)
+        .sensoryFeedback(trigger: target) { _, new in
+            new == nil ? .selection : .impact(weight: .medium)
+        }
+    }
+
+    /// What feeds each path, as the same pictures the dex uses (engine affinity inputs, strongest first).
+    static func feeds(_ variant: String, starter: String) -> [String] {
+        switch variant == "pure" ? starter : variant {
+        case "grass": ["figure.walk", "figure.stand"]
+        case "water": ["bed.double.fill", "alarm.fill"]
+        case "shadow": ["moon.zzz.fill"]
+        case "fire": ["flame.fill", "figure.highintensity.intervaltraining"]
+        case "fighting": ["dumbbell.fill"]
+        case "flying": ["figure.run", "map.fill"]
+        case "electric": ["bolt.heart.fill"]
+        case "ground": ["calendar", "figure.stairs"]
+        case "dragon": ["flame.fill", "dumbbell.fill", "figure.run", "bolt.heart.fill"]
+        default: ["sparkles"]
+        }
+    }
+
+    static func tint(_ variant: String, starter: String) -> Color {
+        Palette.type(variant == "pure" ? starter : variant)
+    }
+}
+
+/// One adult form in the carousel: its real sprite (a silhouette until met), name, what feeds it, and aim / evolve.
+/// The goal lifts, glows in its own colour and wears the ribbon.
 private struct FormCard: View {
     let starter: String
-    let variant: String
-    let name: String
-    let met: Bool
+    let route: EvolutionPaths.Route
     let isTarget: Bool
     let canEvolve: Bool
     let busy: Bool
+    let shown: Bool
+    let ribbon: Namespace.ID?
     let setTarget: (Bool) -> Void
     let evolve: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var tint: Color { EvolutionPaths.tint(route.variant, starter: starter) }
+    private var card: RoundedRectangle { RoundedRectangle(cornerRadius: 24, style: .continuous) }
 
     var body: some View {
         VStack(spacing: 10) {
-            PetFigure(look: .pet(starter: starter, stage: "adult", variant: variant, shiny: false), size: 104, dim: !met)
+            PetFigure(look: .pet(starter: starter, stage: "adult", variant: route.variant, shiny: false), size: 104, dim: !route.met)
                 .padding(.top, 8)
-            Text(name).font(.headline)
-            Image(systemName: met ? "checkmark.circle.fill" : "circle.dotted")
+            Text(route.name).font(.headline).lineLimit(1).minimumScaleFactor(0.8)
+            FeedRings(symbols: EvolutionPaths.feeds(route.variant, starter: starter), met: route.met, tint: tint, shown: shown)
+                .accessibilityHidden(true)
+            Image(systemName: route.met ? "checkmark.circle.fill" : "circle.dotted")
                 .font(.body.weight(.semibold))
-                .foregroundStyle(met ? Palette.good : Palette.muted)
-                .symbolEffect(.bounce, value: met)
-                .accessibilityLabel(met ? Text("已达标") : Text("还没达标"))
+                .foregroundStyle(route.met ? Palette.good : Palette.muted)
+                .symbolEffect(.bounce, value: route.met)
+                .accessibilityLabel(route.met ? Text("已达标") : Text("还没达标"))
             if canEvolve {
                 Button("现在进化", action: evolve).primaryButtonSmall().disabled(busy)
                     .changeEffect(.shine(duration: 1.2).delay(0.4), value: canEvolve)
@@ -414,24 +666,115 @@ private struct FormCard: View {
                         .contentTransition(.symbolEffect(.replace))
                 }
                 .secondaryButtonSmall()
+                .tint(isTarget ? tint : nil)
                 .disabled(busy)
-                .sensoryFeedback(.selection, trigger: isTarget)
             }
         }
         .padding(14)
         .frame(maxWidth: .infinity)
         .background {
-            RoundedRectangle(cornerRadius: 24, style: .continuous)
-                .fill(isTarget ? Palette.accent.opacity(0.12) : Palette.card)
+            card
+                .fill(isTarget ? tint.opacity(0.14) : Palette.card)
                 .overlay {
-                    if isTarget {
-                        RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(Palette.accent, lineWidth: 2)
-                    }
+                    if isTarget { card.strokeBorder(tint, lineWidth: 2) }
                 }
         }
-        .animation(.snappy, value: isTarget)
-        .changeEffect(.spray(origin: .top) { Image(systemName: "sparkle").foregroundStyle(Palette.accent) }, value: isTarget, isEnabled: isTarget)
-        .changeEffect(.ping(shape: RoundedRectangle(cornerRadius: 24, style: .continuous), count: 2), value: isTarget, isEnabled: isTarget)
+        // A form that would raise rarity carries a star in its corner.
+        .overlay(alignment: .topLeading) {
+            if route.raisesRarity {
+                Image(systemName: "star.fill")
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(.yellow)
+                    .padding(12)
+                    .accessibilityLabel(Text("稀有度"))
+            }
+        }
+        .overlay(alignment: .topTrailing) {
+            if isTarget {
+                GoalRibbon(tint: tint, space: ribbon)
+                    .padding(.trailing, 18)
+                    .offset(y: -6)
+                    .transition(
+                        reduceMotion
+                            ? AnyTransition.opacity
+                            : AnyTransition.asymmetric(insertion: .scale(scale: 0.3, anchor: .top).combined(with: .opacity), removal: .opacity)
+                    )
+            }
+        }
+        .shadow(color: tint.opacity(isTarget ? 0.35 : 0), radius: 16, y: 8)
+        .offset(y: isTarget && !reduceMotion ? -8 : 0)
+        .changeEffect(.spray(origin: .top) { Image(systemName: "sparkle").foregroundStyle(tint) }, value: isTarget, isEnabled: isTarget && !reduceMotion)
+        .changeEffect(.ping(shape: card, count: 2), value: isTarget, isEnabled: isTarget && !reduceMotion)
+    }
+}
+
+/// The goal's ribbon. With a shared namespace it's one ribbon that flies between cards.
+private struct GoalRibbon: View {
+    let tint: Color
+    let space: Namespace.ID?
+
+    var body: some View {
+        if let space {
+            mark.matchedGeometryEffect(id: "goal-ribbon", in: space)
+        } else {
+            mark
+        }
+    }
+
+    private var mark: some View {
+        Image(systemName: "bookmark.fill")
+            .font(.title2)
+            .foregroundStyle(tint)
+            .shadow(color: tint.opacity(0.45), radius: 4, y: 2)
+            .accessibilityHidden(true)
+    }
+}
+
+/// What feeds a path: one small icon per input in a ring, drawn full in the path's colour once its conditions are met.
+private struct FeedRings: View {
+    let symbols: [String]
+    let met: Bool
+    let tint: Color
+    let shown: Bool
+
+    var body: some View {
+        HStack(spacing: 6) {
+            ForEach(Array(symbols.enumerated()), id: \.offset) { i, symbol in
+                ZStack {
+                    Circle().stroke(Palette.faint.opacity(0.5), lineWidth: 2.5)
+                    Circle()
+                        .trim(from: 0, to: met && shown ? 1 : 0)
+                        .stroke(tint, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                        .animation(.smooth(duration: 0.6).delay(0.2 + Double(i) * 0.08), value: met && shown)
+                    Image(systemName: symbol)
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(met ? tint : Palette.muted)
+                }
+                .frame(width: 26, height: 26)
+            }
+        }
+    }
+}
+
+/// The goal form's silhouette at the end of the progress bar (in colour once it's within reach).
+private struct GoalMark: View {
+    let starter: String
+    let variant: String
+    let met: Bool
+
+    var body: some View {
+        let tint = EvolutionPaths.tint(variant, starter: starter)
+        PetFigure(look: .pet(starter: starter, stage: "adult", variant: variant, shiny: false), size: 40, dim: !met)
+            .frame(width: 52, height: 52)
+            .background(tint.opacity(0.14), in: .circle)
+            .overlay { Circle().strokeBorder(tint.opacity(0.6), lineWidth: 1.5) }
+            .overlay(alignment: .topTrailing) {
+                Image(systemName: "bookmark.fill")
+                    .font(.caption2)
+                    .foregroundStyle(tint)
+                    .offset(x: 2, y: -4)
+            }
     }
 }
 
@@ -473,6 +816,8 @@ enum BadgeLook {
             "spar": "figure.boxing", "squad": "person.3.fill", "active": "calendar", "adult": "sparkles",
             "climber": "figure.stairs", "half-marathon": "figure.run", "twenty-k": "shoeprints.fill",
             "good-sleep-week": "moon.zzz.fill", "stand-tall": "figure.stand", "fruit": "basket.fill",
+            "keepsakes": "archivebox.fill", "early-bird": "bed.double.fill", "weekend-walker": "figure.walk",
+            "shiny-hunter": "sparkle.magnifyingglass",
         ][id] ?? "star.fill"
     }
 }

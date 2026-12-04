@@ -12,6 +12,11 @@ struct OnboardingView: View {
     @State private var lines = 0
     @State private var failed: String?
     @State private var name = ""
+    /// Bumped for each knock the egg gives while it's being read (and while the server is still hatching it).
+    @State private var knock = 0
+    /// What the person chose on the Health page, so "try again" retries the same way.
+    @State private var allowed = true
+    @State private var finishing = false
     @FocusState private var naming: Bool
     @Namespace private var eggSpace
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -162,19 +167,14 @@ struct OnboardingView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     Text("它靠你的健康数据长大").font(.largeTitle.weight(.bold))
-                    VStack(alignment: .leading, spacing: 14) {
-                        why("figure.walk", "活动", "体力 · 攻击 · 速度")
-                        why("moon.stars", "睡眠", "恢复 · 心情")
-                        why("heart", "心脏", "状态")
-                    }
-                    .card()
+                    // The idea as a picture: each kind of data, what it feeds, streaming into its egg.
+                    FeedingEgg(starter: starter.rawValue)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 250)
                     Label("只读不写，原始记录不离开手机", systemImage: "lock.fill")
                         .font(.subheadline)
                         .foregroundStyle(Palette.muted)
-                    // The idea as a picture: the three kinds of data flowing into its egg.
-                    FeedingEgg(starter: starter.rawValue)
                         .frame(maxWidth: .infinity)
-                        .frame(height: 200)
                 }
                 .padding(24)
             }
@@ -189,23 +189,13 @@ struct OnboardingView: View {
         }
     }
 
-    private func why(_ icon: String, _ title: LocalizedStringKey, _ text: LocalizedStringKey) -> some View {
-        HStack(alignment: .top, spacing: 12) {
-            Image(systemName: icon).font(.title3).foregroundStyle(Palette.accent).frame(width: 28)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.headline)
-                Text(text).font(.subheadline).foregroundStyle(Palette.muted)
-            }
-        }
-    }
-
     // MARK: 3. Reading, then hatching
 
     private var readingStep: some View {
         VStack(spacing: 18) {
             Spacer()
             PetFigure(look: .egg(starter.rawValue), size: 140)
-                .phaseAnimator([0.0, -4, 4, 0], trigger: lines) { [reduceMotion] content, angle in
+                .phaseAnimator([0.0, -4, 4, 0], trigger: knock) { [reduceMotion] content, angle in
                     content.rotationEffect(.degrees(reduceMotion ? 0 : angle), anchor: .bottom)
                 } animation: { _ in .easeInOut(duration: 0.12) }
             VStack(spacing: 10) {
@@ -215,13 +205,18 @@ struct OnboardingView: View {
             }
             .frame(minHeight: 140, alignment: .top)
             if let failed {
-                Text(failed).font(.subheadline).foregroundStyle(Palette.bad)
-                Button("再试一次") { begin(allowed: true) }.secondaryButton()
+                VStack(spacing: 12) {
+                    Text(failed).font(.subheadline).foregroundStyle(Palette.bad).multilineTextAlignment(.center)
+                    Button("再试一次") { begin(allowed: allowed) }.secondaryButton()
+                }
+                .transition(.opacity.combined(with: .offset(y: 8)))
             }
             Spacer()
         }
         .padding(24)
         .contentShape(.rect)
+        .sensoryFeedback(.impact(flexibility: .soft, intensity: 0.5), trigger: knock)
+        .sensoryFeedback(trigger: failed) { _, new in new == nil ? nil : .error }
         .task {
             if model.fixedScreen != nil { lines = readingLines.count }
         }
@@ -257,12 +252,18 @@ struct OnboardingView: View {
                             .background(name == s ? AnyShapeStyle(Palette.accent.gradient) : AnyShapeStyle(Palette.chip), in: .capsule)
                             .foregroundStyle(name == s ? .white : Palette.ink)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(PressScale())
+                    .accessibilityAddTraits(name == s ? .isSelected : [])
                 }
             }
             Spacer()
             Button(action: finish) {
-                Image(systemName: "checkmark").font(.title2.weight(.bold)).frame(maxWidth: .infinity)
+                ZStack {
+                    // Saving the name waits on the server: the tick turns into a spinner instead of doing nothing.
+                    Image(systemName: "checkmark").font(.title2.weight(.bold)).opacity(finishing ? 0 : 1)
+                    if finishing { ProgressView().tint(.white).transition(.opacity) }
+                }
+                .frame(maxWidth: .infinity)
             }
             .primaryButton()
             .accessibilityLabel(Text("好"))
@@ -270,7 +271,8 @@ struct OnboardingView: View {
             .padding(.bottom, 12)
         }
         .padding(.horizontal, 24)
-        .sensoryFeedback(.selection, trigger: name)
+        .sensoryFeedback(.selection, trigger: name) { [suggestions] _, new in suggestions.contains(new) }
+        .sensoryFeedback(.success, trigger: finishing) { _, new in new }
     }
 
     private var hatchedLook: PetFigure.Look {
@@ -288,7 +290,10 @@ struct OnboardingView: View {
     }
 
     private func finish() {
+        guard !finishing else { return }
         let chosen = name.trimmingCharacters(in: .whitespaces)
+        naming = false
+        withAnimation(Motion.fast) { finishing = true }
         Task {
             if !chosen.isEmpty { await model.setPetName(chosen) }
             model.phase = .ready
@@ -300,9 +305,12 @@ struct OnboardingView: View {
     }
 
     private func begin(allowed: Bool) {
+        self.allowed = allowed
         step = .reading
-        failed = nil
-        lines = 0
+        withAnimation(Motion.base) {
+            failed = nil
+            lines = 0
+        }
         let chosen = starter
         Task {
             let hatching = Task { try await model.hatch(chosen, healthAllowed: allowed) }
@@ -310,9 +318,19 @@ struct OnboardingView: View {
             for i in 1...readingLines.count {
                 try? await Task.sleep(for: .milliseconds(700))
                 withAnimation(Motion.slow) { lines = i }
+                knock += 1
             }
+            // Health and the server can take a while longer: the egg keeps knocking so the wait never looks stuck.
+            let knocking = Task {
+                while !Task.isCancelled {
+                    try? await Task.sleep(for: .seconds(1.2))
+                    if !Task.isCancelled { knock += 1 }
+                }
+            }
+            let result = await hatching.result
+            knocking.cancel()
             do {
-                try await hatching.value
+                try result.get()
                 withAnimation(Motion.slow) { step = .hatch }
                 if model.tour {
                     try? await Task.sleep(for: .seconds(8))
@@ -321,51 +339,77 @@ struct OnboardingView: View {
                     finish()
                 }
             } catch {
-                failed = AppModel.describe(error)
+                withAnimation(Motion.base) { failed = AppModel.describe(error) }
             }
         }
     }
 }
 
-/// Activity, sleep and heart beside an egg, little lights streaming from each into it; the egg wobbles as they land.
+/// Activity, sleep and heart above the egg, each with what it feeds; little lights in the egg's colour stream from
+/// each into it and the egg wobbles as they land. With Reduce Motion the lights and wobble stop; the picture stays.
 private struct FeedingEgg: View {
     let starter: String
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    private let sources = ["figure.walk", "moon.stars", "heart"]
+    private let sources: [(icon: String, title: LocalizedStringKey, feeds: LocalizedStringKey)] = [
+        ("figure.walk", "活动", "体力 · 攻击 · 速度"),
+        ("moon.stars", "睡眠", "恢复 · 心情"),
+        ("heart", "心脏", "状态"),
+    ]
+    /// Caption block above each icon, then the icon itself.
+    private let captionHeight: CGFloat = 36
+    private let icon: CGFloat = 40
 
     var body: some View {
+        let tint = Palette.type(starter)
         TimelineView(.animation(paused: reduceMotion)) { ctx in
             let t = ctx.date.timeIntervalSinceReferenceDate
             GeometryReader { g in
-                let egg = CGPoint(x: g.size.width * 0.72, y: g.size.height * 0.5)
-                let from = sources.indices.map { CGPoint(x: g.size.width * 0.12, y: g.size.height * (0.18 + 0.32 * Double($0))) }
+                let column = g.size.width / CGFloat(sources.count)
+                let egg = CGPoint(x: g.size.width * 0.5, y: g.size.height - 62)
+                let from = sources.indices.map { CGPoint(x: column * (CGFloat($0) + 0.5), y: captionHeight + 6 + icon / 2) }
                 ZStack {
+                    // Three lights per stream, each sliding along a gentle curve down into the egg (drawn under it).
                     ForEach(sources.indices, id: \.self) { i in
-                        Image(systemName: sources[i])
-                            .font(.title3.weight(.semibold))
-                            .foregroundStyle(Palette.accent)
-                            .frame(width: 40, height: 40)
-                            .background(Palette.accent.opacity(0.12), in: .circle)
-                            .position(from[i])
-                        // Three lights per stream, each sliding along a gentle curve into the egg.
                         ForEach(0..<3, id: \.self) { k in
                             let p = (t * 0.5 + Double(k) / 3 + Double(i) * 0.17).truncatingRemainder(dividingBy: 1)
-                            let mid = CGPoint(x: (from[i].x + egg.x) / 2, y: (from[i].y + egg.y) / 2 - 18)
-                            let x = (1 - p) * (1 - p) * from[i].x + 2 * (1 - p) * p * mid.x + p * p * egg.x
-                            let y = (1 - p) * (1 - p) * from[i].y + 2 * (1 - p) * p * mid.y + p * p * egg.y
+                            let start = CGPoint(x: from[i].x, y: from[i].y + icon / 2)
+                            let mid = CGPoint(x: start.x * 0.75 + egg.x * 0.25, y: (start.y + egg.y) / 2)
+                            let x = (1 - p) * (1 - p) * start.x + 2 * (1 - p) * p * mid.x + p * p * egg.x
+                            let y = (1 - p) * (1 - p) * start.y + 2 * (1 - p) * p * mid.y + p * p * egg.y
                             Circle()
-                                .fill(Palette.accent.opacity(1 - p * 0.6))
+                                .fill(tint.opacity(1 - p * 0.6))
                                 .frame(width: 7, height: 7)
                                 .position(x: x, y: y)
                                 .opacity(reduceMotion ? 0 : 1)
                         }
                     }
+                    .accessibilityHidden(true)
+                    ForEach(sources.indices, id: \.self) { i in
+                        VStack(spacing: 6) {
+                            Text(sources[i].feeds)
+                                .font(.caption.weight(.medium))
+                                .foregroundStyle(Palette.muted)
+                                .multilineTextAlignment(.center)
+                                .lineLimit(2)
+                                .minimumScaleFactor(0.8)
+                                .frame(width: column - 6, height: captionHeight, alignment: .bottom)
+                            Image(systemName: sources[i].icon)
+                                .font(.title3.weight(.semibold))
+                                .foregroundStyle(tint)
+                                .frame(width: icon, height: icon)
+                                .background(tint.opacity(0.14), in: .circle)
+                        }
+                        .position(x: from[i].x, y: (captionHeight + 6 + icon) / 2)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(Text(sources[i].title))
+                        .accessibilityValue(Text(sources[i].feeds))
+                    }
                     PetFigure(look: .egg(starter), size: 110)
                         .rotationEffect(.degrees(reduceMotion ? 0 : sin(t * 6) * 3), anchor: .bottom)
                         .position(egg)
+                        .accessibilityHidden(true)
                 }
             }
         }
-        .accessibilityHidden(true)
     }
 }

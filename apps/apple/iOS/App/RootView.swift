@@ -171,13 +171,7 @@ struct CeremonyView: View {
                 reason: String(localized: "这几周的你，让它长成了这样。"), done: done
             )
         case .capture(let id, let name, let tint):
-            ZStack {
-                LinearGradient(colors: [Palette.type(tint), Palette.type(tint).mix(with: .black, by: 0.6)], startPoint: .top, endPoint: .bottom)
-                    .ignoresSafeArea()
-                CaptureMoment(wildID: id, name: name, badge: String(localized: "新！收进图鉴"), tint: Palette.type(tint))
-            }
-            .contentShape(.rect)
-            .onTapGesture(perform: done)
+            CaptureCeremony(wildID: id, name: name, badge: String(localized: "新！收进图鉴"), tint: Palette.type(tint), done: done)
         case .rarity(let look, let from, let to):
             RarityCeremony(pet: look, from: from, to: to, size: 230, done: done)
         case nil:

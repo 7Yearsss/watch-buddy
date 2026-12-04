@@ -35,6 +35,7 @@ export function badges(s: GameState): Badge[] {
   add("squad", s.raidClaims.length, 3);
   add("active", s.pet.activeDays, 100);
   add("adult", s.pet.stage === "adult" ? 1 : 0, 1);
+  add("keepsakes", Object.values(s.collection).filter((n) => n > 0).length, 20);
 
   // Secret ones, found by doing them.
   const worn = s.history.filter((d) => d.worn);
@@ -45,8 +46,15 @@ export function badges(s: GameState): Badge[] {
   secret("good-sleep-week", longestRun(worn, (d) => (d.sleepMinutes ?? 0) >= 450), 7);
   secret("stand-tall", worn.filter((d) => (d.standHours ?? 0) >= 12).length, 30);
   secret("fruit", s.bestCatch ?? 0, 15);
+  // Asleep by 23:00 (bedtime is minutes from midnight, so 23:00 is -60).
+  secret("early-bird", worn.filter((d) => d.bedtimeMinutes !== undefined && d.bedtimeMinutes <= -60).length, 7);
+  secret("weekend-walker", worn.filter((d) => isWeekend(d.date) && (d.steps ?? 0) >= 8000).length, 8);
+  secret("shiny-hunter", Object.values(s.dex).some((d) => d.captured && d.shiny) ? 1 : 0, 1);
   return out;
 }
+
+/** Saturday or Sunday (dates are calendar days, read in UTC so the weekday doesn't depend on where the code runs). */
+const isWeekend = (date: string) => [0, 6].includes(new Date(`${date}T00:00:00Z`).getUTCDay());
 
 /** The most days in a row (by date) that pass `ok`. */
 function longestRun(days: { date: string }[], ok: (d: any) => boolean): number {

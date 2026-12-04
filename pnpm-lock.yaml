@@ -11,6 +11,9 @@ importers:
       '@types/node':
         specifier: 22.10.2
         version: 22.10.2
+      opencc-js:
+        specifier: 1.4.2
+        version: 1.4.2
       typescript:
         specifier: 5.6.3
         version: 5.6.3
@@ -95,6 +98,10 @@ importers:
       '@pulseling/engine':
         specifier: workspace:*
         version: link:../engine
+    devDependencies:
+      opencc-js:
+        specifier: 1.4.2
+        version: 1.4.2
 
 packages:
 
@@ -2507,6 +2514,9 @@ packages:
 
   openapi3-ts@4.6.2:
     resolution: {integrity: sha512-gyyil3DweqhXiEhTqtAs9wwRLfWHmetwhI4kmM5Rn0d6gtmK863Ki7qqbQnp9+Wwlqoe3B1LFWj7kMp5ctE4rQ==}
+
+  opencc-js@1.4.2:
+    resolution: {integrity: sha512-EdcspgdROiCCZDM+jZR6Pa670xW+EW2QhctPBQ8gRjg6lrx4IHEl+2s+kt5izk/TkxVRgdWuFgaGkaEdIUfdaw==}
 
   p-limit@6.2.0:
     resolution: {integrity: sha512-kuUqqHNUqoIWp/c467RI4X6mmyuojY5jGutNU0wVTmEOOfcuwLqyMVoAi9MKi2Ak+5i9+nhmrK4ufZE8069kHA==}
@@ -5563,6 +5573,8 @@ snapshots:
   openapi3-ts@4.6.2:
     dependencies:
       yaml: 2.9.1
+
+  opencc-js@1.4.2: {}
 
   p-limit@6.2.0:
     dependencies:

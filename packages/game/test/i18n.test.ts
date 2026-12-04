@@ -1,4 +1,7 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+// @ts-expect-error: a plain .mjs build script, no types
+import { generate, SOURCE, TARGET } from "../scripts/zh-hant.mjs";
 import { addDays, type DailyHealth, type Personality } from "@pulseling/engine";
 import {
   CATALOGS,
@@ -71,13 +74,13 @@ describe("game copy", () => {
       expect(all.length).toBeGreaterThan(100);
       for (const m of all) {
         if (!m.k.startsWith("$")) expect(CATALOGS.zh[m.k], m.k).toBeDefined();
-        for (const locale of ["zh", "en"] as Locale[]) {
+        for (const locale of ["zh", "zh-Hant", "en"] as Locale[]) {
           const text = t(m, locale);
           expect(text, `${m.k} ${locale}`).not.toMatch(/\{\w+|undefined|NaN|\[object/);
         }
       }
       const st = status(s);
-      for (const locale of ["zh", "en"] as Locale[]) {
+      for (const locale of ["zh", "zh-Hant", "en"] as Locale[]) {
         const card = JSON.stringify(morningCard(s, st.progress, st.threshold, locale));
         expect(card).not.toMatch(/\{\w+|undefined|NaN|card\.|surprise\./);
       }
@@ -89,7 +92,8 @@ describe("game copy", () => {
 
   it("a save stores keys, so the same save reads in either language", () => {
     const s = longGame("d");
-    const letter = s.letters[0]!.text;
+    // The latest boss letter (Monday look-backs come in between).
+    const letter = s.letters.find((l) => s.bosses.some((b) => b.date === l.date))!.text;
     expect(t(letter, "zh")).toContain("Boss");
     expect(t(letter, "en")).toMatch(/boss/i);
     expect(t(letter, "zh")).not.toEqual(t(letter, "en"));
@@ -118,6 +122,19 @@ describe("game copy", () => {
     expect(pickLocale("fr-FR,en;q=0.5")).toBe("en");
     expect(pickLocale("ja-JP")).toBe("zh");
     expect(pickLocale(undefined)).toBe("zh");
+    // Chinese: Traditional for a Hant script or a Taiwan / Hong Kong / Macau region, Simplified otherwise.
+    for (const tag of ["zh-TW", "zh-HK", "zh-MO", "zh-Hant", "zh-Hant-TW", "zh-hant-hk", "zh-TW,zh;q=0.9,en;q=0.8"]) expect(pickLocale(tag), tag).toBe("zh-Hant");
+    for (const tag of ["zh", "zh-CN", "zh-SG", "zh-Hans", "zh-Hans-TW", "zh-Hans-HK"]) expect(pickLocale(tag), tag).toBe("zh");
+    expect(pickLocale("fr,zh-TW;q=0.5")).toBe("zh-Hant");
+  });
+
+  it("Traditional copy is zh.ts through OpenCC s2twp, with the same keys, and up to date", () => {
+    expect(Object.keys(CATALOGS["zh-Hant"]).sort()).toEqual(Object.keys(CATALOGS.zh).sort());
+    expect(t(msg("type.electric"), "zh-Hant")).toBe("電");
+    expect(t(msg("reply.move"), "zh")).toBe("我明天去运动");
+    expect(t(msg("reply.move"), "zh-Hant")).toBe("我明天去運動");
+    // Stale if someone edited zh.ts without rerunning `pnpm copy:zh-hant` (or hand-edited zh-hant.ts).
+    expect(readFileSync(TARGET, "utf8").replace(/\r\n/g, "\n")).toBe(generate(readFileSync(SOURCE, "utf8")).replace(/\r\n/g, "\n"));
   });
 
   it("loads saves written before copy keys", () => {

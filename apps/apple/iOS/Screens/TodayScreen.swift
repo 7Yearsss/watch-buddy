@@ -56,9 +56,9 @@ struct TodayScreen: View {
         GeometryReader { geo in
             let hill = geo.size.height * 0.42
             ZStack(alignment: .bottom) {
-                SkyMesh(type: starter).ignoresSafeArea()
+                SkyMesh(type: starter).ignoresSafeArea().accessibilityHidden(true)
                 if isNight {
-                    Stars().ignoresSafeArea()
+                    Stars().ignoresSafeArea().accessibilityHidden(true)
                     // Tap the night sky: a shooting star from there.
                     Color.clear.contentShape(.rect).ignoresSafeArea()
                         .onTapGesture(coordinateSpace: .named("today")) { p in
@@ -66,7 +66,8 @@ struct TodayScreen: View {
                             meteors.append(m)
                             Task { try? await Task.sleep(for: .seconds(1.2)); meteors.removeAll { $0.id == m.id } }
                         }
-                    ForEach(meteors) { MeteorStreak(meteor: $0) }
+                        .accessibilityHidden(true)
+                    ForEach(meteors) { MeteorStreak(meteor: $0) }.accessibilityHidden(true)
                     // Fireflies in the sky only, fading out before they reach the pet.
                     Fireflies().opacity(0.6).ignoresSafeArea()
                         .mask(LinearGradient(stops: [.init(color: .white, location: 0), .init(color: .white, location: 0.2), .init(color: .clear, location: 0.35)], startPoint: .top, endPoint: .bottom))
@@ -89,6 +90,7 @@ struct TodayScreen: View {
                 // The hill sits inside the safe area (so the pet stands on its top); its colour carries on under the tab bar.
                 VStack(spacing: 0) { Spacer(minLength: 0); ground.frame(height: hill * 0.5) }
                     .ignoresSafeArea(edges: .bottom)
+                    .accessibilityHidden(true)
                 // Hiding: only the top of its head shows over the hill, peeking and ducking.
                 if hiding {
                     let size = min(240, geo.size.width * 0.6)
@@ -108,12 +110,14 @@ struct TodayScreen: View {
                             } animation: { _ in reduceMotion ? nil : .spring(duration: 0.7, bounce: 0.3).delay(0.6) }
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel(Text("找到它"))
                     .padding(.bottom, hill * 0.85 - size * 0.3)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
                 Hill()
                     .fill(LinearGradient(colors: [ground.mix(with: .white, by: scheme == .dark ? 0.08 : 0.25), ground], startPoint: .top, endPoint: .bottom))
                     .frame(height: hill)
+                    .accessibilityHidden(true)
 
                 // Fruit from the watch game: drag one onto the pet to feed it.
                 if view.snacks > 0 {
@@ -126,6 +130,8 @@ struct TodayScreen: View {
                             munching = false
                         }
                     }
+                    // Part of the scene: its count badge stays small with big text too.
+                    .dynamicTypeSize(...DynamicTypeSize.large)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.leading, 26)
                     .padding(.bottom, hill * 0.7)
@@ -137,6 +143,7 @@ struct TodayScreen: View {
                     Visitors(visitors: visitors) { v in
                         if v.gift { model.tab = .friends } else { Task { await model.wave(at: v.friend.id) } }
                     }
+                    .dynamicTypeSize(...DynamicTypeSize.large)
                         .frame(maxWidth: .infinity, alignment: .trailing)
                         .padding(.trailing, 22)
                         .padding(.bottom, hill * 0.62)
@@ -233,6 +240,8 @@ struct TodayScreen: View {
                     if let steps = model.stepsSoFar {
                         Button { showSteps = true } label: { StepLine(steps: steps, target: walkTarget) }
                             .buttonStyle(.plain)
+                            // Grows with big text, but not so tall it climbs over the visitors on the hill.
+                            .dynamicTypeSize(...DynamicTypeSize.xxLarge)
                             .popover(isPresented: $showSteps) {
                                 StepChart(target: walkTarget) { await model.stepsByHour() }
                                     .presentationCompactAdaptation(.popover)
@@ -260,6 +269,10 @@ struct TodayScreen: View {
                 if lightsOff {
                     Color.black.opacity(0.55).ignoresSafeArea()
                         .onTapGesture { withAnimation(.easeInOut(duration: 0.6)) { lightsOff = false } }
+                        .accessibilityElement()
+                        .accessibilityLabel(Text("开灯"))
+                        .accessibilityAddTraits(.isButton)
+                        .accessibilityAction { withAnimation(.easeInOut(duration: 0.6)) { lightsOff = false } }
                         .transition(.opacity)
                 }
             }
@@ -271,7 +284,7 @@ struct TodayScreen: View {
         .toolbar(.hidden, for: .navigationBar)
         .sheet(item: $openLetter) { date in
             if let letter = view.letters.first(where: { $0.date == date }) {
-                LetterSheet(date: letter.date, text: letter.text)
+                LetterSheet(date: letter.date, text: letter.text, look: .init(view.display))
                     .task { await model.readLetter(date) }
             }
         }
@@ -358,6 +371,13 @@ struct TodayScreen: View {
         }
         .overlay { Color.white.opacity(flash ? 0.85 : 0).ignoresSafeArea().allowsHitTesting(false) }
         .onAppear { if !reduceMotion, model.fixedScreen == nil { tilt.start() } }
+        // A tapped notification: the morning story, or the letter it was about.
+        .onChange(of: model.pendingOpen, initial: true) { _, target in
+            guard let target else { return }
+            model.pendingOpen = nil
+            if target == "morning", view.card != nil { showStory = true }
+            if target.hasPrefix("letter:") { openLetter = String(target.dropFirst("letter:".count)) }
+        }
         .task {
             // Some days, a while after you arrive, it slips behind the hill to be found.
             let today = AppModel.dayString(.now)
@@ -565,6 +585,9 @@ struct TodayScreen: View {
                 .glassCapsule()
                 .layoutPriority(1)
                 .shimmer(Self.milestones.contains(view.dayNumber))
+                // Whichever variant fits, VoiceOver hears the name and the day.
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(view.petName.map { Text("\($0) · ") + Text("第 \(view.dayNumber) 天") } ?? Text("第 \(view.dayNumber) 天"))
             if let c = view.challenge {
                 Button { showChallenge = true } label: { ChallengeChip(name: c.name, week: c.week, goal: c.goal, done: c.done) }
                     .buttonStyle(.plain)
@@ -584,6 +607,8 @@ struct TodayScreen: View {
                 }
                 .buttonStyle(.plain)
                 .glassCircle()
+                .accessibilityLabel(Text("真实天气"))
+                .accessibilityValue(SkyLook.name(sky))
                 .transition(.scale.combined(with: .opacity))
                 // The sky's effect as a picture: the sky, an arrow, the type it brings out.
                 .popover(isPresented: $showSky) {
@@ -594,6 +619,8 @@ struct TodayScreen: View {
                             .overlay(Image(systemName: "arrow.up").font(.headline.weight(.heavy)).foregroundStyle(.white))
                     }
                     .padding(20)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(SkyLook.name(sky))
                     .presentationCompactAdaptation(.popover)
                 }
             }
@@ -667,7 +694,10 @@ struct StepLine: View {
         .frame(maxWidth: 320)
         .glassCapsule()
         .onAppear { withAnimation(.smooth(duration: 1.0).delay(0.3)) { shown = true } }
-        .accessibilityElement(children: .combine)
+        // One element whatever variant fits: the steps, against the wish when there is one.
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("步数"))
+        .accessibilityValue(target.map { Text("\(Int(steps).formatted()) / \(Int($0).formatted()) 步") } ?? Text("今天 \(Int(steps).formatted()) 步"))
     }
 }
 
@@ -675,6 +705,8 @@ extension String: @retroactive Identifiable {
     public var id: String { self }
 }
 
+/// The mailbox: each letter an envelope. Unread ones are still closed under a wax seal; read ones lie open with the
+/// paper peeking out.
 struct LettersSection: View {
     struct Row: Hashable {
         let date: String
@@ -691,17 +723,16 @@ struct LettersSection: View {
                 HStack(spacing: 12) {
                     ForEach(letters.prefix(6), id: \.date) { letter in
                         Button { open(letter.date) } label: {
-                            VStack(alignment: .leading, spacing: 18) {
-                                Image(systemName: letter.read ? "envelope.open.fill" : "envelope.fill")
-                                    .font(.title2)
-                                    .foregroundStyle(letter.read ? Palette.muted : Palette.accent)
-                                    .symbolEffect(.breathe, isActive: !letter.read)
+                            VStack(alignment: .leading, spacing: 10) {
+                                EnvelopeArt(width: 100, flap: letter.read ? 1 : 0, flapBehind: letter.read, sealed: !letter.read, rise: letter.read ? 0.3 : 0)
+                                    .animation(Motion.slow, value: letter.read)
                                 Text("\(Self.monthDay(letter.date)) 的周信").font(.subheadline.weight(.semibold))
                             }
                             .frame(width: 128, alignment: .leading)
                             .surface(padding: 14)
                         }
                         .buttonStyle(PressScale())
+                        .accessibilityValue(letter.read ? Text(verbatim: "") : Text("未读"))
                     }
                 }
                 .scrollTargetLayout()
@@ -716,19 +747,44 @@ struct LettersSection: View {
     }
 }
 
+/// A letter, opened in front of you: the seal pops, the flap lifts, the paper slides out and unfolds, and the words
+/// come onto it line by line, signed at the bottom by the pet itself. A tap anywhere skips to the whole letter.
 struct LetterSheet: View {
     let date: String
     let text: String
+    /// Who signs it (its sprite at the bottom).
+    var look: PetFigure.Look?
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Namespace private var paperSpace
+    @State private var sealBroken = false
+    @State private var flapOpen = false
+    @State private var flapBehind = false
+    @State private var paperOut = false
+    @State private var unfolded = false
+    @State private var written = 0.0
+    @State private var signed = false
+    @State private var skipped = false
 
     var body: some View {
         NavigationStack {
             ScrollView {
-                Text(text)
-                    .font(.body)
-                    .lineSpacing(7)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(24)
+                ZStack(alignment: .top) {
+                    if unfolded {
+                        letter
+                            .matchedGeometryEffect(id: "paper", in: paperSpace)
+                            .transition(.opacity)
+                    } else {
+                        EnvelopeArt(width: 240, flap: flapOpen ? 1 : 0, flapBehind: flapBehind, sealed: !sealBroken,
+                                    rise: paperOut ? 1 : 0, space: paperSpace)
+                            .padding(.top, 24)
+                            .frame(maxWidth: .infinity)
+                            .transition(.asymmetric(insertion: .opacity, removal: .move(edge: .bottom).combined(with: .opacity)))
+                    }
+                }
+                .padding(16)
+                .contentShape(.rect)
+                .onTapGesture(perform: skip)
             }
             .navigationTitle(Text("\(LettersSection.monthDay(date)) 的周信"))
             .navigationBarTitleDisplayMode(.inline)
@@ -738,15 +794,333 @@ struct LetterSheet: View {
         }
         .presentationDetents([.medium, .large])
         .presentationBackground(.regularMaterial)
+        .sensoryFeedback(.impact(weight: .light), trigger: sealBroken)
+        .sensoryFeedback(.impact(weight: .light, intensity: 0.5), trigger: unfolded)
+        .sensoryFeedback(.impact(weight: .medium, intensity: 0.6), trigger: signed)
+        .sound(.soft, trigger: sealBroken, volume: 0.4)
+        .task { await play() }
+    }
+
+    private var letter: some View {
+        VStack(alignment: .leading, spacing: 20) {
+            Text(text)
+                .font(.system(.body, design: .serif))
+                .lineSpacing(8)
+                .foregroundStyle(Palette.ink)
+                .textRenderer(WriteOut(progress: written, byLine: true))
+                .frame(maxWidth: .infinity, alignment: .leading)
+            // The signature: a pen stroke, and the pet on it.
+            ZStack(alignment: .bottom) {
+                Swash()
+                    .trim(from: 0, to: signed ? 1 : 0)
+                    .stroke(Palette.ink.opacity(0.45), style: StrokeStyle(lineWidth: 1.6, lineCap: .round, lineJoin: .round))
+                    .frame(width: 96, height: 16)
+                if signed, let look {
+                    PetFigure(look: look, size: 56, action: .happy)
+                        .padding(.bottom, 6)
+                        .transition(.scale(scale: 0.4, anchor: .bottom).combined(with: .opacity))
+                }
+            }
+            .frame(height: 72, alignment: .bottom)
+            .frame(maxWidth: .infinity, alignment: .trailing)
+            .accessibilityHidden(true)
+        }
+        .padding(24)
+        .background {
+            ZStack {
+                PaperLook.paper
+                PaperGrain()
+            }
+            .clipShape(.rect(cornerRadius: 14, style: .continuous))
+            .shadow(color: .black.opacity(0.1), radius: 14, y: 6)
+        }
+    }
+
+    /// The opening, beat by beat. Reduce Motion: the letter is just there.
+    private func play() async {
+        guard !reduceMotion else {
+            // Set as the sheet comes up, without the morph: the letter is simply there.
+            written = 1
+            sealBroken = true
+            unfolded = true
+            signed = true
+            return
+        }
+        guard await beat(0.35) else { return }
+        withAnimation(Motion.pop) { sealBroken = true }
+        guard await beat(0.12) else { return }
+        withAnimation(.spring(duration: 0.5, bounce: 0.15)) { flapOpen = true }
+        guard await beat(0.45) else { return }
+        flapBehind = true
+        withAnimation(.spring(duration: 0.55, bounce: 0.2)) { paperOut = true }
+        guard await beat(0.55) else { return }
+        withAnimation(.spring(duration: 0.6, bounce: 0.12)) { unfolded = true }
+        guard await beat(0.45) else { return }
+        let time = min(5, max(1.2, Double(text.count) * 0.03))
+        withAnimation(.linear(duration: time)) { written = 1 }
+        guard await beat(time) else { return }
+        withAnimation(Motion.pop) { signed = true }
+    }
+
+    private func beat(_ seconds: Double) async -> Bool {
+        try? await Task.sleep(for: .seconds(seconds))
+        return !Task.isCancelled && !skipped
+    }
+
+    private func skip() {
+        guard !signed else { return }
+        skipped = true
+        flapBehind = true
+        withAnimation(Motion.base) {
+            sealBroken = true
+            flapOpen = true
+            paperOut = true
+            unfolded = true
+            // Past 1 (drawn the same as 1), so a write-out already heading for 1 is overtaken rather than left to run.
+            written = 1.001
+            signed = true
+        }
     }
 }
 
-/// Three lines a day. Replies are glass chips; the pet's answer slides in under yours.
+/// An envelope, seen from the back: the inside, the paper, the pocket in front of it, the flap on top (it lifts on
+/// its top edge and, once open, drops behind the paper) and the wax seal on the flap's tip.
+struct EnvelopeArt: View {
+    let width: CGFloat
+    /// 0 closed, 1 open.
+    var flap: Double = 0
+    var flapBehind = false
+    var sealed = true
+    /// 0 tucked in, 1 slid out.
+    var rise: Double = 0
+    /// Ties the paper to the full letter it unfolds into.
+    var space: Namespace.ID?
+
+    var body: some View {
+        let h = width * 0.6
+        let room = h * 0.72
+        let flapH = h * 0.66
+        let corner = RoundedRectangle(cornerRadius: width * 0.05, style: .continuous)
+        ZStack {
+            corner.fill(PaperLook.inside)
+                .frame(width: width, height: h)
+                .position(x: width / 2, y: room + h / 2)
+            paper
+                .frame(width: width * 0.86, height: h * 0.84)
+                .position(x: width / 2, y: room + h * 0.5 - rise * h * 0.62)
+                .zIndex(1)
+            EnvelopePocket()
+                .fill(PaperLook.envelope)
+                .overlay { EnvelopePocket().stroke(PaperLook.edge, style: StrokeStyle(lineWidth: 1, lineJoin: .round)) }
+                .clipShape(corner)
+                .frame(width: width, height: h)
+                .position(x: width / 2, y: room + h / 2)
+                .zIndex(2)
+            EnvelopeFlap()
+                .fill(PaperLook.flap)
+                .overlay { EnvelopeFlap().stroke(PaperLook.edge, style: StrokeStyle(lineWidth: 1, lineJoin: .round)) }
+                .brightness(flap > 0.5 ? -0.04 : 0)
+                .frame(width: width, height: flapH)
+                .rotation3DEffect(.degrees(flap * 180), axis: (x: 1, y: 0, z: 0), anchor: .top, perspective: 0.35)
+                .position(x: width / 2, y: room + flapH / 2)
+                .zIndex(flapBehind ? 0.5 : 3)
+            if sealed {
+                WaxSeal(size: width * 0.17)
+                    .position(x: width / 2, y: room + flapH * 0.92)
+                    .zIndex(4)
+                    .transition(.scale(scale: 1.6).combined(with: .opacity))
+            }
+        }
+        .frame(width: width, height: room + h)
+        .accessibilityHidden(true)
+    }
+
+    @ViewBuilder
+    private var paper: some View {
+        let sheet = RoundedRectangle(cornerRadius: 4, style: .continuous).fill(PaperLook.paper)
+        if let space {
+            sheet.matchedGeometryEffect(id: "paper", in: space)
+        } else {
+            sheet
+        }
+    }
+}
+
+/// The flap: a triangle hanging from the top edge.
+struct EnvelopeFlap: Shape {
+    func path(in r: CGRect) -> Path {
+        var p = Path()
+        p.move(to: CGPoint(x: r.minX, y: r.minY))
+        p.addLine(to: CGPoint(x: r.maxX, y: r.minY))
+        p.addLine(to: CGPoint(x: r.midX, y: r.maxY))
+        p.closeSubpath()
+        return p
+    }
+}
+
+/// The front pocket: everything below a V from the top corners, open above it.
+struct EnvelopePocket: Shape {
+    func path(in r: CGRect) -> Path {
+        var p = Path()
+        p.move(to: CGPoint(x: r.minX, y: r.minY))
+        p.addLine(to: CGPoint(x: r.midX, y: r.minY + r.height * 0.62))
+        p.addLine(to: CGPoint(x: r.maxX, y: r.minY))
+        p.addLine(to: CGPoint(x: r.maxX, y: r.maxY))
+        p.addLine(to: CGPoint(x: r.minX, y: r.maxY))
+        p.closeSubpath()
+        return p
+    }
+}
+
+/// A red wax seal with a heart pressed into it.
+struct WaxSeal: View {
+    var size: CGFloat = 24
+    static let wax = Color(light: 0xC2413A, dark: 0xD9574E)
+
+    var body: some View {
+        ZStack {
+            Circle().fill(RadialGradient(colors: [Self.wax.mix(with: .white, by: 0.3), Self.wax, Self.wax.mix(with: .black, by: 0.25)],
+                                         center: UnitPoint(x: 0.35, y: 0.3), startRadius: 0, endRadius: size * 0.7))
+            Circle().strokeBorder(.black.opacity(0.18), lineWidth: max(1, size * 0.06)).padding(size * 0.14)
+            Image(systemName: "heart.fill").font(.system(size: size * 0.32, weight: .bold)).foregroundStyle(.black.opacity(0.22))
+        }
+        .frame(width: size, height: size)
+        .shadow(color: Self.wax.opacity(0.35), radius: 3, y: 1.5)
+    }
+}
+
+/// Letter paper: warm, a little darker at night.
+enum PaperLook {
+    static let paper = Color(light: 0xFBF7EE, dark: 0x2A2621)
+    static let envelope = Color(light: 0xF1E6D0, dark: 0x3B342A)
+    static let flap = Color(light: 0xE8DABD, dark: 0x463E32)
+    static let inside = Color(light: 0xD6C3A0, dark: 0x27221C)
+    static let edge = Color(light: 0xD5C5A6, dark: 0x564C3D)
+}
+
+/// The paper's grain: fine specks and a few fibres, the same every time (a fixed seed).
+struct PaperGrain: View {
+    var body: some View {
+        Canvas { ctx, size in
+            var seed: UInt64 = 0x9E37_79B9_7F4A_7C15
+            func next() -> Double {
+                seed = seed &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
+                return Double(seed >> 11) * 0x1p-53
+            }
+            let area = size.width * size.height
+            let specks = min(2400, Int(area / 140))
+            for _ in 0..<specks {
+                let d = 0.4 + next() * 0.9
+                let dot = CGRect(x: next() * size.width, y: next() * size.height, width: d, height: d)
+                ctx.fill(Path(ellipseIn: dot), with: .color(Palette.ink.opacity(0.02 + next() * 0.04)))
+            }
+            for _ in 0..<min(160, specks / 12) {
+                let x = next() * size.width, y = next() * size.height
+                let angle = next() * .pi * 2, length = 3 + next() * 7
+                var fibre = Path()
+                fibre.move(to: CGPoint(x: x, y: y))
+                fibre.addLine(to: CGPoint(x: x + cos(angle) * length, y: y + sin(angle) * length))
+                ctx.stroke(fibre, with: .color(Palette.ink.opacity(0.035)), lineWidth: 0.5)
+            }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
+/// A pen flourish under the signature.
+struct Swash: Shape {
+    func path(in r: CGRect) -> Path {
+        var p = Path()
+        p.move(to: CGPoint(x: r.minX, y: r.midY + r.height * 0.2))
+        p.addCurve(to: CGPoint(x: r.midX, y: r.midY),
+                   control1: CGPoint(x: r.minX + r.width * 0.2, y: r.maxY),
+                   control2: CGPoint(x: r.minX + r.width * 0.35, y: r.minY))
+        p.addCurve(to: CGPoint(x: r.maxX, y: r.midY - r.height * 0.2),
+                   control1: CGPoint(x: r.minX + r.width * 0.65, y: r.maxY),
+                   control2: CGPoint(x: r.minX + r.width * 0.85, y: r.minY))
+        return p
+    }
+}
+
+/// Writes text out as `progress` goes 0 → 1, without moving the layout: glyph by glyph (each one fading and settling
+/// into place), or line by line for a letter.
+struct WriteOut: TextRenderer {
+    var progress: Double
+    var byLine = false
+
+    var animatableData: Double {
+        get { progress }
+        set { progress = newValue }
+    }
+
+    func draw(layout: Text.Layout, in ctx: inout GraphicsContext) {
+        guard progress < 1 else {
+            for line in layout { ctx.draw(line) }
+            return
+        }
+        if byLine {
+            let count = Double(layout.count)
+            for (i, line) in layout.enumerated() {
+                let t = min(1, max(0, progress * (count + 1) - Double(i)))
+                guard t > 0 else { continue }
+                var c = ctx
+                c.opacity = t
+                c.translateBy(x: 0, y: (1 - t) * 6)
+                c.draw(line)
+            }
+        } else {
+            let slices = layout.flatMap { line in line }.flatMap { run in run }
+            let spread = 4.0
+            let count = Double(slices.count)
+            for (i, slice) in slices.enumerated() {
+                let t = min(1, max(0, (progress * (count + spread) - Double(i)) / spread))
+                guard t > 0 else { continue }
+                var c = ctx
+                c.opacity = t
+                c.translateBy(x: 0, y: (1 - t) * 3)
+                c.draw(slice)
+            }
+        }
+    }
+}
+
+/// Three lines a day. Tap a reply and the chip flies up into your bubble; the pet, a little sprite beside its own
+/// bubbles, types (its face and three dots), then its line writes itself out and it reacts to what you said.
 struct ChatSection: View {
     @Bindable var model: AppModel
     let view: PetView
     @State private var typed = ""
     @FocusState private var typing: Bool
+    /// The quick reply on its way: it left the chips and sits as your bubble until the server's line takes its place.
+    @State private var pending: Pending?
+    /// The reply last tapped, for how the pet takes it.
+    @State private var asked: String?
+    /// Today's lines already on screen; newer ones are played in one at a time.
+    @State private var shown: Int?
+    /// It's typing its answer (its face and three dots).
+    @State private var petTyping = false
+    /// The line being written out now.
+    @State private var writing: String?
+    /// How it feels about what you said, for a moment after its answer lands.
+    @State private var mood: PetFigure.Action = .idle
+    @State private var sent = 0
+    @State private var landed = 0
+    @State private var hearts = 0
+    @State private var yawns = 0
+    @Namespace private var space
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    struct Pending: Equatable {
+        let id: String
+        let label: String
+    }
+
+    private struct Said: Identifiable {
+        let id: String
+        let mine: Bool
+        let text: String
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -756,21 +1130,42 @@ struct ChatSection: View {
                 HStack(spacing: 4) {
                     ForEach(0..<3, id: \.self) { i in
                         Circle().fill(i < view.chatsLeft ? Palette.accent : Palette.faint.opacity(0.4)).frame(width: 7, height: 7)
+                            .scaleEffect(i < view.chatsLeft ? 1 : 0.8)
                     }
                 }
-                .accessibilityLabel(Text("\(view.chatsLeft)"))
+                .animation(Motion.pop, value: view.chatsLeft)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text("今天还能说 \(view.chatsLeft) 句"))
             }
             VStack(alignment: .leading, spacing: 8) {
-                ForEach(Array(view.chat.enumerated()), id: \.offset) { _, line in
-                    bubble(line.text, mine: line.from == .me)
+                let lines = said
+                let typingNow = petTyping || model.talk.thinking
+                let face: String? = typingNow ? nil : lines.last(where: { !$0.mine })?.id
+                // Nothing from it yet: it waits for you, a little bored.
+                if !typingNow && !lines.contains(where: { !$0.mine }) {
+                    petRow(face: true) { EmptyView() }
+                        .transition(.opacity)
                 }
-                ForEach(model.talk.lines) { line in
-                    bubble(line.text, mine: line.mine)
+                ForEach(lines) { line in
+                    if line.mine {
+                        mineRow(bubble(line.text, mine: true))
+                            .transition(arrives(.bottomTrailing))
+                    } else {
+                        petRow(face: face == line.id) { PetBubble(text: line.text, write: writing == line.id) }
+                            .transition(arrives(.bottomLeading))
+                    }
                 }
-                if model.talk.thinking {
-                    TypingDots().frame(maxWidth: .infinity, alignment: .leading).transition(.opacity)
+                if let pending {
+                    mineRow(bubble(pending.label, mine: true).matchedGeometryEffect(id: pending.id, in: space))
+                        .transition(.asymmetric(insertion: .identity, removal: .opacity))
+                }
+                if typingNow {
+                    petRow(face: true) { TypingDots() }
+                        .transition(arrives(.bottomLeading))
                 }
             }
+            .animation(Motion.pop, value: model.talk.lines.count)
+            .animation(Motion.base, value: model.talk.thinking)
             .surface()
             // Free talk on the device's own model, when this phone has it.
             if model.talk.available && model.talk.left > 0 {
@@ -795,34 +1190,177 @@ struct ChatSection: View {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
                         ForEach(view.replies, id: \.id) { reply in
-                            Button { Task { await model.chat(reply.id) } } label: {
+                            let away = pending?.id == reply.id
+                            Button { say(reply.id, reply.label) } label: {
                                 Text(reply.label).font(.subheadline.weight(.medium))
                             }
                             .secondaryButtonSmall()
-                            .disabled(model.busy != nil)
+                            // Where the chip takes off from (and lands back on, if it couldn't be sent).
+                            .background {
+                                if !away { Capsule().fill(.clear).matchedGeometryEffect(id: reply.id, in: space) }
+                            }
+                            .opacity(away ? 0 : 1)
+                            .scaleEffect(away ? 0.9 : 1)
+                            .disabled(model.busy != nil || pending != nil || petTyping)
                         }
                     }
                 }
                 .scrollClipDisabled()
+                .transition(.opacity)
             }
         }
-        .animation(.smooth, value: view.chat.count)
-        .animation(.smooth, value: model.talk.lines.count)
-        .animation(.smooth, value: model.talk.thinking)
-        .changeEffect(.rise(origin: .center) { Image(systemName: "heart.fill").foregroundStyle(Palette.bad) }, value: view.chat.count)
-        .sensoryFeedback(.selection, trigger: view.chat.count)
+        .animation(Motion.base, value: view.chatsLeft)
+        .sensoryFeedback(.impact(weight: .light), trigger: sent)
+        .sensoryFeedback(.impact(weight: .light, intensity: 0.6), trigger: landed)
+        .task(id: view.chat.count) { await catchUp() }
+        .task(id: landed) {
+            // The reaction lasts a moment, then it settles.
+            guard landed > 0 else { return }
+            try? await Task.sleep(for: .seconds(2.6))
+            guard !Task.isCancelled else { return }
+            mood = .idle
+        }
+        .onChange(of: model.talk.lines.count) { old, new in
+            guard new > old, let last = model.talk.lines.last, !last.mine else { return }
+            let id = last.id.uuidString
+            writing = id
+            Task {
+                try? await Task.sleep(for: .seconds(Self.writeTime(last.text, reduceMotion: reduceMotion)))
+                if writing == id { land(.happy) }
+            }
+        }
     }
 }
 
 extension ChatSection {
+    /// Today's lines (as far as they've been played in), then the free talk.
+    private var said: [Said] {
+        let chat = view.chat.prefix(shown ?? view.chat.count).enumerated().map { i, line in
+            Said(id: "c\(i)", mine: line.from == .me, text: line.text)
+        }
+        return chat + model.talk.lines.map { Said(id: $0.id.uuidString, mine: $0.mine, text: $0.text) }
+    }
+
     private func bubble(_ text: String, mine: Bool) -> some View {
         Text(text)
             .padding(.horizontal, 14)
             .padding(.vertical, 9)
             .background(mine ? Palette.accent : Palette.chip, in: .rect(cornerRadius: 18, style: .continuous))
             .foregroundStyle(mine ? .white : Palette.ink)
-            .frame(maxWidth: .infinity, alignment: mine ? .trailing : .leading)
-            .transition(.asymmetric(insertion: .push(from: .bottom).combined(with: .opacity), removal: .opacity))
+    }
+
+    private func mineRow(_ bubble: some View) -> some View {
+        bubble
+            .frame(maxWidth: .infinity, alignment: .trailing)
+            .padding(.leading, 40)
+    }
+
+    /// One of its rows: its face (on the latest one only; it moves down as it says more), then what it says.
+    private func petRow<Content: View>(face: Bool, @ViewBuilder content: () -> Content) -> some View {
+        HStack(alignment: .bottom, spacing: 6) {
+            ZStack {
+                if face { avatar.matchedGeometryEffect(id: "face", in: space) }
+            }
+            .frame(width: 34, height: 34)
+            content()
+            Spacer(minLength: 36)
+        }
+    }
+
+    private var avatar: some View {
+        PetFigure(look: .init(view.display), size: 34, action: faceAction)
+            .keyframeAnimator(initialValue: CGFloat(0), trigger: landed) { [reduceMotion] content, y in
+                content.offset(y: reduceMotion ? 0 : y)
+            } keyframes: { _ in
+                KeyframeTrack {
+                    SpringKeyframe(-7, duration: 0.16)
+                    SpringKeyframe(0, duration: 0.32)
+                }
+            }
+            .changeEffect(.rise(origin: .top) { Image(systemName: "heart.fill").font(.caption2).foregroundStyle(Palette.bad) }, value: hearts, isEnabled: !reduceMotion)
+            .changeEffect(.rise(origin: .top) { Image(systemName: "zzz").font(.caption2.weight(.bold)).foregroundStyle(Palette.muted) }, value: yawns, isEnabled: !reduceMotion)
+    }
+
+    private var faceAction: PetFigure.Action {
+        if petTyping || model.talk.thinking || writing != nil { return .talk }
+        if !said.contains(where: { !$0.mine }) { return .bored }
+        return mood
+    }
+
+    private func arrives(_ corner: UnitPoint) -> AnyTransition {
+        reduceMotion ? .opacity : .scale(scale: 0.6, anchor: corner).combined(with: .opacity)
+    }
+
+    /// How long a line takes to write itself out.
+    static func writeTime(_ text: String, reduceMotion: Bool) -> Double {
+        reduceMotion ? 0 : min(2.2, max(0.5, Double(text.count) * 0.055))
+    }
+
+    /// A quick reply: the chip flies up into your bubble right away, the server is asked, and if it couldn't take it
+    /// the bubble flies back into its chip.
+    private func say(_ id: String, _ label: String) {
+        guard pending == nil else { return }
+        asked = id
+        sent += 1
+        withAnimation(reduceMotion ? nil : .spring(duration: 0.5, bounce: 0.2)) { pending = Pending(id: id, label: label) }
+        Task {
+            let before = model.view?.chat.count ?? 0
+            await model.chat(id)
+            if (model.view?.chat.count ?? 0) <= before, pending?.id == id {
+                withAnimation(reduceMotion ? Motion.base : Motion.pop) { pending = nil }
+            }
+        }
+    }
+
+    /// Plays in the lines that came since last time: yours takes the flown chip's place, then it types, writes its
+    /// line out and reacts. Lines already there when the chat opens just show.
+    private func catchUp() async {
+        let all = view.chat
+        petTyping = false
+        writing = nil
+        guard let from = shown, from < all.count else {
+            shown = all.count
+            return
+        }
+        for i in from..<all.count {
+            let line = all[i]
+            if line.from == .me {
+                if pending != nil {
+                    // The same bubble, now the real one: swapped without a flicker.
+                    var still = Transaction()
+                    still.disablesAnimations = true
+                    withTransaction(still) {
+                        pending = nil
+                        shown = i + 1
+                    }
+                } else {
+                    withAnimation(Motion.pop) { shown = i + 1 }
+                }
+                continue
+            }
+            withAnimation(Motion.base) { petTyping = true }
+            guard await pause(reduceMotion ? 0.3 : 0.6 + min(0.8, Double(line.text.count) * 0.02)) else { return }
+            withAnimation(reduceMotion ? Motion.base : .spring(duration: 0.4, bounce: 0.2)) {
+                petTyping = false
+                shown = i + 1
+                writing = "c\(i)"
+            }
+            guard await pause(Self.writeTime(line.text, reduceMotion: reduceMotion)) else { return }
+            land(["tired", "sleep-early"].contains(asked ?? "") ? .sleepy : .happy)
+        }
+    }
+
+    private func pause(_ seconds: Double) async -> Bool {
+        try? await Task.sleep(for: .seconds(seconds))
+        return !Task.isCancelled
+    }
+
+    /// Its line is out: a little hop, and a heart (or a yawn, if you said you're tired or off to bed).
+    private func land(_ reaction: PetFigure.Action) {
+        writing = nil
+        mood = reaction
+        landed += 1
+        if reaction == .happy { hearts += 1 } else { yawns += 1 }
     }
 
     private func send() {
@@ -832,15 +1370,46 @@ extension ChatSection {
     }
 }
 
-/// Three dots bouncing in turn: it is thinking of what to say.
+/// Its line, written out the moment it arrives (already-said lines just show).
+private struct PetBubble: View {
+    let text: String
+    @State private var progress: Double
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    init(text: String, write: Bool) {
+        self.text = text
+        _progress = State(initialValue: write ? 0 : 1)
+    }
+
+    var body: some View {
+        Text(text)
+            .textRenderer(WriteOut(progress: progress))
+            .padding(.horizontal, 14)
+            .padding(.vertical, 9)
+            .background(Palette.chip, in: .rect(cornerRadius: 18, style: .continuous))
+            .foregroundStyle(Palette.ink)
+            .onAppear {
+                guard progress < 1 else { return }
+                if reduceMotion {
+                    progress = 1
+                } else {
+                    withAnimation(.linear(duration: ChatSection.writeTime(text, reduceMotion: false))) { progress = 1 }
+                }
+            }
+    }
+}
+
+/// Three dots bouncing in turn: it is thinking of what to say. (Reduce Motion: they glow in turn instead.)
 struct TypingDots: View {
     @State private var on = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         HStack(spacing: 5) {
             ForEach(0..<3, id: \.self) { i in
                 Circle().fill(Palette.muted).frame(width: 7, height: 7)
-                    .offset(y: on ? -4 : 0)
+                    .offset(y: on && !reduceMotion ? -4 : 0)
+                    .opacity(on && reduceMotion ? 0.35 : 1)
                     .animation(.easeInOut(duration: 0.4).repeatForever().delay(Double(i) * 0.15), value: on)
             }
         }
@@ -977,6 +1546,18 @@ enum SkyLook {
         ["clear": "fire", "cloudy": "flying", "rain": "water", "snow": "shadow", "storm": "electric"][kind] ?? "grass"
     }
 
+    /// The sky in words, for VoiceOver (on screen it's only the symbol).
+    static func name(_ kind: String) -> Text {
+        switch kind {
+        case "clear": Text("晴天")
+        case "cloudy": Text("多云")
+        case "rain": Text("下雨")
+        case "snow": Text("下雪")
+        case "storm": Text("雷雨")
+        default: Text("真实天气")
+        }
+    }
+
     static func symbol(_ kind: String) -> String {
         ["clear": "sun.max.fill", "cloudy": "cloud.fill", "rain": "cloud.rain.fill", "snow": "cloud.snow.fill", "storm": "cloud.bolt.rain.fill"][kind] ?? "cloud.sun.fill"
     }
@@ -1046,10 +1627,12 @@ struct SnackBasket: View {
                 .animation(reduceMotion ? nil : .interactiveSpring, value: drag)
         }
         .animation(Motion.pop, value: count)
+        // Feeding is a drag on screen; VoiceOver gets it as the default action (full for today: the head shake).
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(verbatim: "🍎 \(count)"))
-        .accessibilityAction { if canEat { eat() } }
-        .accessibilityAddTraits(canEat ? .isButton : [])
+        .accessibilityLabel(Text("零食 \(count)"))
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction { if canEat { eat() } else { full() } }
+        .accessibilityAction(named: Text("喂它")) { if canEat { eat() } else { full() } }
     }
 }
 
@@ -1288,6 +1871,7 @@ struct Visitors: View {
                 }
                 .buttonStyle(PressScale())
                 .accessibilityLabel(Text(v.friend.name))
+                .accessibilityValue(v.gift ? Text("带着礼物") : Text("打招呼"))
                 // Waved back: it hops off home to the right.
                 .transition(.asymmetric(insertion: .scale(scale: 0.5).combined(with: .opacity), removal: .move(edge: .trailing).combined(with: .opacity)))
             }
@@ -1392,7 +1976,8 @@ private struct MilestoneCake: View {
         }
         .buttonStyle(.plain)
         .sensoryFeedback(.success, trigger: puff)
-        .accessibilityLabel(Text("\(day)"))
+        .accessibilityLabel(Text("第 \(day) 天"))
+        .accessibilityHint(lit ? Text("吹蜡烛") : Text(verbatim: ""))
     }
 }
 

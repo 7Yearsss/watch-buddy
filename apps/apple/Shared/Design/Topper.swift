@@ -24,6 +24,10 @@ struct Topper: View {
         "crown": ["y..y..y", "yy.y.yy", "yyyyyyy", "yRyByRy", "yyyyyyy"],
         "halo": [".yYYYy.", "y.....y", ".yYYYy."],
         "antenna": ["..r..", "..k..", "..k..", ".kkk."],
+        "sun-visor": ["B.....B", "BBBYBBB", "yyyyyyy"],
+        "nightcap": ["...BBB..", "..BBYBBB", ".BBBB..B", ".BBBB..w", "wwwwww.."],
+        "flower-crown": [".p..o..p.", "pYpoYopYp", "gpgGoGgpg"],
+        "detective": ["...bbb...", "..bbbbb..", "..kkkkk..", "bbbbbbbbb"],
         // Festive ones, worn while an event runs (remote config), not unlocked by badges.
         "santa": ["....w", "...rr", "..rrr.", ".rrrrr.", "wwwwwww"],
         "lantern": ["..y..", ".rrr.", "rrYrr", "rrYrr", ".rrr.", "..y.."],

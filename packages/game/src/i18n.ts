@@ -1,14 +1,16 @@
 import { activeConfig } from "./config";
 import { zh } from "./copy/zh";
 import { en } from "./copy/en";
+import { zhHant } from "./copy/zh-hant";
 
 /**
  * Game text is stored as message keys + params (decision 6, option B): saves never hold finished sentences, so the
  * server can say the same feed, letters and chat in whichever language the request asks for, and copy can change
  * through remote config without an app release. Fixed UI words (buttons, titles) stay in each app's own catalog.
  */
-export type Locale = "zh" | "en";
-export const LOCALES: Locale[] = ["zh", "en"];
+/** zh = Simplified Chinese (the source), zh-Hant = Traditional (Taiwan), generated from zh by OpenCC. */
+export type Locale = "zh" | "zh-Hant" | "en";
+export const LOCALES: Locale[] = ["zh", "zh-Hant", "en"];
 export const DEFAULT_LOCALE: Locale = "zh";
 
 /** A param: plain text (a friend's name, never translated), a number (formatted per locale), a nested message, or a list. */
@@ -30,9 +32,13 @@ export const firstClause = (text: Msg): Msg => ({ k: "$first", p: { text } });
 /** Hours + minutes, without "0 分". */
 export const duration = (min: number): Msg => (min % 60 ? msg("fmt.hm", { h: Math.floor(min / 60), m: min % 60 }) : msg("fmt.h", { h: Math.floor(min / 60) }));
 
-export const CATALOGS: Record<Locale, Record<string, string>> = { zh, en };
+export const CATALOGS: Record<Locale, Record<string, string>> = { zh, "zh-Hant": zhHant, en };
 
-/** First supported language in an Accept-Language header (or a bare "en"/"zh-Hans"), else Chinese. */
+/**
+ * First supported language in an Accept-Language header (or a bare "en"/"zh-Hans"/"zh-Hant"), else Chinese. Chinese
+ * goes Traditional for a Hant script tag or a Taiwan / Hong Kong / Macau region (zh-TW, zh-HK, zh-Hant-*), and
+ * Simplified otherwise (zh, zh-CN, zh-Hans-*, zh-SG).
+ */
 export function pickLocale(header?: string | null): Locale {
   if (!header) return DEFAULT_LOCALE;
   const tags = header
@@ -45,8 +51,9 @@ export function pickLocale(header?: string | null): Locale {
     .filter((x) => x.tag && x.q > 0)
     .sort((a, b) => b.q - a.q || a.i - b.i);
   for (const { tag } of tags) {
-    const base = tag.split("-")[0] as Locale;
-    if (LOCALES.includes(base)) return base;
+    const [base, ...rest] = tag.split("-");
+    if (base === "zh") return rest.includes("hant") || (!rest.includes("hans") && rest.some((x) => x === "tw" || x === "hk" || x === "mo")) ? "zh-Hant" : "zh";
+    if (base === "en") return "en";
   }
   return DEFAULT_LOCALE;
 }
@@ -60,9 +67,9 @@ export function template(k: string, locale: Locale): string {
 }
 
 const numberFormat: Partial<Record<Locale, Intl.NumberFormat>> = {};
-const fmtNumber = (n: number, locale: Locale) => (numberFormat[locale] ??= new Intl.NumberFormat(locale === "zh" ? "zh-CN" : "en-US")).format(n);
+const fmtNumber = (n: number, locale: Locale) => (numberFormat[locale] ??= new Intl.NumberFormat(locale === "zh" ? "zh-CN" : locale === "zh-Hant" ? "zh-TW" : "en-US")).format(n);
 
-const FIRST_MAX: Record<Locale, number> = { zh: 12, en: 22 };
+const FIRST_MAX: Record<Locale, number> = { zh: 12, "zh-Hant": 12, en: 22 };
 
 /** Render a message (or anything a message param can be) as text in one language. */
 export function t(x: Arg | null | undefined, locale: Locale = DEFAULT_LOCALE): string {

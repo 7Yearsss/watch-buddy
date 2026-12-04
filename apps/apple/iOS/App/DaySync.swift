@@ -97,15 +97,15 @@ final class DaySync {
 
     private func announce(card: MorningCard?, before: PetView, after: PetView) async {
         if let card, Self.on("notify.morning") {
-            await post("morning", title: String(localized: "今天早上 +\(Int(card.gain.rounded()))"), body: "\(card.headline) · \(card.surprise.short)")
+            await post("morning", title: String(localized: "今天早上 +\(Int(card.gain.rounded()))"), body: "\(card.headline) · \(card.surprise.short)", pet: after)
         }
         if after.bossPending != nil, before.bossPending == nil, Self.on("notify.boss") {
-            await post("boss", title: String(localized: "周 Boss 来了"), body: after.lastBossName ?? "")
+            await post("boss", title: String(localized: "周 Boss 来了"), body: after.lastBossName ?? "", pet: after)
         }
         // A new letter: its first line is the notification (the pet's own words).
         let old = Set(before.letters.map(\.date))
         if let letter = after.letters.first(where: { !$0.read && !old.contains($0.date) }), Self.on("notify.letter") {
-            await post("letter", title: String(localized: "来信"), body: String(letter.text.prefix(80)))
+            await post("letter", title: String(localized: "来信"), body: String(letter.text.prefix(80)), pet: after, open: "letter:\(letter.date)")
         }
     }
 
@@ -113,11 +113,13 @@ final class DaySync {
         UserDefaults.standard.object(forKey: key) as? Bool ?? true
     }
 
-    private func post(_ id: String, title: String, body: String) async {
+    private func post(_ id: String, title: String, body: String, pet: PetView? = nil, open: String? = nil) async {
         let content = UNMutableNotificationContent()
+        if let open { content.userInfo = ["open": open] }
         content.title = title
         content.body = body
         content.sound = .default
+        if let pet { NotificationPicture.attach(to: content, look: .init(pet.display), starter: pet.display.starter.rawValue) }
         try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: id, content: content, trigger: nil))
     }
 

@@ -20,6 +20,12 @@ struct MorningStory: View {
     @State private var drag: CGFloat = 0
     @State private var postcardIn = false
     @State private var timer: Task<Void, Never>?
+    /// The count-up: one tick every few numbers, and a bump when it lands (haptic, burst, the number pops).
+    @State private var counting: Task<Void, Never>?
+    @State private var tick = 0
+    @State private var landed = 0
+    /// The last beat has played out: the ✕ nudges once instead of the story closing over the surprise.
+    @State private var finished = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// Four beats, five when it came back from an expedition (the postcard comes before the surprise).
@@ -36,6 +42,7 @@ struct MorningStory: View {
                     Spacer()
                     Button(action: close) {
                         Image(systemName: "xmark").font(.body.weight(.bold)).frame(width: 36, height: 36)
+                            .symbolEffect(.bounce, options: .nonRepeating, value: finished)
                     }
                     .buttonStyle(.plain)
                     .foregroundStyle(.white)
@@ -69,9 +76,10 @@ struct MorningStory: View {
         .offset(y: drag)
         .scaleEffect(1 - drag / 2400)
         .sensoryFeedback(.impact(weight: .light), trigger: page)
-        .sensoryFeedback(.success, trigger: gain == Int(card.gain) && page == 2)
+        .sensoryFeedback(.selection, trigger: tick)
+        .sensoryFeedback(.success, trigger: landed)
         .onAppear { go(min(startPage, pages - 1), first: true) }
-        .onDisappear { timer?.cancel() }
+        .onDisappear { timer?.cancel(); counting?.cancel() }
         .statusBarHidden()
     }
 
@@ -103,11 +111,21 @@ struct MorningStory: View {
                     VStack(spacing: 0) {
                         Text("+\(gain)").font(.system(size: 64, weight: .heavy, design: .rounded).monospacedDigit())
                             .contentTransition(.numericText(value: Double(gain)))
+                            // Lands with a pop: a quick swell and a springy settle.
+                            .keyframeAnimator(initialValue: 1.0, trigger: landed) { content, s in
+                                content.scaleEffect(s)
+                            } keyframes: { _ in
+                                KeyframeTrack {
+                                    CubicKeyframe(1.18, duration: 0.12)
+                                    SpringKeyframe(1, duration: 0.45, spring: .bouncy)
+                                }
+                            }
                         Text("成长值").font(.subheadline.weight(.semibold)).opacity(0.8)
                     }
                 }
                 .frame(width: 220, height: 220)
-                .changeEffect(.spray(origin: .center) { Image(systemName: "star.fill").foregroundStyle(.yellow) }, value: gain == Int(card.gain) && gain > 0)
+                .changeEffect(.ping(shape: Circle(), style: Color.white.opacity(0.6), count: 1), value: landed, isEnabled: landed > 0 && !reduceMotion)
+                .changeEffect(.spray(origin: .center) { Image(systemName: "star.fill").foregroundStyle(.yellow) }, value: landed, isEnabled: landed > 0 && !reduceMotion)
             }
             .onAppear { if autoplay { playGrowth() } }
         case 3 where card.expedition != nil:
@@ -118,22 +136,10 @@ struct MorningStory: View {
             if card.surprise.kind == .capture, let species = card.surprise.species {
                 CaptureMoment(wildID: species, name: card.surprise.text, badge: card.surprise.label, tint: .white)
             } else {
-            VStack(spacing: 18) {
-                LivePet(look: .init(display), size: 170, showOff: card.surprise.move)
-                    .keyframeAnimator(initialValue: 0.0, trigger: page) { content, v in
-                        content.scaleEffect(1 + v * 0.12).offset(y: -v * 18)
-                    } keyframes: { _ in
-                        KeyframeTrack {
-                            SpringKeyframe(1, duration: 0.25)
-                            SpringKeyframe(0, duration: 0.45, spring: .bouncy)
-                        }
-                    }
-                Text(card.surprise.label).font(.subheadline.weight(.semibold)).opacity(0.8)
-                Text(card.surprise.text).font(.title2.weight(.bold)).multilineTextAlignment(.center)
-                ForEach(card.extras, id: \.text) { extra in
-                    Text(extra.text).font(.subheadline).opacity(0.85).multilineTextAlignment(.center)
-                }
-            }
+                SurpriseReveal(
+                    display: display, label: card.surprise.label, text: card.surprise.text, move: card.surprise.move,
+                    extras: card.extras.map(\.text), instant: !autoplay
+                )
             }
         }
     }
@@ -189,6 +195,103 @@ struct MorningStory: View {
         .onAppear {
             postcardIn = false
             withAnimation(.spring(duration: 0.6, bounce: 0.35).delay(0.15)) { postcardIn = true }
+        }
+    }
+
+    /// The surprise, opened like a present: a gift sits there and knocks twice (a tick each time), then bursts — a
+    /// flash, sparkles, the pet springs out of it — and the words drift up after. Tapping it while it knocks opens it
+    /// now rather than skipping past it. Screenshots and Reduce Motion get it already open.
+    private struct SurpriseReveal: View {
+        let display: PetDisplay
+        let label: String
+        let text: String
+        let move: String?
+        let extras: [String]
+        var instant = false
+
+        @State private var knock = 0
+        @State private var open = false
+        @State private var words = false
+        @State private var flash = 0.0
+        @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+        var body: some View {
+            VStack(spacing: 18) {
+                ZStack {
+                    if open {
+                        LivePet(look: .init(display), size: 170, showOff: move)
+                            .overlay {
+                                if !instant {
+                                    Particles(style: .sparkles([.white, Color(red: 1, green: 0.85, blue: 0.4)]))
+                                        .frame(width: 360, height: 360)
+                                }
+                            }
+                            .transition(reduceMotion ? AnyTransition.opacity : AnyTransition.scale(scale: 0.35, anchor: .bottom).combined(with: .opacity))
+                    } else {
+                        Image(systemName: "gift.fill")
+                            .font(.system(size: 96, weight: .bold))
+                            .symbolRenderingMode(.hierarchical)
+                            .keyframeAnimator(initialValue: 0.0, trigger: knock) { content, a in
+                                content
+                                    .rotationEffect(.degrees(a), anchor: .bottom)
+                                    .scaleEffect(x: 1 + abs(a) * 0.006, y: 1 - abs(a) * 0.006, anchor: .bottom)
+                            } keyframes: { _ in
+                                KeyframeTrack {
+                                    CubicKeyframe(-9, duration: 0.08)
+                                    CubicKeyframe(8, duration: 0.11)
+                                    CubicKeyframe(-5, duration: 0.1)
+                                    SpringKeyframe(0, duration: 0.25, spring: .bouncy)
+                                }
+                            }
+                            .transition(reduceMotion ? AnyTransition.opacity : AnyTransition.scale(scale: 1.5).combined(with: .opacity))
+                    }
+                    Circle().fill(.white).frame(width: 170, height: 170).blur(radius: 30).opacity(flash)
+                        .allowsHitTesting(false)
+                }
+                .frame(height: 190)
+                // Laid out from the start (only faded), so the pet doesn't get shoved up when the words arrive.
+                VStack(spacing: 18) {
+                    Text(label).font(.subheadline.weight(.semibold)).opacity(0.8)
+                    Text(text).font(.title2.weight(.bold)).multilineTextAlignment(.center)
+                    ForEach(Array(extras.enumerated()), id: \.offset) { _, line in
+                        Text(line).font(.subheadline).opacity(0.85).multilineTextAlignment(.center)
+                    }
+                }
+                .opacity(words ? 1 : 0)
+                .offset(y: words || reduceMotion ? 0 : 14)
+                .accessibilityHidden(!words)
+            }
+            .contentShape(.rect)
+            // While it's still wrapped, a tap here opens it; once open, taps fall through to the story (and the pet).
+            .gesture(TapGesture().onEnded { pop() }, including: open ? .subviews : .all)
+            .sensoryFeedback(.impact(weight: .light, intensity: 0.7), trigger: knock)
+            .sensoryFeedback(.success, trigger: open)
+            .task {
+                if instant || reduceMotion {
+                    open = true
+                    words = true
+                    return
+                }
+                for wait in [0.3, 0.55] {
+                    try? await Task.sleep(for: .seconds(wait))
+                    if Task.isCancelled || open { return }
+                    knock += 1
+                }
+                try? await Task.sleep(for: .seconds(0.6))
+                if !Task.isCancelled { pop() }
+            }
+        }
+
+        private func pop() {
+            guard !open else { return }
+            if reduceMotion {
+                withAnimation(.smooth(duration: 0.3)) { open = true; words = true }
+                return
+            }
+            withAnimation(.easeOut(duration: 0.1)) { flash = 0.85 }
+            withAnimation(.spring(duration: 0.5, bounce: 0.4)) { open = true }
+            withAnimation(.easeOut(duration: 0.7).delay(0.1)) { flash = 0 }
+            withAnimation(.smooth(duration: 0.5).delay(0.22)) { words = true }
         }
     }
 
@@ -268,6 +371,7 @@ struct MorningStory: View {
         guard next >= 0 else { return }
         guard next < pages else { close(); return }
         timer?.cancel()
+        counting?.cancel()
         withAnimation(first ? nil : .smooth(duration: 0.45)) { page = next }
         fill = 0
         if next != 2 { gain = 0; ring = card.from }
@@ -275,17 +379,42 @@ struct MorningStory: View {
         withAnimation(.linear(duration: beat)) { fill = 1 }
         timer = Task {
             try? await Task.sleep(for: .seconds(beat))
-            if !Task.isCancelled { go(next + 1) }
+            guard !Task.isCancelled else { return }
+            // The last beat stays: the surprise isn't whisked away mid-read. The ✕ nods once to say "done".
+            if next + 1 < pages { go(next + 1) } else { finished += 1 }
         }
     }
 
-    /// The number rolls up and the ring fills from yesterday's bar to today's.
+    /// The ring fills from yesterday's bar to today's while the number counts up beside it, fast then easing in
+    /// (a light tick every few numbers), and lands with a pop, a star burst and a success tap.
     private func playGrowth() {
+        counting?.cancel()
+        let target = Int(card.gain)
         ring = card.from
         gain = 0
-        withAnimation(.smooth(duration: 1.2).delay(0.25)) {
+        guard target > 0, !reduceMotion else {
             ring = card.to
-            gain = Int(card.gain)
+            gain = target
+            if target > 0 { landed += 1 }
+            return
+        }
+        let duration = 1.2
+        withAnimation(.smooth(duration: duration).delay(0.25)) { ring = card.to }
+        counting = Task {
+            try? await Task.sleep(for: .seconds(0.25))
+            let steps = min(target, 24)
+            var at = 0.0
+            for step in 1...steps {
+                let p = Double(step) / Double(steps)
+                // Ease-out (quadratic), inverted: when the count should reach p.
+                let due = (1 - (1 - p).squareRoot()) * duration
+                try? await Task.sleep(for: .seconds(due - at))
+                at = due
+                if Task.isCancelled { return }
+                withAnimation(.snappy(duration: 0.2)) { gain = Int((Double(target) * p).rounded()) }
+                if step < steps, step % 3 == 0 { tick += 1 }
+            }
+            landed += 1
         }
     }
 }

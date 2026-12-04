@@ -1,4 +1,5 @@
 import { z } from "@hono/zod-openapi";
+import { AFFINITY_FEEDS } from "@pulseling/engine";
 
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "YYYY-MM-DD").openapi({ example: "2026-11-24" });
 const n = (max: number, min = 0) => z.number().min(min).max(max).optional();
@@ -108,7 +109,23 @@ const PetDisplay = z
       daysInStage: z.number().int(),
       minDays: z.number().int(),
       target: z.string().nullable(),
-      options: z.array(z.object({ variant: z.string(), name: z.string(), met: z.boolean(), raisesRarity: z.boolean() })),
+      options: z.array(
+        z.object({
+          variant: z.string(),
+          name: z.string(),
+          met: z.boolean(),
+          raisesRarity: z.boolean(),
+          progress: z.number().min(0).max(1).openapi({ description: "0–1 toward this path's conditions; 1 exactly when met" }),
+          feeds: z
+            .array(
+              z.object({
+                key: z.enum(AFFINITY_FEEDS),
+                progress: z.number().min(0).max(1).openapi({ description: "0–1 toward this input's guideline" }),
+              }),
+            )
+            .openapi({ description: "The health inputs that drive this path, strongest type first; empty for pure" }),
+        }),
+      ),
     }),
   })
   .openapi("PetDisplay");
@@ -155,7 +172,7 @@ export const PetView = z
     condition: z.number(),
     card: MorningCard.optional().openapi({ description: "This morning's card; absent before the first day is settled" }),
     display: PetDisplay.openapi({ description: "The pet page, typed and in `locale`" }),
-    locale: z.enum(["zh", "en"]).openapi({ description: "Language of every text field in this view" }),
+    locale: z.enum(["zh", "zh-Hant", "en"]).openapi({ description: "Language of every text field in this view" }),
     line: z.string().nullable().openapi({ description: "Something the pet wants to say first thing" }),
     short: z.string().nullable().openapi({ description: "Watch-sized line" }),
     bossPending: z.object({ date, type: z.string() }).nullable(),
@@ -241,7 +258,7 @@ export const PetView = z
 
 export const DayResponse = z.object({ date, card: PetView.shape.card, view: PetView }).openapi("DayResponse");
 
-const localeText = z.union([z.string().min(1).max(80), z.object({ zh: z.string().min(1).max(80), en: z.string().min(1).max(120).optional() })]);
+const localeText = z.union([z.string().min(1).max(80), z.object({ zh: z.string().min(1).max(80), "zh-Hant": z.string().min(1).max(80).optional(), en: z.string().min(1).max(120).optional() })]);
 
 const eventSchema = z.object({
   id: z.string().min(1),
@@ -264,7 +281,7 @@ export const ConfigBody = z.object({
     .record(z.string(), z.object({ variants: z.record(z.string(), z.unknown()), weights: z.record(z.string(), z.number().min(0)).optional() }))
     .default({}),
   /** Copy overrides: language → key → template (keys and params as in packages/game/src/copy). */
-  copy: z.object({ zh: z.record(z.string(), z.string()).optional(), en: z.record(z.string(), z.string()).optional() }).optional(),
+  copy: z.object({ zh: z.record(z.string(), z.string()).optional(), "zh-Hant": z.record(z.string(), z.string()).optional(), en: z.record(z.string(), z.string()).optional() }).optional(),
 });
 
 export const PublicConfig = z

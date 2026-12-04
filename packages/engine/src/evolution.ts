@@ -1,4 +1,4 @@
-import { lifestyleAffinity, type Affinity } from "./affinity";
+import { affinityFromParts, lifestyleAffinity, lifestyleParts, type Affinity, type AffinityFeed, type AffinityParts } from "./affinity";
 import type { EngineConfig } from "./config";
 import { upgradeRarity } from "./rarity";
 import type { AdultVariant, DailyHealth, EchoType, PetState, Stage } from "./types";
@@ -14,6 +14,14 @@ export interface EvolutionOption {
   gaps: EvolutionGap[];
   /** Evolving into this form raises rarity one tier. Pure is the free fallback, so it doesn't. */
   earnsRarityUpgrade: boolean;
+  /**
+   * 0–1 toward this path's conditions, 1 exactly when met. Rises with the driving habits and never jumps to 1 early.
+   * Branches: affinity / required. Dragon: the best qualifying set of types (enough strong ones, enough of them
+   * exercise), each capped at the bar, averaged.
+   */
+  progress: number;
+  /** The health inputs behind this path over its window, each 0–1 toward its guideline. Empty for pure (always open). */
+  feeds: { key: AffinityFeed; progress: number }[];
 }
 
 export interface EvolutionStatus {
@@ -40,20 +48,48 @@ export function stageThreshold(stage: Stage, cfg: EngineConfig): { threshold: nu
   return null;
 }
 
-export function adultOptions(affinity: Affinity, dragonAffinity: Affinity, cfg: EngineConfig): EvolutionOption[] {
+/** Below 1 unless met, so a ring never reads as done while a float rounds up. */
+const pathProgress = (x: number, met: boolean) => (met ? 1 : Math.max(0, Math.min(0.999, x)));
+
+/**
+ * `parts`, when given, fills each option's `feeds`: `main` over the branch window, `dragon` over the dragon window.
+ * Without it options still carry `progress` and `feeds` stays empty.
+ */
+export function adultOptions(
+  affinity: Affinity,
+  dragonAffinity: Affinity,
+  cfg: EngineConfig,
+  parts?: { main: AffinityParts; dragon: AffinityParts },
+): EvolutionOption[] {
   const e = cfg.evolution;
-  const options: EvolutionOption[] = [{ variant: "pure", met: true, gaps: [], earnsRarityUpgrade: false }];
+  const feedsOf = (ps: AffinityParts | undefined, types: EchoType[]) =>
+    ps ? types.flatMap((t) => ps[t].map((p) => ({ key: p.key, progress: p.progress }))) : [];
+  const options: EvolutionOption[] = [{ variant: "pure", met: true, gaps: [], earnsRarityUpgrade: false, progress: 1, feeds: [] }];
 
   for (const type of e.secondTypes) {
     const gaps: EvolutionGap[] = [];
     if (affinity[type] < e.minAffinity) gaps.push({ kind: "below", type, current: affinity[type], required: e.minAffinity });
-    options.push({ variant: type, met: gaps.length === 0, gaps, earnsRarityUpgrade: gaps.length === 0 });
+    const met = gaps.length === 0;
+    options.push({
+      variant: type,
+      met,
+      gaps,
+      earnsRarityUpgrade: met,
+      progress: pathProgress(affinity[type] / e.minAffinity, met),
+      feeds: feedsOf(parts?.main, [type]),
+    });
   }
 
   const d = e.dragon;
   const strongTypes = (Object.keys(dragonAffinity) as EchoType[]).filter((t) => dragonAffinity[t] >= d.minAffinity);
   const strongExercise = strongTypes.filter((t) => d.exerciseTypes.includes(t)).length;
   const dragonMet = strongTypes.length >= d.minTypes && strongExercise >= d.minExerciseTypes;
+  // The closest qualifying set: the strongest exercise types for the exercise slots, then the strongest of the rest.
+  const capped = (t: EchoType) => Math.min(1, dragonAffinity[t] / d.minAffinity);
+  const byStrength = (ts: EchoType[]) => [...ts].sort((a, b) => capped(b) - capped(a));
+  const exercise = byStrength(d.exerciseTypes).slice(0, d.minExerciseTypes);
+  const rest = byStrength((Object.keys(dragonAffinity) as EchoType[]).filter((t) => !exercise.includes(t))).slice(0, d.minTypes - exercise.length);
+  const chosen = [...exercise, ...rest];
   options.push({
     variant: "dragon",
     met: dragonMet,
@@ -61,6 +97,8 @@ export function adultOptions(affinity: Affinity, dragonAffinity: Affinity, cfg: 
     gaps: dragonMet
       ? []
       : [{ kind: "dragon", strongTypes, requiredTypes: d.minTypes, strongExercise, requiredExercise: d.minExerciseTypes }],
+    progress: pathProgress(chosen.reduce((s, t) => s + capped(t), 0) / d.minTypes, dragonMet),
+    feeds: feedsOf(parts?.dragon, byStrength(chosen)),
   });
   return options;
 }
@@ -82,9 +120,9 @@ export function evolutionStatus(pet: PetState, history: DailyHealth[], today: st
     return { stage: "baby", nextStage: "juvenile", progress: pet.progress, threshold: t.threshold, daysInStage, minDays: t.minDays, barFull, ready, options: [], auto: ready ? "juvenile" : null, earnsRarityUpgrade };
   }
 
-  const affinity = lifestyleAffinity(lastDays(history, today, cfg.evolution.windowDays), cfg);
-  const dragonAffinity = lifestyleAffinity(lastDays(history, today, cfg.evolution.dragon.windowDays), cfg);
-  const options = adultOptions(affinity, dragonAffinity, cfg);
+  const main = lifestyleParts(lastDays(history, today, cfg.evolution.windowDays), cfg);
+  const dragon = lifestyleParts(lastDays(history, today, cfg.evolution.dragon.windowDays), cfg);
+  const options = adultOptions(affinityFromParts(main), affinityFromParts(dragon), cfg, { main, dragon });
   const target = pet.target ? options.find((o) => o.variant === pet.target) : undefined;
 
   return {

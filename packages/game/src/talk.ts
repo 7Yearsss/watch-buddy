@@ -80,6 +80,48 @@ export function capsuleLetter(x: CapsuleInput): Msg {
   return lines(msg(`letter.open.${x.personality}`), "", cat(...body), "", msg(`letter.close.${x.personality}`));
 }
 
+export interface MondayInput {
+  personality: Personality;
+  /** Last week's days, Monday to Sunday (only days since install). */
+  days: (DailyHealth & { date: string })[];
+  /** Growth earned over those days. */
+  growth: number;
+  /** Species ids caught last week. */
+  captures: string[];
+  /** Keepsakes found last week (surprise finds, expedition keepsakes). */
+  found: number;
+}
+
+/** A night counted as a good one in the Monday letter. */
+export const GOOD_NIGHT_MIN = 420;
+
+/**
+ * Monday morning's short look back at last week (Mon–Sun), in its own voice: days worn, the best day, good nights,
+ * what it caught and found, how much it grew, and a warm line about the week ahead. Only adds: nothing that didn't
+ * happen is mentioned. Null when no day last week was worn.
+ */
+export function mondayLetter(x: MondayInput): Msg | null {
+  const worn = x.days.filter((d) => d.worn);
+  if (!worn.length) return null;
+  const best = [...worn].sort((a, b) => (b.steps ?? 0) - (a.steps ?? 0))[0]!;
+  const steps = Math.round(best.steps ?? 0);
+  const week = cat(
+    worn.length >= 7 ? msg("letter.monday.worn.all") : msg("letter.monday.worn", { n: worn.length }),
+    steps > 0 ? msg("letter.monday.best", { day: weekday(best.date), steps }) : "",
+  );
+  const nights = worn.filter((d) => (d.sleepMinutes ?? 0) >= GOOD_NIGHT_MIN).length;
+  const g = Math.round(x.growth);
+  const haul = cat(
+    g > 0 ? msg("letter.monday.growth", { g }) : "",
+    x.captures.length ? msg("letter.monday.caught", { list: x.captures.slice(0, 3).map((id) => msg(`species.${id}`)) }) : "",
+    x.found > 0 ? msg("letter.monday.found", { n: x.found }) : "",
+  );
+  const body: Msg[] = [week];
+  if (nights > 0) body.push(msg("letter.monday.sleep", { n: nights }));
+  if (g > 0 || x.captures.length || x.found > 0) body.push(haul);
+  return lines(msg(`letter.monday.open.${x.personality}`), ...body, msg(`letter.monday.close.${x.personality}`));
+}
+
 /** A weekly letter that tells the causal story: what you did → how I grew → how the boss went → what to do next. */
 export function weeklyLetter(x: LetterInput): Msg {
   const worn = x.days.filter((d) => d.worn);
