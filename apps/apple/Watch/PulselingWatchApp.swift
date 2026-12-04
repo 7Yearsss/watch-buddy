@@ -72,6 +72,15 @@ final class WatchModel {
     var sitting = false
     /// Steps since midnight, read on the watch (the wish's progress; never uploaded).
     var stepsSoFar: Double?
+    /// The server says there's no game on this account (the phone hasn't hatched one, or it was deleted).
+    private(set) var noGame = false
+    /// The last try to reach the server failed; it's tried again by itself, further apart each time.
+    private(set) var offline = false
+    /// The first look at the server is over (or there's no account to look with), so an old glance really is old.
+    /// Until then nothing is marked stale: a fetch that lands a second later shouldn't flash the pet dim.
+    private(set) var settled = false
+    @ObservationIgnored private var failures = 0
+    @ObservationIgnored private var retry: Task<Void, Never>?
     private let reader = HealthReader()
     private let service = PulselingService(tokens: KeychainTokenStore())
     private let store = GlanceStore(appGroup: AppInfo.appGroup)
@@ -103,6 +112,8 @@ final class WatchModel {
         }
         WatchLink.shared.activate()
         WorkoutWatcher.shared.onFinished = { [weak self] info in
+            // No pet yet: nobody to cheer.
+            guard self?.unhatched == false else { return }
             withAnimation(.smooth) { self?.cheer = info }
         }
         await WorkoutWatcher.shared.requestAccess()
@@ -116,11 +127,45 @@ final class WatchModel {
         if let saved = store.load(), saved.updatedAt > glance.updatedAt { glance = saved }
         await refreshSteps()
         await refreshStand()
-        if service.hasAccount, let fresh = try? await service.pet() {
-            apply(fresh)
-        }
-        if cheer == nil, let info = await WorkoutWatcher.shared.recentlyFinished() {
+        await fetchGame()
+        if cheer == nil, !unhatched, let info = await WorkoutWatcher.shared.recentlyFinished() {
             withAnimation(.smooth) { cheer = info }
+        }
+    }
+
+    /// Nothing hatched yet: the phone was never opened, or hasn't hatched (or sent over) a pet.
+    var unhatched: Bool { view == nil && (noGame || glance.updatedAt == .distantPast) }
+
+    /// What's on the wrist is from an earlier day and nothing newer could be had.
+    var stale: Bool { settled && !unhatched && !Calendar.current.isDateInToday(glance.updatedAt) }
+
+    /// GET /v1/game. If it doesn't go through, the pages keep what they had (nothing is cleared) and it's tried
+    /// again quietly: 15 s, 30 s, 1 min… up to every 5 min. Coming back to the app or a new token tries at once.
+    private func fetchGame() async {
+        retry?.cancel()
+        retry = nil
+        defer { if !settled { withAnimation(.smooth(duration: 0.4)) { settled = true } } }
+        guard service.hasAccount else { return }
+        do {
+            if let fresh = try await service.pet() {
+                apply(fresh)
+                noGame = false
+            } else {
+                noGame = true
+            }
+            failures = 0
+            if offline { withAnimation(.smooth(duration: 0.35)) { offline = false } }
+        } catch {
+            failures += 1
+            if !offline { withAnimation(.smooth(duration: 0.35)) { offline = true } }
+            let wait = min(300.0, 15.0 * Double(1 << min(failures - 1, 5)))
+            retry = Task { [weak self] in
+                try? await Task.sleep(for: .seconds(wait))
+                guard !Task.isCancelled, let self else { return }
+                // Cleared first, so fetchGame's own cancel doesn't cancel the try it's making.
+                self.retry = nil
+                await self.fetchGame()
+            }
         }
     }
 
@@ -290,13 +335,26 @@ struct WatchHome: View {
 
     private var pages: some View {
         TabView(selection: $model.page) {
-            PetPage(
-                glance: model.glance, ready: model.view?.display.evolution.ready == true, forceDimmed: model.screen == "dimmed",
-                moves: model.view?.moves ?? [], sitting: model.sitting,
-                snacks: model.view?.feedsLeft ?? 0, feed: { Task { await model.feedSnack() } },
-                waved: model.view?.waves.isEmpty == false && model.friends?.friends.isEmpty == false,
-                openFriends: { withAnimation { model.page = 4 } }
-            ).tag(0)
+            // No pet yet: an egg waiting on the phone instead of a made-up "day 1" pet. It hatches in place when the
+            // phone's copy (or the server's) arrives.
+            ZStack {
+                if model.unhatched {
+                    EggWait(starter: model.glance.starter, offline: model.offline)
+                        .transition(.opacity.combined(with: .scale(scale: 0.85)))
+                } else {
+                    PetPage(
+                        glance: model.glance, ready: model.view?.display.evolution.ready == true, forceDimmed: model.screen == "dimmed",
+                        moves: model.view?.moves ?? [], sitting: model.sitting,
+                        snacks: model.view?.feedsLeft ?? 0, feed: { Task { await model.feedSnack() } },
+                        waved: model.view?.waves.isEmpty == false && model.friends?.friends.isEmpty == false,
+                        openFriends: { withAnimation { model.page = 4 } },
+                        stale: model.stale, offline: model.offline
+                    )
+                    .transition(.opacity.combined(with: .scale(scale: 1.1)))
+                }
+            }
+            .animation(.smooth(duration: 0.5), value: model.unhatched)
+            .tag(0)
             if let card = model.view?.card {
                 MorningPage(card: card).tag(1)
             }
@@ -325,7 +383,9 @@ struct WatchHome: View {
             }
         }
         .tabViewStyle(.verticalPage)
-        .task {
+        // Again once the game arrives (the token can come from the phone after launch) and on a new day; until then
+        // the friends and squad pages simply aren't there.
+        .task(id: model.view?.today) {
             await model.loadFriends()
             await model.loadSquad()
         }
@@ -349,6 +409,10 @@ struct PetPage: View {
     /// A friend waved: a little hand by the ring; tap it to go and wave back.
     var waved = false
     var openFriends: () -> Void = {}
+    /// The glance is from an earlier day: its words dim and a little clock sits by the ring.
+    var stale = false
+    /// The server can't be reached right now (it's retried by itself): a little glyph by the ring.
+    var offline = false
     @State private var ate = 0
     @State private var restingHr: Double?
     /// A quick flick of the wrist while it's up: the pet spins itself dizzy.
@@ -418,6 +482,10 @@ struct PetPage: View {
                     .transition(.scale.combined(with: .opacity))
                 }
             }
+            .overlay(alignment: .topTrailing) {
+                StatusGlyph(offline: offline, stale: stale, since: glance.updatedAt)
+                    .offset(x: 4, y: -2)
+            }
             // The real sky over it: rain or snow inside the ring.
             .background {
                 if !dimmed, let sky = glance.sky, ["rain", "storm", "snow"].contains(sky) {
@@ -446,15 +514,19 @@ struct PetPage: View {
             // Named: the name is the title, the day count sits under the ring.
             if glance.petName != nil, !dimmed {
                 Text("第 \(glance.dayNumber) 天").font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
+                    .opacity(stale ? 0.5 : 1)
             }
             if let short = glance.short, !dimmed {
                 Text(short).font(.footnote.weight(.medium)).multilineTextAlignment(.center).lineLimit(2)
                     .padding(.horizontal, 10).padding(.vertical, 5)
                     .glassCapsule()
+                    // An earlier day's line: still there, but quiet.
+                    .opacity(stale ? 0.45 : 1)
                     .transition(.opacity)
             }
         }
         .animation(.smooth(duration: 0.4), value: dimmed)
+        .animation(.smooth(duration: 0.4), value: stale)
         .onAppear { shown = true }
         .onDisappear { shown = false }
         .onChange(of: feelsShakes, initial: true) { _, on in
@@ -842,6 +914,98 @@ struct WishPage: View {
             try? await Task.sleep(for: .seconds(2.6))
             confetti = false
         }
+    }
+}
+
+/// One small glyph by the ring when what's shown may be behind: no way through to the server right now (it's retried
+/// by itself), else a glance from an earlier day. Nothing at all in the normal case. Swaps with a fade and a little
+/// scale; dimmer in Always On.
+private struct StatusGlyph: View {
+    var offline: Bool
+    var stale: Bool
+    var since: Date
+    @Environment(\.isLuminanceReduced) private var dimmed
+
+    var body: some View {
+        ZStack {
+            if offline {
+                Image(systemName: "wifi.slash")
+                    .accessibilityLabel(Text("连不上网络，检查一下网络再试"))
+                    .transition(.scale(scale: 0.5).combined(with: .opacity))
+            } else if stale {
+                Image(systemName: "clock")
+                    .accessibilityLabel(Text(since, format: .relative(presentation: .named)))
+                    .transition(.scale(scale: 0.5).combined(with: .opacity))
+            }
+        }
+        .font(.system(size: 11, weight: .semibold))
+        .foregroundStyle(.secondary)
+        .opacity(dimmed ? 0.5 : 1)
+        .frame(width: 18, height: 18)
+        .animation(.smooth(duration: 0.35), value: offline)
+        .animation(.smooth(duration: 0.35), value: stale)
+    }
+}
+
+/// Nothing hatched yet: the egg sits in the ring's place and knocks now and then, the phone above it pulsing with a
+/// chevron nudging down toward it (that's where it gets picked and hatched). Tap it and it knocks at once. Reduce
+/// Motion: still, it only knocks when tapped (with no wobble, the tap is felt). Always On: dimmed and still.
+private struct EggWait: View {
+    let starter: String
+    var offline = false
+    @State private var knocks = 0
+    @State private var taps = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.isLuminanceReduced) private var dimmed
+    @Environment(\.scenePhase) private var scenePhase
+    private var moving: Bool { !dimmed && !reduceMotion && scenePhase == .active }
+
+    var body: some View {
+        VStack(spacing: 2) {
+            Image(systemName: "iphone")
+                .font(.system(size: 22, weight: .semibold))
+                .foregroundStyle(.secondary)
+                .symbolEffect(.pulse, options: .repeating, isActive: moving)
+            Image(systemName: "chevron.down")
+                .font(.system(size: 11, weight: .heavy))
+                .foregroundStyle(.tertiary)
+                .symbolEffect(.bounce.down, options: .repeat(.periodic(delay: 1.2)), isActive: moving)
+            PetFigure(look: .egg(starter), size: 84)
+                .keyframeAnimator(initialValue: 0.0, trigger: reduceMotion ? 0 : knocks) { content, angle in
+                    content.rotationEffect(.degrees(angle), anchor: .bottom)
+                } keyframes: { _ in
+                    KeyframeTrack {
+                        CubicKeyframe(-9, duration: 0.1)
+                        CubicKeyframe(8, duration: 0.14)
+                        CubicKeyframe(-4, duration: 0.12)
+                        SpringKeyframe(0, duration: 0.35, spring: .bouncy)
+                    }
+                }
+                .padding(.top, 4)
+        }
+        .opacity(dimmed ? 0.55 : 1)
+        .contentShape(.rect)
+        .onTapGesture {
+            knocks += 1
+            taps += 1
+        }
+        .sensoryFeedback(.impact(weight: .light), trigger: taps)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("在 iPhone 上打开 Pulseling"))
+        .overlay(alignment: .topTrailing) {
+            StatusGlyph(offline: offline, stale: false, since: .now)
+        }
+        .animation(.smooth(duration: 0.4), value: dimmed)
+        // Knocks every few seconds while it's on screen and awake.
+        .task(id: moving) {
+            guard moving else { return }
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(2.6))
+                guard !Task.isCancelled else { return }
+                knocks += 1
+            }
+        }
+        .containerBackground(Palette.type(starter).opacity(dimmed ? 0.12 : 0.25).gradient, for: .tabView)
     }
 }
 

@@ -131,3 +131,58 @@ describe("evolution", () => {
     expect(dragon.gaps[0]?.kind).toBe("dragon");
   });
 });
+
+describe("evolution path progress", () => {
+  const juvenileOn = (days: DailyHealth[]) => {
+    const pet: PetState = { ...hatch({ id: "p", starter: "water", date: START, history: [] }, cfg).pet, stage: "juvenile" };
+    return evolutionStatus(pet, days, days[days.length - 1]!.date, cfg).options;
+  };
+  const option = (days: DailyHealth[], variant: string) => juvenileOn(days).find((o) => o.variant === variant)!;
+
+  it("is 1 when met and in [0, 1) otherwise", () => {
+    for (const o of juvenileOn(series(21, runner))) {
+      if (o.met) expect(o.progress).toBe(1);
+      else {
+        expect(o.progress).toBeGreaterThanOrEqual(0);
+        expect(o.progress).toBeLessThan(1);
+      }
+    }
+    expect(option(series(21, runner), "flying").met).toBe(true);
+    expect(option(series(21, runner), "pure").progress).toBe(1);
+    expect(option(series(21, runner), "pure").feeds).toEqual([]);
+  });
+
+  it("rises with more of the driving activity, and names what drives it", () => {
+    const strength = (mins: number) => series(21, (i) => (i % 7 === 1 ? { strengthMinutes: mins } : {}));
+    const fighting = [5, 10, 20, 30].map((m) => option(strength(m), "fighting"));
+    for (let i = 1; i < fighting.length; i++) expect(fighting[i]!.progress).toBeGreaterThan(fighting[i - 1]!.progress);
+    expect(fighting[3]!.progress).toBeLessThan(1);
+    expect(fighting[0]!.feeds.map((f) => f.key)).toEqual(["strength"]);
+    expect(fighting[3]!.feeds[0]!.progress).toBeGreaterThan(fighting[0]!.feeds[0]!.progress);
+    expect(option(strength(60), "fighting")).toMatchObject({ met: true, progress: 1 });
+
+    const floors = [0, 5, 10].map((n) => option(series(21, (i) => ({ flightsClimbed: n, steps: i % 7 < 2 ? 9000 : 2000 })), "ground"));
+    expect(floors[1]!.progress).toBeGreaterThan(floors[0]!.progress);
+    expect(floors[2]!.progress).toBeGreaterThan(floors[1]!.progress);
+    expect(floors[0]!.feeds.map((f) => f.key)).toEqual(["activeDays", "floors"]);
+    expect(floors[2]!.feeds.find((f) => f.key === "floors")!.progress).toBe(1);
+
+    expect(option(series(21, runner), "flying").feeds.map((f) => f.key)).toEqual(["cardio", "distance"]);
+  });
+
+  it("dragon climbs toward 1 as more exercise lifestyles get strong", () => {
+    const athlete = (extra: Partial<DailyHealth>) => series(14, () => ({ cardioMinutes: 30, distanceKm: 3, ...extra }));
+    const a = option(athlete({}), "dragon");
+    const b = option(athlete({ strengthMinutes: 15 }), "dragon");
+    const c = option(athlete({ strengthMinutes: 15, highHrZoneMinutes: 15, steps: 9000, standHours: 12 }), "dragon");
+    expect(a.met).toBe(false);
+    expect(b.progress).toBeGreaterThan(a.progress);
+    expect(c.progress).toBeGreaterThanOrEqual(b.progress);
+    for (const o of [a, b, c]) {
+      expect(o.progress).toBeGreaterThan(0);
+      expect(o.progress).toBeLessThanOrEqual(1);
+      expect(o.progress === 1).toBe(o.met);
+      expect(o.feeds.length).toBeGreaterThan(0);
+    }
+  });
+});

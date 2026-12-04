@@ -1210,13 +1210,58 @@
                     },
                     "raisesRarity": {
                       "type": "boolean"
+                    },
+                    "progress": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1,
+                      "description": "0–1 toward this path's conditions; 1 exactly when met"
+                    },
+                    "feeds": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "key": {
+                            "type": "string",
+                            "enum": [
+                              "steps",
+                              "stand",
+                              "sleep",
+                              "bedtime",
+                              "deepSleep",
+                              "activeEnergy",
+                              "vigorous",
+                              "strength",
+                              "cardio",
+                              "distance",
+                              "highHeartRate",
+                              "activeDays",
+                              "floors"
+                            ]
+                          },
+                          "progress": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1,
+                            "description": "0–1 toward this input's guideline"
+                          }
+                        },
+                        "required": [
+                          "key",
+                          "progress"
+                        ]
+                      },
+                      "description": "The health inputs that drive this path, strongest type first; empty for pure"
                     }
                   },
                   "required": [
                     "variant",
                     "name",
                     "met",
-                    "raisesRarity"
+                    "raisesRarity",
+                    "progress",
+                    "feeds"
                   ]
                 }
               }

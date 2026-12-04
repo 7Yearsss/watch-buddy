@@ -5,6 +5,7 @@ import { createGame, liveDay } from "@pulseling/game";
 import { makeDays, makeUser } from "@pulseling/sim/personas";
 import { createApp } from "../src/app";
 import { DatedHealth, FriendsView, PetView, SquadView } from "../src/schema";
+import { petView } from "../src/view";
 import { memoryStore } from "../src/store";
 
 // The Swift package builds its client from this file (swift-openapi-generator), so it must match the server.
@@ -84,6 +85,36 @@ describe("contract with the Apple apps", () => {
       expect(() => liveDay(s, day), f.name).not.toThrow();
     }
   });
+  it("each evolution path carries its progress and what feeds it", () => {
+    const date = "2026-03-01";
+    const lifter = (mins: number) =>
+      Array.from({ length: 21 }, (_, i) => ({
+        date: addDays(date, i - 20),
+        worn: true,
+        steps: 6000,
+        standHours: 9,
+        sleepMinutes: 420,
+        ...(i % 7 === 1 ? { strengthMinutes: mins } : {}),
+      }));
+    const pathsFor = (mins: number) => {
+      const s = createGame({ userId: "paths", starter: "water", installDate: date, history: lifter(mins) });
+      s.pet = { ...s.pet, stage: "juvenile" };
+      const view = petView(s, "en");
+      expect(PetView.shape.display.safeParse(view.display).success).toBe(true);
+      return view.display.evolution.options;
+    };
+    const some = pathsFor(20);
+    expect(some.find((o) => o.variant === "pure")).toMatchObject({ met: true, progress: 1, feeds: [] });
+    const fighting = some.find((o) => o.variant === "fighting")!;
+    expect(fighting.met).toBe(false);
+    expect(fighting.progress).toBeGreaterThan(0);
+    expect(fighting.progress).toBeLessThan(1);
+    expect(fighting.feeds.map((x) => x.key)).toEqual(["strength"]);
+    expect(pathsFor(30).find((o) => o.variant === "fighting")!.progress).toBeGreaterThan(fighting.progress);
+    expect(pathsFor(60).find((o) => o.variant === "fighting")).toMatchObject({ met: true, progress: 1 });
+    for (const o of some) expect(o.progress === 1).toBe(o.met);
+  });
+
   // The friends page with `-demo`: four players live 24 days side by side, name their pets, add each other and spar on
   // the last days (both directions, so the list has a record, a grudge and spars against "me").
   it("apps/apple has current demo friends views", async () => {

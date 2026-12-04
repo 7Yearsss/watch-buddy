@@ -104,7 +104,7 @@ function display(s: GameState, T: (x: Parameters<typeof t>[0]) => string) {
       daysInStage: st.daysInStage,
       minDays: st.minDays,
       target: p.target ?? null,
-      options: st.options.map((o) => ({ variant: o.variant, name: T(msg(`variant.${o.variant}`)), met: o.met, raisesRarity: o.earnsRarityUpgrade })),
+      options: st.options.map((o) => ({ variant: o.variant, name: T(msg(`variant.${o.variant}`)), met: o.met, raisesRarity: o.earnsRarityUpgrade, progress: o.progress, feeds: o.feeds })),
     },
   };
 }

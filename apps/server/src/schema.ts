@@ -1,4 +1,5 @@
 import { z } from "@hono/zod-openapi";
+import { AFFINITY_FEEDS } from "@pulseling/engine";
 
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "YYYY-MM-DD").openapi({ example: "2026-11-24" });
 const n = (max: number, min = 0) => z.number().min(min).max(max).optional();
@@ -108,7 +109,23 @@ const PetDisplay = z
       daysInStage: z.number().int(),
       minDays: z.number().int(),
       target: z.string().nullable(),
-      options: z.array(z.object({ variant: z.string(), name: z.string(), met: z.boolean(), raisesRarity: z.boolean() })),
+      options: z.array(
+        z.object({
+          variant: z.string(),
+          name: z.string(),
+          met: z.boolean(),
+          raisesRarity: z.boolean(),
+          progress: z.number().min(0).max(1).openapi({ description: "0–1 toward this path's conditions; 1 exactly when met" }),
+          feeds: z
+            .array(
+              z.object({
+                key: z.enum(AFFINITY_FEEDS),
+                progress: z.number().min(0).max(1).openapi({ description: "0–1 toward this input's guideline" }),
+              }),
+            )
+            .openapi({ description: "The health inputs that drive this path, strongest type first; empty for pure" }),
+        }),
+      ),
     }),
   })
   .openapi("PetDisplay");
