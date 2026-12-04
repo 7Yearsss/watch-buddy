@@ -124,8 +124,8 @@ jobs:
         with: { name: clips, path: apps/apple/build/screenshots/clips, if-no-files-found: ignore }
 
   testflight:
+    # Runs alongside the build job rather than after it: the archive compiles everything anyway, so waiting only adds ~5 min.
     if: github.event_name == 'workflow_dispatch' && inputs.testflight
-    needs: build
     runs-on: xcode-27 # macOS 27 with Xcode 27 (iOS 27 / watchOS 27 SDKs and simulators)
     timeout-minutes: 60
     env:
@@ -144,8 +144,30 @@ jobs:
           done
       - name: API key
         run: echo "${{ secrets.ASC_KEY_P8_BASE64 }}" | base64 --decode > "$RUNNER_TEMP/asc.p8"
+      # Same caches as the build job (same keys), so the ~4 min generator build and the package downloads are skipped.
+      - name: Cache the generated API client
+        id: api
+        uses: actions/cache@v4
+        with:
+          path: apps/apple/Packages/PulselingKit/Sources/PulselingAPI/Generated
+          key: openapi-client-${{ hashFiles('apps/apple/Packages/PulselingKit/Sources/PulselingAPI/openapi.json', 'apps/apple/Packages/PulselingKit/Sources/PulselingAPI/openapi-generator-config.yaml', 'apps/apple/scripts/generate-api.sh') }}
+      - name: Cache the API generator build
+        if: steps.api.outputs.cache-hit != 'true'
+        uses: actions/cache@v4
+        with:
+          path: apps/apple/.build
+          key: openapi-generator-${{ runner.os }}-${{ hashFiles('apps/apple/scripts/generate-api.sh') }}
       - name: Generate the API client
+        if: steps.api.outputs.cache-hit != 'true'
         run: apps/apple/scripts/generate-api.sh
+      - name: Cache Swift packages
+        uses: actions/cache@v4
+        with:
+          path: |
+            apps/apple/build/DerivedData/SourcePackages
+            apps/apple/Packages/PulselingKit/.build
+          key: spm-${{ runner.os }}-${{ hashFiles('apps/apple/project.yml', 'apps/apple/Packages/*/Package.swift') }}
+          restore-keys: spm-${{ runner.os }}-
       - name: Generate the Xcode project
         working-directory: apps/apple
         run: brew install xcodegen && xcodegen generate
@@ -156,6 +178,7 @@ jobs:
           set -o pipefail &&
           xcodebuild archive -project Pulseling.xcodeproj -scheme Pulseling
           -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/Pulseling.xcarchive"
+          -clonedSourcePackagesDirPath build/DerivedData/SourcePackages
           -skipMacroValidation -allowProvisioningUpdates
           -authenticationKeyPath "$RUNNER_TEMP/asc.p8" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID"
           PULSELING_TEAM="$TEAM" BUNDLE_PREFIX="$BUNDLE_PREFIX" CURRENT_PROJECT_VERSION="${{ github.run_number }}"
