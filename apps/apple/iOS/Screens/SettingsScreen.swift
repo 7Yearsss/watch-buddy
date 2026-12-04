@@ -1,8 +1,10 @@
 import PulselingKit
 import SwiftUI
 import UIKit
+import UniformTypeIdentifiers
 
-/// 设置: the four notification switches, Health access, and — far from everything else — deleting all data.
+/// 设置: the four notification switches, Health access, taking your data with you, and — far from everything else —
+/// deleting all data (held down, so it can't be hit by accident). At the very bottom, what version this is.
 struct SettingsScreen: View {
     @Bindable var model: AppModel
     let check: CheckModel
@@ -46,6 +48,14 @@ struct SettingsScreen: View {
                     }
                 }
 
+                if let export {
+                    Section {
+                        ShareLink(item: export, preview: SharePreview(Text(verbatim: export.name))) {
+                            Label("导出我的数据", systemImage: "square.and.arrow.up")
+                        }
+                    }
+                }
+
                 #if DEBUG
                 if !model.demo {
                     Section("开发") {
@@ -55,11 +65,12 @@ struct SettingsScreen: View {
                 #endif
 
                 Section {
-                    Button("删除全部数据", role: .destructive) { confirmDelete = true }
-                        .disabled(model.busy == "delete")
+                    HoldToDelete(look: look, busy: model.busy == "delete") { confirmDelete = true }
                 } footer: {
                     Text("服务器上你的账号、存档和上传过的每一行都会删除，不能恢复。手机上的健康数据不受影响。")
                 }
+
+                Section { AboutRow(look: look ?? .pet(starter: "water", stage: "baby", variant: nil, shiny: false)) }
             }
             .navigationTitle("设置")
             .navigationBarTitleDisplayMode(.inline)
@@ -71,6 +82,191 @@ struct SettingsScreen: View {
             } message: {
                 Text("宠物和图鉴会一起消失。")
             }
+        }
+    }
+
+    private var look: PetFigure.Look? { model.view.map { PetFigure.Look($0.display) } }
+
+    /// The pet's whole state as the server last sent it, as a readable JSON file named for today.
+    private var export: DataExport? {
+        guard let view = model.view else { return nil }
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        encoder.dateEncodingStrategy = .iso8601
+        guard let data = try? encoder.encode(view) else { return nil }
+        return DataExport(data: data, name: "pulseling-\(AppModel.dayString(.now)).json")
+    }
+}
+
+/// What ShareLink hands over: a real .json file (so Files, Mail and AirDrop keep the name), written when it's shared.
+private struct DataExport: Transferable {
+    let data: Data
+    let name: String
+
+    static var transferRepresentation: some TransferRepresentation {
+        FileRepresentation(exportedContentType: .json) { export in
+            let url = URL.temporaryDirectory.appending(path: export.name)
+            try export.data.write(to: url, options: .atomic)
+            return SentTransferredFile(url)
+        }
+    }
+}
+
+/// Deleting everything has to be held: the ring fills over 1.5 s while the phone taps harder and harder and the pet
+/// waves goodbye; let go early and it drains back. Only a full hold opens the confirmation.
+private struct HoldToDelete: View {
+    let look: PetFigure.Look?
+    let busy: Bool
+    let done: () -> Void
+    @State private var progress: CGFloat = 0
+    @State private var holding = false
+    @State private var tick = 0
+    @State private var ticker: Task<Void, Never>?
+    @State private var waves = 0
+    @State private var fired = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private static let hold = 1.5
+    private static let steps = 10
+
+    var body: some View {
+        HStack(spacing: 12) {
+            ZStack {
+                Circle().stroke(Color.red.opacity(0.18), lineWidth: 3)
+                Circle()
+                    .trim(from: 0, to: progress)
+                    .stroke(Color.red, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                if busy {
+                    ProgressView().controlSize(.small)
+                } else {
+                    Image(systemName: "trash")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(.red)
+                        .scaleEffect(holding ? 0.82 : 1)
+                }
+            }
+            .frame(width: 30, height: 30)
+            Text("删除全部数据").foregroundStyle(.red)
+            Spacer(minLength: 0)
+            if let look {
+                PetFigure(look: look, size: 36, action: holding ? .bored : .idle)
+                    .phaseAnimator([0.0, -14, 12, -10, 8, 0], trigger: waves) { content, angle in
+                        content.rotationEffect(.degrees(angle), anchor: .bottom)
+                    } animation: { _ in .spring(duration: 0.2, bounce: 0.3) }
+            }
+        }
+        .opacity(busy ? 0.5 : 1)
+        .animation(Motion.fast, value: holding)
+        .animation(Motion.fast, value: busy)
+        .contentShape(.rect)
+        .onLongPressGesture(minimumDuration: Self.hold, maximumDistance: 40) {
+            finish()
+        } onPressingChanged: { pressing in
+            if pressing { begin() } else { release() }
+        }
+        .sensoryFeedback(trigger: tick) { _, n in
+            n > 0 ? .impact(weight: .light, intensity: 0.25 + Double(n) * 0.07) : nil
+        }
+        .sensoryFeedback(.warning, trigger: fired)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("删除全部数据"))
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction { if !busy { done() } }
+    }
+
+    private func begin() {
+        guard !busy else { return }
+        holding = true
+        withAnimation(.linear(duration: Self.hold)) { progress = 1 }
+        if !reduceMotion { waves += 1 }
+        ticker?.cancel()
+        ticker = Task {
+            for n in 1..<Self.steps {
+                try? await Task.sleep(for: .seconds(Self.hold / Double(Self.steps)))
+                guard !Task.isCancelled, holding else { return }
+                tick = n
+            }
+        }
+    }
+
+    private func finish() {
+        guard !busy else { return }
+        fired += 1
+        if !reduceMotion { waves += 1 }
+        done()
+    }
+
+    private func release() {
+        holding = false
+        ticker?.cancel()
+        ticker = nil
+        tick = 0
+        withAnimation(.spring(duration: 0.35, bounce: 0)) { progress = 0 }
+    }
+}
+
+/// The last row: the pet and which version this is. Tap the pet seven times quickly and it spins for joy.
+private struct AboutRow: View {
+    let look: PetFigure.Look
+    @State private var taps: [Date] = []
+    @State private var poke = 0
+    @State private var spins = 0
+    @State private var spin: Double = 0
+    @State private var squish = false
+    @State private var happy = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var version: String {
+        let info = Bundle.main.infoDictionary
+        let short = info?["CFBundleShortVersionString"] as? String ?? "—"
+        let build = info?["CFBundleVersion"] as? String
+        return build.map { "\(short) (\($0))" } ?? short
+    }
+
+    var body: some View {
+        HStack(spacing: 12) {
+            PetFigure(look: look, size: 44, action: happy ? .happy : .idle)
+                .scaleEffect(squish ? 0.88 : 1, anchor: .bottom)
+                .rotation3DEffect(.degrees(spin), axis: (x: 0, y: 1, z: 0))
+                .overlay {
+                    Particles(style: .sparkles([.yellow, .white]), trigger: spins)
+                        .frame(width: 80, height: 80)
+                        .allowsHitTesting(false)
+                }
+                .contentShape(.rect)
+                .onTapGesture { tap() }
+            VStack(alignment: .leading, spacing: 2) {
+                Text(verbatim: "Pulseling").font(.subheadline.weight(.semibold))
+                Text(verbatim: version).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 0)
+        }
+        .sensoryFeedback(trigger: poke) { _, n in
+            n > 0 ? .impact(flexibility: .soft, intensity: min(1, 0.3 + Double(n) * 0.1)) : nil
+        }
+        .sensoryFeedback(.success, trigger: spins)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: "Pulseling \(version)"))
+    }
+
+    private func tap() {
+        let now = Date.now
+        taps = taps.filter { now.timeIntervalSince($0) < 3 } + [now]
+        poke = taps.count
+        withAnimation(Motion.press) { squish = true }
+        Task {
+            try? await Task.sleep(for: .milliseconds(90))
+            withAnimation(Motion.pop) { squish = false }
+        }
+        guard taps.count >= 7 else { return }
+        taps = []
+        poke = 0
+        spins += 1
+        withAnimation(Motion.pop) { happy = true }
+        if !reduceMotion { withAnimation(.spring(duration: 1.1, bounce: 0.25)) { spin += 720 } }
+        Task {
+            try? await Task.sleep(for: .seconds(2))
+            withAnimation(Motion.fast) { happy = false }
         }
     }
 }
