@@ -351,9 +351,15 @@ struct PetPage: View {
     var openFriends: () -> Void = {}
     @State private var ate = 0
     @State private var restingHr: Double?
+    /// A quick flick of the wrist while it's up: the pet spins itself dizzy.
+    @State private var wrist = WristShake()
+    @State private var shown = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
     /// Always On, wrist down: the screen dims and the pet dozes, the ring goes quiet, no words.
     @Environment(\.isLuminanceReduced) private var luminanceReduced
     private var dimmed: Bool { luminanceReduced || forceDimmed }
+    private var feelsShakes: Bool { shown && !dimmed && !reduceMotion && scenePhase == .active }
 
     /// Asleep late at night, happy when it's ready to evolve, otherwise awake.
     private var mood: PetFigure.Action {
@@ -377,7 +383,7 @@ struct PetPage: View {
                     PetFigure(look: look, size: 92, action: .sleep)
                         .opacity(0.55)
                 } else {
-                    LivePet(look: look, size: 92, mood: mood, greet: true, moves: moves, heartRate: restingHr ?? 64, showOff: sitting ? "stretch" : nil)
+                    LivePet(look: look, size: 92, mood: mood, greet: true, moves: moves, shaken: wrist.shakes, heartRate: restingHr ?? 64, showOff: sitting ? "stretch" : nil)
                         .topper(glance.topper, size: 92, drop: 0.3)
                         .keyframeAnimator(initialValue: 0.0, trigger: ate) { content, y in content.offset(y: y) } keyframes: { _ in
                             SpringKeyframe(-12, duration: 0.15)
@@ -449,6 +455,11 @@ struct PetPage: View {
             }
         }
         .animation(.smooth(duration: 0.4), value: dimmed)
+        .onAppear { shown = true }
+        .onDisappear { shown = false }
+        .onChange(of: feelsShakes, initial: true) { _, on in
+            if on { wrist.start() } else { wrist.stop() }
+        }
         .navigationTitle(glance.petName.map { Text(verbatim: $0) } ?? Text("第 \(glance.dayNumber) 天"))
         .containerBackground(Palette.type(glance.starter).opacity(dimmed ? 0.12 : 0.35).gradient, for: .tabView)
     }

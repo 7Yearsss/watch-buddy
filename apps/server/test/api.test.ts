@@ -237,7 +237,7 @@ describe("languages", () => {
     expect(JSON.stringify(zh.body.feed)).toMatch(CJK);
     const text = JSON.stringify({ card: en.body.card, feed: en.body.feed, letters: en.body.letters, chat: en.body.chat, wish: en.body.wish, replies: en.body.replies, memories: en.body.memories, collection: en.body.collection, dexNames: en.body.dexNames, line: en.body.line, short: en.body.short });
     expect(text).not.toMatch(CJK);
-    expect(en.body.letters[0].text).toMatch(/boss/i);
+    expect(en.body.letters.some((l: { text: string }) => /boss/i.test(l.text))).toBe(true);
     expect(en.body.chat.map((c: { text: string }) => c.text)[0]).toBe("I'm so tired today");
     // ?lang= beats the header (handy for a browser or a debug link)
     expect((await t.call("GET", "/v1/game?lang=en", undefined, { "accept-language": "zh-CN" })).body.locale).toBe("en");

@@ -219,6 +219,25 @@ export const en: Record<string, string> = {
   "letter.tip.move": "If we want to win, let's move a bit more this week.",
   "letter.tip.keep": "Just keep this up!",
 
+  // ───── Monday letter (a look back at last week) ─────
+  "letter.monday.open.genki": "A new week! I wrote down everything from last week!",
+  "letter.monday.open.tsundere": "…It's Monday. I just happened to keep notes on last week.",
+  "letter.monday.open.gentle": "Good morning, new week. I wanted to look back at last week with you.",
+  "letter.monday.open.chuuni": "A new cycle begins. Here I record the path of the week past:",
+  "letter.monday.open.chill": "Monday again. A few notes on last week.",
+  "letter.monday.close.genki": "Let's have loads of fun this week too!",
+  "letter.monday.close.tsundere": "…I'll be on your wrist all week again. Obviously.",
+  "letter.monday.close.gentle": "A new week. No rush, I'm right here.",
+  "letter.monday.close.chuuni": "A new chapter opens. I walk it beside you.",
+  "letter.monday.close.chill": "Let's just wander through this week together.",
+  "letter.monday.worn": "Last week you wore me on {n|one day|# days}.",
+  "letter.monday.worn.all": "Last week you wore me every single day!",
+  "letter.monday.best": "Your best day was {day}: {steps} steps.",
+  "letter.monday.sleep": "You had {n|one good night's sleep|# good nights' sleep}.",
+  "letter.monday.growth": "I grew {g} growth points.",
+  "letter.monday.caught": "I caught {list}!",
+  "letter.monday.found": "I found {n|one little treasure|# little treasures} for the collection book.",
+
   // ───── surprises ─────
   "surprise.dream": "Dream diary", "surprise.item": "Found something", "surprise.footprint": "Monster tracks", "surprise.discovery": "A little discovery",
   "surprise.move": "New move", "surprise.meteor": "Meteor shower", "surprise.guest": "A lost monster", "surprise.treasure": "Treasure map", "surprise.weather": "Tomorrow's weather",

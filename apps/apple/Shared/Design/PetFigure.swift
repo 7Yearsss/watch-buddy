@@ -180,6 +180,8 @@ struct LivePet: View {
     @State private var lub = 0
     @State private var dub = 0
     @State private var beat = false
+    /// A move (learned or a little idle fidget) is playing on sx/sy/tilt/dx/dy: others wait their turn.
+    @State private var performing = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -233,6 +235,7 @@ struct LivePet: View {
         .accessibilityLabel(Text("摸摸它"))
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { tap() }
+        .accessibilityAction(named: Text("摸摸它")) { strokeBriefly() }
         .task {
             guard greet else { return }
             try? await Task.sleep(for: .milliseconds(350))
@@ -251,8 +254,18 @@ struct LivePet: View {
             guard !moves.isEmpty, !reduceMotion else { return }
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(Double.random(in: 12...22)))
-                guard !stroking, !happy, mood != .sleep, let move = moves.randomElement() else { continue }
+                guard !stroking, !happy, !performing, mood != .sleep, let move = moves.randomElement() else { continue }
                 await perform(move)
+            }
+        }
+        .task(id: mood) {
+            // Every pet, learned moves or not, fidgets a little when left alone: blinks, glances around, yawns
+            // when sleepy, bounces when happy. Small and rare; skipped while you're touching it or a move plays.
+            guard !reduceMotion, mood != .sleep else { return }
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(Double.random(in: 8...15)))
+                guard !Task.isCancelled, !stroking, !happy, !performing, !beat else { continue }
+                await fidget()
             }
         }
         .task {
@@ -286,6 +299,8 @@ struct LivePet: View {
 
     /// One learned move, played with springs on the sprite (no new frames needed).
     private func perform(_ move: String) async {
+        performing = true
+        defer { performing = false }
         let s = { (seconds: Double) in try? await Task.sleep(for: .seconds(seconds)) }
         switch move {
         case "stretch":
@@ -313,6 +328,54 @@ struct LivePet: View {
                 await s(0.22)
             }
             withAnimation(.spring(duration: 0.3)) { dx = 0; dy = 0; tilt = 0 }
+        }
+    }
+
+    /// A small built-in idle fidget (no learned move needed): a blink-like squash, a glance to one side, a yawn
+    /// when sleepy, a bounce when happy. Always ends back at rest, even if cancelled midway.
+    private func fidget() async {
+        performing = true
+        defer { performing = false }
+        let s = { (seconds: Double) in try? await Task.sleep(for: .seconds(seconds)) }
+        var options = ["blink", "blink", "glance"]
+        if mood == .sleepy { options += ["yawn", "yawn"] }
+        if mood == .happy { options += ["bounce", "bounce"] }
+        switch options.randomElement() ?? "blink" {
+        case "glance":
+            let side: Double = Bool.random() ? 1 : -1
+            withAnimation(.spring(duration: 0.35, bounce: 0.2)) { dx = size * 0.025 * CGFloat(side); tilt = 4 * side }
+            await s(Double.random(in: 0.7...1.1))
+            withAnimation(.spring(duration: 0.45, bounce: 0.2)) { dx = 0; tilt = 0 }
+            await s(0.45)
+        case "yawn":
+            withAnimation(.easeInOut(duration: 0.7)) { sx = 0.95; sy = 1.07; tilt = -2 }
+            await s(0.9)
+            withAnimation(.easeInOut(duration: 0.6)) { sx = 1.03; sy = 0.97; tilt = 0 }
+            await s(0.6)
+            withAnimation(.spring(duration: 0.5, bounce: 0.2)) { sx = 1; sy = 1 }
+            await s(0.5)
+        case "bounce":
+            withAnimation(.spring(duration: 0.2, bounce: 0.3)) { dy = -size * 0.04; sy = 1.03 }
+            await s(0.2)
+            withAnimation(.spring(duration: 0.3, bounce: 0.5)) { dy = 0; sy = 1 }
+            await s(0.3)
+        default: // blink
+            withAnimation(.easeOut(duration: 0.08)) { sx = 1.03; sy = 0.94 }
+            await s(0.09)
+            withAnimation(.spring(duration: 0.25, bounce: 0.3)) { sx = 1; sy = 1 }
+            await s(0.25)
+        }
+    }
+
+    /// The VoiceOver way to stroke it (holding isn't possible there): it's stroked for a few seconds — purring,
+    /// then the heartbeat if we have one — and let go with the same little jump.
+    private func strokeBriefly() {
+        guard !stroking else { return }
+        withAnimation(.spring(duration: 0.3, bounce: 0.3)) { stroking = true }
+        Task { await purring() }
+        Task {
+            try? await Task.sleep(for: .seconds(3.5))
+            if stroking { release() }
         }
     }
 

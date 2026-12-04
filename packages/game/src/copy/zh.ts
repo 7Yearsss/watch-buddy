@@ -219,6 +219,25 @@ export const zh: Record<string, string> = {
   "letter.tip.move": "想赢的话，这周多动一动吧。",
   "letter.tip.keep": "保持这个状态就好！",
 
+  // ───── Monday letter (a look back at last week) ─────
+  "letter.monday.open.genki": "新的一周来啦！上周的事我都记下来了！",
+  "letter.monday.open.tsundere": "……周一了。上周的事，本大人顺手帮你记了一下。",
+  "letter.monday.open.gentle": "早安，新的一周。想和你一起回头看看上周。",
+  "letter.monday.open.chuuni": "新的轮回开启。上一周的轨迹，吾记录于此：",
+  "letter.monday.open.chill": "周一啦。上周的事，随便写几句。",
+  "letter.monday.close.genki": "这周也要一起玩个够！",
+  "letter.monday.close.tsundere": "……这周，我也会一直待在你手腕上的。",
+  "letter.monday.close.gentle": "新的一周，慢慢来，我一直都在。",
+  "letter.monday.close.chuuni": "新的篇章已然展开，吾与你同行。",
+  "letter.monday.close.chill": "这周也一起慢慢晃吧。",
+  "letter.monday.worn": "上周有 {n} 天，你戴着我一起过。",
+  "letter.monday.worn.all": "上周七天，你天天都戴着我！",
+  "letter.monday.best": "走得最多的是{day}，{steps} 步。",
+  "letter.monday.sleep": "有 {n} 个晚上，你睡得很香。",
+  "letter.monday.growth": "我长了 {g} 点成长值。",
+  "letter.monday.caught": "还收服了{list}！",
+  "letter.monday.found": "捡到了 {n} 件小宝贝，都放进收藏册了。",
+
   // ───── surprises ─────
   "surprise.dream": "梦境日记", "surprise.item": "捡到小东西", "surprise.footprint": "野怪足迹", "surprise.discovery": "数据小发现",
   "surprise.move": "学会新动作", "surprise.meteor": "流星雨", "surprise.guest": "迷路的野怪", "surprise.treasure": "藏宝图", "surprise.weather": "明天的天气",

@@ -89,7 +89,8 @@ describe("game copy", () => {
 
   it("a save stores keys, so the same save reads in either language", () => {
     const s = longGame("d");
-    const letter = s.letters[0]!.text;
+    // The latest boss letter (Monday look-backs come in between).
+    const letter = s.letters.find((l) => s.bosses.some((b) => b.date === l.date))!.text;
     expect(t(letter, "zh")).toContain("Boss");
     expect(t(letter, "en")).toMatch(/boss/i);
     expect(t(letter, "zh")).not.toEqual(t(letter, "en"));
