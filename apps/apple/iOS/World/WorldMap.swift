@@ -1,0 +1,194 @@
+import CoreGraphics
+import Foundation
+
+/// The prototype's random numbers (Park–Miller), so the same seed lays out the same island as
+/// design/mockups/world.
+struct Seeded {
+    private var s: Int64
+    init(_ n: Int64) { s = n % 2147483647 == 0 ? 1 : n % 2147483647 }
+    mutating func next() -> Double {
+        s = (s * 16807) % 2147483647
+        return Double(s) / 2147483647
+    }
+}
+
+/// One island laid out once (docs/design/14, "世界怎么长大"): ground painted into a single picture, and the things
+/// standing on it. A port of makeWorld/paintGround in design/mockups/world/index.html (home island, first stage).
+struct WorldMap {
+    enum Kind: String { case tree, bush, rock, mush, tent, mailbox, basket, sign, fire }
+
+    struct Thing {
+        let kind: Kind
+        let x: Double, y: Double
+        var big = false
+        var v = 0.0
+    }
+
+    struct Flower {
+        let u: Double, x: Double, y: Double
+        /// A tile in the nature sheet, or nil for the swaying daisy.
+        let tile: (Int, Int)?
+        let phase: Double
+    }
+
+    struct Pond {
+        let cx: Double, cy: Double, rx: Double, ry: Double
+        func contains(_ x: Double, _ y: Double) -> Bool { pow((x - cx) / rx, 2) + pow((y - cy) / ry, 2) < 1 }
+    }
+
+    struct Theme {
+        let grass = CGColor.hex("#8cc66f")
+        let water = CGColor.hex("#5aa7e6")
+        let waterLight = CGColor.hex("#9fd2f7")
+        let waterDark = CGColor.hex("#3f84c4")
+    }
+
+    let width = 260.0, height = 560.0
+    let tent = (x: 130.0, y: 150.0)
+    let pond = Pond(cx: 60, cy: 322, rx: 44, ry: 22)
+    let entry = (x: 128.0, y: 262.0)
+    let theme = Theme()
+    private(set) var things: [Thing] = []
+    private(set) var flowers: [Flower] = []
+    private(set) var pools: [(x: Double, y: Double, phase: Double)] = []
+    private(set) var ground: CGImage?
+
+    /// Where the path is at `u` (0 = the bottom edge, 1 = the camp). Flowers open along it as the day's steps add up.
+    func pathAt(_ u: Double) -> (x: Double, y: Double) {
+        (130 + 38 * sin(u * .pi * 2.1 + 0.4) * (1 - u * 0.55), height - 14 - u * (height - 14 - (tent.y + 12)))
+    }
+
+    @MainActor
+    init() {
+        var rnd = Seeded(4 * 977 + 13)
+        // trees round the edges
+        let spots: [(Double, Double)] = [(18, 70), (52, 40), (250, 48), (284, 90), (14, 190), (290, 200), (20, 440), (284, 420), (270, 300), (36, 560), (100, 96), (210, 92), (262, 560), (286, 500)]
+        for (x0, y0) in spots {
+            let x = Double(Int(x0 * 0.87)), y = Double(Int(y0 * 0.87 + 40))
+            let jx = Double(Int(x + (rnd.next() * 8 - 4)))
+            things.append(Thing(kind: .tree, x: jx, y: y, big: rnd.next() < 0.6))
+        }
+        // bushes, rocks, mushrooms: anywhere that isn't the path, the water or the camp
+        for (kind, n) in [(Kind.bush, 12), (.rock, 9), (.mush, 6)] {
+            var i = 0, k = 0
+            while i < n && k < 400 {
+                k += 1
+                let x = 8 + rnd.next() * (width - 16), y = tent.y + 20 + rnd.next() * (height - tent.y - 26)
+                if clear(x, y, 6) && !things.contains(where: { hypot($0.x - x, $0.y - y) < 18 }) {
+                    things.append(Thing(kind: kind, x: Double(Int(x)), y: Double(Int(y)), v: rnd.next()))
+                    i += 1
+                }
+            }
+        }
+        things.append(Thing(kind: .tent, x: tent.x, y: tent.y))
+        things.append(Thing(kind: .mailbox, x: 180, y: 168))
+        things.append(Thing(kind: .basket, x: 86, y: 170))
+        things.append(Thing(kind: .sign, x: 224, y: 492))
+        things.append(Thing(kind: .fire, x: 156, y: 184))
+
+        // flowers that line the path, in the order you walk past them
+        var fr = Seeded(4 * 31 + 7)
+        let kinds: [(Int, Int)?] = [(0, 11), (1, 11), (3, 11), (6, 11), nil, nil]
+        for i in 0..<52 {
+            let u = (Double(i) + 0.5) / 52, p = pathAt(u), side = i % 2 == 1 ? -1.0 : 1.0
+            let x = p.x + side * (24 + fr.next() * 5), y = p.y + 8 + fr.next() * 4
+            if pow((x - pond.cx) / (pond.rx + 14), 2) + pow((y - pond.cy) / (pond.ry + 16), 2) < 1 || y < tent.y + 34 { continue }
+            let tile = kinds[Int(fr.next() * Double(kinds.count))]
+            flowers.append(Flower(u: u, x: x.rounded(), y: y.rounded(), tile: tile, phase: fr.next() * 4))
+        }
+        paintGround()
+    }
+
+    private func clear(_ x: Double, _ y: Double, _ m: Double) -> Bool {
+        if pond.contains(x, y) || pow((x - pond.cx) / (pond.rx + m), 2) + pow((y - pond.cy) / (pond.ry + m), 2) < 1 { return false }
+        if abs(x - tent.x) < 70 && y < tent.y + 50 { return false }
+        for i in 0...60 {
+            let p = pathAt(Double(i) / 60)
+            if hypot(p.x - x, p.y - y) < 14 + m { return false }
+        }
+        return true
+    }
+
+    /// Which piece of a 3×3 blob (plus strips and inner corners) a filled cell needs.
+    private static func auto(_ m: (Int, Int) -> Bool, _ x: Int, _ y: Int) -> (Int, Int) {
+        let n = !m(x, y - 1), s = !m(x, y + 1), w = !m(x - 1, y), e = !m(x + 1, y)
+        if n && s && w && e { return (3, 3) }
+        if n && s && w { return (0, 3) }
+        if n && s && e { return (2, 3) }
+        if w && e && n { return (3, 0) }
+        if w && e && s { return (3, 2) }
+        if n && s { return (1, 3) }
+        if w && e { return (3, 1) }
+        if n && w { return (0, 0) }
+        if n && e { return (2, 0) }
+        if s && w { return (0, 2) }
+        if s && e { return (2, 2) }
+        if n { return (1, 0) }
+        if s { return (1, 2) }
+        if w { return (0, 1) }
+        if e { return (2, 1) }
+        if !m(x + 1, y + 1) { return (5, 1) }
+        if !m(x - 1, y + 1) { return (6, 1) }
+        if !m(x + 1, y - 1) { return (5, 2) }
+        if !m(x - 1, y - 1) { return (6, 2) }
+        return (1, 1)
+    }
+
+    @MainActor
+    private mutating func paintGround() {
+        let cols = Int((width / 16).rounded(.up)), rows = Int((height / 16).rounded(.up))
+        guard let pc = PixelCanvas(width: Int(width), height: Int(height)) else { return }
+        var r = Seeded(99 + 4)
+        let floorRow = 7, waterRow = 6
+        func grid(_ f: (Double, Double) -> Bool) -> [[Bool]] {
+            (0..<rows).map { y in (0..<cols).map { x in f(Double(x * 16 + 8), Double(y * 16 + 8)) } }
+        }
+        let water = grid { x, y in pow((x - pond.cx) / (pond.rx + 5), 2) + pow((y - pond.cy) / (pond.ry + 7), 2) < 1 }
+        let pts = (0...160).map { pathAt(Double($0) / 160) }
+        var dirt = grid { x, y in
+            pts.contains { hypot($0.x - x, $0.y - y) < 17 } || pow((x - tent.x) / 56, 2) + pow((y - tent.y - 24) / 26, 2) < 1
+        }
+        for y in 0..<rows { for x in 0..<cols where water[y][x] { dirt[y][x] = false } }
+        // no slivers: grass squeezed between two bits of path becomes path
+        for _ in 0..<2 {
+            for y in 1..<(rows - 1) {
+                for x in 1..<(cols - 1) where !dirt[y][x] && !water[y][x] && ((dirt[y - 1][x] && dirt[y + 1][x]) || (dirt[y][x - 1] && dirt[y][x + 1])) {
+                    dirt[y][x] = true
+                }
+            }
+        }
+        let dirtAt: (Int, Int) -> Bool = { x, y in x < 0 || y < 0 || x >= cols || y >= rows ? y >= rows : dirt[y][x] }
+        let waterAt: (Int, Int) -> Bool = { x, y in x < 0 || y < 0 || x >= cols || y >= rows ? false : water[y][x] }
+        for y in 0..<rows {
+            for x in 0..<cols {
+                let v = r.next(), px = Double(x * 16), py = Double(y * 16)
+                pc.draw(WorldArt.tile("world-floor", v < 0.8 ? 0 : 1 + Int(v * 97) % 4, floorRow + 5), px, py)
+                if dirt[y][x] {
+                    let (ax, ay) = Self.auto(dirtAt, x, y)
+                    pc.draw(WorldArt.tile("world-floor", ax, floorRow + ay), px, py)
+                    if ax == 1 && ay == 1 && r.next() < 0.08 { pc.draw(WorldArt.tile("world-floor", r.next() < 0.5 ? 0 : 1, floorRow + 4), px, py) }
+                }
+                if water[y][x] {
+                    let (ax, ay) = Self.auto(waterAt, x, y)
+                    pc.draw(WorldArt.tile("world-water", ax, waterRow + ay), px, py)
+                }
+            }
+        }
+        // tufts of grass on the open ground
+        var i = 0, n = 0
+        func filled(_ g: [[Bool]], _ cx: Int, _ cy: Int) -> Bool { cy >= 0 && cy < rows && cx >= 0 && cx < cols && g[cy][cx] }
+        while i < 300 && n < 26 {
+            i += 1
+            let x = Int(r.next() * (width - 16)), y = Int(120 + r.next() * (height - 136)), cx = (x + 8) / 16, cy = (y + 12) / 16
+            if filled(dirt, cx, cy) || filled(water, cx, cy) || filled(dirt, cx, cy - 1) || filled(water, cx, cy - 1) { continue }
+            pc.draw(WorldArt.tile("world-nature", [3, 4, 9][n % 3], 10), Double(x), Double(y))
+            n += 1
+        }
+        for y in 1..<(rows - 1) {
+            for x in 1..<(cols - 1) where water[y][x] && Self.auto(waterAt, x, y) == (1, 1) {
+                pools.append((Double(x * 16), Double(y * 16), r.next() * 4))
+            }
+        }
+        ground = pc.image()
+    }
+}

@@ -50,6 +50,9 @@ struct MainTabs: View {
 
     var body: some View {
         TabView(selection: $model.tab) {
+            WorldView(look: PetFigure.Look(view.display), bloom: bloom)
+                .tabItem { Label("小岛", systemImage: "leaf") }
+                .tag(AppModel.Tab.world)
             screen { TodayScreen(model: model, view: view) }
                 .tabItem { Label("今天", systemImage: "sun.max") }
                 .tag(AppModel.Tab.today)
@@ -108,6 +111,13 @@ struct MainTabs: View {
         model.showSettings = true
         await pause(2.6)
         model.showSettings = false
+    }
+
+    /// How far up the path today's flowers have opened: today's steps against the walking wish (or 8,000).
+    private var bloom: Double {
+        guard let steps = model.stepsSoFar else { return 0 }
+        let target = view.wish.flatMap { $0.kind == "walk" ? $0.target : nil } ?? 8000
+        return min(1, steps / max(1, target))
     }
 
     private func screen<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {

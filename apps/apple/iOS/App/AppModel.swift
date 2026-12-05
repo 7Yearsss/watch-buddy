@@ -13,7 +13,7 @@ import WidgetKit
 @Observable
 final class AppModel {
     enum Phase: Equatable { case loading, onboarding, ready, failed(String) }
-    enum Tab: String, CaseIterable { case today, pet, dex, friends, data }
+    enum Tab: String, CaseIterable { case world, today, pet, dex, friends, data }
 
     var phase: Phase = .loading
     var view: PetView? {
@@ -39,7 +39,8 @@ final class AppModel {
             WatchLink.shared.share(token: service.token, glance: glance)
         }
     }
-    var tab: Tab = .today
+    /// Opens on the small world (docs/design/14); the other tabs move into its journal next.
+    var tab: Tab = .world
     var showSettings = false
     /// The boss fight, full screen (before, replay, result).
     var showBattle = false
