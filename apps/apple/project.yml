@@ -86,6 +86,8 @@ targets:
         com.apple.developer.healthkit.background-delivery: true
         aps-environment: development
         com.apple.security.application-groups: [group.$(BUNDLE_PREFIX).shared]
+        # Sign in with Apple keeps the save across phones (docs/design/15)
+        com.apple.developer.applesignin: [Default]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(BUNDLE_PREFIX)

@@ -50,6 +50,58 @@
           "error"
         ]
       },
+      "AccountInfo": {
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string"
+          },
+          "apple": {
+            "type": "boolean",
+            "description": "Linked to an Apple account (Sign in with Apple): the save survives a new phone"
+          },
+          "plus": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "product": {
+                "type": "string"
+              },
+              "expires": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "product",
+              "expires"
+            ],
+            "description": "Pulseling Plus from a verified App Store subscription, while it lasts"
+          }
+        },
+        "required": [
+          "userId",
+          "apple",
+          "plus"
+        ]
+      },
+      "AppleSignInBody": {
+        "type": "object",
+        "properties": {
+          "identityToken": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 8000
+          }
+        },
+        "required": [
+          "identityToken"
+        ]
+      },
       "PetView": {
         "type": "object",
         "properties": {
@@ -744,6 +796,9 @@
             "type": "integer",
             "description": "Snacks it can still eat today"
           },
+          "world": {
+            "$ref": "#/components/schemas/WorldView"
+          },
           "playedToday": {
             "type": "boolean",
             "description": "Today's fruit game is done"
@@ -866,6 +921,7 @@
           "usualBedtime",
           "album",
           "feedsLeft",
+          "world",
           "playedToday",
           "bestCatch",
           "calendar",
@@ -1417,6 +1473,125 @@
         ],
         "description": "The last boss fight, for the replay"
       },
+      "WorldView": {
+        "type": "object",
+        "properties": {
+          "pocket": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "item": {
+                  "type": "string"
+                },
+                "count": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "item",
+                "count"
+              ]
+            }
+          },
+          "placed": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "integer"
+                },
+                "item": {
+                  "type": "string"
+                },
+                "x": {
+                  "type": "number"
+                },
+                "y": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "id",
+                "item",
+                "x",
+                "y"
+              ]
+            }
+          },
+          "plots": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "crop": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "at": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "crop",
+                "at"
+              ]
+            },
+            "description": "The vegetable beds; `at` is the step count (since hatching) when it was planted"
+          },
+          "digs": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "spot": {
+                  "type": "integer"
+                },
+                "u": {
+                  "type": "number"
+                },
+                "side": {
+                  "type": "integer"
+                },
+                "item": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "spot",
+                "u",
+                "side",
+                "item"
+              ]
+            },
+            "description": "Today's undug mounds: `u` along the path (0 bottom … 1 camp), on which side"
+          },
+          "walked": {
+            "type": "number",
+            "description": "Steps since hatching, before today; crops grow with this plus today's"
+          },
+          "growSteps": {
+            "type": "integer",
+            "description": "Steps from seed to harvest"
+          },
+          "bitesLeft": {
+            "type": "integer",
+            "description": "How many more things it can eat today (snacks and crops share it)"
+          }
+        },
+        "required": [
+          "pocket",
+          "placed",
+          "plots",
+          "digs",
+          "walked",
+          "growSteps",
+          "bitesLeft"
+        ]
+      },
       "SparTactic": {
         "type": "string",
         "enum": [
@@ -1425,6 +1600,66 @@
           "guard"
         ],
         "description": "The standing tactic friends meet when they spar with this pet"
+      },
+      "PlusSyncBody": {
+        "type": "object",
+        "properties": {
+          "transactions": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 20000
+            },
+            "maxItems": 20,
+            "description": "StoreKit 2 jwsRepresentation of every current entitlement"
+          }
+        },
+        "required": [
+          "transactions"
+        ]
+      },
+      "WorldActionBody": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "dig",
+              "place",
+              "pickup",
+              "plant",
+              "harvest",
+              "eat"
+            ]
+          },
+          "spot": {
+            "type": "integer"
+          },
+          "item": {
+            "type": "string",
+            "maxLength": 20
+          },
+          "x": {
+            "type": "number"
+          },
+          "y": {
+            "type": "number"
+          },
+          "id": {
+            "type": "integer"
+          },
+          "plot": {
+            "type": "integer"
+          },
+          "todaySteps": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Steps so far today (plant, harvest)"
+          }
+        },
+        "required": [
+          "action"
+        ]
       },
       "NewGame": {
         "type": "object",
@@ -2600,6 +2835,238 @@
             }
           }
         }
+      },
+      "get": {
+        "operationId": "getAccount",
+        "summary": "Whether the save is linked to Apple, and Plus",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The account",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountInfo"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or unknown token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/account/apple": {
+      "post": {
+        "operationId": "signInWithApple",
+        "summary": "Link this save to an Apple account, or switch to the save already linked to it",
+        "description": "First time: this account is linked and keeps going. On another phone (the Apple account already owns a save): answers with a token for that save; the anonymous one stays behind untouched. Either way, keep the returned token.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AppleSignInBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The account to use from now on",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Account"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or unknown token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "This save is already linked to another Apple account",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/plus/sync": {
+      "post": {
+        "operationId": "syncPlus",
+        "summary": "Hand over the App Store's signed subscriptions; Plus follows them",
+        "description": "Each transaction is checked against Apple's certificates. Sent after a purchase, on launch and when StoreKit reports a change.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlusSyncBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Plus updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PetView"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or unknown token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No pet yet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/world": {
+      "post": {
+        "operationId": "worldAction",
+        "summary": "Dig a mound, put something down or pick it up, plant, harvest, or eat from the pocket",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorldActionBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PetView"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or unknown token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No pet yet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Can't right now (nothing there, not ripe, full…)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/v1/game": {
@@ -2847,7 +3314,7 @@
       "post": {
         "operationId": "startTrial",
         "summary": "Start the Plus trial",
-        "description": "Placeholder until StoreKit: marks the trial active. Later the trial comes from a verified App Store transaction.",
+        "description": "Local development only (the web prototype); real Plus comes from POST /v1/plus/sync.",
         "security": [
           {
             "bearer": []
@@ -2876,6 +3343,16 @@
           },
           "404": {
             "description": "No pet yet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Not in production: Plus comes from the App Store",
             "content": {
               "application/json": {
                 "schema": {

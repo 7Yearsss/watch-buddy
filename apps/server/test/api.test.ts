@@ -8,10 +8,10 @@ import { memoryStore } from "../src/store";
 const INSTALL = "2026-01-05";
 
 /** A fresh server with an in-memory database and a clock the test moves by hand. */
-function setup(today = INSTALL) {
+function setup(today = INSTALL, dev = false) {
   const store = memoryStore();
   let clock = today;
-  const app = createApp({ store, now: () => new Date(`${clock}T12:00:00Z`) });
+  const app = createApp({ store, dev, now: () => new Date(`${clock}T12:00:00Z`) });
   let token = "";
   const call = async (method: string, path: string, body?: unknown, headers: Record<string, string> = {}) => {
     const res = await app.request(path, {
@@ -40,7 +40,7 @@ describe("API", () => {
   });
 
   it("plays 30 days exactly like packages/game does locally", async () => {
-    const t = setup();
+    const t = setup(INSTALL, true); // the trial switch is the web prototype's (dev only)
     const userId = await t.signUp();
     const user = makeUser(3, "api-test");
     const history = makeDays(user, addDays(INSTALL, -28), 28, userId);

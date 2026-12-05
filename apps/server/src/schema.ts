@@ -58,6 +58,46 @@ export const ReactBody = z.object({ emoji: z.enum(["grr", "respect", "lol"]) }).
 
 export const Account = z.object({ userId: z.string(), token: z.string() }).openapi("Account");
 
+/** The small world's things (docs/design/14): the pocket, what's put down, the garden, today's mounds. */
+export const WorldView = z
+  .object({
+    pocket: z.array(z.object({ item: z.string(), count: z.number().int() })),
+    placed: z.array(z.object({ id: z.number().int(), item: z.string(), x: z.number(), y: z.number() })),
+    plots: z.array(z.object({ crop: z.string().nullable(), at: z.number() })).openapi({ description: "The vegetable beds; `at` is the step count (since hatching) when it was planted" }),
+    digs: z.array(z.object({ spot: z.number().int(), u: z.number(), side: z.number().int(), item: z.string() })).openapi({ description: "Today's undug mounds: `u` along the path (0 bottom … 1 camp), on which side" }),
+    walked: z.number().openapi({ description: "Steps since hatching, before today; crops grow with this plus today's" }),
+    growSteps: z.number().int().openapi({ description: "Steps from seed to harvest" }),
+    bitesLeft: z.number().int().openapi({ description: "How many more things it can eat today (snacks and crops share it)" }),
+  })
+  .openapi("WorldView");
+
+export const WorldActionBody = z
+  .object({
+    action: z.enum(["dig", "place", "pickup", "plant", "harvest", "eat"]),
+    spot: z.number().int().optional(),
+    item: z.string().max(20).optional(),
+    x: z.number().optional(),
+    y: z.number().optional(),
+    id: z.number().int().optional(),
+    plot: z.number().int().optional(),
+    todaySteps: z.number().min(0).optional().openapi({ description: "Steps so far today (plant, harvest)" }),
+  })
+  .openapi("WorldActionBody");
+
+export const AccountInfo = z
+  .object({
+    userId: z.string(),
+    apple: z.boolean().openapi({ description: "Linked to an Apple account (Sign in with Apple): the save survives a new phone" }),
+    plus: z.object({ product: z.string(), expires: z.string().nullable() }).nullable().openapi({ description: "Pulseling Plus from a verified App Store subscription, while it lasts" }),
+  })
+  .openapi("AccountInfo");
+
+export const AppleSignInBody = z.object({ identityToken: z.string().min(10).max(8000) }).openapi("AppleSignInBody");
+
+export const PlusSyncBody = z
+  .object({ transactions: z.array(z.string().max(20000)).max(20).openapi({ description: "StoreKit 2 jwsRepresentation of every current entitlement" }) })
+  .openapi("PlusSyncBody");
+
 export const ApiError = z
   .object({ error: z.object({ code: z.string(), message: z.string() }) })
   .openapi("Error");
@@ -242,6 +282,7 @@ export const PetView = z
     usualBedtime: z.number().int().nullable().openapi({ description: "Usual bedtime, minutes from midnight (negative = before), from the last two weeks; null with too few nights" }),
     album: z.array(z.object({ stage: z.string(), variant: z.string().nullable(), date })).openapi({ description: "Each form it has had and when, oldest first" }),
     feedsLeft: z.number().int().openapi({ description: "Snacks it can still eat today" }),
+    world: WorldView,
     playedToday: z.boolean().openapi({ description: "Today's fruit game is done" }),
     bestCatch: z.number().int().openapi({ description: "Most fruit ever caught in one round" }),
     calendar: z

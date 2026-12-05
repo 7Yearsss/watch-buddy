@@ -1,3 +1,4 @@
+import AuthenticationServices
 import PulselingKit
 import SwiftUI
 import UIKit
@@ -17,10 +18,14 @@ struct SettingsScreen: View {
     @AppStorage(Sound.enabledKey) private var sound = true
     @AppStorage(SkyReader.enabledKey) private var sky = false
     @State private var confirmDelete = false
+    @State private var plusShown = false
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         NavigationStack {
             Form {
+                account
+
                 Section {
                     Toggle("早上开奖", isOn: $morning)
                     Toggle("周 Boss 来了", isOn: $boss)
@@ -77,11 +82,55 @@ struct SettingsScreen: View {
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button("完成") { dismiss() } }
             }
+            .task { await model.loadAccount() }
+            .sheet(isPresented: $plusShown) { PlusSheet(model: model) }
             .confirmationDialog("删除全部数据？", isPresented: $confirmDelete, titleVisibility: .visible) {
                 Button("删除，不能恢复", role: .destructive) { Task { await model.deleteEverything() } }
             } message: {
                 Text("宠物和图鉴会一起消失。")
             }
+        }
+    }
+
+    /// Sign in with Apple until the save is linked (then just a tick), and Plus.
+    private var account: some View {
+        Section {
+            ZStack {
+                if model.account?.apple == true {
+                    Label("已通过 Apple 登录", systemImage: "checkmark.seal.fill")
+                        .foregroundStyle(Palette.ink)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .transition(.opacity.combined(with: .scale(scale: 0.96)))
+                } else {
+                    SignInWithAppleButton(.signIn) { $0.requestedScopes = [] } onCompletion: { result in
+                        guard case .success(let auth) = result,
+                              let credential = auth.credential as? ASAuthorizationAppleIDCredential,
+                              let data = credential.identityToken, let token = String(data: data, encoding: .utf8) else { return }
+                        Task { await model.signInWithApple(identityToken: token) }
+                    }
+                    .signInWithAppleButtonStyle(scheme == .dark ? .white : .black)
+                    .frame(height: 48)
+                    .opacity(model.busy == "apple" ? 0 : 1)
+                    .overlay { if model.busy == "apple" { ProgressView() } }
+                    .disabled(model.busy == "apple" || model.account == nil)
+                    .transition(.opacity)
+                }
+            }
+            .animation(Motion.base, value: model.account?.apple)
+            .animation(Motion.fast, value: model.busy)
+            .sensoryFeedback(.success, trigger: model.account?.apple) { old, new in old == false && new == true }
+
+            Button { plusShown = true } label: {
+                HStack {
+                    Label { Text(verbatim: "Pulseling Plus") } icon: { Image(systemName: "sparkles").foregroundStyle(.orange) }
+                    Spacer()
+                    if model.account?.plus == true {
+                        Image(systemName: "checkmark.circle.fill").foregroundStyle(.green).transition(.scale.combined(with: .opacity))
+                    }
+                }
+                .foregroundStyle(Palette.ink)
+            }
+            .animation(Motion.pop, value: model.account?.plus)
         }
     }
 

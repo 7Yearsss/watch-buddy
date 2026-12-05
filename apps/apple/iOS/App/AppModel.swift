@@ -85,6 +85,8 @@ final class AppModel {
     }
     /// Work in progress for one control at a time, so the right button shows a spinner.
     var busy: String?
+    /// Linked to Apple, and Plus (GET /v1/account); nil until asked.
+    var account: AccountStatus?
     var error: String?
     /// A big moment playing full screen (evolution, capture).
     var ceremony: Ceremony?
@@ -162,6 +164,8 @@ final class AppModel {
                 if let synced = await DaySync.shared.run() { view = synced }
                 await refreshToday()
                 await loadSquad()
+                await loadAccount()
+                Task { await Plus.watch(self) }
                 if let e = try? await service.events() { events = e }
                 await DaySync.shared.requestNotifications()
             } else {
@@ -462,6 +466,44 @@ final class AppModel {
         guard let url = Bundle.main.url(forResource: "friends-\(language)", withExtension: "json"),
               let data = try? Data(contentsOf: url) else { return nil }
         return try? JSONDecoder().decode(FriendsView.self, from: data)
+    }
+
+    // MARK: Account and Plus (docs/design/15)
+
+    func loadAccount() async {
+        guard !demo else { return }
+        if let a = try? await service.account() { account = a }
+    }
+
+    /// Sign in with Apple: links this save, or (on a new phone) brings back the one the Apple account already has.
+    func signInWithApple(identityToken: String) async {
+        if demo { account = AccountStatus(apple: true, plus: account?.plus ?? false); return }
+        busy = "apple"
+        error = nil
+        defer { busy = nil }
+        do {
+            _ = try await service.signInWithApple(identityToken: identityToken)
+            if let v = try await service.pet() {
+                view = v
+                phase = .ready
+            } else {
+                phase = .onboarding
+            }
+            // the watch needs the token too (the same view would not resend it)
+            if let view { WatchLink.shared.share(token: service.token, glance: Glance(view)) }
+            account = try? await service.account()
+            friends = nil
+            await loadSquad()
+        } catch {
+            self.error = Self.describe(error)
+        }
+    }
+
+    /// The App Store's current subscriptions, for the server to check; Plus on the pet follows what it finds.
+    func syncPlus(_ transactions: [String]) async {
+        guard !demo, service.hasAccount, !transactions.isEmpty || account?.plus == true else { return }
+        if let v = try? await service.syncPlus(transactions) { view = v }
+        await loadAccount()
     }
 
     func deleteEverything() async {

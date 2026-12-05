@@ -19,6 +19,36 @@ public typealias Gift = Components.Schemas.Gift
 public typealias FriendNews = Components.Schemas.FriendNews
 public typealias GiftOpened = Components.Schemas.GiftOpened
 
+/// One thing done in the small world (POST /v1/world).
+public enum WorldAction: Equatable, Sendable {
+    case dig(spot: Int)
+    case place(item: String, x: Double, y: Double)
+    case pickup(id: Int)
+    case plant(plot: Int, todaySteps: Double)
+    case harvest(plot: Int, todaySteps: Double)
+    case eat(item: String)
+
+    var name: String {
+        switch self {
+        case .dig: "dig"
+        case .place: "place"
+        case .pickup: "pickup"
+        case .plant: "plant"
+        case .harvest: "harvest"
+        case .eat: "eat"
+        }
+    }
+}
+
+/// GET /v1/account, flattened.
+public struct AccountStatus: Equatable, Sendable {
+    public var apple: Bool
+    public var plus: Bool
+    /// ISO time Plus runs until, if it ends.
+    public var plusUntil: String?
+    public init(apple: Bool, plus: Bool, plusUntil: String? = nil) { self.apple = apple; self.plus = plus; self.plusUntil = plusUntil }
+}
+
 public enum PulselingServer {
     public static let production = URL(string: "https://api.pulseling.workers.dev")!
 }
@@ -433,6 +463,64 @@ public struct PulselingService: Sendable {
     }
 
     /// Deletes the account and everything stored for it, then forgets the token.
+    // MARK: The small world's things (docs/design/14)
+
+    /// Dig a mound, put something down or pick it up, plant, harvest, or eat from the pocket.
+    public func world(_ action: WorldAction) async throws -> PetView {
+        var json: [String: Any] = ["action": action.name]
+        switch action {
+        case .dig(let spot): json["spot"] = spot
+        case .place(let item, let x, let y): json["item"] = item; json["x"] = x; json["y"] = y
+        case .pickup(let id): json["id"] = id
+        case .plant(let plot, let steps), .harvest(let plot, let steps): json["plot"] = plot; json["todaySteps"] = max(0, steps)
+        case .eat(let item): json["item"] = item
+        }
+        let body: Components.Schemas.WorldActionBody = try Self.decode(JSONSerialization.data(withJSONObject: json))
+        switch try await client.worldAction(body: .json(body)) {
+        case .ok(let r): return try r.body.json
+        case .undocumented(let status, _): throw PulselingError.server(status: status)
+        case let other: throw PulselingError.rejected("\(other)")
+        }
+    }
+
+    // MARK: Sign in with Apple and Plus (docs/design/15)
+
+    /// Whether the save is linked to an Apple account, and until when Plus runs (nil: no Plus).
+    public func account() async throws -> AccountStatus {
+        switch try await client.getAccount() {
+        case .ok(let r):
+            let info = try r.body.json
+            return AccountStatus(apple: info.apple, plus: info.plus != nil, plusUntil: info.plus?.expires)
+        case .undocumented(let status, _): throw PulselingError.server(status: status)
+        case let other: throw PulselingError.rejected("\(other)")
+        }
+    }
+
+    /// Links the save to the Apple account (or, on another phone, switches to the save it already owns) and keeps
+    /// the token the server answers with. Returns the account id now in use.
+    public func signInWithApple(identityToken: String) async throws -> String {
+        let body: Components.Schemas.AppleSignInBody = try Self.decode(JSONEncoder().encode(["identityToken": identityToken]))
+        switch try await client.signInWithApple(body: .json(body)) {
+        case .ok(let r):
+            let account = try r.body.json
+            tokens.save(account.token)
+            return account.userId
+        case .undocumented(let status, _): throw PulselingError.server(status: status)
+        case let other: throw PulselingError.rejected("\(other)")
+        }
+    }
+
+    /// Hands the App Store's signed subscriptions (`Transaction.jwsRepresentation`) to the server; Plus follows them.
+    public func syncPlus(_ transactions: [String]) async throws -> PetView? {
+        let body: Components.Schemas.PlusSyncBody = try Self.decode(JSONEncoder().encode(["transactions": transactions]))
+        switch try await client.syncPlus(body: .json(body)) {
+        case .ok(let r): return try r.body.json
+        case .notFound: return nil
+        case .undocumented(let status, _): throw PulselingError.server(status: status)
+        case let other: throw PulselingError.rejected("\(other)")
+        }
+    }
+
     public func deleteAccount() async throws {
         switch try await client.deleteAccount() {
         case .noContent: tokens.clear()

@@ -52,6 +52,14 @@ jobs:
       - uses: actions/checkout@v4
       - name: Xcode
         run: xcodebuild -version
+      # The server pins Apple Root CA - G3 to check App Store purchases; a Mac has the real one to compare against.
+      - name: Apple root certificate matches the server's pin
+        continue-on-error: true
+        run: |
+          have=$(security find-certificate -c "Apple Root CA - G3" -p /System/Library/Keychains/SystemRootCertificates.keychain | openssl x509 -noout -fingerprint -sha256 | cut -d= -f2 | tr -d : | tr A-F a-f)
+          pin=$(grep -o 'APPLE_ROOT_G3_SHA256 = "[0-9a-f]*"' apps/server/src/apple.ts | cut -d'"' -f2)
+          echo "keychain $have"; echo "pinned   $pin"
+          [ -n "$have" ] && [ "$have" = "$pin" ] || { echo "::error::Apple Root CA - G3 fingerprint differs from apps/server/src/apple.ts"; exit 1; }
       # The generated client only changes with openapi.json, so it's cached on that; building the generator is ~4 min.
       - name: Cache the generated API client
         id: api
