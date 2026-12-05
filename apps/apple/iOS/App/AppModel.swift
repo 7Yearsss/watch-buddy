@@ -468,6 +468,28 @@ final class AppModel {
         return try? JSONDecoder().decode(FriendsView.self, from: data)
     }
 
+    // MARK: The small world's things (docs/design/14)
+
+    /// Something done in the world (the engine has played it); the server's answer is the new state of things.
+    /// Refused (nothing there any more, full…): the world goes back to what the server has.
+    func world(_ deed: WorldEngine.Deed) async {
+        if demo { return }
+        let steps = stepsSoFar ?? 0
+        let action: WorldAction = switch deed {
+        case .dig(let spot): .dig(spot: spot)
+        case .pickup(let id): .pickup(id: id)
+        case .plant(let bed): .plant(plot: bed, todaySteps: steps)
+        case .harvest(let bed): .harvest(plot: bed, todaySteps: steps)
+        case .place(let item, let x, let y): .place(item: item, x: x, y: y)
+        case .eat(let item): .eat(item: item)
+        }
+        do {
+            view = try await service.world(action)
+        } catch {
+            if let v = try? await service.pet() { view = v }
+        }
+    }
+
     // MARK: Account and Plus (docs/design/15)
 
     func loadAccount() async {

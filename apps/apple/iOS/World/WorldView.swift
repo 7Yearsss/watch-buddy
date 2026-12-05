@@ -17,6 +17,10 @@ struct WorldView: View {
     /// The pet opened the mailbox / took a snack (the engine has already played it).
     var onMailbox: (() -> Void)? = nil
     var onSnack: (() -> Void)? = nil
+    /// The server's world: mounds, things put down, the garden, the pocket (nil: none yet). Plus today's steps.
+    var things: WorldThings? = nil
+    var todaySteps = 0.0
+    var onDeed: ((WorldEngine.Deed) -> Void)? = nil
     /// First launch: three eggs instead of the pet (see WorldOnboarding).
     var eggs: [String]? = nil
     var onEngine: ((WorldEngine) -> Void)? = nil
@@ -73,7 +77,11 @@ struct WorldView: View {
             engine?.feedsLeft = feedsLeft
             engine?.onMailbox = onMailbox
             engine?.onSnack = onSnack
+            engine?.onDeed = onDeed
+            apply(things)
         }
+        .onChange(of: things) { _, w in apply(w) }
+        .onChange(of: todaySteps) { _, n in if let w = things { engine?.walked = w.walked + n } }
         .onChange(of: giftsWaiting) { _, n in engine?.giftsWaiting = n }
         .onChange(of: snacks) { _, n in engine?.snacks = n }
         .onChange(of: feedsLeft) { _, n in engine?.feedsLeft = n }
@@ -92,6 +100,14 @@ struct WorldView: View {
                 try? await Task.sleep(for: .seconds(20 * 60))
             }
         }
+    }
+
+    private func apply(_ w: WorldThings?) {
+        guard let engine, let w else { return }
+        engine.growSteps = w.growSteps
+        engine.pocket = w.pocket
+        engine.setThings(digs: w.digs.map { (spot: $0.spot, u: $0.u, side: $0.side, item: $0.item) }, placed: w.placed, beds: w.beds)
+        engine.walked = w.walked + todaySteps
     }
 
     private func render(_ engine: WorldEngine, _ date: Date, _ size: CGSize) -> CGImage? {
@@ -114,4 +130,16 @@ struct WorldView: View {
         case .wild: "pet-water-juvenile"
         }
     }
+}
+
+/// The server's world things, as the engine takes them (built from `PetView.world`).
+struct WorldThings: Equatable {
+    struct Dig: Equatable { let spot: Int; let u: Double; let side: Int; let item: String }
+    var digs: [Dig]
+    var placed: [WorldEngine.Placed]
+    var beds: [WorldEngine.Bed]
+    var pocket: [String: Int]
+    /// Steps since hatching, before today.
+    var walked: Double
+    var growSteps: Double
 }

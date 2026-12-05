@@ -58,6 +58,11 @@ struct WorldMap {
     private var dirt: [[Bool]] = []
     /// The wild ones that live here, with where they like to be.
     let wilds: [(name: String, x: Double, y: Double)] = [("wild-sprout", 52, 440), ("wild-pebble", 96, 502), ("wild-feather", 172, 304)]
+    /// The vegetable patch beside the camp: a 3×2 field of soil, one bed per tile (the server's plots, in order).
+    let garden = (x: 194.0, y: 198.0, cols: 3, rows: 2)
+    var beds: [(x: Double, y: Double)] {
+        (0..<(garden.cols * garden.rows)).map { i in (garden.x + 8 + Double(i % garden.cols) * 16, garden.y + 14 + Double(i / garden.cols) * 16) }
+    }
     /// The hen's patch.
     let henHome = (x: 50.0, y: 236.0)
     /// Where the frog sits round the pond.
@@ -99,6 +104,12 @@ struct WorldMap {
                     i += 1
                 }
             }
+        }
+        // the garden's corner stays clear
+        let g = (x: 188.0, y: 188.0, w: 62.0, h: 50.0)
+        things.removeAll { e in
+            let m = e.kind == .tree ? 18.0 : 4.0
+            return e.x > g.x - m && e.x < g.x + g.w + m && e.y > g.y - m && e.y < g.y + g.h + m
         }
         things.append(Thing(kind: .tent, x: tent.x, y: tent.y))
         things.append(Thing(kind: .mailbox, x: 180, y: 168))

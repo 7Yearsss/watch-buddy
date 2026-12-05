@@ -23,7 +23,7 @@ async function fakeApple() {
 
 /** A transaction signed by the test chain in fixtures/storekit, like StoreKit's jwsRepresentation. */
 async function signedTransaction(tx: Partial<AppStoreTransaction>) {
-  const key = await crypto.subtle.importKey("pkcs8", Buffer.from(pemBody(fixture("leaf.p8")), "base64"), { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]);
+  const key = await crypto.subtle.importKey("pkcs8", Buffer.from(pemBody(fixture("leaf-key.txt")), "base64"), { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]);
   const head = b64url(JSON.stringify({ alg: "ES256", x5c: ["leaf.pem", "mid.pem", "root.pem"].map((f) => pemBody(fixture(f))) }));
   const body = b64url(JSON.stringify({ bundleId: BUNDLE, productId: "plus.monthly", originalTransactionId: "1000", transactionId: "1001", ...tx }));
   const sig = new Uint8Array(await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, key, new TextEncoder().encode(`${head}.${body}`)));

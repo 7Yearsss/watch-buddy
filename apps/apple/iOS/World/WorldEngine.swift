@@ -65,21 +65,84 @@ final class WorldEngine {
     }
 
     private struct Effect {
-        enum Kind { case dust, ring, smallRing, drop, heart, note, spark, leaf, smoke, fish, shell, flight }
+        enum Kind { case dust, ring, smallRing, drop, heart, note, spark, leaf, smoke, fish, shell, flight, rise, fall, dirt }
         let kind: Kind
         var x: Double, y: Double
         var vx = 0.0, vy = 0.0
         var x1 = 0.0, y1 = 0.0
         var t = 0.0
         let d: Double
-        /// `.flight`: the picture that arcs from (x, y) to (x1, y1).
+        /// `.flight`, `.rise`, `.fall`: the picture (arcs from (x, y) to (x1, y1); jumps out of the ground; drops in).
         var item: String?
         var started = false
         var start: (() -> Void)?
         var then: (() -> Void)?
     }
 
+    /// A mound to dig, a thing put down, a vegetable bed (docs/design/14, "捡和摆", "菜园").
+    struct Mound: Equatable { let spot: Int; let x: Double; let y: Double; let u: Double; let item: String }
+    struct Placed: Equatable { let id: Int; let item: String; let x: Double; let y: Double }
+    struct Bed: Equatable { var crop: String?; var at: Double }
+    /// Something done in the world that the server keeps.
+    enum Deed: Equatable {
+        case dig(spot: Int), pickup(id: Int), plant(bed: Int), harvest(bed: Int)
+        case place(item: String, x: Double, y: Double), eat(item: String)
+    }
+
     // MARK: what's set from outside
+
+    /// Someone did something the server keeps (the engine has played it already).
+    var onDeed: ((Deed) -> Void)?
+    /// What's in the pocket (item → count): what it can plant and put down.
+    var pocket: [String: Int] = [:]
+    /// Steps since hatching, today's included: the beds grow with them.
+    var walked = 0.0 { didSet { updateBeds(pop: true) } }
+    var growSteps = 1500.0
+    private(set) var mounds: [Mound] = []
+    private(set) var placed: [Placed] = []
+    private(set) var beds: [Bed] = []
+    private var bedStage: [Int] = []
+    private var bedShake: [Double] = []
+    private var bedPop: [Double] = []
+    private var placedBorn: [Int: Double] = [:]
+
+    /// The server's world: today's undug mounds (where along the path, which side), what's put down, the beds.
+    func setThings(digs: [(spot: Int, u: Double, side: Int, item: String)], placed: [Placed], beds: [Bed]) {
+        mounds = digs.map { d in
+            let p = map.pathAt(d.u)
+            var x = p.x + Double(d.side) * 19
+            if map.pond.contains(x, p.y + 4) { x = p.x - Double(d.side) * 19 }
+            return Mound(spot: d.spot, x: max(10, min(map.width - 10, x)).rounded(), y: (p.y + 4).rounded(), u: d.u, item: d.item)
+        }
+        for p in placed where !self.placed.contains(where: { $0.id == p.id }) && self.placed.contains(where: { $0.id < 0 && $0.item == p.item }) {
+            placedBorn[p.id] = placedBorn[-1] ?? t  // the one just put down keeps its bounce
+        }
+        self.placed = placed
+        let wasEmpty = self.beds.isEmpty
+        self.beds = beds
+        if bedShake.count != beds.count { bedShake = Array(repeating: 0, count: beds.count); bedPop = Array(repeating: -9, count: beds.count) }
+        updateBeds(pop: !wasEmpty)
+    }
+
+    /// Mounds show up along the stretch of path today's steps have opened (and a little way in, first thing).
+    private var openMounds: [Mound] { mounds.filter { $0.u <= max(bloom, 0.12) + 0.02 } }
+
+    private func stage(_ b: Bed) -> Int {
+        guard b.crop != nil else { return -1 }
+        let g = (walked - b.at) / max(1, growSteps)
+        return g >= 1 ? 3 : g >= 2.0 / 3 ? 2 : g >= 1.0 / 3 ? 1 : 0
+    }
+
+    /// Crops move on to their next look as the steps come in; a ripe one twinkles.
+    private func updateBeds(pop: Bool) {
+        let now = beds.map(stage)
+        defer { bedStage = now }
+        guard pop, bedStage.count == now.count else { return }
+        for i in now.indices where now[i] > bedStage[i] && bedStage[i] >= 0 {
+            bedPop[i] = t
+            if now[i] == 3 { burst(map.beds[i].x, map.beds[i].y - 16, 2, .spark); sound.play("pop", volume: 0.3) }
+        }
+    }
 
     /// Friends' gifts waiting: the mailbox flag is up and a letter bobs over it.
     var giftsWaiting = 0
@@ -238,6 +301,19 @@ final class WorldEngine {
             return
         }
         if hitsPet(x, y) { petPet(); return }
+        if let m = openMounds.first(where: { abs(x - $0.x) < 13 && abs(y - $0.y + 3) < 12 }) {
+            walk(to: m.x + (pet.x < m.x ? -14 : 14), m.y + 2) { [weak self] in self?.faceToward(m.x); self?.dig(m) }
+            return
+        }
+        if let p = placed.first(where: { abs(x - $0.x) < 11 && y > $0.y - 18 && y < $0.y + 5 }) {
+            walk(to: p.x + (pet.x < p.x ? -14 : 14), p.y + 2) { [weak self] in self?.faceToward(p.x); self?.pickUp(p) }
+            return
+        }
+        if !beds.isEmpty, let i = map.beds.indices.first(where: { abs(x - map.beds[$0].x) < 9 && y > map.beds[$0].y - 16 && y < map.beds[$0].y + 6 }), i < beds.count {
+            let b = map.beds[i]
+            walk(to: b.x + (pet.x < b.x ? -14 : 14), b.y + 4) { [weak self] in self?.faceToward(b.x); self?.tend(i) }
+            return
+        }
         if let i = thing(at: x, y) { touchThing(i); return }
         walk(to: x, y)
         marker = (x, y, 0)
@@ -281,6 +357,108 @@ final class WorldEngine {
         case .tent:
             if time == .night { goToBed() } else { walk(to: map.tent.x - 2, map.tent.y + 14) { [weak self] in self?.hop(0.7) } }
         }
+    }
+
+    // MARK: digging, putting down, the garden
+
+    private func dig(_ m: Mound) {
+        guard mounds.contains(m) else { return }
+        mounds.removeAll { $0 == m }
+        pet.busy = 1.2
+        sound.play("dig", volume: 0.45)
+        effects.append(Effect(kind: .smoke, x: m.x, y: m.y + 2, t: -0.5, d: 0.5))
+        effects.append(Effect(kind: .rise, x: m.x, y: m.y, t: -0.9, d: reduceMotion ? 0.2 : 0.55, item: "world-i-\(m.item)", start: { [weak self] in
+            self?.sound.play("pop", volume: 0.4)
+            self?.burst(m.x, m.y - 6, 2, .spark)
+        }, then: { [weak self] in
+            guard let self else { return }
+            self.emote("star", 1)
+            self.hop(0.9)
+            self.sound.play("coin", volume: 0.35)
+            self.pocket[m.item, default: 0] += 1
+            self.onDeed?(.dig(spot: m.spot))
+        }))
+    }
+
+    private func pickUp(_ p: Placed) {
+        guard p.id >= 0, placed.contains(p) else { return }
+        placed.removeAll { $0 == p }
+        hop(0.6)
+        sound.play("tap", volume: 0.4)
+        effects.append(Effect(kind: .rise, x: p.x, y: p.y, d: reduceMotion ? 0.2 : 0.4, item: "world-i-\(p.item)"))
+        pocket[p.item, default: 0] += 1
+        onDeed?(.pickup(id: p.id))
+    }
+
+    private func tend(_ i: Int) {
+        let b = map.beds[i]
+        switch stage(beds[i]) {
+        case -1:
+            if pocket["seed", default: 0] > 0 { plant(i) } else { emote("q", 1); sound.play("boop", volume: 0.35) }
+        case 3:
+            beds[i].crop = nil
+            bedStage[i] = -1
+            hop(0.8)
+            emote("star", 1)
+            burst(b.x, b.y - 20, 2, .spark)
+            sound.play("coin", volume: 0.35)
+            onDeed?(.harvest(bed: i))
+        default:
+            bedShake[i] = 1
+            leaves(b.x, b.y - 8)
+            sound.play("rustle", volume: 0.4)
+            emote("note", 0.9)
+        }
+    }
+
+    private func plant(_ i: Int) {
+        let b = map.beds[i]
+        pocket["seed", default: 1] -= 1
+        pet.busy = 0.9
+        sound.play("dig", volume: 0.45)
+        for q in 0..<5 { effects.append(Effect(kind: .dirt, x: b.x, y: b.y - 2, vx: Double(q - 2) * 16, vy: -26 - Double(q) * 5, d: 0.45)) }
+        beds[i] = Bed(crop: "", at: walked)
+        bedStage[i] = 0
+        bedPop[i] = t + 0.35
+        after(0.35) { [weak self] in self?.emote("heart", 0.9); self?.sound.play("pop", volume: 0.35) }
+        onDeed?(.plant(bed: i))
+    }
+
+    /// From the pocket: a seed goes into the first empty bed (it walks over).
+    @discardableResult
+    func plantFromPocket() -> Bool {
+        guard pocket["seed", default: 0] > 0, let i = beds.indices.first(where: { beds[$0].crop == nil }) else { return false }
+        let b = map.beds[i]
+        walk(to: b.x + (pet.x < b.x ? -14 : 14), b.y + 4) { [weak self] in self?.faceToward(b.x); self?.plant(i) }
+        return true
+    }
+
+    /// From the pocket: put it down at the pet's feet.
+    func putDown(_ item: String) {
+        guard pocket[item, default: 0] > 0 else { return }
+        pocket[item, default: 1] -= 1
+        let x = max(12, min(map.width - 12, pet.x + pet.face * 16)).rounded(), y = (pet.y + 3).rounded()
+        placed.append(Placed(id: -1, item: item, x: x, y: y))
+        placedBorn[-1] = t
+        hop(0.7)
+        emote("heart", 1)
+        sound.play("pop", volume: 0.4)
+        burst(x, y - 10, 2, .spark)
+        onDeed?(.place(item: item, x: x, y: y))
+    }
+
+    /// From the pocket: it eats it.
+    func feed(_ item: String) {
+        guard pocket[item, default: 0] > 0 else { return }
+        pocket[item, default: 1] -= 1
+        effects.append(Effect(kind: .fall, x: pet.x, y: pet.y - 52, y1: pet.y - 22, d: reduceMotion ? 0.05 : 0.35, item: "world-i-\(item)", then: { [weak self] in
+            guard let self else { return }
+            self.hop(0.6)
+            self.emote("heart")
+            self.sound.play("eat", volume: 0.45)
+            self.burst(self.pet.x, self.pet.y - 38, 3, .heart)
+        }))
+        onDeed?(.eat(item: item))
     }
 
     // MARK: mailbox and basket
@@ -677,6 +855,7 @@ final class WorldEngine {
         flash = max(0, flash - dt * 2.2)
 
         for (k, v) in shake { shake[k] = v - dt * 2 > 0 ? v - dt * 2 : nil }
+        for i in bedShake.indices where bedShake[i] > 0 { bedShake[i] = max(0, bedShake[i] - dt * 2) }
         prints.removeAll { t - $0.t >= 8 }
 
         // camera: follows the pet, unless you're looking around
@@ -823,6 +1002,8 @@ final class WorldEngine {
             c.rect(p.x + 1, p.y - 2, 1, 1, ink)
         }
         c.setAlpha(1)
+        drawMounds(c)
+        if !beds.isEmpty { drawSoil(c) }
         if let m = marker {
             let q = m.t / 0.6, r = 3 + q * 7
             c.setAlpha(1 - q)
@@ -838,6 +1019,8 @@ final class WorldEngine {
         list.append((frog.y, { self.drawFrog(c) }))
         list.append((hen.y, { self.drawHen(c) }))
         for e in eggs { list.append((e.y, { self.drawEgg(e, c) })) }
+        for p in placed { list.append((p.y, { self.drawPlaced(p, c) })) }
+        for i in beds.indices where i < map.beds.count { list.append((map.beds[i].y, { self.drawBed(i, c) })) }
         if pet.mode != .sleep && !pet.unborn { list.append((pet.y, { self.drawPet(c) })) }
         for item in list.sorted(by: { $0.y < $1.y }) { item.draw() }
         // butterflies flutter above everything on the ground
@@ -1022,6 +1205,67 @@ final class WorldEngine {
         }
     }
 
+    /// Spots worth digging: a mound and a glint.
+    private func drawMounds(_ c: PixelCanvas) {
+        for d in openMounds {
+            let tw = Int(t * 3 + d.x) % 4 == 0
+            c.oval(d.x, d.y, 6, 2, .hex("#8a5a2a"))
+            c.oval(d.x, d.y - 1, 4, 1, .hex("#b07a3e"))
+            c.rect(d.x - 3, d.y - 1, 1, 1, .hex("#d8a868"))
+            c.rect(d.x + 2, d.y, 1, 1, .hex("#d8a868"))
+            let glint = CGColor.hex("#fff6c8"), sy = d.y - 7 - (reduceMotion ? 0 : (sin(t * 3 + d.x) * 1.5).rounded())
+            c.rect(d.x, sy - (tw ? 2 : 1), 1, tw ? 5 : 3, glint)
+            c.rect(d.x - (tw ? 2 : 1), sy, tw ? 5 : 3, 1, glint)
+        }
+    }
+
+    private func drawSoil(_ c: PixelCanvas) {
+        let g = map.garden
+        for j in 0..<g.rows {
+            for i in 0..<g.cols {
+                c.draw(WorldArt.tile("world-field", i == 0 ? 0 : i == g.cols - 1 ? 2 : 1, j == 0 ? 0 : j == g.rows - 1 ? 2 : 1), g.x + Double(i * 16), g.y + Double(j * 16))
+            }
+        }
+    }
+
+    private func drawPlaced(_ p: Placed, _ c: PixelCanvas) {
+        guard let im = WorldArt.sheet("world-i-\(p.item)") else { return }
+        let age = t - (placedBorn[p.id] ?? -9), b = reduceMotion ? 0 : (max(0, sin(min(1, age / 0.45) * .pi)) * 6).rounded()
+        shadow(c, p.x, p.y, 5, 1)
+        c.draw(im, p.x - Double(im.width / 2), p.y - Double(im.height) - b)
+        if p.item == "star" && time == .night {
+            c.setAlpha(0.3 + 0.15 * sin(t * 3))
+            c.oval(p.x, p.y - 6, 7, 7, .hex("#ffe678"))
+            c.setAlpha(1)
+        }
+    }
+
+    private func drawBed(_ i: Int, _ c: PixelCanvas) {
+        let b = map.beds[i], st = stage(beds[i])
+        let k = bedShake[i], sx = k > 0 ? (sin(k * 30) * 1.2 * k).rounded() : 0
+        // a pop when it changes look
+        let age = t - bedPop[i], q = age / 0.45 - 1, grow = reduceMotion || age < 0 || age >= 0.45 ? 1 : max(0.01, 1 + 2.7 * q * q * q + 1.7 * q * q)
+        c.scaled(about: b.x, b.y, grow, grow) {
+            switch st {
+            case 0: c.draw(WorldArt.tile("world-nature", 2, 11), b.x - 8 + sx, b.y - 14)
+            case 1: c.draw(WorldArt.tile("world-nature", 8, 10), b.x - 8 + sx, b.y - 14)
+            case 2: c.draw(WorldArt.tile("world-nature", 9, 10), b.x - 8 + sx, b.y - 15)
+            case 3:
+                if let crop = beds[i].crop, let im = WorldArt.sheet("world-i-\(crop)") {
+                    let bob = reduceMotion ? 0 : (sin(t * 3 + b.x) * 0.8).rounded()
+                    c.draw(im, b.x - Double(im.width / 2) + sx, b.y - Double(im.height) - 1 + bob)
+                }
+                if Int(t * 2 + b.x) % 3 == 0 {
+                    c.rect(b.x + 4, b.y - 16, 1, 3, .hex("#fff6c8"))
+                    c.rect(b.x + 3, b.y - 15, 3, 1, .hex("#fff6c8"))
+                }
+            default:
+                c.rect(b.x - 3, b.y - 5, 2, 1, .hex("#9a5326"))
+                c.rect(b.x + 1, b.y - 5, 2, 1, .hex("#9a5326"))
+            }
+        }
+    }
+
     private func drawFlower(_ f: WorldMap.Flower, _ c: PixelCanvas) {
         if bloom - f.u < 0.02 {
             c.draw(WorldArt.tile("world-nature", 2, 11), f.x - 8, f.y - 14)           // the newest are still sprouts
@@ -1183,6 +1427,16 @@ final class WorldEngine {
         case .smoke:
             c.setAlpha(0.85)
             c.draw(WorldArt.frame("world-smoke", Int(q * 6), width: 32), f.x - 16, f.y - 26)
+        case .rise:
+            // out of the ground in a little arc
+            let k = 1 - pow(1 - min(1, q), 3)
+            if let name = f.item, let im = WorldArt.sheet(name) { c.draw(im, f.x - Double(im.width / 2), f.y - Double(im.height) - sin(k * .pi * 0.9) * 26 - k * 6) }
+        case .fall:
+            let k = pow(min(1, q), 2)
+            if let name = f.item, let im = WorldArt.sheet(name) { c.draw(im, f.x - Double(im.width / 2), f.y + (f.y1 - f.y) * k - Double(im.height)) }
+        case .dirt:
+            c.setAlpha(1 - q)
+            c.rect(f.x + f.vx * f.t, f.y + f.vy * f.t + 90 * f.t * f.t, 2, 1, .hex("#8a5a2a"))
         case .flight:
             // eased along an arc (the prototype's gift and apple)
             let k0 = min(1, q), k = k0 < 0.5 ? 4 * k0 * k0 * k0 : 1 - pow(-2 * k0 + 2, 3) / 2

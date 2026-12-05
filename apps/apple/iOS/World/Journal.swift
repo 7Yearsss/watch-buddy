@@ -1,5 +1,6 @@
 import PulselingKit
 import SwiftUI
+import UIKit
 
 /// The app after hatching (docs/design/14, "手账"): the small world fills the screen; everything that isn't the world
 /// lives in the journal. The book in the corner opens a small drawer of pages; a page opens full screen, with one way
@@ -15,13 +16,25 @@ struct WorldHome: View {
     @State private var settings = false
     /// Picked in the drawer: opens once the drawer has gone.
     @State private var pending: JournalPage?
+    @State private var engine: WorldEngine?
+    @State private var pocketShown = false
 
     var body: some View {
         WorldView(
             look: PetFigure.Look(view.display), bloom: bloom, goalMet: bloom >= 1,
             giftsWaiting: model.friends?.gifts.count ?? 0, snacks: view.snacks, feedsLeft: view.feedsLeft,
-            onMailbox: openGifts, onSnack: { Task { await model.feedSnack() } }
+            onMailbox: openGifts, onSnack: { Task { await model.feedSnack() } },
+            things: things, todaySteps: model.stepsSoFar ?? 0,
+            onDeed: { deed in Task { await model.world(deed) } },
+            onEngine: { engine = $0 }
         )
+        .overlay(alignment: .bottomTrailing) { pocketButton.animation(Motion.pop, value: view.world.pocket.isEmpty) }
+        .sheet(isPresented: $pocketShown) {
+            PocketSheet(items: pocketItems) { item in
+                pocketShown = false
+                use(item)
+            }
+        }
             .overlay(alignment: .top) { topBar }
             .overlay(alignment: .bottomLeading) {
                 Button { show(nil) } label: {
@@ -54,6 +67,59 @@ struct WorldHome: View {
             .onChange(of: model.showSettings) { _, on in if on { show(.settings) } }
             .task { if model.tour { await playTour() } }
             .task { if model.friends == nil { await model.loadFriends() } }
+    }
+
+    private var things: WorldThings {
+        let w = view.world
+        return WorldThings(
+            digs: w.digs.map { .init(spot: $0.spot, u: $0.u, side: $0.side, item: $0.item) },
+            placed: w.placed.map { .init(id: $0.id, item: $0.item, x: $0.x, y: $0.y) },
+            beds: w.plots.map { .init(crop: $0.crop, at: $0.at) },
+            pocket: Dictionary(w.pocket.map { ($0.item, $0.count) }, uniquingKeysWith: +),
+            walked: w.walked,
+            growSteps: Double(w.growSteps)
+        )
+    }
+
+    private var pocketItems: [PocketSheet.Entry] {
+        view.world.pocket.map { .init(item: $0.item, count: $0.count) }.sorted { PocketSheet.order($0.item) < PocketSheet.order($1.item) }
+    }
+
+    /// What's in the pocket, by the book in the other corner; it bounces when something goes in.
+    @ViewBuilder
+    private var pocketButton: some View {
+        let n = view.world.pocket.reduce(0) { $0 + $1.count }
+        if n > 0 {
+            Button { pocketShown = true } label: {
+                ZStack(alignment: .topTrailing) {
+                    Image(systemName: "bag.fill").font(.title3.weight(.semibold)).frame(width: 52, height: 52)
+                        .symbolEffect(.bounce, value: n)
+                    Text(n, format: .number)
+                        .font(.caption2.weight(.bold).monospacedDigit())
+                        .contentTransition(.numericText(value: Double(n)))
+                        .padding(.horizontal, 5).frame(minWidth: 18, minHeight: 18)
+                        .background(Palette.accent, in: .capsule)
+                        .foregroundStyle(.white)
+                        .offset(x: 2, y: -2)
+                }
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(Palette.ink)
+            .glassCircle()
+            .padding(.trailing, 20)
+            .padding(.bottom, 12)
+            .transition(.scale(scale: 0.6).combined(with: .opacity))
+            .accessibilityLabel(Text("口袋"))
+            .accessibilityValue(Text("\(n)"))
+        }
+    }
+
+    /// An item from the pocket: food is eaten, a seed goes into an empty bed, anything else is put down.
+    private func use(_ item: String) {
+        guard let engine else { return }
+        if PocketSheet.foods.contains(item) && view.world.bitesLeft > 0 { engine.feed(item); return }
+        if item == "seed" && engine.plantFromPocket() { return }
+        engine.putDown(item)
     }
 
     private var settingsSheet: some View {
@@ -309,5 +375,59 @@ private struct Moments: ViewModifier {
                 }
             }
             .animation(Motion.base, value: model.error)
+    }
+}
+
+/// The pocket: what's been dug up and harvested. Tap one to use it (see WorldHome.use).
+struct PocketSheet: View {
+    struct Entry: Hashable { let item: String; let count: Int }
+    let items: [Entry]
+    let pick: (String) -> Void
+
+    static let foods: Set<String> = ["carrot", "radish", "beet", "berry"]
+    private static let all = ["seed", "carrot", "radish", "beet", "berry", "star", "clover", "shell", "acorn"]
+    static func order(_ item: String) -> Int { all.firstIndex(of: item) ?? all.count }
+
+    static func name(_ item: String) -> LocalizedStringKey {
+        switch item {
+        case "seed": "种子"
+        case "carrot": "胡萝卜"
+        case "radish": "白萝卜"
+        case "beet": "甜菜"
+        case "berry": "红莓"
+        case "star": "星星石"
+        case "clover": "四叶草"
+        case "shell": "贝壳"
+        case "acorn": "橡果"
+        default: LocalizedStringKey(item)
+        }
+    }
+
+    var body: some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 4), spacing: 12) {
+            ForEach(items, id: \.item) { entry in
+                Button { pick(entry.item) } label: {
+                    VStack(spacing: 6) {
+                        if let ui = UIImage(named: "world-i-\(entry.item)") {
+                            Image(uiImage: ui).interpolation(.none).resizable().scaledToFit().frame(width: 36, height: 36)
+                        }
+                        Text(entry.count, format: .number).font(.footnote.weight(.semibold).monospacedDigit()).foregroundStyle(Palette.muted)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 76)
+                    .background(Palette.card, in: .rect(cornerRadius: 18))
+                }
+                .buttonStyle(PressScale())
+                .accessibilityLabel(Text(Self.name(entry.item)))
+                .accessibilityValue(Text("\(entry.count)"))
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 26)
+        .frame(maxHeight: .infinity, alignment: .top)
+        .presentationDetents([.height(items.count > 4 ? 236 : 148)])
+        .presentationDragIndicator(.visible)
+        .presentationBackground(Palette.bg)
+        .presentationCornerRadius(28)
+        .sensoryFeedback(.selection, trigger: items.map(\.count))
     }
 }
