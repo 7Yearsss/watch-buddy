@@ -1,7 +1,7 @@
 import AVFoundation
 import Foundation
 
-/// The small world's sounds (iOS/World/Sound): Ninja Adventure and Kenney effects (CC0), footsteps by what's
+/// The small world's sounds (iOS/World/Sound, phone only): Ninja Adventure and Kenney effects (CC0), footsteps by what's
 /// underfoot, a rain loop that follows the rain, and background music by Abstraction (Music Loop Bundle, CC0).
 /// Music rotates through a short playlist for the time of day: a track loops until it has played about a minute
 /// and a half, then crossfades into the next. Ambient audio: the silent switch mutes it and it mixes with your own
@@ -26,13 +26,21 @@ final class WorldSound {
     private var rainLoop: AVAudioPlayer?
     private var ready = false
 
-    var enabled: Bool { UserDefaults.standard.object(forKey: Sound.enabledKey) as? Bool ?? true }
+    var enabled: Bool {
+        #if os(watchOS)
+        false  // the watch's window is silent: its sounds stay on the phone
+        #else
+        UserDefaults.standard.object(forKey: Sound.enabledKey) as? Bool ?? true
+        #endif
+    }
 
     private func prepare() {
         guard !ready else { return }
         ready = true
+        #if !os(watchOS)
         try? AVAudioSession.sharedInstance().setCategory(.ambient, options: .mixWithOthers)
         try? AVAudioSession.sharedInstance().setActive(true)
+        #endif
     }
 
     private func player(_ file: String) -> AVAudioPlayer? {

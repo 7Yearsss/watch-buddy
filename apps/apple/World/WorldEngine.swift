@@ -317,6 +317,8 @@ final class WorldEngine {
     var onMailbox: (() -> Void)?
     /// The pet has taken a snack from the basket.
     var onSnack: (() -> Void)?
+    /// The watch's window: things put down and the garden are looked at, not handled (that stays on the phone).
+    var lookOnly = false
     /// The pet has reached the sign: at home it leads to a friend's island, on a visit back home.
     var onSign: (() -> Void)?
     /// On a friend's island: their mailbox takes a letter from your pet instead of opening (`giftsWaiting` 1: today's letter not sent yet).
@@ -434,6 +436,13 @@ final class WorldEngine {
 
     func touchDown() { glide = nil }
 
+    /// Back to following the pet (the watch's crown let go): the camera eases back to it.
+    func recenter() {
+        pan = nil
+        glide = nil
+        follow = true
+    }
+
     /// A drag of `translation` points so far.
     func drag(_ translation: CGSize) {
         if pan == nil { pan = (cam.x, cam.y); follow = false }
@@ -480,7 +489,7 @@ final class WorldEngine {
             walk(to: m.x + (pet.x < m.x ? -14 : 14), m.y + 2) { [weak self] in self?.faceToward(m.x); self?.dig(m) }
             return
         }
-        if let p = placed.first(where: { abs(x - $0.x) < 11 && y > $0.y - 18 && y < $0.y + 5 }) {
+        if !lookOnly, let p = placed.first(where: { abs(x - $0.x) < 11 && y > $0.y - 18 && y < $0.y + 5 }) {
             walk(to: p.x + (pet.x < p.x ? -14 : 14), p.y + 2) { [weak self] in self?.faceToward(p.x); self?.pickUp(p) }
             return
         }
@@ -494,7 +503,7 @@ final class WorldEngine {
             }
             return
         }
-        if stage >= 1, !beds.isEmpty, let i = map.beds.indices.first(where: { abs(x - map.beds[$0].x) < 9 && y > map.beds[$0].y - 16 && y < map.beds[$0].y + 6 }), i < beds.count {
+        if !lookOnly, stage >= 1, !beds.isEmpty, let i = map.beds.indices.first(where: { abs(x - map.beds[$0].x) < 9 && y > map.beds[$0].y - 16 && y < map.beds[$0].y + 6 }), i < beds.count {
             let b = map.beds[i]
             walk(to: b.x + (pet.x < b.x ? -14 : 14), b.y + 4) { [weak self] in self?.faceToward(b.x); self?.tend(i) }
             return

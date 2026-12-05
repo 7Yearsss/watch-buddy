@@ -42,6 +42,7 @@ targets:
     sources:
       - iOS
       - Shared
+      - World  # the small world's engine and art, shared with the watch
       - Link  # phone <-> watch (not in the widget extension)
       - path: WidgetKitShared/BossActivity.swift
     dependencies:
@@ -106,6 +107,7 @@ targets:
     sources:
       - Watch
       - Shared
+      - World
       - Link
     dependencies:
       - package: PulselingKit

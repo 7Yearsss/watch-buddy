@@ -127,29 +127,15 @@ struct WorldView: View {
         engine.setGrowth(w.grown + Self.growth(todaySteps), stageSteps: w.stageSteps, seen: seenStage < 0 ? nil : seenStage)
     }
 
-    /// A day's steps past 15,000 count half toward the world's growth (as on the server).
-    static func growth(_ steps: Double) -> Double { steps <= 15_000 ? max(0, steps) : 15_000 + (steps - 15_000) / 2 }
+    static func growth(_ steps: Double) -> Double { WorldEngine.growth(steps) }
 
     private func render(_ engine: WorldEngine, _ date: Date, _ size: CGSize) -> CGImage? {
         engine.time = Self.timeOfDay(date)
         return engine.frame(at: date, size: size)
     }
 
-    /// Morning 5–8, day until 19, night after.
-    static func timeOfDay(_ date: Date) -> WorldEngine.TimeOfDay {
-        let h = Calendar.current.component(.hour, from: date)
-        return h >= 5 && h < 8 ? .dawn : h >= 8 && h < 19 ? .day : .night
-    }
-
-    /// The pet's sheets without the action: "pet-water-juvenile", "pet-fire-adult-dragon".
-    static func sheetBase(_ look: PetFigure.Look) -> String {
-        switch look {
-        case .pet(let starter, let stage, let variant, _):
-            stage == "adult" ? "pet-\(starter)-adult-\(variant ?? "pure")" : "pet-\(starter)-\(stage)"
-        case .egg(let type): "pet-\(type)-baby"
-        case .wild: "pet-water-juvenile"
-        }
-    }
+    static func timeOfDay(_ date: Date) -> WorldEngine.TimeOfDay { WorldEngine.timeOfDay(date) }
+    static func sheetBase(_ look: PetFigure.Look) -> String { WorldEngine.sheetBase(look) }
 }
 
 /// The server's world things, as the engine takes them (built from `PetView.world`).

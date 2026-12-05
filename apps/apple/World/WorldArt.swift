@@ -2,7 +2,7 @@ import CoreGraphics
 import Foundation
 import ImageIO
 
-/// The small world's pictures (docs/design/14): Ninja Adventure tiles (CC0, iOS/World/Art, `world-*.png`) and the
+/// The small world's pictures (docs/design/14): Ninja Adventure tiles (CC0, World/Art, `world-*.png`) and the
 /// pet sheets in Shared/Sprites. Each sheet is loaded once; tiles and frames are cut out of it and kept.
 @MainActor
 enum WorldArt {

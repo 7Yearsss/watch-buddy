@@ -49,7 +49,7 @@ struct WorldHome: View {
                 .transition(.opacity)
             }
         }
-        .overlay { IrisShape(open: iris).fill(Color.black, style: FillStyle(eoFill: true)).ignoresSafeArea().allowsHitTesting(iris < 1) }
+        .overlay { IrisShape(open: iris).fill(Color.black, style: FillStyle(eoFill: true)).ignoresSafeArea().opacity(iris < 1 ? 1 : 0).allowsHitTesting(iris < 1) }
         .sheet(isPresented: $picking) {
             FriendPicker(friends: model.friends?.friends ?? []) { f in
                 picking = false
