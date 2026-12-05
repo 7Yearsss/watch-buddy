@@ -1,0 +1,582 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<title>Pulseling 手表原型</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+  :root { --bg:#1d1f24; --ink:#f3f1ea; --mute:#9aa0aa; --seg:#2a2d34; --segOn:#454a55; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.4 -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; }
+  body { min-height:100dvh; display:flex; flex-direction:column; align-items:center; }
+  header { display:flex; gap:8px; align-items:center; padding:14px 12px 6px; flex-wrap:wrap; justify-content:center; max-width:760px; }
+  .seg { display:inline-flex; background:var(--seg); border-radius:10px; padding:3px; gap:2px; }
+  .seg button { border:0; background:transparent; color:var(--mute); padding:6px 10px; border-radius:8px; font:inherit; font-size:14px; cursor:pointer; transition:background .2s, color .2s; }
+  .seg button.on { background:var(--segOn); color:var(--ink); }
+  .seg.act button:active { background:var(--segOn); color:var(--ink); }
+
+  main { display:flex; flex-direction:column; align-items:center; gap:22px; padding:16px 0 40px; }
+  /* the watch: 46mm, 208x248 pt; drawn at --k css px per pt */
+  .watch { --k:2; position:relative; width:calc(208px * var(--k) + 44px); height:calc(248px * var(--k) + 44px); border-radius:calc(56px * var(--k) / 2 + 22px);
+           background:linear-gradient(145deg, #3a3d44, #17181c); box-shadow:0 30px 60px rgba(0,0,0,.45), inset 0 0 0 2px #4a4e57; }
+  .crown { position:absolute; right:-14px; top:28%; width:16px; height:64px; border-radius:6px; background:repeating-linear-gradient(0deg, #6b6f78 0 3px, #4a4e57 3px 5px);
+           box-shadow:inset 0 0 0 1px #2a2c31; cursor:ns-resize; touch-action:none; }
+  .side { position:absolute; right:-8px; top:52%; width:8px; height:56px; border-radius:4px; background:#4a4e57; }
+  .screen { position:absolute; left:22px; top:22px; width:calc(208px * var(--k)); height:calc(248px * var(--k)); border-radius:calc(46px * var(--k) / 2); overflow:hidden; background:#000; }
+  .inner { position:absolute; left:0; top:0; width:208px; height:248px; transform:scale(var(--k)); transform-origin:0 0; }
+  .inner canvas { position:absolute; left:0; top:0; width:208px; height:248px; image-rendering:pixelated; }
+  .pages { position:absolute; inset:0; transition:translate .45s cubic-bezier(.2,.85,.25,1); }
+  .page { position:absolute; left:0; width:208px; height:248px; }
+  .clock { position:absolute; top:7px; right:16px; font:600 15px/1 -apple-system, sans-serif; color:#fff; text-shadow:0 1px 2px rgba(0,0,0,.5); z-index:5; font-variant-numeric:tabular-nums; }
+  .steps { position:absolute; left:0; right:0; bottom:10px; text-align:center; font:700 26px/1 ui-rounded, -apple-system, "SF Pro Rounded", sans-serif; color:#fff; font-variant-numeric:tabular-nums;
+           text-shadow:0 0 1px #2a2418, 0 1px 0 #2a2418, 1px 0 0 #2a2418, -1px 0 0 #2a2418, 0 -1px 0 #2a2418, 0 2px 4px rgba(0,0,0,.35); pointer-events:none; transition:opacity .4s, color .4s; }
+  .scrub { position:absolute; right:4px; top:40px; width:4px; height:120px; border-radius:2px; background:rgba(255,255,255,.18); opacity:0; transition:opacity .3s; pointer-events:none; }
+  .scrub i { position:absolute; left:0; width:4px; height:18px; border-radius:2px; background:#fff; }
+  .scrub.on { opacity:1; }
+  .dots { position:absolute; right:5px; top:50%; translate:0 -50%; display:flex; flex-direction:column; gap:4px; z-index:6; pointer-events:none; opacity:0; transition:opacity .3s; }
+  .dots i { width:5px; height:5px; border-radius:50%; background:rgba(255,255,255,.35); transition:background .3s; } .dots i.on { background:#fff; }
+  .dots.on { opacity:1; }
+
+  /* friends page */
+  .friends { background:radial-gradient(circle at 50% 20%, #2c3346, #0d0f16 75%); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; }
+  .frow { display:flex; gap:8px; }
+  .fr { width:60px; height:88px; border:0; border-radius:18px; background:#232a3a; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; color:#fff;
+        font:600 13px/1 -apple-system, sans-serif; cursor:pointer; position:relative; transition:scale .15s; }
+  .fr:active { scale:.94; }
+  .fr canvas { width:48px; height:48px; image-rendering:pixelated; margin:-10px 0 4px; }
+  .fr .sent { position:absolute; top:6px; right:6px; width:12px; height:9px; image-rendering:pixelated; opacity:0; transition:opacity .3s; }
+  .fr.done .sent { opacity:1; }
+
+  /* morning reveal on the wrist */
+  .cer { position:absolute; inset:0; z-index:8; background:radial-gradient(circle at 50% 45%, #2b2f6a, #0b0d22 75%); opacity:0; pointer-events:none; transition:opacity .35s; display:grid; place-items:center; }
+  .cer.on { opacity:1; pointer-events:auto; cursor:pointer; }
+  .cer .bub { width:120px; height:120px; border-radius:50%; background:radial-gradient(circle at 35% 30%, #fff, #dfe9ff 35%, #b9c8ff); box-shadow:0 0 0 2px #fffdf6, 0 0 30px 6px rgba(170,190,255,.45);
+              display:grid; place-items:center; }
+  .cer canvas { width:96px; height:96px; image-rendering:pixelated; }
+  .cer .nm { position:absolute; top:22px; left:0; right:0; text-align:center; color:#fff; font:700 15px/1 -apple-system, sans-serif; opacity:0; transition:opacity .3s; }
+  .cer .pt { position:absolute; bottom:18px; left:0; right:0; text-align:center; color:#fff3c4; font:800 24px/1 ui-rounded, -apple-system, sans-serif; text-shadow:0 2px 0 #a0662a; opacity:0; translate:0 8px; transition:opacity .3s, translate .4s cubic-bezier(.2,1.4,.4,1); }
+  .cer.shown .nm, .cer.shown .pt { opacity:1; translate:0 0; }
+  .aod .steps { color:#c9c9c9; }
+
+  /* faces */
+  .faces { display:flex; gap:18px; align-items:center; }
+  .faces canvas { image-rendering:pixelated; }
+  .face { background:#000; border-radius:28px; padding:16px; display:flex; gap:14px; align-items:center; box-shadow:inset 0 0 0 2px #2a2d34; }
+  @media (max-width:520px) { .faces { flex-direction:column; } }
+  @media (prefers-reduced-motion: reduce) { .pages { transition:none; } .cer, .cer .nm, .cer .pt { transition:opacity .2s; translate:none; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="seg" id="walk"><button data-v="1">在走路</button><button data-v="0" class="on">停下</button></div>
+  <div class="seg" id="time"><button data-v="dawn">早上</button><button data-v="day" class="on">白天</button><button data-v="night">夜里</button></div>
+  <div class="seg" id="wx"><button data-v="0" class="on">晴</button><button data-v=".4">小雨</button><button data-v="1">大雨</button></div>
+  <div class="seg act" id="ev"><button data-v="dream">开奖</button><button data-v="gift">礼物</button><button data-v="visit">好友来</button><button data-v="goal">走够了</button><button data-v="grow">世界长大</button><button data-v="battle">对战开始</button></div>
+  <div class="seg act" id="shake"><button data-v="1">晃手腕（旁边有人也晃）</button><button data-v="0">晃手腕（没配上）</button></div>
+  <div class="seg" id="wrist"><button data-v="up" class="on">抬腕</button><button data-v="down">放下</button></div>
+  <div class="seg act" id="reset"><button>重来</button></div>
+</header>
+<main>
+  <div class="watch" id="watch">
+    <div class="crown" id="crown"></div><div class="side"></div>
+    <div class="screen" id="screen">
+      <div class="inner" id="inner">
+        <div class="pages" id="pages">
+          <div class="page" style="top:0" id="p0"><canvas id="cv" width="208" height="248"></canvas><div class="steps" id="steps">2,788</div><div class="scrub" id="scrub"><i id="knob"></i></div></div>
+          <div class="page friends" style="top:248px" id="p1"><div class="frow" id="frow"></div></div>
+        </div>
+        <div class="clock" id="clock">10:09</div>
+        <div class="dots" id="dots"><i class="on"></i><i></i></div>
+        <div class="cer" id="cer"><div class="nm">小水滴</div><div class="bub" id="bub"><canvas id="cerCv" width="48" height="48"></canvas></div><div class="pt" id="pt">+15</div></div>
+      </div>
+    </div>
+  </div>
+  <div class="faces">
+    <div class="face"><canvas id="fc1" width="52" height="52" style="width:104px;height:104px"></canvas></div>
+    <div class="face"><canvas id="fc2" width="160" height="56" style="width:320px;height:112px"></canvas></div>
+  </div>
+</main>
+
+<script>
+// ============================================================ loading
+const SP = "/apps/apple/Shared/Sprites/", AS = "../world/assets/";
+const reduce = matchMedia("(prefers-reduced-motion: reduce)");
+const IM = {}, ART = {}, BUF = {};
+const PETS = ["pet-water-juvenile-idle", "pet-water-juvenile-happy", "pet-water-juvenile-sleep", "pet-water-juvenile-sleepy", "pet-fire-juvenile-idle", "pet-fire-juvenile-happy", "pet-grass-juvenile-idle", "wild-puddle",
+  "pet-grass-juvenile-happy", "pet-water-juvenile-attack", "pet-water-juvenile-hit", "pet-fire-juvenile-attack", "pet-fire-juvenile-hit"];
+const ARTN = ["floor", "nature", "water", "camp", "element", "daisy", "ripple", "fire", "spark", "smoke", "rain", "rainfloor", "emote6", "emote13", "emote22", "emote23", "emote27", "emote28", "emote29", "i-letter", "i-onigiri", "i-berry"];
+const SFXN = ["tap", "hop", "pop", "coin", "yay", "reveal", "open", "eat", "rain", "step-grass-0", "step-grass-1", "step-dirt-0", "step-dirt-1"];
+const img = (src, put) => new Promise(r => { const i = new Image(); i.onload = () => { put(i); r(); }; i.onerror = r; i.src = src; });
+let AC = null; const actx = () => (AC ||= new (window.AudioContext || window.webkitAudioContext)());
+const loadSfx = n => fetch(AS + "sfx/" + n + ".wav").then(r => r.arrayBuffer()).then(b => new Promise(ok => actx().decodeAudioData(b, d => { BUF[n] = d; ok(); }, ok))).catch(() => {});
+function play(n, vol = .4, rate = 1) { if (!BUF[n] || !AC || AC.state !== "running") return; const s = AC.createBufferSource(), g = AC.createGain(); s.buffer = BUF[n]; s.playbackRate.value = rate * (.96 + Math.random() * .08); g.gain.value = vol; s.connect(g).connect(AC.destination); s.start(); }
+addEventListener("pointerdown", () => { actx(); if (AC.state === "suspended") AC.resume(); }, { capture: true });
+const FOOT = {};
+function feet(n) { const im = IM[n], o = document.createElement("canvas"); o.width = 48; o.height = 48; const k = o.getContext("2d"); k.drawImage(im, 0, 0, 48, 48, 0, 0, 48, 48);
+  const d = k.getImageData(0, 0, 48, 48).data; for (let y = 47; y >= 0; y--) for (let x = 0; x < 48; x++) if (d[(y * 48 + x) * 4 + 3] > 0) return FOOT[n] = y + 1; FOOT[n] = 48; }
+const footY = n => FOOT[n] ?? 44, nFrames = n => IM[n] ? Math.max(1, IM[n].width / 48 | 0) : 1;
+
+// ============================================================ drawing helpers (same as the phone world)
+const cv = document.getElementById("cv"), c = cv.getContext("2d"); c.imageSmoothingEnabled = false;
+const VW = 208, VH = 248;
+const R = (x, y, w, h, col, k = c) => { k.fillStyle = col; k.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
+function oval(cx, cy, rx, ry, col, k = c) { k.fillStyle = col; for (let dy = -ry; dy <= ry; dy++) { const w = Math.floor(rx * Math.sqrt(1 - (dy * dy) / (ry * ry))); k.fillRect(Math.round(cx - w), Math.round(cy + dy), w * 2 + 1, 1); } }
+const seeded = n => { let s = n % 2147483647 || 1; return () => (s = (s * 16807) % 2147483647) / 2147483647; };
+function spr(name, f, x, y, flip, h = 48, k = c) { const im = IM[name]; if (!im) return; const n = nFrames(name); f = ((f % n) + n) % n; x = Math.round(x); y = Math.round(y);
+  if (flip) { k.save(); k.translate(x + 48, y); k.scale(-1, 1); k.drawImage(im, f * 48, 0, 48, h, 0, 0, 48, h); k.restore(); } else k.drawImage(im, f * 48, 0, 48, h, x, y, 48, h); }
+function blit(im, tx, ty, tw, th, x, y, k = c, flip = false) { if (!im) return; x = Math.round(x); y = Math.round(y);
+  if (flip) { k.save(); k.translate(x + tw * 16, y); k.scale(-1, 1); k.drawImage(im, tx * 16, ty * 16, tw * 16, th * 16, 0, 0, tw * 16, th * 16); k.restore(); } else k.drawImage(im, tx * 16, ty * 16, tw * 16, th * 16, x, y, tw * 16, th * 16); }
+function frame(im, i, fw, x, y, k = c) { if (!im) return; const n = Math.max(1, im.width / fw | 0); i = ((i % n) + n) % n; k.drawImage(im, i * fw, 0, fw, im.height, Math.round(x), Math.round(y), fw, im.height); }
+function auto(m, x, y) {
+  const n = !m(x, y - 1), s = !m(x, y + 1), w = !m(x - 1, y), e = !m(x + 1, y);
+  if (n && s && w && e) return [3, 3]; if (n && s && w) return [0, 3]; if (n && s && e) return [2, 3]; if (w && e && n) return [3, 0]; if (w && e && s) return [3, 2];
+  if (n && s) return [1, 3]; if (w && e) return [3, 1]; if (n && w) return [0, 0]; if (n && e) return [2, 0]; if (s && w) return [0, 2]; if (s && e) return [2, 2];
+  if (n) return [1, 0]; if (s) return [1, 2]; if (w) return [0, 1]; if (e) return [2, 1];
+  if (!m(x + 1, y + 1)) return [5, 1]; if (!m(x - 1, y + 1)) return [6, 1]; if (!m(x + 1, y - 1)) return [5, 2]; if (!m(x - 1, y - 1)) return [6, 2]; return [1, 1];
+}
+const EMO = { heart: "emote27", note: "emote6", bang: "emote22", q: "emote23", z: "emote28", star: "emote29", sweat: "emote13" };
+const ease = { out: t => 1 - Math.pow(1 - t, 3), inOut: t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2 };
+
+// ============================================================ the world (the same home as on the phone)
+const WW = 260, WH = 560, TENT = { x: 130, y: 150 }, POND = { cx: 60, cy: 322, rx: 44, ry: 22 };
+const pathAt = u => ({ x: 130 + 38 * Math.sin(u * Math.PI * 2.1 + .4) * (1 - u * .55), y: WH - 14 - u * (WH - 14 - (TENT.y + 12)) });
+const GARDEN = { x: 36, y: 128 };                 // what the next stage opens up, left of the tent
+const W = { ents: [], flowers: [], bushesBlock: [], pools: [] };
+function build() {
+  const rnd = seeded(4 * 977 + 13);
+  for (const [x0, y0] of [[18, 70], [52, 40], [250, 48], [284, 90], [14, 190], [290, 200], [20, 440], [284, 420], [270, 300], [36, 560], [100, 96], [210, 92], [262, 560], [286, 500]])
+    W.ents.push({ type: "tree", x: x0 * .87 + (rnd() * 8 - 4) | 0, y: y0 * .87 + 40 | 0, big: rnd() < .6 });
+  const clear = (x, y) => { if (((x - POND.cx) / (POND.rx + 10)) ** 2 + ((y - POND.cy) / (POND.ry + 10)) ** 2 < 1) return false; if (Math.abs(x - TENT.x) < 90 && y < TENT.y + 50) return false;
+    for (let i = 0; i <= 60; i++) { const p = pathAt(i / 60); if (Math.hypot(p.x - x, p.y - y) < 22) return false; } return true; };
+  for (const [type, n] of [["bush", 12], ["rock", 8], ["mush", 6]]) for (let i = 0, k = 0; i < n && k < 400; k++) { const x = 8 + rnd() * (WW - 16), y = TENT.y + 20 + rnd() * (WH - TENT.y - 26);
+    if (clear(x, y) && !W.ents.some(e => Math.hypot(e.x - x, e.y - y) < 18)) { W.ents.push({ type, x: x | 0, y: y | 0, v: rnd() }); i++; } }
+  W.ents.push({ type: "tent", x: TENT.x, y: TENT.y }, { type: "mailbox", x: 180, y: 168 }, { type: "fire", x: 156, y: 184 }, { type: "cloth", x: 92, y: 172 });
+  for (const [x, y, v] of [[44, 146, .8], [62, 152, .3], [50, 164, .6], [72, 140, .1]]) { const b = { type: "bush", x, y, v, block: true }; W.ents.push(b); W.bushesBlock.push(b); }
+  const fr = seeded(4 * 31 + 7), kinds = [[0, 11], [1, 11], [3, 11], [6, 11], null, null];
+  for (let i = 0; i < 52; i++) { const u = (i + .5) / 52, p = pathAt(u), side = i % 2 ? -1 : 1, x = p.x + side * (24 + fr() * 5), y = p.y + 8 + fr() * 4;
+    if (((x - POND.cx) / (POND.rx + 14)) ** 2 + ((y - POND.cy) / (POND.ry + 16)) ** 2 < 1 || y < TENT.y + 34) continue;
+    W.flowers.push({ u, x: Math.round(x), y: Math.round(y), k: kinds[fr() * kinds.length | 0], ph: fr() * 4, born: -9 }); }
+  W.bg = paintGround();
+}
+function paintGround() {
+  const o = document.createElement("canvas"); o.width = WW; o.height = WH; const k = o.getContext("2d"), F = ART.floor, Wt = ART.water, cols = Math.ceil(WW / 16), rows = Math.ceil(WH / 16), r = seeded(103);
+  const grid = f => Array.from({ length: rows }, (_, y) => Array.from({ length: cols }, (_, x) => f(x * 16 + 8, y * 16 + 8)));
+  const water = grid((x, y) => ((x - POND.cx) / (POND.rx + 5)) ** 2 + ((y - POND.cy) / (POND.ry + 7)) ** 2 < 1);
+  const pts = []; for (let i = 0; i <= 160; i++) pts.push(pathAt(i / 160));
+  const dirt = grid((x, y) => !(((x - POND.cx) / (POND.rx + 5)) ** 2 + ((y - POND.cy) / (POND.ry + 7)) ** 2 < 1) && (pts.some(p => Math.hypot(p.x - x, p.y - y) < 17) || ((x - TENT.x) / 56) ** 2 + ((y - TENT.y - 24) / 26) ** 2 < 1));
+  for (let pass = 0; pass < 2; pass++) for (let y = 1; y < rows - 1; y++) for (let x = 1; x < cols - 1; x++)
+    if (!dirt[y][x] && !water[y][x] && ((dirt[y - 1][x] && dirt[y + 1][x]) || (dirt[y][x - 1] && dirt[y][x + 1]))) dirt[y][x] = true;
+  const at = g => (x, y) => x < 0 || y < 0 || x >= cols || y >= rows ? (g === dirt ? y >= rows : false) : g[y][x];
+  for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
+    const v = r(); blit(F, v < .8 ? 0 : 1 + (v * 97 | 0) % 4, 12, 1, 1, x * 16, y * 16, k);
+    if (dirt[y][x]) { const [ax, ay] = auto(at(dirt), x, y); blit(F, ax, 7 + ay, 1, 1, x * 16, y * 16, k); }
+    if (water[y][x]) { const [ax, ay] = auto(at(water), x, y); blit(Wt, ax, 6 + ay, 1, 1, x * 16, y * 16, k); if (auto(at(water), x, y).join() === "1,1") W.pools.push({ x: x * 16, y: y * 16, ph: r() * 4 }); }
+  }
+  for (let i = 0, n = 0; i < 300 && n < 26; i++) { const x = r() * (WW - 16) | 0, y = 120 + r() * (WH - 136) | 0, cx = (x + 8) / 16 | 0, cy = (y + 12) / 16 | 0;
+    if (dirt[cy]?.[cx] || water[cy]?.[cx] || dirt[cy - 1]?.[cx] || water[cy - 1]?.[cx] || (x < 90 && y < 180)) continue; blit(ART.nature, [3, 4, 9][n % 3], 10, 1, 1, x, y, k); n++; }
+  W.dirtAt = (x, y) => dirt[y / 16 | 0]?.[x / 16 | 0];
+  return o;
+}
+
+// ============================================================ state
+const G = { t: 0, time: "day", walking: false, steps: 2788, goal: 4100, shown: 2788, rain: 0, rainTo: 0, rainRun: 0, wrist: "up", lit: false, grown: false, page: 0, apples: 1, sent: {} };
+const pet = { x: 0, y: 0, u: 0, face: 1, mode: "idle", t: 0, hop: 0, idle: 0, emote: null };
+const cam = { x: 0, y: 0 };
+let fx = [], letter = null, visitor = null, dream = null, scene = null;   // scene: a short camera trip (unlock)
+const scrub = { on: false, u: 0, last: 0 };
+const bloom = () => Math.min(1, G.steps / G.goal);
+function placePet() { const u = Math.max(.02, bloom() - .015), p = pathAt(u); pet.u = u; pet.x = p.x; pet.y = p.y; }
+
+// ============================================================ haptics: no Taptic Engine in a browser, so the watch shakes and clicks
+const HAPTIC = { tap: [[0, 0], [0, -2], [0, 0]], notify: [[0, 0], [-2, 0], [2, 0], [0, 0], [-2, 0], [2, 0], [0, 0]], success: [[0, 0], [0, -3], [0, 0], [0, -3], [0, 0], [0, -4], [0, 0]] };
+function haptic(kind) {
+  const wat = document.getElementById("watch"), d = { tap: 90, notify: 260, success: 380 }[kind];
+  if (!reduce.matches) wat.animate(HAPTIC[kind].map(([x, y]) => ({ translate: `${x}px ${y}px` })), { duration: d, easing: "linear" });
+  play("tap", kind === "tap" ? .15 : .25, kind === "success" ? 1.3 : 1);
+  if (kind !== "tap") setTimeout(() => play("tap", .2, 1.2), 120);
+}
+
+// ============================================================ controls
+const segs = (id, fn) => document.getElementById(id).onclick = e => { const b = e.target.closest("button"); if (!b) return; if (!e.currentTarget.classList.contains("act")) for (const x of e.currentTarget.children) x.classList.toggle("on", x === b); fn(b.dataset.v); };
+segs("walk", v => { G.walking = v === "1"; if (G.walking && pet.mode === "nap") pet.mode = "idle"; });
+segs("time", v => { G.time = v; if (v === "night") { pet.mode = "sleep"; } else if (pet.mode === "sleep") { pet.mode = "idle"; placePet(); if (v === "dawn") event("dream"); } });
+segs("wx", v => { G.rainTo = +v; if (+v > 0 && pet.mode !== "sleep") { hop(pet, 1); emote(pet, "star", 1.4); } });
+segs("ev", v => event(v));
+segs("wrist", v => { G.wrist = v; document.getElementById("screen").classList.toggle("aod", v === "down"); if (v === "up") { G.shown = G.steps; } });
+segs("reset", () => location.reload());
+segs("shake", v => shake(v === "1"));
+
+function event(v) {
+  if (G.wrist === "down") { G.wrist = "up"; document.querySelectorAll("#wrist button").forEach(b => b.classList.toggle("on", b.dataset.v === "up")); document.getElementById("screen").classList.remove("aod"); }
+  go(0);
+  if (v === "dream") { if (pet.mode === "sleep") { pet.mode = "idle"; placePet(); } dream = { t: 0 }; emote(pet, "q", 1.6); haptic("notify"); }
+  if (v === "gift") { letter = { t: 0, x: pet.x + 22, y: pet.y - 44, open: false }; emote(pet, "bang", 1); haptic("notify"); play("pop", .3); }
+  if (v === "visit" && !visitor) { const side = pet.x > WW / 2 ? -1 : 1; visitor = { x: cam.x + (side > 0 ? VW + 30 : -30), y: pet.y + 6, tx: pet.x + side * 30, ty: pet.y + 6, face: -side, side, t: 0, hop: 0, stay: 10, emote: null }; haptic("notify"); }
+  if (v === "goal") { G.steps = Math.max(G.steps, G.goal); G.walking = false; document.querySelectorAll("#walk button").forEach(b => b.classList.toggle("on", b.dataset.v === "0")); }
+  if (v === "battle" && !battle) { battle = { invite: true, t: 0 }; haptic("notify"); emote(pet, "bang", 1); }
+  if (v === "grow" && !G.grown) { scene = { t: 0, x: GARDEN.x + 24, y: GARDEN.y + 18 }; }
+}
+
+// ============================================================ pet
+function hop(o, n = 1) { o.hop = n; o.hopMax = n; if (o === pet) play("hop", .2); }
+function emote(o, kind, dur = 1.3) { o.emote = { kind, at: G.t, until: G.t + dur }; }
+function burst(x, y, n, type = "spark") { for (let i = 0; i < n; i++) fx.push({ type, x: x + (i - (n - 1) / 2) * 8, y, t: -i * .07, d: .7 }); }
+
+// ============================================================ input: taps on the screen, the crown, swipes between pages
+const inner = document.getElementById("inner"), screenEl = document.getElementById("screen");
+const k = () => parseFloat(getComputedStyle(document.getElementById("watch")).getPropertyValue("--k")) || 2;
+let down = null;
+screenEl.addEventListener("pointerdown", e => { down = { x: e.clientX, y: e.clientY, t: performance.now() }; });
+screenEl.addEventListener("pointerup", e => {
+  if (!down) return; const dy = e.clientY - down.y, dx = e.clientX - down.x; const d0 = down; down = null;
+  if (Math.abs(dy) > 30 && Math.abs(dy) > Math.abs(dx)) { go(dy < 0 ? 1 : 0); return; }       // swipe up for friends
+  if (Math.hypot(dx, dy) > 10 || (G.page !== 0 && !(battle && battle.on)) || document.getElementById("cer").classList.contains("on")) return;
+  const r = screenEl.getBoundingClientRect(), s = k(), x = (e.clientX - r.left) / s + cam.x, y = (e.clientY - r.top) / s + cam.y;
+  tap(x, y);
+});
+function tap(x, y) {
+  if (battle && battle.on) { battleTap(); return; }
+  if (battle && battle.invite && Math.abs(x - pet.x) < 18 && y > pet.y - 62 && y < pet.y + 6) { openBattle(); return; }
+  if (G.wrist === "down") { G.wrist = "up"; document.querySelectorAll("#wrist button").forEach(b => b.classList.toggle("on", b.dataset.v === "up")); screenEl.classList.remove("aod"); return; }
+  if (letter && Math.abs(x - letter.x) < 14 && Math.abs(y - letter.y) < 14) return openLetter();
+  if (dream && Math.abs(x - pet.x - 14) < 16 && Math.abs(y - (pet.y - 52)) < 16) return reveal();
+  if (visitor && Math.abs(x - visitor.x) < 16 && y > visitor.y - 34 && y < visitor.y + 4) { hop(visitor, 1); hop(pet, 1); emote(visitor, "heart"); emote(pet, "heart"); haptic("tap"); visitor.stay += 4; return; }
+  if (Math.abs(x - pet.x) < 18 && y > pet.y - 38 && y < pet.y + 6) {
+    if (pet.mode === "sleep" || pet.mode === "nap") { pet.mode = pet.mode === "sleep" ? "sleep" : "idle"; emote(pet, "z", 1); haptic("tap"); return; }
+    hop(pet, 1.2); emote(pet, ["heart", "note", "star"][Math.random() * 3 | 0]); haptic("tap"); pet.idle = 0; return;
+  }
+}
+// the Digital Crown: turn it to slide along today's path; let go and the view drifts back to the pet
+const crown = document.getElementById("crown");
+function turn(dv) {
+  if (G.page !== 0 || G.wrist === "down") return;
+  if (!scrub.on) { scrub.on = true; scrub.u = Math.min(1, Math.max(0, pet.mode === "sleep" ? 1 : pet.u)); }
+  scrub.u = Math.min(1, Math.max(0, scrub.u + dv)); scrub.last = G.t;
+  const tick = Math.floor(scrub.u * 40); if (tick !== scrub.tick) { scrub.tick = tick; if (!reduce.matches) play("tap", .06, 1.6); }
+}
+document.getElementById("watch").addEventListener("wheel", e => { e.preventDefault(); turn(-e.deltaY * .0009); }, { passive: false });
+let cdrag = null;
+crown.addEventListener("pointerdown", e => { crown.setPointerCapture(e.pointerId); cdrag = e.clientY; });
+crown.addEventListener("pointermove", e => { if (cdrag == null) return; turn((cdrag - e.clientY) * .004); cdrag = e.clientY; });
+crown.addEventListener("pointerup", () => cdrag = null);
+addEventListener("keydown", e => { if (e.key === "ArrowUp") turn(.03); if (e.key === "ArrowDown") turn(-.03); });
+
+function go(p) {
+  if (p === G.page) return; G.page = p; document.getElementById("pages").style.translate = `0 ${-248 * p}px`;
+  document.querySelectorAll("#dots i").forEach((d, i) => d.classList.toggle("on", i === p));
+  const dots = document.getElementById("dots"); dots.classList.add("on"); clearTimeout(go.t); go.t = setTimeout(() => dots.classList.remove("on"), 1200);
+}
+
+// ============================================================ events
+function openLetter() {
+  const L = letter; letter = null; burst(L.x, L.y, 3); play("pop", .35); haptic("tap");
+  fx.push({ type: "oni", x0: L.x, y0: L.y, x1: pet.x, y1: pet.y - 24, t: .1, d: .45, then: () => { hop(pet, .8); emote(pet, "heart"); play("eat", .3); burst(pet.x, pet.y - 40, 2, "heart"); } });
+}
+const cer = document.getElementById("cer"), cerK = document.getElementById("cerCv").getContext("2d"); cerK.imageSmoothingEnabled = false;
+function reveal() {
+  dream = null; cer.classList.add("on"); cer.classList.remove("shown"); haptic("tap");
+  cerK.clearRect(0, 0, 48, 48); spr("wild-puddle", 0, 0, 0, false, 48, cerK); cerK.globalCompositeOperation = "source-in"; cerK.fillStyle = "#3a4580"; cerK.fillRect(0, 0, 48, 48); cerK.globalCompositeOperation = "source-over";
+  const bub = document.getElementById("bub");
+  bub.animate(reduce.matches ? [{ opacity: 0 }, { opacity: 1 }] : [{ scale: .2, opacity: .4 }, { scale: 1.06, opacity: 1, offset: .75 }, { scale: 1, opacity: 1 }], { duration: reduce.matches ? 200 : 520, easing: "cubic-bezier(.25,.8,.3,1)", fill: "both" });
+  setTimeout(() => {
+    cer.classList.add("shown"); haptic("success"); play("reveal", .35);
+    let f = 0; cer.idle = setInterval(() => { cerK.clearRect(0, 0, 48, 48); spr("wild-puddle", f++, 0, 0, false, 48, cerK); }, 220);
+    if (!reduce.matches) bub.animate([{ scale: 1 }, { scale: 1.12 }, { scale: 1 }], { duration: 360, easing: "cubic-bezier(.2,1.4,.4,1)" });
+  }, reduce.matches ? 300 : 1000);
+  cer.onclick = () => { if (!cer.classList.contains("shown")) return; clearInterval(cer.idle); cer.classList.remove("on", "shown"); hop(pet, 1.2); burst(pet.x, pet.y - 40, 3, "heart"); };
+}
+
+// ============================================================ friends page
+const FRIENDS = [{ id: "apao", name: "阿跑", sprite: "pet-grass-juvenile-idle" }, { id: "tuanzi", name: "团子", sprite: "pet-fire-juvenile-idle" }];
+function friendsUI() {
+  const row = document.getElementById("frow"); row.innerHTML = "";
+  for (const f of FRIENDS) {
+    const b = document.createElement("button"); b.className = "fr" + (G.sent[f.id] ? " done" : "");
+    const cc = document.createElement("canvas"); cc.width = 48; cc.height = 48; const kk = cc.getContext("2d"); kk.imageSmoothingEnabled = false; spr(f.sprite, 0, 0, 0, false, 48, kk);
+    const sent = document.createElement("canvas"); sent.className = "sent"; sent.width = 12; sent.height = 9; ART["i-letter"] && sent.getContext("2d").drawImage(ART["i-letter"], 0, 0);
+    b.append(cc, Object.assign(document.createElement("span"), { textContent: f.name }), sent);
+    b.onclick = () => {
+      if (!reduce.matches) cc.animate([{ translate: "0 0" }, { translate: "0 -8px" }, { translate: "0 0" }], { duration: 380, easing: "cubic-bezier(.3,1.5,.5,1)" });
+      if (G.sent[f.id]) { haptic("tap"); return; }
+      G.sent[f.id] = true; b.classList.add("done"); haptic("success"); play("coin", .3);
+    };
+    row.append(b);
+  }
+}
+
+// ============================================================ bump wrists to make a friend
+// both people shake at the same moment; the server pairs shakes that land within a few seconds of each other nearby.
+// While it looks: rings ripple out from the pet. Matched: their pet runs in, the two bump heads, the card lands on the friends page.
+let bump = null, battle = null;
+function shake(withSomeone) {
+  if (battle && battle.on) { cheer(); return; }
+  if (bump) return;
+  event("none"); haptic("tap");
+  bump = { t: 0, ok: withSomeone, pal: null };
+}
+function updateBump(dt) {
+  const b = bump; if (!b) return; b.t += dt;
+  if (!b.ok) { if (b.t > 1.6 && !b.done) { b.done = true; emote(pet, "q", 1.2); haptic("tap"); } if (b.t > 2.2) bump = null; return; }
+  if (b.t > 1.4 && !b.pal) { const side = pet.x > WW / 2 ? -1 : 1; b.pal = { base: "pet-grass-juvenile", x: cam.x + (side > 0 ? VW + 30 : -30), y: pet.y + 2, tx: pet.x + side * 26, ty: pet.y + 2, face: -side, side, t: 0, hop: 0, emote: null }; }
+  const m = b.pal; if (!m) return; m.t += dt; m.hop = Math.max(0, m.hop - dt * 2.2);
+  const dx = m.tx - m.x, dy = m.ty - m.y, d = Math.hypot(dx, dy);
+  if (d > 1) { m.x += dx / d * Math.min(70 * dt, d); m.y += dy / d * Math.min(70 * dt, d); m.face = dx > 0 ? 1 : -1; }
+  else if (!b.met) { b.met = true; b.metAt = b.t; pet.face = m.x > pet.x ? 1 : -1; m.face = -pet.face; m.tx = pet.x + m.side * 13; }       // lean in
+  if (b.met && !b.bumped && b.t > b.metAt + .25) { b.bumped = true; m.tx = pet.x + m.side * 26; hop(pet, 1.2); hop(m, 1.2); emote(pet, "heart", 1.4); emote(m, "heart", 1.4); burst((pet.x + m.x) / 2, pet.y - 34, 4, "heart"); haptic("success"); play("yay", .3); }
+  if (b.bumped && b.t > b.metAt + 2.2 && !b.carded) { b.carded = true;
+    FRIENDS.push({ id: "doudou", name: "豆豆", sprite: "pet-grass-juvenile-idle", fresh: true }); friendsUI(); go(1);
+    const card = document.querySelector("#frow .fr:last-child"); if (card && !reduce.matches) card.animate([{ scale: .3, opacity: 0 }, { scale: 1.08, opacity: 1, offset: .7 }, { scale: 1 }], { duration: 480, easing: "cubic-bezier(.25,.8,.3,1)" });
+    play("coin", .3); m.tx = m.x + m.side * VW; }
+  if (b.carded && b.t > b.metAt + 4.5) bump = null;
+}
+function drawBump() {
+  const b = bump; if (!b) return;
+  if (b.t < (b.ok ? 1.5 : 1.7)) { const sx = pet.x - cam.x, sy = pet.y - 16 - cam.y, fade = b.ok ? 1 : Math.max(0, 1 - Math.max(0, b.t - 1.1) / .6);
+    for (let i = 0; i < 2; i++) { const ph = (b.t * 1.1 + i * .5) % 1; c.globalAlpha = (1 - ph) * .8 * fade; c.strokeStyle = "#fffdf6"; c.lineWidth = 2; c.beginPath(); c.arc(sx, sy, 10 + ph * 70, 0, Math.PI * 2); c.stroke(); }
+    c.globalAlpha = 1; }
+}
+
+// ============================================================ watching a battle (fought on the phone) and cheering
+// A sword over the pet says a fight has started; tap it to watch. Tap the screen or shake your wrist to cheer: hearts fly in, the next hit lands harder.
+function openBattle() {
+  battle = { on: true, t: 0, a: 1, b: 1, sa: 1, sb: 1, next: .9, turn: 0, cheer: 0, lunge: null, hit: null, nums: [], over: null, cheers: [] };
+  haptic("tap"); play("open", .3); document.getElementById("steps").style.opacity = 0;
+}
+function battleTap() { const B = battle; if (B.over) { if (B.t - B.overAt > .8) closeBattle(); return; } cheer(); }
+function cheer() {
+  const B = battle; if (!B || !B.on || B.over) return; B.cheer = 1.6; haptic("tap"); play("pop", .2, 1.2);
+  for (let i = 0; i < 3; i++) B.cheers.push({ x: 40 + Math.random() * 40, t: -i * .08 });
+}
+function closeBattle() {
+  const won = battle.over === "win"; battle = null; document.getElementById("steps").style.opacity = 1;
+  if (won) { hop(pet, 1.2); emote(pet, "star", 1.4); burst(pet.x, pet.y - 40, 3); } else emote(pet, "sweat", 1.4);
+}
+function updateBattle(dt) {
+  const B = battle; if (!B) return; B.t += dt;
+  if (B.invite) return;
+  B.sa += (B.a - B.sa) * Math.min(1, dt * 4); B.sb += (B.b - B.sb) * Math.min(1, dt * 4);
+  B.cheer = Math.max(0, B.cheer - dt); for (const h of B.cheers) h.t += dt; B.cheers = B.cheers.filter(h => h.t < .7);
+  for (const n of B.nums) n.t += dt; B.nums = B.nums.filter(n => n.t < .8);
+  if (B.lunge) { B.lunge.t += dt; if (B.lunge.t > .4) B.lunge = null; }
+  if (B.hit) { B.hit.t += dt; if (B.hit.t > .35) B.hit = null; }
+  if (B.over) return;
+  if ((B.next -= dt) <= 0) {
+    const mine = B.turn % 2 === 0, boost = mine && B.cheer > 0, dmg = (mine ? .13 : .12) + Math.random() * .07 + (boost ? .08 : 0);
+    B.lunge = { who: mine ? "a" : "b", t: 0 }; B.turn++; B.next = 1.15;
+    setTimeout(() => { if (!battle || battle !== B) return; if (mine) B.b = Math.max(0, B.b - dmg); else B.a = Math.max(0, B.a - dmg);
+      B.hit = { who: mine ? "b" : "a", t: 0 }; B.nums.push({ who: mine ? "b" : "a", v: Math.round(dmg * 100), big: boost, t: 0 }); play(boost ? "coin" : "tap", boost ? .25 : .3, mine ? 1 : .8);
+      if (B.a <= 0 || B.b <= 0) { B.over = B.b <= 0 ? "win" : "lose"; B.overAt = B.t; haptic(B.over === "win" ? "success" : "tap"); if (B.over === "win") play("yay", .3); } }, reduce.matches ? 0 : 150);
+  }
+}
+function drawBattle() {
+  const B = battle; if (!B || !B.on) return;
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  const g = c.createRadialGradient(VW / 2, 150, 10, VW / 2, 150, 200); g.addColorStop(0, "#3a4466"); g.addColorStop(1, "#0d0f16"); c.fillStyle = g; c.fillRect(0, 0, VW, VH);
+  oval(VW / 2, 186, 92, 14, "rgba(255,255,255,.06)");
+  const bar = (x, w, v, lag, right) => { R(x - 1, 33, w + 2, 8, "#0a0c12"); R(x, 34, w, 6, "#2a2f40"); const lw = Math.round(w * lag), vw = Math.round(w * v);
+    R(right ? x + w - lw : x, 34, lw, 6, "#fffdf6"); R(right ? x + w - vw : x, 34, vw, 6, v > .5 ? "#7ed36a" : v > .25 ? "#f2c46a" : "#e8614c"); };
+  bar(12, 80, B.a, Math.max(B.a, B.sa), false); bar(116, 80, B.b, Math.max(B.b, B.sb), true);
+  const who = (side, base, x) => {
+    const L = B.lunge && B.lunge.who === side ? Math.sin(Math.min(1, B.lunge.t / .4) * Math.PI) * 22 : 0, H = B.hit && B.hit.who === side, dir = side === "a" ? 1 : -1;
+    let st = "idle"; if (B.over) st = (B.over === "win") === (side === "a") ? "happy" : "hit"; else if (H) st = "hit"; else if (L > 4) st = "attack";
+    const n = base + "-" + st, hopY = B.over && st === "happy" && !reduce.matches ? Math.abs(Math.sin(B.t * 6)) * 8 : 0, shakeX = H && !reduce.matches ? Math.sin(B.hit.t * 60) * 2 : 0;
+    if (side === "a" && B.cheer > 0) { c.globalAlpha = Math.min(1, B.cheer) * .5; oval(x + L * dir, 182, 30, 8, "#ffd77a"); c.globalAlpha = 1; }
+    oval(x + L * dir, 184, 22, 5, "rgba(0,0,0,.35)");
+    c.save(); c.translate(Math.round(x + L * dir + shakeX), Math.round(186 - hopY)); c.scale(2, 2); spr(n, Math.floor(B.t * (st === "happy" ? 9 : 5)), -24, -footY(n), dir < 0); c.restore();
+  };
+  who("a", "pet-water-juvenile", 58); who("b", "pet-fire-juvenile", 150);
+  c.textAlign = "center"; c.font = "800 15px ui-rounded, -apple-system, sans-serif";
+  for (const n of B.nums) { const x = n.who === "a" ? 58 : 150, y = 96 - n.t * 26; c.globalAlpha = 1 - Math.max(0, n.t - .5) / .3; c.fillStyle = "#2a2418"; c.fillText("-" + n.v, x + 1, y + 1); c.fillStyle = n.big ? "#ffd77a" : "#fff"; c.fillText("-" + n.v, x, y); }
+  c.globalAlpha = 1;
+  for (const h of B.cheers) { if (h.t < 0) continue; const q = h.t / .7, x = h.x + (58 - h.x) * q, y = VH - 10 - (VH - 120) * q; c.globalAlpha = 1 - q * q;
+    R(x, y, 2, 1, "#ff5c7a"); R(x + 3, y, 2, 1, "#ff5c7a"); R(x - 1, y + 1, 7, 2, "#ff5c7a"); R(x, y + 3, 5, 1, "#ff5c7a"); R(x + 1, y + 4, 3, 1, "#ff5c7a"); R(x + 2, y + 5, 1, 1, "#ff5c7a"); }
+  c.globalAlpha = 1; c.textAlign = "start";
+  if (B.over === "win") for (let i = 0; i < 3; i++) { const q = ((B.t - B.overAt) * .8 + i / 3) % 1; frame(ART.spark, Math.floor(q * 7), 10, 40 + i * 14, 120 - q * 30); }
+}
+function drawSword() {
+  if (!battle || !battle.invite || pet.mode === "sleep") return;
+  const x = Math.round(pet.x - 2), y = Math.round(pet.y - 60 + Math.sin(G.t * 3) * 1.5);
+  R(x - 1, y - 1, 5, 15, "#2a2418"); R(x, y, 3, 9, "#e8eef8"); R(x + 1, y, 1, 9, "#ffffff"); R(x - 3, y + 9, 9, 2, "#2a2418"); R(x - 2, y + 9, 7, 1, "#c0563f"); R(x, y + 11, 3, 3, "#8a5a34");
+}
+
+// ============================================================ loop
+let last = performance.now();
+function loop(now) { const dt = Math.min(.05, (now - last) / 1000); last = now; if (G.wrist === "up") { G.t += dt; update(dt); draw(); } requestAnimationFrame(loop); }
+let aodTick = 0;
+setInterval(() => { if (G.wrist === "down") { G.shown = G.steps; drawAOD(); } }, 1000);    // Always On: a still frame, refreshed now and then
+
+function update(dt) {
+  // you walking: steps climb (sped up for the demo) and the pet walks the path ahead of the flowers
+  const before = bloom();
+  if (G.walking) G.steps += dt * 40;      // about 20x real pace, so the path visibly fills
+  if (G.time !== "night" && G.steps >= G.goal && !G.lit) { G.lit = true; haptic("success"); play("yay", .3); const f = W.ents.find(e => e.type === "fire"); pet.goFire = true; burst(f.x, f.y - 20, 4);
+    if (G.walking) { G.walking = false; document.querySelectorAll("#walk button").forEach(b => b.classList.toggle("on", b.dataset.v === "0")); } }
+  const now = bloom();
+  for (const f of W.flowers) if (f.u > before && f.u <= now) f.born = G.t;
+  // the number counts toward the real one
+  G.shown += (G.steps - G.shown) * (reduce.matches ? 1 : 1 - Math.exp(-dt * 6));
+  document.getElementById("steps").textContent = Math.round(G.shown).toLocaleString("en-US");
+  // pet
+  pet.t += dt; const wasUp = pet.hop > 0; pet.hop = Math.max(0, pet.hop - dt * 2.2); if (wasUp && !pet.hop) pet.land = .2; pet.land = Math.max(0, (pet.land || 0) - dt);
+  if (pet.mode !== "sleep") {
+    let tx, ty;
+    if (pet.goFire) { const f = W.ents.find(e => e.type === "fire"); tx = f.x - 18; ty = f.y + 4; }
+    else if (G.walking) { const u = Math.max(.02, now - .012), p = pathAt(u); tx = p.x; ty = p.y; pet.u = u; }
+    if (tx != null) { const dx = tx - pet.x, dy = ty - pet.y, d = Math.hypot(dx, dy), sp = 44 * dt;
+      if (d > 1) { pet.x += dx / d * Math.min(sp, d); pet.y += dy / d * Math.min(sp, d); if (Math.abs(dx) > .4) pet.face = dx > 0 ? 1 : -1; pet.mode = "walk"; pet.idle = 0;
+        if (G.t - (pet.lastStep || 0) > .3) { pet.lastStep = G.t; play((W.dirtAt(pet.x, pet.y) ? "step-dirt-" : "step-grass-") + (Math.random() * 2 | 0), .12, 1.2); } }
+      else if (G.walking && !pet.goFire) { pet.mode = "walk"; const a = pathAt(pet.u), b2 = pathAt(Math.min(1, pet.u + .02)); if (Math.abs(b2.x - a.x) > .5) pet.face = b2.x > a.x ? 1 : -1;   // keeps stepping while you walk
+        if (G.t - (pet.lastStep || 0) > .3) { pet.lastStep = G.t; play((W.dirtAt(pet.x, pet.y) ? "step-dirt-" : "step-grass-") + (Math.random() * 2 | 0), .12, 1.2); } }
+      else { if (pet.goFire) { pet.goFire = false; pet.face = 1; hop(pet, 1.2); emote(pet, "star", 1.5); } pet.mode = pet.mode === "nap" ? "nap" : "idle"; } }
+    else if (pet.mode === "walk") pet.mode = "idle";
+    if (pet.mode === "idle" && !G.walking) { pet.idle += dt;
+      if (pet.idle > 4) { pet.idle = 0; const r = Math.random(); if (r < .35) { hop(pet, .7); emote(pet, ["note", "heart", "star"][Math.random() * 3 | 0]); } else if (r < .55 && G.time !== "night") { pet.mode = "nap"; pet.napT = 6; emote(pet, "z", 6); } else pet.face = -pet.face; } }
+    if (pet.mode === "nap" && (pet.napT -= dt) <= 0) { pet.mode = "idle"; hop(pet, .5); }
+  }
+  // a friend drops by
+  if (visitor) { const v = visitor; v.t += dt; if (v.met && !v.leaving) { v.tx = pet.x + v.side * 28; v.ty = pet.y + 4; }   // walks along with you
+    v.hop = Math.max(0, v.hop - dt * 2.2); const dx = v.tx - v.x, dy = v.ty - v.y, d = Math.hypot(dx, dy);
+    if (d > 1) { v.x += dx / d * Math.min(40 * dt, d); v.y += dy / d * Math.min(40 * dt, d); v.face = dx > 0 ? 1 : -1; }
+    else if (!v.met) { v.met = true; v.face = pet.x > v.x ? 1 : -1; pet.face = -v.face; hop(v, 1.1); hop(pet, 1.1); emote(v, "note", 1.4); emote(pet, "heart", 1.4); play("yay", .2); }
+    if (v.met && !v.leaving && (v.stay -= dt) <= 0) { v.leaving = true; v.tx = v.x + (v.x < pet.x ? -VW : VW); emote(v, "heart", 1); }
+    if (v.leaving && d <= 1) visitor = null; }
+  if (letter) letter.t += dt; if (dream) dream.t += dt;
+  updateBump(dt); if (battle && battle.invite && battle.on) battle.invite = false; updateBattle(dt);
+  // the world grows: the camera goes to look, the bushes clear, the garden appears, the camera comes back
+  if (scene) { scene.t += dt;
+    if (scene.t > .9 && !scene.shook) { scene.shook = true; for (const b of W.bushesBlock) b.shake = 1; play("pop", .2); }
+    if (scene.t > 1.7 && !G.grown) { G.grown = true; W.ents = W.ents.filter(e => !e.block); for (const b of W.bushesBlock) fx.push({ type: "smoke", x: b.x, y: b.y, t: Math.random() * -.15, d: .5 }); haptic("success"); play("reveal", .3); burst(GARDEN.x + 24, GARDEN.y + 6, 4); }
+    if (scene.t > 3.6) scene = null; }
+  for (const e of W.ents) if (e.shake) e.shake = Math.max(0, e.shake - dt * 1.6);
+  // rain
+  G.rain += (G.rainTo - G.rain) * (reduce.matches ? 1 : 1 - Math.exp(-dt * 1.2)); G.rainLvl = G.rain * (.8 + .1 * Math.sin(G.t * .7) + .1 * Math.sin(G.t * 1.9 + 1)); G.rainRun += dt * (170 + 120 * G.rainLvl);
+  rainSound();
+  // camera: on the pet; on the crown, along the path; on a scene, wherever it's happening
+  if (scrub.on && G.t - scrub.last > 1.4) scrub.on = false;
+  let fx0 = pet.x, fy0 = pet.y - 12;
+  if (pet.mode === "sleep") { fx0 = TENT.x; fy0 = TENT.y - 10; }
+  if (scrub.on) { const p = pathAt(scrub.u); fx0 = p.x; fy0 = p.y - 12; }
+  if (scene && scene.t < 2.6) { fx0 = scene.x; fy0 = scene.y; }
+  const tx = Math.max(0, Math.min(WW - VW, fx0 - VW / 2)), ty = Math.max(0, Math.min(WH - VH, fy0 - VH * .55)), kk = reduce.matches ? 1 : 1 - Math.exp(-dt * (scrub.on ? 12 : 4));
+  cam.x += (tx - cam.x) * kk; cam.y += (ty - cam.y) * kk;
+  const sc = document.getElementById("scrub"); sc.classList.toggle("on", scrub.on); document.getElementById("knob").style.top = (1 - scrub.u) * 102 + "px";
+  for (const f of fx) { const was = f.t; f.t += dt; if (f.t >= f.d && !f.done) { f.done = true; f.then && f.then(); } }
+  fx = fx.filter(f => f.t < f.d);
+}
+const rainLoop = {};
+function rainSound() {
+  if (!BUF.rain || !AC || AC.state !== "running") return; const lvl = G.wrist === "up" ? G.rainLvl : 0;
+  if (!rainLoop.src && lvl > .01) { const s = AC.createBufferSource(), g = AC.createGain(); s.buffer = BUF.rain; s.loop = true; s.connect(g).connect(AC.destination); s.start(); rainLoop.src = s; rainLoop.g = g; }
+  if (rainLoop.g) rainLoop.g.gain.value = lvl * .25;
+  if (rainLoop.src && lvl <= .01) { rainLoop.src.stop(); rainLoop.src = rainLoop.g = null; }
+}
+
+function draw(still = false) {
+  const ox = Math.round(cam.x), oy = Math.round(cam.y);
+  c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, VW, VH); c.drawImage(W.bg, -ox, -oy); c.translate(-ox, -oy);
+  if (G.grown) drawGarden();
+  for (const p of W.pools) frame(ART.ripple, still ? 0 : Math.floor(G.t * 3 + p.ph), 16, p.x, p.y);
+  const bl = bloom(), list = W.ents.map(e => ({ y: e.type === "cloth" ? e.y - 24 : e.y, d: () => drawEnt(e) }));
+  for (const f of W.flowers) { if (f.u > bl) continue; list.push({ y: f.y, d: () => {
+    const age = G.t - f.born;
+    if (age < .5) { blit(ART.nature, 2, 11, 1, 1, f.x - 8, f.y - 14 + (age < .15 && !reduce.matches ? 2 : 0)); return; }
+    if (age < .9 && !still) frame(ART.spark, Math.floor((age - .5) / .4 * 7), 10, f.x - 5, f.y - 20);
+    if (f.k) blit(ART.nature, f.k[0], f.k[1], 1, 1, f.x - 8, f.y - 15); else frame(ART.daisy, still ? 0 : Math.floor(G.t * 4 + f.ph), 16, f.x - 8, f.y - 16); } }); }
+  if (visitor) list.push({ y: visitor.y, d: () => drawCritter(visitor) });
+  if (bump && bump.pal) list.push({ y: bump.pal.y, d: () => drawCritter(bump.pal) });
+  if (pet.mode !== "sleep") list.push({ y: pet.y, d: () => drawPet(still) });
+  list.sort((a, b) => a.y - b.y).forEach(o => o.d());
+  if (letter) { const b = Math.round(Math.sin(letter.t * 4) * 1.5), drop = reduce.matches ? 0 : Math.max(0, 1 - letter.t / .5) ** 2 * 60;
+    if (ART["i-letter"]) c.drawImage(ART["i-letter"], Math.round(letter.x - 6), Math.round(letter.y - 4 + b - drop)); }
+  if (dream && pet.mode !== "sleep") { const x = pet.x + 14, y = pet.y - 52 + Math.round(Math.sin(G.t * 2) * 2), pop = Math.min(1, dream.t / .3);
+    c.globalAlpha = pop; oval(x - 10, y + 12, 1, 1, "#fff"); oval(x - 6, y + 8, 2, 2, "#fff"); oval(x, y, 10, 10, "#2a2418"); oval(x, y, 9, 9, "#f2f5ff");
+    const q = "#7a86c8"; R(x - 2, y - 5, 4, 1, q); R(x + 2, y - 4, 1, 3, q); R(x, y - 1, 2, 1, q); R(x, y, 1, 2, q); R(x, y + 3, 1, 1, q); c.globalAlpha = 1; }
+  for (const f of fx) drawFx(f);
+  drawSword();
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  drawBump();
+  if (G.time === "night") { c.globalCompositeOperation = "multiply"; c.fillStyle = "#3a427e"; c.fillRect(0, 0, VW, VH); c.globalCompositeOperation = "source-over";
+    const s = { x: TENT.x - ox, y: TENT.y - 8 - oy }, g = c.createRadialGradient(s.x, s.y, 0, s.x, s.y, 34); g.addColorStop(0, G.lit ? "rgba(255,190,90,.55)" : "rgba(255,190,90,.22)"); g.addColorStop(1, "rgba(0,0,0,0)");
+    c.globalCompositeOperation = "lighter"; c.fillStyle = g; c.fillRect(0, 0, VW, VH); c.globalCompositeOperation = "source-over"; }
+  else if (G.time === "dawn") { c.fillStyle = "rgba(255,170,120,.16)"; c.fillRect(0, 0, VW, VH); }
+  if (G.rain > .01) { c.globalAlpha = Math.min(1, G.rain * 1.2) * .5; c.globalCompositeOperation = "multiply"; c.fillStyle = "#8494b4"; c.fillRect(0, 0, VW, VH); c.globalCompositeOperation = "source-over"; c.globalAlpha = 1;
+    if (!reduce.matches && !still) { const L = G.rainLvl, n = Math.round(60 * L * L + 8 * L); c.globalAlpha = .55 + .25 * L;
+      for (let i = 0; i < n; i++) { const run = G.rainRun * (1 + (i % 5) * .15) + i * 53, cyc = Math.floor(run / (VH + 20)), y = run % (VH + 20) - 10, h = Math.sin(i * 127.1 + cyc * 311.7) * 43758.5453, x = ((h - Math.floor(h)) * (VW + 40) - y * .18 + VW + 40) % (VW + 40) - 20;
+        c.drawImage(ART.rain, 0, 0, 8, 8, Math.round(x), Math.round(y), 8, 8); } c.globalAlpha = 1; } }
+  // a dark band under the number so it always reads
+  const gr = c.createLinearGradient(0, VH - 50, 0, VH); gr.addColorStop(0, "rgba(0,0,0,0)"); gr.addColorStop(1, "rgba(0,0,0,.35)"); c.fillStyle = gr; c.fillRect(0, VH - 50, VW, 50);
+  const tg = c.createLinearGradient(0, 0, 0, 28); tg.addColorStop(0, "rgba(0,0,0,.3)"); tg.addColorStop(1, "rgba(0,0,0,0)"); c.fillStyle = tg; c.fillRect(0, 0, VW, 28);
+  drawBattle();
+}
+function drawAOD() {
+  // Always On: same view, dimmed and still; only the number and the tent light stay bright
+  draw(true); c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = "rgba(0,0,0,.62)"; c.fillRect(0, 0, VW, VH);
+  document.getElementById("steps").textContent = Math.round(G.steps).toLocaleString("en-US");
+}
+function drawGarden() {
+  const F = ART.floor, x0 = GARDEN.x, y0 = GARDEN.y;
+  for (let j = 0; j < 2; j++) for (let i = 0; i < 3; i++) blit(F, i, 7 + (j ? 2 : 0), 1, 1, x0 + i * 16, y0 + j * 16);
+  for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) blit(ART.nature, 2, 11, 1, 1, x0 + 2 + i * 15, y0 - 4 + j * 13);
+}
+function drawEnt(e) {
+  const Nt = ART.nature, Cp = ART.camp, sh = (x, y, rx, ry = 2) => oval(x, y, rx, ry, "rgba(0,0,0,.16)"), s = e.shake ? Math.round(Math.sin(e.shake * 30) * 2 * e.shake) : 0;
+  if (e.type === "tree") { if (e.big) { sh(e.x, e.y, 16, 3); blit(Nt, 3, 18, 3, 3, e.x - 24, e.y - 47); } else { sh(e.x, e.y, 11, 3); blit(Nt, 6, 8, 2, 2, e.x - 16, e.y - 31); } }
+  else if (e.type === "bush") { sh(e.x, e.y, 8); const t = e.v > .75 ? [1, 10] : e.v > .5 ? [10, 10] : e.v > .25 ? [0, 10] : [6, 10]; blit(Nt, t[0], t[1], 1, 1, e.x - 8 + s, e.y - 15);
+    if (e.v > .75 && ART["i-berry"]) { c.drawImage(ART["i-berry"], e.x - 6 + s, e.y - 12); c.drawImage(ART["i-berry"], e.x, e.y - 9); } }
+  else if (e.type === "rock") { sh(e.x, e.y, 7); blit(Nt, e.v > .5 ? 4 : 8, e.v > .5 ? 13 : 12, 1, 1, e.x - 8, e.y - 15); }
+  else if (e.type === "mush") blit(Nt, e.v > .5 ? 3 : 0, 11, 1, 1, e.x - 8, e.y - 15);
+  else if (e.type === "tent") { sh(e.x, e.y + 1, 24, 4); blit(Cp, 4, 0, 3, 3, e.x - 24, e.y - 47);
+    if (G.time === "night") { c.globalAlpha = G.lit ? .55 : .25; R(e.x - 7, e.y - 14, 14, 11, "#ffcf6a"); c.globalAlpha = 1;
+      if (pet.mode === "sleep") for (let i = 0; i < 2; i++) { const zx = e.x + 8 + i * 5, zy = e.y - 24 - i * 6 - ((G.t * 6 + i * 4) % 6), w = 3 + i; R(zx, zy, w, 1, "#fffdf6"); R(zx + w - 1, zy + 1, 1, 1, "#fffdf6"); R(zx, zy + 2, w, 1, "#fffdf6"); } } }
+  else if (e.type === "mailbox") { sh(e.x, e.y + 1, 7); blit(ART.element, 6, 3, 1, 2, e.x - 8, e.y - 29); }
+  else if (e.type === "cloth") { blit(Cp, 8, 5, 2, 2, e.x - 16, e.y - 22); if (ART["i-onigiri"]) c.drawImage(ART["i-onigiri"], e.x - 14, e.y - 20); }
+  else if (e.type === "fire") { blit(Cp, 12, 5, 2, 2, e.x - 16, e.y - 24); if (G.lit) for (let i = 0; i < 3; i++) { const q = (G.t * 1.6 + i / 3) % 1; frame(ART.fire, Math.floor(q * 12), 8, e.x - 4 + (i - 1) * 4, e.y - 16 - q * 10); } }
+}
+function drawPet(still) {
+  const b = pet.hop > 0 ? Math.round(Math.sin(pet.hop * Math.PI) * 10 * Math.min(1, pet.hop)) : 0;
+  let name = "idle", fps = 4; if (pet.mode === "walk" || pet.hop > 0) { name = "happy"; fps = 9; } if (pet.mode === "nap") { name = "sleep"; fps = 2; }
+  const sn = "pet-water-juvenile-" + name, f = still ? 0 : Math.floor(pet.t * fps), bob = pet.mode === "walk" && !reduce.matches && !still ? Math.round(Math.abs(Math.sin(pet.t * 14)) * 2) : 0;
+  oval(pet.x, pet.y, 12 - Math.min(4, b / 3), 3, "rgba(0,0,0,.16)");
+  let sx = 1, sy = 1; if (!reduce.matches && !still) { if (pet.land > 0) { const k2 = Math.sin(pet.land / .2 * Math.PI); sx = 1 + .12 * k2; sy = 1 - .12 * k2; } else if (pet.hop > (pet.hopMax || 1) * .7) { sx = .93; sy = 1.08; } }
+  c.save(); c.translate(Math.round(pet.x), Math.round(pet.y - b - bob + 1)); c.scale(sx, sy); spr(sn, f, -24, -footY(sn), pet.face < 0); c.restore();
+  drawEmote(pet, pet.y - 36 - b);
+}
+function drawCritter(m) {
+  const b = m.hop > 0 ? Math.round(Math.sin(m.hop * Math.PI) * 8 * Math.min(1, m.hop)) : 0, moving = Math.hypot(m.tx - m.x, m.ty - m.y) > 1, n = (m.base || "pet-fire-juvenile") + "-" + (moving || b ? "happy" : "idle");
+  oval(m.x, m.y, 10, 3, "rgba(0,0,0,.14)"); spr(n, Math.floor(m.t * 5), m.x - 24, m.y - footY(n) + 1 - b, m.face < 0); drawEmote(m, m.y - 34 - b);
+}
+function drawEmote(o, headY) { const e = o.emote; if (!e) return; if (G.t > e.until) { o.emote = null; return; } const im = ART[EMO[e.kind]]; if (!im) return;
+  const pop = reduce.matches ? 0 : Math.round(Math.max(0, 1 - (G.t - e.at) / .15) * 4); c.drawImage(im, Math.round(o.x + 3), Math.round(headY - im.height - 1 + pop)); }
+function drawFx(f) {
+  if (f.t < 0) return; const q = f.t / f.d;
+  if (f.type === "spark") frame(ART.spark, Math.floor(q * 7), 10, f.x - 5, f.y - q * 16);
+  else if (f.type === "heart") { c.globalAlpha = 1 - q * q; const x = f.x, y = f.y - q * 18; R(x, y, 2, 1, "#ff5c7a"); R(x + 3, y, 2, 1, "#ff5c7a"); R(x - 1, y + 1, 7, 2, "#ff5c7a"); R(x, y + 3, 5, 1, "#ff5c7a"); R(x + 1, y + 4, 3, 1, "#ff5c7a"); R(x + 2, y + 5, 1, 1, "#ff5c7a"); c.globalAlpha = 1; }
+  else if (f.type === "smoke") frame(ART.smoke, Math.floor(q * 6), 32, f.x - 16, f.y - 26);
+  else if (f.type === "oni" && ART["i-onigiri"]) { const k2 = ease.inOut(Math.min(1, q)); c.drawImage(ART["i-onigiri"], Math.round(f.x0 + (f.x1 - f.x0) * k2 - 8), Math.round(f.y0 + (f.y1 - f.y0) * k2 - Math.sin(k2 * Math.PI) * 14 - 12)); }
+}
+
+// ============================================================ complications: a ring of today's flowers round the pet, and a strip of path
+function faces() {
+  const a = document.getElementById("fc1").getContext("2d"), b = document.getElementById("fc2").getContext("2d"), p = bloom(); a.imageSmoothingEnabled = b.imageSmoothingEnabled = false;
+  a.clearRect(0, 0, 52, 52); a.lineWidth = 4; a.strokeStyle = "#2a3a22"; a.beginPath(); a.arc(26, 26, 22, 0, Math.PI * 2); a.stroke();
+  a.strokeStyle = G.lit || p >= 1 ? "#ffb23a" : "#8cc66f"; a.beginPath(); a.arc(26, 26, 22, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * p); a.stroke();
+  a.save(); a.beginPath(); a.arc(26, 26, 18, 0, Math.PI * 2); a.clip(); a.fillStyle = "#1b2416"; a.fillRect(0, 0, 52, 52); spr("pet-water-juvenile-idle", 0, 2, 6, false, 48, a); a.restore();
+  b.clearRect(0, 0, 160, 56); b.fillStyle = "#fff"; b.font = "700 15px ui-rounded, -apple-system, sans-serif"; b.fillText(Math.round(G.steps).toLocaleString("en-US"), 4, 16);
+  b.fillStyle = "#6b4a2a"; b.fillRect(4, 44, 152, 3); const tip = 4 + 152 * p;
+  for (let i = 0; i < 12; i++) { const x = 8 + i * 13; if (x > tip) break; blit(ART.nature, [0, 3, 6][i % 3], 11, 1, 1, x - 8, 30, b); }
+  spr("pet-water-juvenile-idle", 0, Math.min(124, tip - 24), 4, false, 48, b);
+}
+
+// ============================================================ go
+function fitWatch() { const w = Math.min(innerWidth - 40, 520), h = innerHeight - 200, kk = Math.max(1.2, Math.min(2, (w - 44) / 208, (h - 44) / 248)); document.getElementById("watch").style.setProperty("--k", kk.toFixed(3)); }
+addEventListener("resize", fitWatch); fitWatch();
+setInterval(() => { const d = new Date(); document.getElementById("clock").textContent = d.getHours() + ":" + String(d.getMinutes()).padStart(2, "0"); }, 1000);
+setInterval(faces, 500);
+Promise.all([...PETS.map(n => img(SP + n + ".png", i => IM[n] = i)), ...ARTN.map(n => img(AS + "art/" + n + ".png", i => ART[n] = i)), ...SFXN.map(loadSfx)]).then(() => {
+  for (const n in IM) feet(n);
+  build(); placePet(); cam.x = Math.max(0, Math.min(WW - VW, pet.x - VW / 2)); cam.y = Math.max(0, Math.min(WH - VH, pet.y - 12 - VH * .55));
+  friendsUI(); faces(); requestAnimationFrame(loop);
+});
+</script>
+</body>
+</html>
