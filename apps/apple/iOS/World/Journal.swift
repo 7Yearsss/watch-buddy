@@ -28,7 +28,7 @@ struct WorldHome: View {
             onDeed: { deed in Task { await model.world(deed) } },
             onEngine: { engine = $0 }
         )
-        .overlay(alignment: .bottomTrailing) { pocketButton.animation(Motion.pop, value: view.world.pocket.isEmpty) }
+        .overlay(alignment: .bottomTrailing) { pocketButton.animation(Motion.pop, value: view.world?.pocket.isEmpty ?? true) }
         .sheet(isPresented: $pocketShown) {
             PocketSheet(items: pocketItems) { item in
                 pocketShown = false
@@ -69,8 +69,8 @@ struct WorldHome: View {
             .task { if model.friends == nil { await model.loadFriends() } }
     }
 
-    private var things: WorldThings {
-        let w = view.world
+    private var things: WorldThings? {
+        guard let w = view.world else { return nil }
         return WorldThings(
             digs: w.digs.map { .init(spot: $0.spot, u: $0.u, side: $0.side, item: $0.item) },
             placed: w.placed.map { .init(id: $0.id, item: $0.item, x: $0.x, y: $0.y) },
@@ -82,13 +82,13 @@ struct WorldHome: View {
     }
 
     private var pocketItems: [PocketSheet.Entry] {
-        view.world.pocket.map { .init(item: $0.item, count: $0.count) }.sorted { PocketSheet.order($0.item) < PocketSheet.order($1.item) }
+        (view.world?.pocket ?? []).map { .init(item: $0.item, count: $0.count) }.sorted { PocketSheet.order($0.item) < PocketSheet.order($1.item) }
     }
 
     /// What's in the pocket, by the book in the other corner; it bounces when something goes in.
     @ViewBuilder
     private var pocketButton: some View {
-        let n = view.world.pocket.reduce(0) { $0 + $1.count }
+        let n = (view.world?.pocket ?? []).reduce(0) { $0 + $1.count }
         if n > 0 {
             Button { pocketShown = true } label: {
                 ZStack(alignment: .topTrailing) {
@@ -117,7 +117,7 @@ struct WorldHome: View {
     /// An item from the pocket: food is eaten, a seed goes into an empty bed, anything else is put down.
     private func use(_ item: String) {
         guard let engine else { return }
-        if PocketSheet.foods.contains(item) && view.world.bitesLeft > 0 { engine.feed(item); return }
+        if PocketSheet.foods.contains(item) && (view.world?.bitesLeft ?? 0) > 0 { engine.feed(item); return }
         if item == "seed" && engine.plantFromPocket() { return }
         engine.putDown(item)
     }

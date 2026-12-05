@@ -282,7 +282,7 @@ export const PetView = z
     usualBedtime: z.number().int().nullable().openapi({ description: "Usual bedtime, minutes from midnight (negative = before), from the last two weeks; null with too few nights" }),
     album: z.array(z.object({ stage: z.string(), variant: z.string().nullable(), date })).openapi({ description: "Each form it has had and when, oldest first" }),
     feedsLeft: z.number().int().openapi({ description: "Snacks it can still eat today" }),
-    world: WorldView,
+    world: WorldView.optional().openapi({ description: "Always sent; optional so apps keep decoding older servers" }),
     playedToday: z.boolean().openapi({ description: "Today's fruit game is done" }),
     bestCatch: z.number().int().openapi({ description: "Most fruit ever caught in one round" }),
     calendar: z

@@ -921,7 +921,6 @@
           "usualBedtime",
           "album",
           "feedsLeft",
-          "world",
           "playedToday",
           "bestCatch",
           "calendar",
@@ -1590,7 +1589,8 @@
           "walked",
           "growSteps",
           "bitesLeft"
-        ]
+        ],
+        "description": "Always sent; optional so apps keep decoding older servers"
       },
       "SparTactic": {
         "type": "string",
