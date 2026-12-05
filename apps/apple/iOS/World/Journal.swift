@@ -17,7 +17,11 @@ struct WorldHome: View {
     @State private var pending: JournalPage?
 
     var body: some View {
-        WorldView(look: PetFigure.Look(view.display), bloom: bloom, goalMet: bloom >= 1)
+        WorldView(
+            look: PetFigure.Look(view.display), bloom: bloom, goalMet: bloom >= 1,
+            giftsWaiting: model.friends?.gifts.count ?? 0, snacks: view.snacks, feedsLeft: view.feedsLeft,
+            onMailbox: openGifts, onSnack: { Task { await model.feedSnack() } }
+        )
             .overlay(alignment: .top) { topBar }
             .overlay(alignment: .bottomLeading) {
                 Button { show(nil) } label: {
@@ -49,6 +53,7 @@ struct WorldHome: View {
             .onChange(of: model.tab) { _, t in follow(t) }
             .onChange(of: model.showSettings) { _, on in if on { show(.settings) } }
             .task { if model.tour { await playTour() } }
+            .task { if model.friends == nil { await model.loadFriends() } }
     }
 
     private var settingsSheet: some View {
@@ -93,6 +98,12 @@ struct WorldHome: View {
         case .settings?: settings = true
         case let p?: settings = false; page = p
         }
+    }
+
+    /// The mailbox was opened in the world: unwrap what's in it (the gifts land in the collection book).
+    private func openGifts() {
+        guard let gifts = model.friends?.gifts else { return }
+        Task { for g in gifts { _ = await model.openGift(g) } }
     }
 
     private func openPending() {

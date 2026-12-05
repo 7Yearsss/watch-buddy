@@ -65,19 +65,31 @@ final class WorldEngine {
     }
 
     private struct Effect {
-        enum Kind { case dust, ring, smallRing, drop, heart, note, spark, leaf, smoke, fish, shell }
+        enum Kind { case dust, ring, smallRing, drop, heart, note, spark, leaf, smoke, fish, shell, flight }
         let kind: Kind
         var x: Double, y: Double
         var vx = 0.0, vy = 0.0
         var x1 = 0.0, y1 = 0.0
         var t = 0.0
         let d: Double
+        /// `.flight`: the picture that arcs from (x, y) to (x1, y1).
+        var item: String?
         var started = false
         var start: (() -> Void)?
         var then: (() -> Void)?
     }
 
     // MARK: what's set from outside
+
+    /// Friends' gifts waiting: the mailbox flag is up and a letter bobs over it.
+    var giftsWaiting = 0
+    /// Snacks saved from the watch game sit on the picnic cloth; `feedsLeft` is how many it may still eat today.
+    var snacks = 0
+    var feedsLeft = 0
+    /// The pet has opened the mailbox: unwrap the gifts.
+    var onMailbox: (() -> Void)?
+    /// The pet has taken a snack from the basket.
+    var onSnack: (() -> Void)?
 
     let map: WorldMap
     var pet: Pet
@@ -261,12 +273,52 @@ final class WorldEngine {
         switch e.kind {
         case .tree: leaves(e.x, e.y - (e.big ? 36 : 22)); sound.play("rustle", volume: 0.45)
         case .bush: leaves(e.x, e.y - 10); sound.play("rustle", volume: 0.45)
-        case .rock, .mush, .mailbox, .basket: sound.play("boop", volume: 0.35)
+        case .rock, .mush: sound.play("boop", volume: 0.35)
+        case .mailbox: walk(to: e.x - 18, e.y + 6) { [weak self] in self?.openMailbox(i) }
+        case .basket: walk(to: e.x + 20, e.y + 4) { [weak self] in self?.eatFromBasket(i) }
         case .sign: sound.play("swoosh", volume: 0.35)
         case .fire: hop(0.6)
         case .tent:
             if time == .night { goToBed() } else { walk(to: map.tent.x - 2, map.tent.y + 14) { [weak self] in self?.hop(0.7) } }
         }
+    }
+
+    // MARK: mailbox and basket
+
+    private func openMailbox(_ i: Int) {
+        let e = map.things[i]
+        pet.face = 1
+        shake[i] = 1
+        guard giftsWaiting > 0 else { sound.play("boop", volume: 0.35); emote("dots", 0.9); return }
+        let n = min(3, giftsWaiting)
+        giftsWaiting = 0
+        sound.play("pop", volume: 0.4)
+        emote("bang", 0.9)
+        for k in 0..<n {
+            let x1 = e.x - 30 + Double(k) * 22, y1 = e.y + 16
+            effects.append(Effect(kind: .flight, x: e.x, y: e.y - 18, x1: x1, y1: y1, t: -Double(k) * 0.18, d: reduceMotion ? 0.01 : 0.55, item: "world-i-letter", then: { [weak self] in
+                self?.burst(x1 + 4, y1 - 4, 2, .spark)
+                self?.sound.play("pop", volume: 0.3, rate: 1.1)
+            }))
+        }
+        after(0.4) { [weak self] in self?.onMailbox?() }
+    }
+
+    private func eatFromBasket(_ i: Int) {
+        let e = map.things[i]
+        pet.face = -1
+        shake[i] = 1
+        guard snacks > 0, feedsLeft > 0 else { emote(snacks > 0 ? "dots" : "sweat", 1); sound.play("boop", volume: 0.35); return }
+        snacks -= 1
+        feedsLeft -= 1
+        effects.append(Effect(kind: .flight, x: e.x - 2, y: e.y - 8, x1: pet.x - 2, y1: pet.y - 22, d: reduceMotion ? 0.01 : 0.45, item: "world-i-onigiri", then: { [weak self] in
+            guard let self else { return }
+            self.hop(0.6)
+            self.emote("heart")
+            self.sound.play("eat", volume: 0.45)
+            self.burst(self.pet.x, self.pet.y - 38, 3, .heart)
+            self.onSnack?()
+        }))
     }
 
     // MARK: the pet
@@ -940,9 +992,22 @@ final class WorldEngine {
             }
         case .mailbox:
             shadow(c, e.x, e.y + 1, 7)
-            c.draw(WorldArt.tile("world-element", 6, 3, 1, 2), e.x - 8 + s / 2, e.y - 29)
+            let w = (s / 2).rounded()
+            c.draw(WorldArt.tile("world-element", 6, 3, 1, 2), e.x - 8 + w, e.y - 29)
+            if giftsWaiting > 0 {
+                // the flag is up, and a letter bobs over it
+                let ink = CGColor.hex("#2a2418")
+                c.rect(e.x + 7 + w, e.y - 30, 1, 8, ink)
+                c.rect(e.x + 8 + w, e.y - 30, 5, 3, .hex("#e8414c"))
+                c.rect(e.x + 8 + w, e.y - 27, 5, 1, ink)
+                c.draw(WorldArt.sheet("world-i-letter"), e.x - 6, e.y - 44 + (reduceMotion ? 0 : (sin(t * 4) * 1.5).rounded()))
+            }
         case .basket:
-            c.draw(WorldArt.tile("world-camp", 8, 5, 2, 2), e.x - 16 + s / 2, e.y - 22)
+            c.draw(WorldArt.tile("world-camp", 8, 5, 2, 2), e.x - 16, e.y - 22)
+            // the snacks on the cloth; the top one wobbles when the basket is touched
+            let spots: [(Double, Double)] = [(-6, -8), (3, -12), (5, -4), (-2, -16), (-10, -2), (9, -10)]
+            let n = min(snacks, spots.count)
+            for k in 0..<n { c.draw(WorldArt.sheet("world-i-onigiri"), e.x + spots[k].0 - 8 + (k == n - 1 ? s / 2 : 0), e.y + spots[k].1 - 12) }
         case .sign:
             shadow(c, e.x, e.y + 1, 7)
             c.draw(WorldArt.tile("world-camp", 7, 5, 1, 2), e.x - 8 + s / 2, e.y - 31)
@@ -1118,6 +1183,11 @@ final class WorldEngine {
         case .smoke:
             c.setAlpha(0.85)
             c.draw(WorldArt.frame("world-smoke", Int(q * 6), width: 32), f.x - 16, f.y - 26)
+        case .flight:
+            // eased along an arc (the prototype's gift and apple)
+            let k0 = min(1, q), k = k0 < 0.5 ? 4 * k0 * k0 * k0 : 1 - pow(-2 * k0 + 2, 3) / 2
+            let x = f.x + (f.x1 - f.x) * k, y = f.y + (f.y1 - f.y) * k - sin(k * .pi) * 22
+            if let name = f.item, let im = WorldArt.sheet(name) { c.draw(im, x - Double(im.width / 2), y - Double(im.height) + 2) }
         case .fish:
             let k = min(1, q), x = f.x + (f.x1 - f.x) * k, y = f.y - sin(k * .pi) * 20
             c.ctx.saveGState()

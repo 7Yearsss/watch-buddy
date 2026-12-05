@@ -10,6 +10,13 @@ struct WorldView: View {
     var bloom: Double = 0
     /// Today's walking goal is met.
     var goalMet = false
+    /// Friends' gifts in the mailbox, snacks in the basket and how many it may still eat today.
+    var giftsWaiting = 0
+    var snacks = 0
+    var feedsLeft = 0
+    /// The pet opened the mailbox / took a snack (the engine has already played it).
+    var onMailbox: (() -> Void)? = nil
+    var onSnack: (() -> Void)? = nil
     /// First launch: three eggs instead of the pet (see WorldOnboarding).
     var eggs: [String]? = nil
     var onEngine: ((WorldEngine) -> Void)? = nil
@@ -61,7 +68,15 @@ struct WorldView: View {
             engine?.reduceMotion = reduceMotion
             engine?.bloom = bloom
             engine?.goalMet = goalMet
+            engine?.giftsWaiting = giftsWaiting
+            engine?.snacks = snacks
+            engine?.feedsLeft = feedsLeft
+            engine?.onMailbox = onMailbox
+            engine?.onSnack = onSnack
         }
+        .onChange(of: giftsWaiting) { _, n in engine?.giftsWaiting = n }
+        .onChange(of: snacks) { _, n in engine?.snacks = n }
+        .onChange(of: feedsLeft) { _, n in engine?.feedsLeft = n }
         .onChange(of: reduceMotion) { _, on in engine?.reduceMotion = on }
         .onChange(of: bloom) { _, b in engine?.bloom = b }
         .onChange(of: goalMet) { _, g in engine?.goalMet = g }
