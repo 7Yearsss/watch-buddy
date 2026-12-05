@@ -144,6 +144,14 @@ jobs:
           done
       - name: API key
         run: echo "${{ secrets.ASC_KEY_P8_BASE64 }}" | base64 --decode > "$RUNNER_TEMP/asc.p8"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # Every run's cloud signing makes a new development certificate; clear the old CI-made ones so the account
+      # never runs out (see the script). Never blocks the upload.
+      - name: Revoke old CI development certificates
+        continue-on-error: true
+        run: node apps/apple/scripts/revoke-ci-certs.mjs "$RUNNER_TEMP/asc.p8"
       # Same caches as the build job (same keys), so the ~4 min generator build and the package downloads are skipped.
       - name: Cache the generated API client
         id: api
