@@ -39,7 +39,7 @@ final class AppModel {
             WatchLink.shared.share(token: service.token, glance: glance)
         }
     }
-    /// Opens on the small world (docs/design/14); the other tabs move into its journal next.
+    /// Where to go: the world, or a page of its journal (set it to open that page; it goes back to `.world`).
     var tab: Tab = .world
     var showSettings = false
     /// The boss fight, full screen (before, replay, result).
