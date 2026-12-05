@@ -43,6 +43,9 @@ struct WorldMap {
         let waterDark = CGColor.hex("#3f84c4")
     }
 
+    /// What's underfoot, for the footsteps.
+    enum Ground { case grass, dirt, cloth, water }
+
     let width = 260.0, height = 560.0
     let tent = (x: 130.0, y: 150.0)
     let pond = Pond(cx: 60, cy: 322, rx: 44, ry: 22)
@@ -52,6 +55,23 @@ struct WorldMap {
     private(set) var flowers: [Flower] = []
     private(set) var pools: [(x: Double, y: Double, phase: Double)] = []
     private(set) var ground: CGImage?
+    private var dirt: [[Bool]] = []
+    /// The wild ones that live here, with where they like to be.
+    let wilds: [(name: String, x: Double, y: Double)] = [("wild-sprout", 52, 440), ("wild-pebble", 96, 502), ("wild-feather", 172, 304)]
+    /// The hen's patch.
+    let henHome = (x: 50.0, y: 236.0)
+    /// Where the frog sits round the pond.
+    var frogSpots: [(x: Double, y: Double)] {
+        [0.4, 1.2, 2.2, 2.9, -0.5].map { a in (pond.cx + cos(a) * (pond.rx + 10), pond.cy + sin(a) * (pond.ry + 9) + 4) }
+    }
+
+    func ground(_ x: Double, _ y: Double) -> Ground {
+        if pond.contains(x, y) { return .water }
+        if abs(x - 86) < 15 && y > 150 && y < 178 { return .cloth }   // the picnic cloth under the basket
+        let cx = Int(x / 16), cy = Int(y / 16)
+        if cy >= 0, cy < dirt.count, cx >= 0, cx < dirt[cy].count, dirt[cy][cx] { return .dirt }
+        return .grass
+    }
 
     /// Where the path is at `u` (0 = the bottom edge, 1 = the camp). Flowers open along it as the day's steps add up.
     func pathAt(_ u: Double) -> (x: Double, y: Double) {
@@ -189,6 +209,7 @@ struct WorldMap {
                 pools.append((Double(x * 16), Double(y * 16), r.next() * 4))
             }
         }
+        self.dirt = dirt
         ground = pc.image()
     }
 }

@@ -45,6 +45,15 @@ enum WorldArt {
         return max(1, s.width / fw)
     }
 
+    private static var tops: [String: Int] = [:]
+
+    /// The highest opaque row of a 48 px sheet's first frame.
+    static func topY(_ name: String) -> Int {
+        if let v = tops[name] { return v }
+        _ = footY(name)
+        return tops[name] ?? 20
+    }
+
     /// The row just under the lowest opaque pixel of a 48 px sheet's first frame, so shadows touch the feet.
     static func footY(_ name: String) -> Int {
         if let f = feet[name] { return f }
@@ -58,6 +67,9 @@ enum WorldArt {
                 ctx.draw(img, in: CGRect(x: 0, y: 0, width: w, height: h))
                 let p = buf.bindMemory(to: UInt8.self)
                 // The buffer's first row is the image's top row.
+                top: for y in 0..<h {
+                    for x in 0..<w where p[(y * w + x) * 4 + 3] > 0 { tops[name] = y; break top }
+                }
                 for y in stride(from: h - 1, through: 0, by: -1) {
                     for x in 0..<w where p[(y * w + x) * 4 + 3] > 0 { return y + 1 }
                 }
@@ -109,6 +121,16 @@ struct PixelCanvas {
         ctx.translateBy(x: CGFloat(x.rounded()), y: CGFloat(y.rounded()) + h)
         ctx.scaleBy(x: flip ? -1 : 1, y: -1)
         ctx.draw(img, in: CGRect(x: flip ? -w : 0, y: 0, width: w, height: h))
+        ctx.restoreGState()
+    }
+
+    /// An image stretched into a `width`×`height` box.
+    func draw(_ img: CGImage?, _ x: Double, _ y: Double, width: Double, height: Double) {
+        guard let img else { return }
+        ctx.saveGState()
+        ctx.translateBy(x: x.rounded(), y: y.rounded() + height)
+        ctx.scaleBy(x: 1, y: -1)
+        ctx.draw(img, in: CGRect(x: 0, y: 0, width: width, height: height))
         ctx.restoreGState()
     }
 

@@ -1,57 +1,158 @@
 import CoreGraphics
 import Foundation
 
-/// Runs the small world frame by frame (docs/design/14): the pet walks where you tap, the camera follows it, a drag
-/// looks around and glides on. Everything is drawn into a bitmap of world pixels, the way the prototype draws into
-/// its canvas (design/mockups/world/index.html); the view shows it 2 points per pixel.
+/// Runs the small world frame by frame (docs/design/14), a port of design/mockups/world/index.html: the pet walks
+/// where you tap and gets on with its own life when left alone (chases butterflies, watches the fish, naps, dances,
+/// sleeps in the tent at night); a frog, a hen, butterflies and three wild ones share the island; morning, day and
+/// night and the real weather change the light; today's steps open the flowers and, once the walking goal is met,
+/// light the fire. On first launch three eggs wait at the camp instead of the pet. Everything is drawn into a bitmap
+/// of world pixels, the way the prototype draws into its canvas; the view shows it 2 points per pixel.
 @MainActor
 final class WorldEngine {
     static let scale = 2.0
+    enum TimeOfDay { case dawn, day, night }
+
+    struct Emote { let kind: String; let at: Double; let until: Double }
 
     struct Pet {
+        enum Mode { case idle, walk, sleep, nap }
         var sheet: String
         var x = 0.0, y = 0.0
         var target: (x: Double, y: Double)?
+        var mode = Mode.idle
         var face = 1.0
-        var walking = false
         var t = 0.0
         var hop = 0.0, hopMax = 1.0, land = 0.0
-        var lastPrint = (x: 0.0, y: 0.0)
-        var side = 1.0
+        var idle = 0.0, busy = 0.0, wake = 0.0, nap = 0.0, dance = 0.0
+        var taps: [Double] = []
+        var emote: Emote?
+        var lastPrint = (x: 0.0, y: 0.0), side = 1.0, lastStep = 0.0
+        var unborn = false
+    }
+
+    struct Critter {
+        let name: String
+        var x, y, hx, hy, tx, ty: Double
+        var face = 1.0, hop = 0.0, t = 0.0, react = -9.0
+        var emote: Emote?
+    }
+
+    struct Frog {
+        var x, y: Double
+        var z = 0.0, face = -1.0, t = 0.0, next = 3.0
+        var jump: (x0: Double, y0: Double, x1: Double, y1: Double, t: Double, d: Double, dive: Bool)?
+        var hidden = false, wet = false
+    }
+
+    struct Hen {
+        var x, y, tx, ty: Double
+        var face = 1.0, t = 0.0, next = 2.0, peck = 0.0, flee = 0.0
+    }
+
+    struct Fly {
+        var x, y, tx, ty: Double
+        var z = 12.0, t: Double
+        let colors: (CGColor, CGColor)
+        var flee = 0.0
+    }
+
+    struct Egg {
+        let type: String
+        var x, y: Double
+        let home: Double
+        var hop = 0.0, wob = 0.0, cracks = 0, alpha = 1.0, t: Double
+        var leaving = false, shaking = false
     }
 
     private struct Effect {
-        enum Kind { case dust, ring }
+        enum Kind { case dust, ring, smallRing, drop, heart, note, spark, leaf, smoke, fish, shell }
         let kind: Kind
-        let x: Double, y: Double
+        var x: Double, y: Double
+        var vx = 0.0, vy = 0.0
+        var x1 = 0.0, y1 = 0.0
         var t = 0.0
         let d: Double
+        var started = false
+        var start: (() -> Void)?
+        var then: (() -> Void)?
     }
+
+    // MARK: what's set from outside
 
     let map: WorldMap
     var pet: Pet
     /// 0…1: how far up the path today's flowers have opened.
     var bloom = 0.0
+    /// Today's walking goal is met: the fire burns, the tent glows warmer at night.
+    var goalMet = false
     var reduceMotion = false
+    /// How hard it's raining (0 dry, 0.4 drizzle, 1 downpour), from the real weather.
+    var rainTarget = 0.0 {
+        didSet {
+            let was = oldValue > 0, now = rainTarget > 0
+            guard was != now, pet.mode != .sleep, !pet.unborn else { return }
+            if now { pet.target = nil; hop(0.8); emote("star", 1.4) } else { emote("q", 1.2) }
+            if !now && rain > 0.25 { rainbow = 1 }
+        }
+    }
+    var time = TimeOfDay.day {
+        didSet {
+            guard time != oldValue, !pet.unborn else { return }
+            if time == .night { goToBed() } else if pet.mode == .sleep { wakeUp() }
+        }
+    }
+    let sound = WorldSound()
+    /// First launch: an egg was picked (its type).
+    var onEggPicked: ((String) -> Void)?
+    /// First launch: the pet is out.
+    var onHatched: (() -> Void)?
+
+    // MARK: inside
 
     private(set) var t = 0.0
     private var cam = (x: 0.0, y: 0.0)
     private var follow = true
     private var glide: (vx: Double, vy: Double)?
-    private var pan: (cx: Double, cy: Double)?
+    private var pan: (x: Double, y: Double)?
     private var marker: (x: Double, y: Double, t: Double)?
     private var prints: [(x: Double, y: Double, t: Double)] = []
     private var effects: [Effect] = []
     private var shake: [Int: Double] = [:]
+    private var onArrive: (() -> Void)?
+    private var timers: [(at: Double, run: () -> Void)] = []
+    private var wilds: [Critter]
+    private var frog: Frog
+    private var hen: Hen
+    private var flies: [Fly]
+    private var eggs: [Egg] = []
+    private var eggPhase = EggPhase.none
+    private enum EggPhase { case none, pick, settle, wait, crack, hatching }
+    /// The pet's sheets once the egg is ready to open (set when the server has hatched it).
+    private var hatchSheet: String?
+    private var eggKnock = 0.0
+    private var flash = 0.0
+    private var rain = 0.0, rainLevel = 0.0, rainRun = 0.0, rainbow = 0.0
+    private var nextBird = 6.0
     private var last: Date?
     private var canvas: PixelCanvas?
     private var viewW = 0, viewH = 0
+    private var cloudShadow: CGImage?
 
     init(petSheet: String) {
-        map = WorldMap()
+        let map = WorldMap()
+        self.map = map
         pet = Pet(sheet: petSheet)
         pet.x = map.entry.x
         pet.y = map.entry.y
+        wilds = map.wilds.map { Critter(name: $0.name, x: $0.x, y: $0.y, hx: $0.x, hy: $0.y, tx: $0.x, ty: $0.y, t: Double.random(in: 0..<5)) }
+        let spot = map.frogSpots[0]
+        frog = Frog(x: spot.x, y: spot.y)
+        hen = Hen(x: 40, y: 230, tx: 40, ty: 230)
+        let colors: [(String, String)] = [("#ffd166", "#ffb23a"), ("#ffffff", "#c9d6ff"), ("#ff8fb1", "#e0577a")]
+        flies = (0..<3).map { i in
+            let x = 40 + Double.random(in: 0..<180), y = 220 + Double.random(in: 0..<280)
+            return Fly(x: x, y: y, tx: x, ty: y, t: Double.random(in: 0..<9), colors: (.hex(colors[i].0), .hex(colors[i].1)))
+        }
     }
 
     // MARK: size and camera
@@ -78,7 +179,7 @@ final class WorldEngine {
     func drag(_ translation: CGSize) {
         if pan == nil { pan = (cam.x, cam.y); follow = false }
         guard let p = pan else { return }
-        cam = (clampX(p.cx - translation.width / Self.scale), clampY(p.cy - translation.height / Self.scale))
+        cam = (clampX(p.x - translation.width / Self.scale), clampY(p.y - translation.height / Self.scale))
     }
 
     /// The drag let go at `velocity` points per second: the view keeps sliding and slows down.
@@ -89,11 +190,39 @@ final class WorldEngine {
 
     func tap(at point: CGPoint) {
         let x = point.x / Self.scale + cam.x, y = point.y / Self.scale + cam.y
-        if abs(x - pet.x) < 16 && y > pet.y - 34 && y < pet.y + 4 { hop(1.2); return }
-        if let i = thing(at: x, y) { shake[i] = 1; return }
+        if eggPhase != .none { tapEgg(x, y); return }
+        if pet.mode == .sleep { wakeUp(); return }
+        if pet.mode == .nap && hitsPet(x, y) { pet.mode = .idle; emote("bang", 0.8); hop(0.7); return }
+        if !frog.hidden && abs(x - frog.x) < 12 && y > frog.y - 18 && y < frog.y + 5 { spookFrog(tapped: true); faceToward(frog.x); emote("bang", 0.8); return }
+        if abs(x - hen.x) < 12 && y > hen.y - 18 && y < hen.y + 5 { spookHen(); faceToward(hen.x); emote("bang", 0.8); return }
+        if let i = flies.firstIndex(where: { abs(x - $0.x) < 9 && abs(y - ($0.y - $0.z)) < 9 }) {
+            flies[i].flee = 1.4
+            flies[i].tx = flies[i].x + (flies[i].x < pet.x ? -60 : 60)
+            flies[i].ty = flies[i].y - 30
+            emote("bang", 0.9); faceToward(flies[i].x); sound.play("chirp", volume: 0.4, rate: 1.15)
+            return
+        }
+        if let i = wilds.firstIndex(where: { abs(x - $0.x) < 15 && y > $0.y - 30 && y < $0.y + 4 }) {
+            let m = wilds[i]
+            walk(to: m.x + (pet.x < m.x ? -26 : 26), m.y + 2) { [weak self] in
+                guard let self else { return }
+                self.faceToward(self.wilds[i].x)
+                self.wilds[i].face = -self.pet.face
+                self.wilds[i].hop = 1
+                self.wilds[i].emote = Emote(kind: ["note", "heart", "star"].randomElement()!, at: self.t, until: self.t + 1.3)
+                self.hop(0.8)
+                self.sound.play("chirp", volume: 0.4, rate: 1.15)
+            }
+            return
+        }
+        if hitsPet(x, y) { petPet(); return }
+        if let i = thing(at: x, y) { touchThing(i); return }
         walk(to: x, y)
         marker = (x, y, 0)
+        sound.play("tap", volume: 0.35)
     }
+
+    private func hitsPet(_ x: Double, _ y: Double) -> Bool { !pet.unborn && abs(x - pet.x) < 16 && y > pet.y - 34 && y < pet.y + 4 }
 
     private func thing(at x: Double, _ y: Double) -> Int? {
         let order = map.things.indices.sorted { map.things[$0].y > map.things[$1].y }
@@ -116,14 +245,336 @@ final class WorldEngine {
         return nil
     }
 
-    private func walk(to x: Double, _ y: Double) {
+    private func touchThing(_ i: Int) {
+        let e = map.things[i]
+        shake[i] = 1
+        switch e.kind {
+        case .tree: leaves(e.x, e.y - (e.big ? 36 : 22)); sound.play("rustle", volume: 0.45)
+        case .bush: leaves(e.x, e.y - 10); sound.play("rustle", volume: 0.45)
+        case .rock, .mush, .mailbox, .basket: sound.play("boop", volume: 0.35)
+        case .sign: sound.play("swoosh", volume: 0.35)
+        case .fire: hop(0.6)
+        case .tent:
+            if time == .night { goToBed() } else { walk(to: map.tent.x - 2, map.tent.y + 14) { [weak self] in self?.hop(0.7) } }
+        }
+    }
+
+    // MARK: the pet
+
+    private func walk(to x: Double, _ y: Double, then: (() -> Void)? = nil) {
         pet.target = (max(10, min(map.width - 10, x)), max(map.tent.y + 8, min(map.height - 6, y)))
+        onArrive = then
+        if pet.mode == .sleep || pet.mode == .nap { pet.mode = .idle; pet.emote = nil }
+        pet.dance = 0
+        pet.idle = 0
         follow = true
     }
 
     private func hop(_ n: Double) {
         pet.hop = n
         pet.hopMax = n
+        sound.play("hop", volume: 0.25, rate: 1.1)
+    }
+
+    private func emote(_ kind: String, _ d: Double = 1.3) { pet.emote = Emote(kind: kind, at: t, until: t + d) }
+    private func faceToward(_ x: Double) { pet.face = x > pet.x ? 1 : -1 }
+
+    private func goToBed() {
+        walk(to: map.tent.x, map.tent.y + 12) { [weak self] in self?.pet.mode = .sleep }
+    }
+
+    private func wakeUp() {
+        pet.mode = .idle
+        pet.busy = 0.6
+        pet.wake = 0.6
+    }
+
+    private func petPet() {
+        pet.taps = pet.taps.filter { t - $0 < 1.2 } + [t]
+        if pet.taps.count >= 3 { pet.taps = []; dance(); return }
+        hop(1.2)
+        emote(["heart", "note", "star"][min(2, pet.taps.count - 1)])
+        burst(pet.x, pet.y - 36, 3, .heart)
+    }
+
+    private func dance() {
+        pet.dance = 1.1
+        pet.target = nil
+        emote("note", 1.2)
+        sound.play("yay", volume: 0.35)
+        for i in 0..<3 { effects.append(Effect(kind: .note, x: pet.x + Double(i - 1) * 10, y: pet.y - 40, vy: -14, t: -Double(i) * 0.2, d: 1)) }
+    }
+
+    /// Left alone for a bit, it finds something to do.
+    private func idleAct() {
+        if rain > 0.5 && Double.random(in: 0..<1) < 0.5 { dance(); return }
+        let r = Double.random(in: 0..<1), P = map.pond
+        if time != .night, r < 0.3, let i = flies.firstIndex(where: { hypot($0.x - pet.x, $0.y - pet.y) < 110 && $0.flee <= 0 }) {
+            walk(to: flies[i].x - 10, flies[i].y + 2) { [weak self] in
+                guard let self else { return }
+                self.flies[i].flee = 1.2
+                self.flies[i].tx = self.flies[i].x + 50
+                self.flies[i].ty = self.flies[i].y - 30
+                self.emote("note")
+                self.hop(0.8)
+            }
+            return
+        }
+        if r < 0.48 {
+            walk(to: P.cx + P.rx + 10, P.cy + 4) { [weak self] in
+                guard let self else { return }
+                self.pet.face = -1
+                self.emote("q", 1.4)
+                self.effects.append(Effect(kind: .fish, x: P.cx + 8, y: P.cy, x1: P.cx - 22, y1: P.cy - 2, t: -1, d: 0.9,
+                                           start: { [weak self] in self?.splash(P.cx + 8, P.cy) },
+                                           then: { [weak self] in self?.splash(P.cx - 22, P.cy - 2); self?.emote("bang", 0.9); self?.hop(0.8) }))
+            }
+            return
+        }
+        if r < 0.6 && time != .night { pet.mode = .nap; pet.nap = 6; emote("z", 6); return }
+        if r < 0.68 { dance(); return }
+        walk(to: pet.x + Double.random(in: -45...45), pet.y + Double.random(in: -35...35)) { [weak self] in
+            if Double.random(in: 0..<1) < 0.4 { self?.emote(["note", "star", "heart"].randomElement()!) }
+        }
+    }
+
+    // MARK: animals
+
+    private func hopFrog() {
+        let spots = map.frogSpots.filter { hypot($0.x - frog.x, $0.y - frog.y) > 4 }
+        let to = spots.randomElement() ?? map.frogSpots[0]
+        frog.jump = (frog.x, frog.y, to.x, to.y, 0, 0.5, false)
+        frog.face = to.x > frog.x ? 1 : -1
+    }
+
+    private func spookFrog(tapped: Bool) {
+        guard frog.jump == nil else { return }
+        let P = map.pond
+        if tapped && !frog.wet {
+            frog.jump = (frog.x, frog.y, P.cx + (frog.x - P.cx) * 0.45, P.cy + (frog.y - P.cy) * 0.45, 0, 0.45, true)
+        } else { hopFrog() }
+        sound.play("bounce", volume: 0.3, rate: 1.2)
+    }
+
+    private func spookHen() {
+        hen.flee = 1.2
+        let dx = hen.x - pet.x == 0 ? 1 : hen.x - pet.x
+        hen.tx = max(12, min(map.width - 12, hen.x + (dx > 0 ? 50 : -50)))
+        hen.ty = max(map.tent.y + 30, min(map.height - 20, hen.y + Double.random(in: -15...15)))
+        hen.face = dx > 0 ? 1 : -1
+        sound.play("wings", volume: 0.35)
+        for i in 0..<2 { effects.append(Effect(kind: .leaf, x: hen.x, y: hen.y - 8, t: -Double(i) * 0.1, d: 0.9)) }
+    }
+
+    private func updateAnimals(_ dt: Double) {
+        let asleep = time == .night
+        frog.t += dt
+        if var j = frog.jump {
+            j.t += dt
+            let q = min(1, j.t / j.d)
+            frog.x = j.x0 + (j.x1 - j.x0) * q
+            frog.y = j.y0 + (j.y1 - j.y0) * q
+            frog.z = sin(q * .pi) * (j.dive ? 14 : 10)
+            frog.jump = j
+            if q >= 1 {
+                frog.jump = nil
+                frog.z = 0
+                if j.dive { frog.hidden = true; frog.wet = true; splash(frog.x, frog.y); frog.next = 4 + Double.random(in: 0..<3) }
+            }
+        } else if frog.hidden {
+            frog.next -= dt
+            if frog.next <= 0, let s = map.frogSpots.randomElement() {
+                frog.hidden = false; frog.x = s.x; frog.y = s.y; frog.wet = false; frog.next = 4
+                splash(s.x, s.y - 3)
+            }
+        } else if !asleep && pet.mode == .walk && hypot(pet.x - frog.x, pet.y - frog.y) < 22 {
+            spookFrog(tapped: true)
+        } else if !asleep {
+            frog.next -= dt * (rain > 0.5 ? 2.5 : 1)
+            if frog.next <= 0 { frog.next = 3 + Double.random(in: 0..<4); hopFrog() }
+        }
+
+        hen.t += dt
+        hen.flee = max(0, hen.flee - dt)
+        hen.peck = max(0, hen.peck - dt)
+        if !asleep {
+            if hen.flee <= 0 && pet.mode == .walk && hypot(pet.x - hen.x, pet.y - hen.y) < 20 { spookHen() }
+            let dx = hen.tx - hen.x, dy = hen.ty - hen.y, d = hypot(dx, dy)
+            if d > 1 {
+                let sp = (hen.flee > 0 ? 60 : 14) * dt
+                hen.x += dx / d * min(sp, d)
+                hen.y += dy / d * min(sp, d)
+                if abs(dx) > 0.5 { hen.face = dx > 0 ? 1 : -1 }
+            } else {
+                hen.next -= dt
+                if hen.next <= 0 {
+                    hen.next = 1.5 + Double.random(in: 0..<3)
+                    if Bool.random() { hen.peck = 0.8 } else {
+                        hen.tx = map.henHome.x + Double.random(in: -35...35)
+                        hen.ty = map.henHome.y + Double.random(in: -20...20)
+                    }
+                }
+            }
+        }
+
+        for i in flies.indices {
+            var f = flies[i]
+            f.t += dt
+            f.flee = max(0, f.flee - dt)
+            f.z = 12 + sin(f.t * 2.3) * 4 + (f.flee > 0 ? 10 * f.flee : 0)
+            let dx = f.tx - f.x, dy = f.ty - f.y, d = hypot(dx, dy), sp = (f.flee > 0 ? 45 : 14) * dt
+            if d < 2 {
+                f.tx = max(10, min(map.width - 10, f.x + Double.random(in: -45...45)))
+                f.ty = max(map.tent.y + 30, min(map.height - 20, f.y + Double.random(in: -35...35)))
+            } else {
+                f.x += dx / d * min(sp, d) + sin(f.t * 7) * 0.3
+                f.y += dy / d * min(sp, d)
+            }
+            if pet.mode == .walk && f.flee <= 0 && hypot(f.x - pet.x, f.y - pet.y) < 16 { f.flee = 1; f.tx = f.x + (f.x - pet.x) * 3; f.ty = f.y - 20 }
+            flies[i] = f
+        }
+
+        for i in wilds.indices {
+            var m = wilds[i]
+            m.t += dt
+            m.hop = max(0, m.hop - dt * 2.2)
+            if pet.mode == .walk && hypot(pet.x - m.x, pet.y - m.y) < 24 && t - m.react > 8 {
+                m.react = t
+                m.hop = 0.7
+                m.emote = Emote(kind: Bool.random() ? "bang" : "note", at: t, until: t + 0.9)
+                m.face = pet.x > m.x ? 1 : -1
+            }
+            if hypot(m.tx - m.x, m.ty - m.y) < 1 {
+                if Double.random(in: 0..<1) < dt * 0.25 { m.tx = m.hx + Double.random(in: -30...30); m.ty = m.hy + Double.random(in: -20...20) }
+            } else {
+                let dx = m.tx - m.x, dy = m.ty - m.y, d = hypot(dx, dy), sp = 12 * dt
+                m.face = dx > 0 ? 1 : -1
+                m.x += dx / d * min(sp, d)
+                m.y += dy / d * min(sp, d)
+            }
+            wilds[i] = m
+        }
+    }
+
+    // MARK: effects
+
+    private func burst(_ x: Double, _ y: Double, _ n: Int, _ kind: Effect.Kind) {
+        for i in 0..<n {
+            effects.append(Effect(kind: kind, x: x + (Double(i) - Double(n - 1) / 2) * 7, y: y, vy: -16 - Double(i) * 3, t: -Double(i) * 0.07, d: 0.9))
+        }
+    }
+
+    private func leaves(_ x: Double, _ y: Double) {
+        for i in 0..<3 { effects.append(Effect(kind: .leaf, x: x + Double(i - 1) * 8, y: y, t: -Double(i) * 0.1, d: 1.4)) }
+    }
+
+    private func splash(_ x: Double, _ y: Double) {
+        sound.play("splash", volume: 0.4)
+        for i in 0..<6 { effects.append(Effect(kind: .drop, x: x, y: y, vx: (Double(i) - 2.5) * 12, vy: -40 - Double(i % 3) * 10, d: 0.7)) }
+        effects.append(Effect(kind: .ring, x: x, y: y, d: 0.8))
+    }
+
+    private func after(_ s: Double, _ run: @escaping () -> Void) { timers.append((t + (reduceMotion ? min(s, 0.3) : s), run)) }
+
+    // MARK: first launch
+
+    /// Three eggs at the camp instead of the pet; they knock now and then until one is picked.
+    func showEggs(_ types: [String]) {
+        pet.unborn = true
+        pet.target = nil
+        let e = map.entry
+        eggs = types.enumerated().map { i, type in
+            let x = e.x - 34 + Double(i) * 34
+            return Egg(type: type, x: x, y: e.y + 14, home: x, t: Double(i) * 0.7)
+        }
+        pet.x = e.x
+        pet.y = e.y + 14
+        eggPhase = .pick
+        eggKnock = 1.2
+        snapCamera()
+    }
+
+    /// The picked egg can open now: it hatches into `sheet` after three knocks.
+    func eggReady(sheet: String) {
+        hatchSheet = sheet
+        if eggPhase == .wait { eggPhase = .crack; eggKnock = 0.4 }
+    }
+
+    /// Something went wrong while it was being hatched: back to waiting (the egg keeps knocking softly).
+    func eggWaiting() {
+        hatchSheet = nil
+        if eggPhase == .crack { eggPhase = .wait }
+    }
+
+    private func tapEgg(_ x: Double, _ y: Double) {
+        guard let i = eggs.firstIndex(where: { $0.alpha > 0.5 && abs(x - $0.x) < 16 && y > $0.y - 30 && y < $0.y + 6 }) else { return }
+        switch eggPhase {
+        case .pick:
+            eggPhase = .settle
+            eggs[i].hop = 1
+            sound.play("pop", volume: 0.35)
+            burst(eggs[i].x, eggs[i].y - 28, 2, .spark)
+            for j in eggs.indices where j != i {
+                eggs[j].leaving = true
+                let (ex, ey) = (eggs[j].x, eggs[j].y)
+                after(0.18) { [weak self] in
+                    self?.effects.append(Effect(kind: .smoke, x: ex, y: ey + 2, d: 0.6))
+                    self?.sound.play("swoosh", volume: 0.35)
+                }
+            }
+            let picked = eggs[i]
+            after(0.5) { [weak self] in
+                guard let self else { return }
+                self.eggs = [picked]
+                self.eggs[0].x = self.map.entry.x
+                self.eggPhase = self.hatchSheet == nil ? .wait : .crack
+                self.onEggPicked?(picked.type)
+            }
+        case .wait:
+            eggs[i].wob = 1
+            sound.play("tap", volume: 0.2, rate: 0.8)
+        case .crack:
+            eggs[i].cracks += 1
+            eggs[i].wob = 1
+            eggKnock = 3
+            sound.play("tap", volume: 0.35)
+            sound.play("bounce", volume: 0.3, rate: 0.9 + Float(eggs[i].cracks) * 0.12)
+            for _ in 0..<4 {
+                effects.append(Effect(kind: .shell, x: eggs[i].x + Double.random(in: -5...5), y: eggs[i].y - 12, vx: Double.random(in: -25...25), vy: -30 - Double.random(in: 0..<30), d: 0.5))
+            }
+            if eggs[i].cracks >= 3 { hatch(i) }
+        case .none, .settle, .hatching: break
+        }
+    }
+
+    private func hatch(_ i: Int) {
+        eggPhase = .hatching
+        eggs[i].shaking = true
+        let e = eggs[i]
+        after(0.7) { [weak self] in
+            guard let self, let sheet = self.hatchSheet else { return }
+            self.flash = self.reduceMotion ? 0 : 0.9
+            self.eggs = []
+            self.sound.play("reveal", volume: 0.4)
+            self.effects.append(Effect(kind: .smoke, x: e.x, y: e.y + 2, d: 0.6))
+            for _ in 0..<10 {
+                self.effects.append(Effect(kind: .shell, x: e.x, y: e.y - 14, vx: Double.random(in: -45...45), vy: -40 - Double.random(in: 0..<40), d: 0.7))
+            }
+            self.pet.sheet = sheet
+            self.pet.unborn = false
+            self.pet.x = e.x
+            self.pet.y = e.y
+            self.pet.face = 1
+            self.pet.t = 0
+            self.hop(1.4)
+            self.emote("heart", 1.6)
+            self.burst(e.x, e.y - 40, 4, .heart)
+            self.after(0.5) { [weak self] in self?.sound.play("yay", volume: 0.35) }
+            self.after(1.7) { [weak self] in
+                self?.eggPhase = .none
+                self?.onHatched?()
+            }
+        }
     }
 
     // MARK: one frame
@@ -138,42 +589,31 @@ final class WorldEngine {
         return canvas?.image()
     }
 
+    func pause() {
+        last = nil
+        sound.stopAll()
+    }
+
     private func update(_ dt: Double) {
         t += dt
-        let wasUp = pet.hop > 0
-        pet.t += dt
-        pet.hop = max(0, pet.hop - dt * 2.2)
-        if wasUp && pet.hop == 0 {
-            pet.land = 0.2
-            if !map.pond.contains(pet.x, pet.y) {
-                effects.append(Effect(kind: .dust, x: pet.x - 7, y: pet.y, d: 0.35))
-                effects.append(Effect(kind: .dust, x: pet.x + 7, y: pet.y, d: 0.35))
-            }
-        }
-        pet.land = max(0, pet.land - dt)
-        let swim = map.pond.contains(pet.x, pet.y)
-        if let tgt = pet.target {
-            let dx = tgt.x - pet.x, dy = tgt.y - pet.y, dist = hypot(dx, dy), sp = (swim ? 30 : 52) * dt
-            if abs(dx) > 0.5 { pet.face = dx > 0 ? 1 : -1 }
-            if dist <= sp {
-                pet.x = tgt.x
-                pet.y = tgt.y
-                pet.target = nil
-                pet.walking = false
-            } else {
-                pet.x += dx / dist * sp
-                pet.y += dy / dist * sp
-                pet.walking = true
-                if hypot(pet.x - pet.lastPrint.x, pet.y - pet.lastPrint.y) > 7 && !swim {
-                    pet.lastPrint = (pet.x, pet.y)
-                    pet.side = -pet.side
-                    prints.append((pet.x + pet.side * 3, pet.y + 1, t))
-                    if prints.count > 80 { prints.removeFirst() }
-                }
-                if !swim && Double.random(in: 0..<1) < dt * 8 { effects.append(Effect(kind: .dust, x: pet.x - pet.face * 8, y: pet.y, d: 0.4)) }
-                if swim && Double.random(in: 0..<1) < dt * 3 { effects.append(Effect(kind: .ring, x: pet.x, y: pet.y - 10, d: 0.7)) }
-            }
-        }
+        let due = timers.filter { $0.at <= t }
+        timers.removeAll { $0.at <= t }
+        for d in due { d.run() }
+
+        updatePet(dt)
+        updateAnimals(dt)
+        updateEggs(dt)
+
+        rain += (rainTarget - rain) * (reduceMotion ? 1 : 1 - exp(-dt * 1.2))
+        let gust = 0.8 + 0.1 * sin(t * 0.7) + 0.1 * sin(t * 1.9 + 1)
+        rainLevel = rain * gust
+        rainRun += dt * (170 + 120 * rainLevel)
+        if rainbow > 0 && rain < 0.2 { rainbow = max(0, rainbow - dt / 14) }
+        if time != .night && rain < 0.2 && t > nextBird { nextBird = t + 7 + Double.random(in: 0..<12); sound.bird() }
+        sound.rain(rainLevel)
+        sound.music(time == .night ? .night : time == .dawn ? .dawn : .day)
+        flash = max(0, flash - dt * 2.2)
+
         for (k, v) in shake { shake[k] = v - dt * 2 > 0 ? v - dt * 2 : nil }
         prints.removeAll { t - $0.t >= 8 }
 
@@ -187,9 +627,114 @@ final class WorldEngine {
             cam.x += (tx - cam.x) * k
             cam.y += (ty - cam.y) * k
         }
-        for i in effects.indices { effects[i].t += dt }
+
+        var fired: [() -> Void] = []
+        for i in effects.indices {
+            let was = effects[i].t
+            effects[i].t += dt
+            if was < 0 && effects[i].t >= 0, let s = effects[i].start { fired.append(s) }
+            if effects[i].t >= effects[i].d, let then = effects[i].then { fired.append(then); effects[i].then = nil }
+        }
         effects.removeAll { $0.t >= $0.d }
+        for f in fired { f() }
         if var m = marker { m.t += dt; marker = m.t > 0.6 ? nil : m }
+    }
+
+    private func updatePet(_ dt: Double) {
+        let wasUp = pet.hop > 0
+        pet.t += dt
+        pet.hop = max(0, pet.hop - dt * 2.2)
+        let swim = map.pond.contains(pet.x, pet.y)
+        if wasUp && pet.hop == 0 {
+            pet.land = 0.2
+            if !swim {
+                effects.append(Effect(kind: .dust, x: pet.x - 7, y: pet.y, d: 0.35))
+                effects.append(Effect(kind: .dust, x: pet.x + 7, y: pet.y, d: 0.35))
+            }
+        }
+        pet.land = max(0, pet.land - dt)
+        if pet.dance > 0 {
+            pet.dance = max(0, pet.dance - dt)
+            pet.face = Int(pet.dance / 0.14) % 2 == 1 ? 1 : -1
+            if pet.dance == 0 { hop(0.8) }
+        }
+        if pet.mode == .nap { pet.nap -= dt; if pet.nap <= 0 { pet.mode = .idle; hop(0.5) } }
+        pet.busy = max(0, pet.busy - dt)
+        pet.wake = max(0, pet.wake - dt)
+        guard !pet.unborn else { return }
+
+        if let tgt = pet.target, pet.wake <= 0 {
+            let dx = tgt.x - pet.x, dy = tgt.y - pet.y, dist = hypot(dx, dy), sp = (swim ? 30 : 52) * dt
+            if abs(dx) > 0.5 { pet.face = dx > 0 ? 1 : -1 }
+            if dist <= sp {
+                pet.x = tgt.x
+                pet.y = tgt.y
+                pet.target = nil
+                pet.mode = .idle
+                let f = onArrive
+                onArrive = nil
+                f?()
+            } else {
+                pet.x += dx / dist * sp
+                pet.y += dy / dist * sp
+                pet.mode = .walk
+                if hypot(pet.x - pet.lastPrint.x, pet.y - pet.lastPrint.y) > 7 && !swim {
+                    pet.lastPrint = (pet.x, pet.y)
+                    pet.side = -pet.side
+                    prints.append((pet.x + pet.side * 3, pet.y + 1, t))
+                    if prints.count > 80 { prints.removeFirst() }
+                }
+                if !swim && Double.random(in: 0..<1) < dt * 8 { effects.append(Effect(kind: .dust, x: pet.x - pet.face * 8, y: pet.y, d: 0.4)) }
+                if swim && Double.random(in: 0..<1) < dt * 3 { effects.append(Effect(kind: .smallRing, x: pet.x, y: pet.y - 10, d: 0.7)) }
+                if t - pet.lastStep > (swim ? 0.42 : 0.27) {
+                    pet.lastStep = t
+                    sound.step(map.ground(pet.x, pet.y))
+                }
+            }
+        } else if pet.mode != .sleep && pet.mode != .nap && pet.busy <= 0 && pet.dance <= 0 {
+            pet.idle += dt
+            if time == .night && pet.idle > 9 {
+                pet.idle = 0
+                goToBed()
+            } else if time != .night && pet.idle > 5 {
+                pet.idle = 0
+                if Double.random(in: 0..<1) < 0.2 {
+                    let P = map.pond
+                    walk(to: P.cx + Double.random(in: -0.5...0.5) * P.rx, P.cy + Double.random(in: -0.5...0.5) * P.ry)
+                } else { idleAct() }
+            }
+        }
+    }
+
+    private func updateEggs(_ dt: Double) {
+        guard !eggs.isEmpty else { return }
+        for i in eggs.indices {
+            eggs[i].t += dt
+            eggs[i].hop = max(0, eggs[i].hop - dt * 2.2)
+            eggs[i].wob = max(0, eggs[i].wob - dt * 2.4)
+            if eggs[i].leaving { eggs[i].alpha = max(0, eggs[i].alpha - dt * 4) }
+        }
+        eggKnock -= dt
+        switch eggPhase {
+        case .pick:
+            // now and then one of them knocks, so you know they're alive
+            if eggKnock <= 0, let i = eggs.indices.randomElement() {
+                eggKnock = 1.4 + Double.random(in: 0..<1)
+                eggs[i].wob = 1
+                sound.play("tap", volume: 0.18, rate: 0.8)
+            }
+        case .settle:
+            if let i = eggs.firstIndex(where: { !$0.leaving }) {
+                eggs[i].x += (map.entry.x - eggs[i].x) * min(1, dt * 8)
+            }
+        case .wait, .crack:
+            if eggKnock <= 0 {
+                eggKnock = eggPhase == .crack ? 2.2 : 1.2
+                if !eggs.isEmpty { eggs[0].wob = 1 }
+                sound.play("tap", volume: 0.2, rate: 0.8)
+            }
+        case .none, .hatching: break
+        }
     }
 
     // MARK: drawing
@@ -203,7 +748,7 @@ final class WorldEngine {
         c.draw(map.ground, 0, 0)
         // ripples drift across the open water
         for p in map.pools { c.draw(WorldArt.frame("world-ripple", Int(t * 3 + p.phase), width: 16), p.x, p.y) }
-        if bloom < 0.995 {
+        if bloom < 0.995 && !pet.unborn {
             let p = map.pathAt(bloom)
             c.draw(WorldArt.frame("world-spark", Int(t * 8), width: 10), p.x - 5, p.y - 8 - sin(t * 4).rounded())
         }
@@ -227,10 +772,117 @@ final class WorldEngine {
         var list: [(y: Double, draw: () -> Void)] = []
         for (i, e) in map.things.enumerated() { list.append((e.kind == .basket ? e.y - 24 : e.y, { self.drawThing(e, shake: self.shake[i] ?? 0, c) })) }
         for f in map.flowers where f.u <= bloom { list.append((f.y, { self.drawFlower(f, c) })) }
-        list.append((pet.y, { self.drawPet(c) }))
+        for m in wilds { list.append((m.y, { self.drawCritter(m, c) })) }
+        list.append((frog.y, { self.drawFrog(c) }))
+        list.append((hen.y, { self.drawHen(c) }))
+        for e in eggs { list.append((e.y, { self.drawEgg(e, c) })) }
+        if pet.mode != .sleep && !pet.unborn { list.append((pet.y, { self.drawPet(c) })) }
         for item in list.sorted(by: { $0.y < $1.y }) { item.draw() }
+        // butterflies flutter above everything on the ground
+        if time != .night && rain < 0.3 { for f in flies { drawFly(f, c) } }
         for f in effects { drawEffect(f, c) }
+        // cloud shadows drift over the ground
+        if time != .night && rain < 0.95, let cloud = cloudImage() {
+            c.setAlpha(0.07 * (1 - rain))
+            for i in 0..<3 {
+                let x = (t * Double(5 + i * 2) + Double(i) * 170).truncatingRemainder(dividingBy: map.width + 260) - 170
+                let y = 40 + Double(i) * 190 + sin(t * 0.05 + Double(i)) * 20
+                c.draw(cloud, x, y, width: 160, height: 72)
+            }
+            c.setAlpha(1)
+        }
+        // rain lands on the ground
+        if rain > 0.05 {
+            let n = Int((4 + 14 * rainLevel).rounded())
+            for i in 0..<n {
+                let run = t * 1.7 + Double(i) * 0.37, ph = run - run.rounded(.down), sd = Int(run.rounded(.down)) * 31 + i * 17
+                let x = cam.x + Double((sd * 73) % 1000) / 1000 * Double(viewW), y = cam.y + Double((sd * 151) % 1000) / 1000 * Double(viewH)
+                c.setAlpha(rain * (1 - ph))
+                c.draw(WorldArt.frame("world-rainfloor", Int(ph * 3), width: 8), x - 4, y - 4)
+            }
+            c.setAlpha(1)
+        }
         c.ctx.restoreGState()
+        drawSky(c)
+    }
+
+    /// Light over the whole view: night, dawn, rain, the rainbow, the hatching flash.
+    private func drawSky(_ c: PixelCanvas) {
+        let W = Double(viewW), H = Double(viewH), all = CGRect(x: 0, y: 0, width: W, height: H)
+        if time == .night {
+            c.ctx.setBlendMode(.multiply)
+            c.rect(0, 0, W, H, .hex("#3a427e"))
+            c.ctx.setBlendMode(.normal)
+            glow(c, map.tent.x, map.tent.y - 8, 34, .hex("#ffbe5a", goalMet ? 0.55 : 0.22))
+            if goalMet { glow(c, 156, 178, 30 + sin(t * 9) * 2, .hex("#ff8c32", 0.5)) }
+            for i in 0..<10 {
+                let a = t * 0.8 + Double(i) * 2.1
+                let wx = 30 + Double((i * 53) % 200) + sin(a) * 8, wy = 210 + Double((i * 97) % 320) + cos(a * 0.7) * 6
+                c.rect((wx - cam.x).rounded(), (wy - cam.y).rounded(), 1, 1, .hex("#fff096", 0.45 + 0.45 * sin(a * 2.3)))
+            }
+        } else if time == .dawn {
+            c.rect(0, 0, W, H, .hex("#ffaa78", 0.16))
+        }
+        if rain > 0.01 {
+            c.setAlpha(min(1, rain * 1.2) * 0.5)
+            c.ctx.setBlendMode(.multiply)
+            c.ctx.setFillColor(.hex("#8494b4"))
+            c.ctx.fill(all)
+            c.ctx.setBlendMode(.normal)
+            c.setAlpha(1)
+            if !reduceMotion, let drop = WorldArt.frame("world-rain", 0, width: 8) {
+                let L = rainLevel, n = Int((90 * L * L + 12 * L).rounded())
+                c.setAlpha(0.55 + 0.25 * L)
+                for i in 0..<n {
+                    let run = rainRun * (1 + Double(i % 5) * 0.15) + Double(i) * 53
+                    let cyc = (run / (H + 20)).rounded(.down), y = run.truncatingRemainder(dividingBy: H + 20) - 10
+                    let h = sin(Double(i) * 127.1 + cyc * 311.7) * 43758.5453, x0 = (h - h.rounded(.down)) * (W + 40)
+                    let x = (x0 - y * 0.18 + W + 40).truncatingRemainder(dividingBy: W + 40) - 20
+                    c.draw(drop, x, y)
+                }
+                c.setAlpha(1)
+            }
+        }
+        if rainbow > 0 && time != .night {
+            let a = min(1, rainbow * 3) * min(1, (1 - rain) * 2) * 0.55
+            let colors = ["#ff6b6b", "#ffa94d", "#ffe066", "#8ce99a", "#74c0fc", "#b197fc"]
+            c.setAlpha(a * 0.8)
+            c.ctx.setBlendMode(.screen)
+            c.ctx.setLineWidth(3)
+            for (i, col) in colors.enumerated() {
+                let r = W * 0.7 - Double(i) * 3, cx = W * 0.5, cy = H * 0.34
+                c.ctx.setStrokeColor(.hex(col))
+                c.ctx.beginPath()
+                for k in 0...48 {
+                    let ang = Double.pi * (1.02 + 0.96 * Double(k) / 48)
+                    let p = CGPoint(x: cx + r * cos(ang), y: cy + r * sin(ang))
+                    if k == 0 { c.ctx.move(to: p) } else { c.ctx.addLine(to: p) }
+                }
+                c.ctx.strokePath()
+            }
+            c.ctx.setBlendMode(.normal)
+            c.setAlpha(1)
+        }
+        if flash > 0 { c.rect(0, 0, W, H, .hex("#fffdf0", flash)) }
+    }
+
+    private func glow(_ c: PixelCanvas, _ x: Double, _ y: Double, _ r: Double, _ color: CGColor) {
+        let center = CGPoint(x: x - cam.x.rounded(), y: y - cam.y.rounded())
+        guard let g = CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB), colors: [color, color.copy(alpha: 0) ?? color] as CFArray, locations: [0, 1]) else { return }
+        c.ctx.saveGState()
+        c.ctx.setBlendMode(.plusLighter)
+        c.ctx.drawRadialGradient(g, startCenter: center, startRadius: 0, endCenter: center, endRadius: r, options: [])
+        c.ctx.restoreGState()
+    }
+
+    private func cloudImage() -> CGImage? {
+        if let cloudShadow { return cloudShadow }
+        guard let src = WorldArt.sheet("world-cloud"), let pc = PixelCanvas(width: src.width, height: src.height) else { return nil }
+        pc.draw(src, 0, 0)
+        pc.ctx.setBlendMode(.sourceIn)
+        pc.rect(0, 0, Double(src.width), Double(src.height), .hex("#1c3a2a"))
+        cloudShadow = pc.image()
+        return cloudShadow
     }
 
     private func shadow(_ c: PixelCanvas, _ x: Double, _ y: Double, _ rx: Double, _ ry: Double = 2) {
@@ -264,16 +916,34 @@ final class WorldEngine {
         case .tent:
             shadow(c, e.x, e.y + 1, 24, 4)
             c.draw(WorldArt.tile("world-camp", 4, 0, 3, 3), e.x - 24, e.y - 47)
+            if time == .night {
+                c.setAlpha(goalMet ? 0.55 + 0.08 * sin(t * 6) : 0.25)
+                c.rect(e.x - 7, e.y - 14, 14, 11, .hex("#ffcf6a"))
+                c.setAlpha(1)
+            }
+            if pet.mode == .sleep {   // asleep inside
+                let white = CGColor.hex("#fffdf6")
+                for (i, w) in [(0, 3.0), (1, 4.0)] {
+                    let zx = e.x + 8 + Double(i) * 5 + sin(t * 2 + Double(i)), zy = e.y - 24 - Double(i) * 6 - (t * 6 + Double(i) * 4).truncatingRemainder(dividingBy: 6)
+                    c.rect(zx, zy, w, 1, white); c.rect(zx + w - 1, zy + 1, 1, 1, white); c.rect(zx, zy + 2, w, 1, white)
+                }
+            }
         case .mailbox:
             shadow(c, e.x, e.y + 1, 7)
             c.draw(WorldArt.tile("world-element", 6, 3, 1, 2), e.x - 8 + s / 2, e.y - 29)
         case .basket:
-            c.draw(WorldArt.tile("world-camp", 8, 5, 2, 2), e.x - 16, e.y - 22)
+            c.draw(WorldArt.tile("world-camp", 8, 5, 2, 2), e.x - 16 + s / 2, e.y - 22)
         case .sign:
             shadow(c, e.x, e.y + 1, 7)
             c.draw(WorldArt.tile("world-camp", 7, 5, 1, 2), e.x - 8 + s / 2, e.y - 31)
         case .fire:
             c.draw(WorldArt.tile("world-camp", 12, 5, 2, 2), e.x - 16, e.y - 24)
+            if goalMet {
+                for i in 0..<3 {
+                    let q = (t * 1.6 + Double(i) / 3).truncatingRemainder(dividingBy: 1)
+                    c.draw(WorldArt.frame("world-fire", Int(q * 12), width: 8), e.x - 4 + Double(i - 1) * 4, e.y - 16 - q * 10)
+                }
+            }
         }
     }
 
@@ -287,56 +957,172 @@ final class WorldEngine {
         }
     }
 
+    private func drawEmote(_ e: Emote?, x: Double, headY: Double, _ c: PixelCanvas) {
+        guard let e, t <= e.until else { return }
+        let names = ["heart": "world-emote27", "note": "world-emote6", "bang": "world-emote22", "q": "world-emote23", "z": "world-emote28", "star": "world-emote29", "sweat": "world-emote13", "dots": "world-emote20"]
+        guard let name = names[e.kind], let im = WorldArt.sheet(name) else { return }
+        let age = t - e.at, pop = reduceMotion ? 0 : (max(0, 1 - age / 0.15) * 4).rounded(), left = e.until - t
+        if left < 0.15 && !reduceMotion { c.setAlpha(left / 0.15) }
+        c.draw(im, x + 3, headY - Double(im.height) - 1 + pop)
+        c.setAlpha(1)
+    }
+
     private func drawPet(_ c: PixelCanvas) {
         let swim = map.pond.contains(pet.x, pet.y)
         let b = pet.hop > 0 ? (sin(pet.hop * .pi) * 10 * min(1, pet.hop)).rounded() : 0
         var action = "idle", fps = 4.0
-        if pet.walking { action = "happy"; fps = 9 }
-        if pet.hop > 0 { action = "happy"; fps = 10 }
+        if pet.mode == .walk { action = "happy"; fps = 9 }
+        if pet.hop > 0 || pet.dance > 0 { action = "happy"; fps = 10 }
+        if pet.wake > 0 { action = "sleepy"; fps = 4 }
+        if pet.mode == .nap { action = "sleep"; fps = 2 }
         let sheet = "\(pet.sheet)-\(action)", foot = Double(WorldArt.footY(sheet))
         let f = Int(reduceMotion ? 0 : pet.t * fps)
-        let bob = pet.walking && !swim && !reduceMotion ? (abs(sin(pet.t * 14)) * 2).rounded() : 0
+        let bob = pet.mode == .walk && !swim && !reduceMotion ? (abs(sin(pet.t * 14)) * 2).rounded() : 0
         let x = pet.x - 24, y = pet.y - foot + 1 - b - bob
         let flip = pet.face < 0
         if swim {
             c.draw(WorldArt.frame(sheet, f, width: 48, height: Int(foot) - 16), x, y + 8, flip: flip)
             c.rect(pet.x - 14, pet.y - 9, 28, 1, map.theme.waterLight)
             c.rect(pet.x - 10 + sin(t * 5) * 2, pet.y - 8, 20, 1, map.theme.waterDark)
-            return
-        }
-        shadow(c, pet.x, pet.y, 12 - min(4, b / 3), 3)
-        // squash when it lands, stretch on the way up
-        var sx = 1.0, sy = 1.0
-        if !reduceMotion {
-            if pet.land > 0 {
-                let k = sin(pet.land / 0.2 * .pi)
-                sx = 1 + 0.12 * k
-                sy = 1 - 0.12 * k
-            } else if pet.hop > 0 && pet.hop > pet.hopMax * 0.7 {
-                sx = 0.93
-                sy = 1.08
+        } else {
+            shadow(c, pet.x, pet.y, 12 - min(4, b / 3), 3)
+            // squash when it lands, stretch on the way up
+            var sx = 1.0, sy = 1.0
+            if !reduceMotion {
+                if pet.land > 0 {
+                    let k = sin(pet.land / 0.2 * .pi)
+                    sx = 1 + 0.12 * k
+                    sy = 1 - 0.12 * k
+                } else if pet.hop > 0 && pet.hop > pet.hopMax * 0.7 {
+                    sx = 0.93
+                    sy = 1.08
+                }
+            }
+            let img = WorldArt.frame(sheet, f, width: 48)
+            if sx == 1 && sy == 1 {
+                c.draw(img, x, y, flip: flip)
+            } else {
+                c.scaled(about: pet.x.rounded(), (y + foot - 1).rounded(), sx, sy) { c.draw(img, x, y, flip: flip) }
             }
         }
-        let img = WorldArt.frame(sheet, f, width: 48)
-        if sx == 1 && sy == 1 {
-            c.draw(img, x, y, flip: flip)
+        drawEmote(pet.emote, x: pet.x, headY: pet.y - 36 - b + (swim ? 8 : 0), c)
+    }
+
+    private func drawCritter(_ m: WorldEngine.Critter, _ c: PixelCanvas) {
+        let b = m.hop > 0 ? (sin(m.hop * .pi) * 8 * min(1, m.hop)).rounded() : 0
+        let moving = hypot(m.tx - m.x, m.ty - m.y) > 1
+        shadow(c, m.x, m.y, 10, 3)
+        let foot = Double(WorldArt.footY(m.name))
+        let bob = moving && !reduceMotion ? abs(sin(m.t * 10)).rounded() : 0
+        c.draw(WorldArt.frame(m.name, reduceMotion ? 0 : Int(m.t * 4), width: 48), m.x - 24, m.y - foot + 1 - b - bob, flip: m.face < 0)
+        drawEmote(m.emote, x: m.x, headY: m.y - 34 - b, c)
+    }
+
+    private func drawFrog(_ c: PixelCanvas) {
+        guard !frog.hidden else { return }
+        let z = frog.z.rounded()
+        c.oval(frog.x, frog.y, 5 - min(2, z / 5), 1, .hex("#000000", 0.16))
+        c.draw(WorldArt.frame("world-frog", frog.jump != nil ? 1 : 0, width: 16), frog.x - 8, frog.y - z - 15, flip: frog.face < 0)
+        if time == .night { sleepZ(c, frog.x, frog.y) }
+    }
+
+    private func drawHen(_ c: PixelCanvas) {
+        let moving = hypot(hen.tx - hen.x, hen.ty - hen.y) > 1
+        c.oval(hen.x, hen.y, 5, 1, .hex("#000000", 0.16))
+        var f = 0
+        if moving { f = Int(hen.t * 8) % 2 } else if hen.peck > 0 { f = Int(hen.t * 6) % 2 }
+        let bob = moving && !reduceMotion ? Double(Int(hen.t * 8) % 2) : 0
+        c.draw(WorldArt.frame("world-chicken", f, width: 16), hen.x - 8, hen.y - bob - 15, flip: hen.face < 0)
+        if time == .night { sleepZ(c, hen.x, hen.y) }
+    }
+
+    private func sleepZ(_ c: PixelCanvas, _ x: Double, _ y: Double) {
+        let zy = y - 20 - (t * 5).truncatingRemainder(dividingBy: 5), white = CGColor.hex("#fffdf6")
+        c.rect(x + 4, zy, 2, 1, white); c.rect(x + 5, zy + 1, 1, 1, white); c.rect(x + 4, zy + 2, 2, 1, white)
+    }
+
+    private func drawFly(_ f: Fly, _ c: PixelCanvas) {
+        let x = f.x.rounded(), y = (f.y - f.z).rounded(), open = Int(f.t * (f.flee > 0 ? 18 : 9)) % 2 == 0
+        c.rect(x - 1, f.y.rounded(), 3, 1, .hex("#000000", 0.18))
+        if open {
+            c.rect(x - 3, y - 2, 3, 3, f.colors.0); c.rect(x + 1, y - 2, 3, 3, f.colors.0)
+            c.rect(x - 2, y + 1, 2, 2, f.colors.1); c.rect(x + 1, y + 1, 2, 2, f.colors.1)
         } else {
-            c.scaled(about: pet.x.rounded(), (y + foot - 1).rounded(), sx, sy) { c.draw(img, x, y, flip: flip) }
+            c.rect(x - 1, y - 3, 1, 3, f.colors.0); c.rect(x + 1, y - 3, 1, 3, f.colors.0)
         }
+        c.rect(x, y - 2, 1, 5, .hex("#2a2418"))
+    }
+
+    private func drawEgg(_ e: Egg, _ c: PixelCanvas) {
+        guard e.alpha > 0 else { return }
+        let name = "egg-\(e.type)", b = (sin(e.hop * .pi) * 10).rounded(), foot = Double(WorldArt.footY(name))
+        let w = e.wob > 0 && !reduceMotion ? sin(e.wob * 22) * 0.22 * e.wob : 0
+        let sh = e.shaking ? (Int(t * 30) % 2 == 0 ? 1.0 : -1.0) : 0
+        c.setAlpha(e.alpha)
+        c.oval(e.x, e.y, 10 - min(4, b / 3), 3, .hex("#000000", 0.16))
+        c.ctx.saveGState()
+        c.ctx.translateBy(x: e.x.rounded() + sh, y: (e.y - b).rounded())
+        c.ctx.rotate(by: w)
+        c.draw(WorldArt.frame(name, reduceMotion ? 0 : Int(e.t * 3), width: 48), -24, -foot + 1)
+        // cracks: a jagged line that grows with each knock
+        let mid = -((foot - Double(WorldArt.topY(name))) * 0.5).rounded()
+        let pts: [(Double, Double)] = [(-7, mid + 1), (-4, mid - 2), (-1, mid + 1), (2, mid - 2), (5, mid + 1), (7, mid - 1)]
+        let ink = CGColor.hex("#2a2418")
+        for i in 0..<min(pts.count - 1, e.cracks * 2) {
+            let (x0, y0) = pts[i], (x1, y1) = pts[i + 1]
+            for s in 0...3 { c.rect(x0 + (x1 - x0) * Double(s) / 3, y0 + (y1 - y0) * Double(s) / 3, 1, 1, ink) }
+        }
+        c.ctx.restoreGState()
+        c.setAlpha(1)
     }
 
     private func drawEffect(_ f: Effect, _ c: PixelCanvas) {
+        guard f.t >= 0 else { return }
         let q = f.t / f.d
         switch f.kind {
         case .dust:
             c.setAlpha(0.5 * (1 - q))
             c.rect(f.x - 1, f.y - 2 - q * 3, 3, 2, .hex("#fffdf6"))
-        case .ring:
+        case .ring, .smallRing:
             c.setAlpha(1 - q)
-            let r = 6 + q * 6
+            let small = f.kind == .smallRing, r = (small ? 6 : 10) + q * (small ? 6 : 14)
             c.oval(f.x, f.y, r, r * 0.35, map.theme.waterLight)
             c.oval(f.x, f.y, r - 1, r * 0.35 - 1, map.theme.water)
+        case .drop:
+            c.setAlpha(1 - q)
+            c.rect(f.x + f.vx * f.t, f.y + f.vy * f.t + 80 * f.t * f.t, 1, 2, map.theme.waterLight)
+        case .shell:
+            c.setAlpha(1 - q)
+            c.rect(f.x + f.vx * f.t, f.y + f.vy * f.t + 90 * f.t * f.t, 2, 2, .hex("#fffdf6"))
+        case .heart:
+            c.setAlpha(1 - q * q)
+            heart(c, f.x - 2, f.y + f.vy * f.t * 2)
+        case .note:
+            c.setAlpha(1 - q)
+            c.draw(WorldArt.sheet("world-emote6"), f.x + sin(f.t * 8) * 3, f.y + f.vy * f.t * 2)
+        case .spark:
+            c.draw(WorldArt.frame("world-spark", Int(q * 7), width: 10), f.x - 5, f.y + f.vy * f.t * 2 - 4)
+        case .leaf:
+            c.setAlpha(min(1, (1 - q) * 3))
+            c.draw(WorldArt.frame("world-leaf", Int(f.t * 8), width: 12), f.x - 6 + sin(f.t * 5) * 5, f.y + q * 30)
+        case .smoke:
+            c.setAlpha(0.85)
+            c.draw(WorldArt.frame("world-smoke", Int(q * 6), width: 32), f.x - 16, f.y - 26)
+        case .fish:
+            let k = min(1, q), x = f.x + (f.x1 - f.x) * k, y = f.y - sin(k * .pi) * 20
+            c.ctx.saveGState()
+            c.ctx.translateBy(x: x.rounded(), y: y.rounded())
+            c.ctx.rotate(by: (k - 0.5) * -2.2)
+            c.draw(WorldArt.frame("world-fish", k < 0.5 ? 0 : 1, width: 16), -8, -8, flip: f.x1 < f.x)
+            c.ctx.restoreGState()
         }
         c.setAlpha(1)
+    }
+
+    private func heart(_ c: PixelCanvas, _ x: Double, _ y: Double) {
+        let red = CGColor.hex("#ff5c7a")
+        c.rect(x, y, 2, 1, red); c.rect(x + 3, y, 2, 1, red); c.rect(x - 1, y + 1, 7, 2, red)
+        c.rect(x, y + 3, 5, 1, red); c.rect(x + 1, y + 4, 3, 1, red); c.rect(x + 2, y + 5, 1, 1, red)
+        c.rect(x, y + 1, 1, 1, .hex("#ffd0da"))
     }
 }

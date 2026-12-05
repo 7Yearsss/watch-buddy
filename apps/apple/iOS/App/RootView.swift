@@ -15,8 +15,14 @@ struct RootView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background(Palette.bg)
             case .onboarding:
-                OnboardingView(model: model)
-                    .transition(.opacity)
+                // The demo tour and the screenshot runs still step through the classic pages.
+                if model.tour || UserDefaults.standard.string(forKey: "onboardingStep") != nil {
+                    OnboardingView(model: model)
+                        .transition(.opacity)
+                } else {
+                    WorldOnboarding(model: model)
+                        .transition(.opacity)
+                }
             case .ready:
                 if let view = model.view {
                     WorldHome(model: model, view: view, check: check)

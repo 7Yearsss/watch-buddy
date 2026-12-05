@@ -15,7 +15,7 @@ struct WorldHome: View {
     @State private var detent: PresentationDetent = .medium
 
     var body: some View {
-        WorldView(look: PetFigure.Look(view.display), bloom: bloom)
+        WorldView(look: PetFigure.Look(view.display), bloom: bloom, goalMet: bloom >= 1)
             .overlay(alignment: .top) { topBar }
             .overlay(alignment: .bottomLeading) {
                 Button { show(nil) } label: {
@@ -241,15 +241,6 @@ struct JournalSheet: View {
     private func back() {
         page = nil
         detent = .medium
-    }
-}
-
-/// Pressed: shrinks a little, springs back on release.
-private struct PressScale: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .scaleEffect(configuration.isPressed ? 0.96 : 1)
-            .animation(Motion.press, value: configuration.isPressed)
     }
 }
 

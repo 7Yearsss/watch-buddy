@@ -2,11 +2,17 @@ import PulselingKit
 import SwiftUI
 
 /// The small world (docs/design/14), full screen: tap the ground and the pet walks there, tap it and it hops, drag
-/// to look around. Frames stop while the app isn't in front.
+/// to look around. The light follows the clock, the rain follows the real weather (when Settings allows it). Frames
+/// and sound stop while the app isn't in front.
 struct WorldView: View {
     let look: PetFigure.Look
     /// 0…1: how far up the path today's flowers have opened.
     var bloom: Double = 0
+    /// Today's walking goal is met.
+    var goalMet = false
+    /// First launch: three eggs instead of the pet (see WorldOnboarding).
+    var eggs: [String]? = nil
+    var onEngine: ((WorldEngine) -> Void)? = nil
 
     @State private var engine: WorldEngine?
     @State private var dragging = false
@@ -16,7 +22,7 @@ struct WorldView: View {
     var body: some View {
         GeometryReader { geo in
             TimelineView(.animation(paused: scenePhase != .active)) { context in
-                if let engine, let img = engine.frame(at: context.date, size: geo.size) {
+                if let engine, let img = render(engine, context.date, geo.size) {
                     Image(decorative: img, scale: 1)
                         .interpolation(.none)
                         .resizable()
@@ -45,13 +51,42 @@ struct WorldView: View {
         .accessibilityElement()
         .accessibilityLabel("小世界")
         .onAppear {
-            if engine == nil { engine = WorldEngine(petSheet: Self.sheetBase(look)) }
+            if engine == nil {
+                let e = WorldEngine(petSheet: Self.sheetBase(look))
+                if let eggs { e.showEggs(eggs) }
+                engine = e
+                onEngine?(e)
+            }
             engine?.reduceMotion = reduceMotion
             engine?.bloom = bloom
+            engine?.goalMet = goalMet
         }
         .onChange(of: reduceMotion) { _, on in engine?.reduceMotion = on }
         .onChange(of: bloom) { _, b in engine?.bloom = b }
+        .onChange(of: goalMet) { _, g in engine?.goalMet = g }
         .onChange(of: look) { _, l in engine?.pet.sheet = Self.sheetBase(l) }
+        .onChange(of: scenePhase) { _, p in if p != .active { engine?.pause() } }
+        .onDisappear { engine?.pause() }
+        .task(id: scenePhase) {
+            // the real weather, now and every 20 minutes while it's open
+            while scenePhase == .active && !Task.isCancelled {
+                if let kind = await SkyReader.shared.kind() {
+                    engine?.rainTarget = kind == "storm" ? 1 : kind == "rain" ? 0.4 : 0
+                }
+                try? await Task.sleep(for: .seconds(20 * 60))
+            }
+        }
+    }
+
+    private func render(_ engine: WorldEngine, _ date: Date, _ size: CGSize) -> CGImage? {
+        engine.time = Self.timeOfDay(date)
+        return engine.frame(at: date, size: size)
+    }
+
+    /// Morning 5–8, day until 19, night after.
+    static func timeOfDay(_ date: Date) -> WorldEngine.TimeOfDay {
+        let h = Calendar.current.component(.hour, from: date)
+        return h >= 5 && h < 8 ? .dawn : h >= 8 && h < 19 ? .day : .night
     }
 
     /// The pet's sheets without the action: "pet-water-juvenile", "pet-fire-adult-dragon".
