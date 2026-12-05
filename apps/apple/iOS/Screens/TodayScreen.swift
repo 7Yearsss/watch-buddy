@@ -17,6 +17,7 @@ struct TodayScreen: View {
     @AppStorage("storySeen") private var storySeen = ""
     @AppStorage("lastOpened") private var lastOpened = 0.0
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.inJournal) private var inJournal
     @AppStorage(Decor.key) private var decor = ""
     @AppStorage("celebrated") private var celebrated = 0
     /// Where the pet is on screen (snacks are dropped on it), and a tick per snack eaten.
@@ -573,6 +574,7 @@ struct TodayScreen: View {
     /// The day count and settings. Evolution progress lives on the pet page, where you act on it.
     private var hud: some View {
         HStack {
+            if inJournal { JournalCloseButton() }
             // Name and day; when it doesn't fit (big text, long names) the name goes first, then the words.
             ViewThatFits(in: .horizontal) {
                 if let name = view.petName { Text("\(name) · ") + Text("第 \(view.dayNumber) 天") }

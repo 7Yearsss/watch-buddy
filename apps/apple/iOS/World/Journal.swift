@@ -2,17 +2,19 @@ import PulselingKit
 import SwiftUI
 
 /// The app after hatching (docs/design/14, "手账"): the small world fills the screen; everything that isn't the world
-/// lives in the journal, a sheet that opens on a grid of its pages. Things in the world are shortcuts into it: the
-/// pet's name opens its page, the step count opens the data. `model.tab` still names where to go (notifications,
-/// links, the tour), so setting it opens the journal on that page.
+/// lives in the journal. The book in the corner opens a small drawer of pages; a page opens full screen, with one way
+/// back. Things in the world are shortcuts: the pet's name opens its page, the step count opens the data.
+/// `model.tab` still names where to go (notifications, links, the tour), so setting it opens that page.
 struct WorldHome: View {
     @Bindable var model: AppModel
     let view: PetView
     let check: CheckModel
 
-    @State private var open = false
+    @State private var drawer = false
     @State private var page: JournalPage?
-    @State private var detent: PresentationDetent = .medium
+    @State private var settings = false
+    /// Picked in the drawer: opens once the drawer has gone.
+    @State private var pending: JournalPage?
 
     var body: some View {
         WorldView(look: PetFigure.Look(view.display), bloom: bloom, goalMet: bloom >= 1)
@@ -28,15 +30,30 @@ struct WorldHome: View {
                 .padding(.bottom, 12)
                 .accessibilityLabel(Text("手账"))
             }
-            .sheet(isPresented: $open, onDismiss: { page = nil; model.tab = .world }) {
-                JournalSheet(model: model, view: view, check: check, page: $page, detent: $detent)
+            .sheet(isPresented: $drawer, onDismiss: openPending) {
+                JournalDrawer { p in pending = p; drawer = false }
                     .modifier(Moments(model: model, view: view, active: true))
             }
-            .modifier(Moments(model: model, view: view, active: !open))
+            .background {
+                Color.clear.fullScreenCover(item: $page) { p in
+                    JournalPageView(model: model, view: view, page: p) { page = nil }
+                        .sheet(isPresented: Binding(get: { settings && page != nil }, set: { settings = $0 })) { settingsSheet }
+                        .modifier(Moments(model: model, view: view, active: !settings))
+                }
+                .background {
+                    Color.clear.sheet(isPresented: Binding(get: { settings && page == nil && !drawer }, set: { settings = $0 })) { settingsSheet }
+                }
+            }
+            .modifier(Moments(model: model, view: view, active: page == nil && !drawer && !settings))
             .onAppear { follow(model.tab); if model.showSettings { show(.settings) } }
             .onChange(of: model.tab) { _, t in follow(t) }
             .onChange(of: model.showSettings) { _, on in if on { show(.settings) } }
             .task { if model.tour { await playTour() } }
+    }
+
+    private var settingsSheet: some View {
+        SettingsScreen(model: model, check: check)
+            .modifier(Moments(model: model, view: view, active: true))
     }
 
     private var topBar: some View {
@@ -63,23 +80,31 @@ struct WorldHome: View {
         .padding(.top, 4)
     }
 
-    /// Opens the journal on a page (nil: its grid).
+    /// Opens a page (nil: the drawer of pages). Settings comes up as a sheet over whatever is showing.
     private func show(_ p: JournalPage?) {
         model.showSettings = false
-        if open {
-            withAnimation(Motion.base) { page = p }
-        } else {
-            page = p
-            open = true
+        if drawer {
+            pending = p
+            drawer = false
+            return
         }
-        detent = p == nil ? .medium : .large
+        switch p {
+        case nil: if page == nil && !settings { drawer = true }
+        case .settings?: settings = true
+        case let p?: settings = false; page = p
+        }
+    }
+
+    private func openPending() {
+        guard let p = pending else { return }
+        pending = nil
+        show(p)
     }
 
     private func follow(_ tab: AppModel.Tab) {
         guard tab != .world, let p = JournalPage(tab) else { return }
         show(p)
         model.tab = .world  // so asking for the same page again still opens it
-
     }
 
     /// How far up the path today's flowers have opened: today's steps against the walking wish (or 8,000).
@@ -89,19 +114,25 @@ struct WorldHome: View {
         return min(1, steps / max(1, target))
     }
 
-    /// Demo tour, after hatching: let the morning card play, then open each page of the journal and settings.
+    /// Demo tour, after hatching: let the morning card play, then open each page and settings.
     private func playTour() async {
         let pause = { (s: Double) in try? await Task.sleep(for: .seconds(s)) }
         await pause(16)
-        for p in [JournalPage.today, .pet, .dex, .friends, .data, .settings] {
+        for p in [JournalPage.today, .pet, .dex, .friends, .data] {
             show(p)
             await pause(2.8)
         }
-        open = false
+        page = nil
+        await pause(0.8)
+        show(.settings)
+        await pause(2.6)
+        settings = false
     }
 }
 
-enum JournalPage: Hashable, CaseIterable {
+enum JournalPage: Hashable, CaseIterable, Identifiable {
+    var id: Self { self }
+
     case today, pet, dex, friends, data, settings
 
     init?(_ tab: AppModel.Tab) {
@@ -149,98 +180,88 @@ enum JournalPage: Hashable, CaseIterable {
     }
 }
 
-/// The journal: a grid of pages; a page slides in over it and the back button (or a swipe from the left edge)
-/// slides it away again. Opening a page grows the sheet to full height.
-struct JournalSheet: View {
-    @Bindable var model: AppModel
-    let view: PetView
-    let check: CheckModel
-    @Binding var page: JournalPage?
-    @Binding var detent: PresentationDetent
+/// The journal's drawer: just its pages, as a grid, at the height it needs.
+struct JournalDrawer: View {
+    let pick: (JournalPage) -> Void
 
     var body: some View {
-        ZStack {
-            if let page {
-                pageView(page)
-                    .safeAreaInset(edge: .top, spacing: 0) { header }
-                    .transition(.push(from: .trailing))
-                    .simultaneousGesture(backSwipe)
-            } else {
-                grid.transition(.push(from: .leading))
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 3), spacing: 12) {
+            ForEach(JournalPage.allCases) { p in
+                Button { pick(p) } label: {
+                    VStack(spacing: 8) {
+                        Image(systemName: p.symbol).font(.title2).foregroundStyle(p.tint)
+                        Text(p.title).font(.subheadline.weight(.semibold)).foregroundStyle(Palette.ink)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 84)
+                    .background(Palette.card, in: .rect(cornerRadius: 20))
+                }
+                .buttonStyle(PressScale())
             }
         }
-        .animation(Motion.base, value: page)
-        .presentationDetents([.medium, .large], selection: $detent)
+        .padding(.horizontal, 16)
+        .padding(.top, 26)
+        .frame(maxHeight: .infinity, alignment: .top)
+        .presentationDetents([.height(244)])
         .presentationDragIndicator(.visible)
         .presentationBackground(Palette.bg)
         .presentationCornerRadius(28)
+    }
+}
+
+/// A page of the journal, full screen. Pages with a navigation bar get a close button at its leading edge; the
+/// today and pet pages draw their own (they read `inJournal`), so there is never a second one.
+struct JournalPageView: View {
+    @Bindable var model: AppModel
+    let view: PetView
+    let page: JournalPage
+    let close: () -> Void
+
+    var body: some View {
+        NavigationStack {
+            content
+                .background(Palette.bg)
+                .toolbar {
+                    if page != .today && page != .pet {
+                        ToolbarItem(placement: .topBarLeading) {
+                            Button(action: close) { Image(systemName: "chevron.down") }
+                                .accessibilityLabel(Text("关闭"))
+                        }
+                    }
+                }
+        }
+        .environment(\.inJournal, true)
         .sensoryFeedback(.selection, trigger: page)
     }
 
-    private var header: some View {
-        HStack {
-            Button { back() } label: {
-                Image(systemName: "chevron.left").font(.body.weight(.semibold)).frame(width: 40, height: 40)
-            }
-            .buttonStyle(.plain)
-            .glassCircle()
-            .accessibilityLabel(Text("返回"))
-            Spacer()
-        }
-        .foregroundStyle(Palette.ink)
-        .padding(.horizontal, 16)
-        .padding(.top, 14)
-        .padding(.bottom, 4)
-    }
-
-    private var grid: some View {
-        ScrollView {
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 3), spacing: 12) {
-                ForEach(JournalPage.allCases, id: \.self) { p in
-                    Button { page = p; detent = .large } label: {
-                        VStack(spacing: 8) {
-                            Image(systemName: p.symbol).font(.title2).foregroundStyle(p.tint)
-                            Text(p.title).font(.subheadline.weight(.semibold)).foregroundStyle(Palette.ink)
-                        }
-                        .frame(maxWidth: .infinity, minHeight: 92)
-                        .background(Palette.card, in: .rect(cornerRadius: 20))
-                    }
-                    .buttonStyle(PressScale())
-                }
-            }
-            .padding(.horizontal, 16)
-            .padding(.top, 28)
-        }
-    }
-
     @ViewBuilder
-    private func pageView(_ p: JournalPage) -> some View {
-        switch p {
-        case .settings:
-            SettingsScreen(model: model, check: check)
-        case .today: stack { TodayScreen(model: model, view: view) }
-        case .pet: stack { PetScreen(model: model, view: view) }
-        case .dex: stack { DexScreen(view: view) }
-        case .friends: stack { FriendsScreen(model: model, view: view) }
-        case .data: stack { DataScreen(model: model, view: view) }
+    private var content: some View {
+        switch page {
+        case .today: TodayScreen(model: model, view: view)
+        case .pet: PetScreen(model: model, view: view)
+        case .dex: DexScreen(view: view)
+        case .friends: FriendsScreen(model: model, view: view)
+        case .data: DataScreen(model: model, view: view)
+        case .settings: EmptyView()
         }
     }
+}
 
-    private func stack<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
-        NavigationStack { content().background(Palette.bg) }
-    }
+extension EnvironmentValues {
+    /// Shown as a page of the journal: draw a close button where the page's own top controls are.
+    @Entry var inJournal = false
+}
 
-    /// A drag that starts at the left edge and goes right takes the page back, like a navigation stack.
-    private var backSwipe: some Gesture {
-        DragGesture(minimumDistance: 20)
-            .onEnded { v in
-                if v.startLocation.x < 28 && v.translation.width > 80 && abs(v.translation.height) < v.translation.width { back() }
-            }
-    }
+/// Closes the journal page it's on: a round glass button, for pages that draw their own top bar.
+struct JournalCloseButton: View {
+    @Environment(\.dismiss) private var dismiss
 
-    private func back() {
-        page = nil
-        detent = .medium
+    var body: some View {
+        Button { dismiss() } label: {
+            Image(systemName: "chevron.down").font(.body.weight(.semibold)).frame(width: 40, height: 40)
+        }
+        .buttonStyle(.plain)
+        .glassCircle()
+        .accessibilityLabel(Text("关闭"))
     }
 }
 

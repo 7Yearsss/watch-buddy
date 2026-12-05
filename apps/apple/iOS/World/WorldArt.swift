@@ -7,7 +7,8 @@ import ImageIO
 @MainActor
 enum WorldArt {
     private static var sheets: [String: CGImage] = [:]
-    private static var cuts: [String: CGImage] = [:]
+    private struct Cut: Hashable { let name: String, x: Int, y: Int, w: Int, h: Int }
+    private static var cuts: [Cut: CGImage] = [:]
     private static var feet: [String: Int] = [:]
 
     static func sheet(_ name: String) -> CGImage? {
@@ -21,7 +22,7 @@ enum WorldArt {
 
     /// A rectangle of a sheet, in pixels.
     static func cut(_ name: String, _ r: CGRect) -> CGImage? {
-        let key = "\(name)@\(Int(r.minX)),\(Int(r.minY)),\(Int(r.width)),\(Int(r.height))"
+        let key = Cut(name: name, x: Int(r.minX), y: Int(r.minY), w: Int(r.width), h: Int(r.height))
         if let c = cuts[key] { return c }
         guard let s = sheet(name), let c = s.cropping(to: r) else { return nil }
         cuts[key] = c
@@ -164,8 +165,25 @@ struct PixelCanvas {
 
 extension CGColor {
     /// "#rrggbb", with an optional alpha.
+    /// Made once per colour and alpha: the world asks for the same few dozen every frame.
     static func hex(_ s: String, _ a: CGFloat = 1) -> CGColor {
+        let q = (a * 64).rounded() / 64  // alphas that change every frame share a few dozen colours
+        let key = HexKey(s: s, a: q)
+        if let c = HexKey.made[key] { return c }
+        let c = make(s, q)
+        if HexKey.made.count > 512 { HexKey.made.removeAll() }
+        HexKey.made[key] = c
+        return c
+    }
+
+    private static func make(_ s: String, _ a: CGFloat) -> CGColor {
         let v = UInt32(s.dropFirst(), radix: 16) ?? 0
         return CGColor(srgbRed: CGFloat((v >> 16) & 0xff) / 255, green: CGFloat((v >> 8) & 0xff) / 255, blue: CGFloat(v & 0xff) / 255, alpha: a)
     }
+}
+
+private struct HexKey: Hashable {
+    let s: String, a: CGFloat
+    /// Only the world uses it, and the world draws on the main thread.
+    nonisolated(unsafe) static var made: [HexKey: CGColor] = [:]
 }

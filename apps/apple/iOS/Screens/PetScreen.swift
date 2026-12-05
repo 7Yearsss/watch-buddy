@@ -16,6 +16,7 @@ struct PetScreen: View {
     @State private var tryCount = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Namespace private var duo
+    @Environment(\.inJournal) private var inJournal
 
     private var d: PetDisplay { view.display }
 
@@ -86,6 +87,10 @@ struct PetScreen: View {
                 .glassCircle()
                 .padding(.trailing, 16)
                 .padding(.top, 58) // below the status bar: this page runs under it
+        }
+        .overlay(alignment: .topLeading) {
+            // level with the share button, opposite it
+            if inJournal { JournalCloseButton().foregroundStyle(.white).padding(.leading, 16).padding(.top, 58) }
         }
     }
 

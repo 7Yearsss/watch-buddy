@@ -27,6 +27,7 @@ struct WorldView: View {
                         .interpolation(.none)
                         .resizable()
                         .frame(width: CGFloat(img.width) * WorldEngine.scale, height: CGFloat(img.height) * WorldEngine.scale)
+                        .offset(x: -engine.shift.width, y: -engine.shift.height)
                         .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
                         .clipped()
                 } else {

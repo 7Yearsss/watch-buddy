@@ -163,12 +163,22 @@ final class WorldEngine {
         let first = viewW == 0
         viewW = w
         viewH = h
-        canvas = PixelCanvas(width: w, height: h)
+        // one pixel to spare on each axis, so the picture can slide by part of a pixel (see `shift`)
+        canvas = PixelCanvas(width: w + 1, height: h + 1)
         if first { snapCamera() }
     }
 
     private func clampX(_ x: Double) -> Double { max(0, min(map.width - Double(viewW), x)) }
     private func clampY(_ y: Double) -> Double { max(0, min(map.height - Double(viewH), y)) }
+    /// The camera's whole pixel: the picture is drawn from here.
+    private var camPixel: (x: Double, y: Double) { (cam.x.rounded(.down), cam.y.rounded(.down)) }
+
+    /// How far, in points, to slide the picture up and left: the part of a pixel the camera is past `camPixel`.
+    /// Drawing at whole pixels and sliding the result keeps the view gliding instead of stepping 2 pt at a time.
+    var shift: CGSize {
+        CGSize(width: (cam.x - camPixel.x) * Self.scale, height: (cam.y - camPixel.y) * Self.scale)
+    }
+
     private func snapCamera() { cam = (clampX(pet.x - Double(viewW) / 2), clampY(pet.y - Double(viewH) * 0.58)) }
 
     // MARK: touch
@@ -743,7 +753,7 @@ final class WorldEngine {
         guard let c = canvas else { return }
         c.clear()
         c.ctx.saveGState()
-        let ox = cam.x.rounded(), oy = cam.y.rounded()
+        let (ox, oy) = camPixel
         c.ctx.translateBy(x: -ox, y: -oy)
         c.draw(map.ground, 0, 0)
         // ripples drift across the open water
@@ -808,7 +818,7 @@ final class WorldEngine {
 
     /// Light over the whole view: night, dawn, rain, the rainbow, the hatching flash.
     private func drawSky(_ c: PixelCanvas) {
-        let W = Double(viewW), H = Double(viewH), all = CGRect(x: 0, y: 0, width: W, height: H)
+        let W = Double(c.width), H = Double(c.height), all = CGRect(x: 0, y: 0, width: W, height: H)
         if time == .night {
             c.ctx.setBlendMode(.multiply)
             c.rect(0, 0, W, H, .hex("#3a427e"))
@@ -818,7 +828,7 @@ final class WorldEngine {
             for i in 0..<10 {
                 let a = t * 0.8 + Double(i) * 2.1
                 let wx = 30 + Double((i * 53) % 200) + sin(a) * 8, wy = 210 + Double((i * 97) % 320) + cos(a * 0.7) * 6
-                c.rect((wx - cam.x).rounded(), (wy - cam.y).rounded(), 1, 1, .hex("#fff096", 0.45 + 0.45 * sin(a * 2.3)))
+                c.rect((wx - camPixel.x).rounded(), (wy - camPixel.y).rounded(), 1, 1, .hex("#fff096", 0.45 + 0.45 * sin(a * 2.3)))
             }
         } else if time == .dawn {
             c.rect(0, 0, W, H, .hex("#ffaa78", 0.16))
@@ -867,7 +877,7 @@ final class WorldEngine {
     }
 
     private func glow(_ c: PixelCanvas, _ x: Double, _ y: Double, _ r: Double, _ color: CGColor) {
-        let center = CGPoint(x: x - cam.x.rounded(), y: y - cam.y.rounded())
+        let center = CGPoint(x: x - camPixel.x, y: y - camPixel.y)
         guard let g = CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB), colors: [color, color.copy(alpha: 0) ?? color] as CFArray, locations: [0, 1]) else { return }
         c.ctx.saveGState()
         c.ctx.setBlendMode(.plusLighter)
