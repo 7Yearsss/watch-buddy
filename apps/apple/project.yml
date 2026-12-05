@@ -53,6 +53,9 @@ targets:
     info:
       path: iOS/Info.plist
       properties:
+        # XcodeGen writes a fixed "1" otherwise; App Store Connect needs a higher build number every upload.
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleDisplayName: Pulseling
         # The sky's colour while it opens (iOS/Assets.xcassets), so there's no white flash before Today.
         UILaunchScreen:
@@ -108,6 +111,9 @@ targets:
     info:
       path: Watch/Info.plist
       properties:
+        # XcodeGen writes a fixed "1" otherwise; App Store Connect needs a higher build number every upload.
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleDisplayName: Pulseling
         WKApplication: true
         WKCompanionAppBundleIdentifier: $(BUNDLE_PREFIX)
@@ -145,6 +151,9 @@ targets:
     info:
       path: WatchWidgets/Info.plist
       properties:
+        # XcodeGen writes a fixed "1" otherwise; App Store Connect needs a higher build number every upload.
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleDisplayName: Pulseling
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
@@ -178,6 +187,9 @@ targets:
     info:
       path: PhoneWidgets/Info.plist
       properties:
+        # XcodeGen writes a fixed "1" otherwise; App Store Connect needs a higher build number every upload.
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleDisplayName: Pulseling
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
