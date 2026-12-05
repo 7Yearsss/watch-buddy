@@ -60,13 +60,15 @@ describe("the small world's things", () => {
       if (!seed) t.setNow(`2027-03-${String(day + 1).padStart(2, "0")}`), await t.call("POST", "/v1/days", { date: `2027-03-${String(day).padStart(2, "0")}`, health: { worn: true, steps: 100 } });
     }
     expect(seed).toBe(true);
-    const planted = await t.act({ action: "plant", plot: 2, todaySteps: 1000 });
+    expect((await t.act({ action: "plant", plot: 2, todaySteps: 1000 })).status).toBe(409); // the garden isn't open yet
+    const planted = await t.act({ action: "plant", plot: 2, todaySteps: 30_000 }); // 15,000 + half of the rest
+    expect(planted.status).toBe(200);
     expect(planted.status).toBe(200);
     const crop = planted.body.world.plots[2].crop as string;
     expect(["carrot", "radish", "beet"]).toContain(crop);
-    expect((await t.act({ action: "plant", plot: 2, todaySteps: 1000 })).status).toBe(409);
-    expect((await t.act({ action: "harvest", plot: 2, todaySteps: 2000 })).status).toBe(409); // not ripe
-    const got = await t.act({ action: "harvest", plot: 2, todaySteps: 2600 });
+    expect((await t.act({ action: "plant", plot: 2, todaySteps: 30_000 })).status).toBe(409);
+    expect((await t.act({ action: "harvest", plot: 2, todaySteps: 31_000 })).status).toBe(409); // not ripe
+    const got = await t.act({ action: "harvest", plot: 2, todaySteps: 31_600 });
     expect(got.status).toBe(200);
     expect(got.body.world.plots[2].crop).toBeNull();
     expect(got.body.world.pocket.find((p: any) => p.item === crop)?.count).toBe(1);

@@ -106,6 +106,170 @@ final class WorldEngine {
     private var bedPop: [Double] = []
     private var placedBorn: [Int: Double] = [:]
 
+    // MARK: growing (docs/design/14, "世界怎么长大")
+
+    private struct Extra {
+        enum Kind { case overgrowth, lamp, bloom, fruitTree, line }
+        let kind: Kind
+        let x: Double, y: Double
+        /// overgrowth: which bush; bloom: the nature tile column (-1: the swaying daisy).
+        var v = 0.0
+        var phase = 0.0
+        /// overgrowth: the stage that clears it.
+        var until = 0
+        var shake = 0.0
+        /// When it popped in (a pop when the stage opens).
+        var pop = -9.0
+    }
+
+    private var extras: [Extra] = []
+    /// The stage the world shows; it moves up through the openings.
+    private(set) var stage = 0
+    private var stageSteps: [Double] = [0, 20_000, 50_000, 95_000, 160_000, 260_000, 410_000, 640_000]
+    private var builtStage: Int?
+    private var opening: (queue: [WorldMap.Opening], target: Int)?
+    private var camTween: (fx: Double, fy: Double, tx: Double, ty: Double, t: Double, d: Double)?
+    private var tentPop = -9.0
+    /// A stage has opened in front of the player (keep it, so it isn't played again).
+    var onStageSeen: ((Int) -> Void)?
+
+    /// Growth so far (today's included) and the stage already seen (nil the first time: no opening, just show it).
+    func setGrowth(_ grown: Double, stageSteps steps: [Double], seen: Int?) {
+        if !steps.isEmpty { stageSteps = steps }
+        let target = stageSteps.lastIndex { grown >= $0 } ?? 0
+        if builtStage == nil {
+            stage = min(seen ?? target, target)
+            rebuildExtras()
+            if seen == nil { onStageSeen?(target) }
+        }
+        if target > stage && opening == nil && !pet.unborn && eggPhase == .none { open(upTo: target) }
+    }
+
+    private func rebuildExtras(popping: Int? = nil) {
+        builtStage = stage
+        var out: [Extra] = []
+        var r = Seeded(4 * 977 + 13 + 99)
+        for o in WorldMap.openings {
+            if stage >= o.stage {
+                out += build(o.stage, popAt: o.stage == popping ? t : nil, focus: o.focus)
+            } else if let rc = o.rect {
+                // still overgrown
+                for j in 0..<3 {
+                    for i in 0..<3 {
+                        let x = rc.x + 10 + Double(i) * (rc.w - 20) / 2 + Double(Int(r.next() * 6 - 3))
+                        let y = rc.y + 12 + Double(j) * (rc.h - 18) / 2 + Double(Int(r.next() * 4))
+                        out.append(Extra(kind: .overgrowth, x: x, y: y, v: 0.3 + r.next() * 0.4, until: o.stage))
+                    }
+                }
+            }
+        }
+        extras = out
+    }
+
+    private func build(_ n: Int, popAt: Double?, focus: (x: Double, y: Double)) -> [Extra] {
+        var out: [Extra] = []
+        switch n {
+        case 2:
+            for (i, u) in [0.18, 0.4, 0.62].enumerated() {
+                let p = map.pathAt(u)
+                out.append(Extra(kind: .lamp, x: (p.x + (i % 2 == 1 ? -19 : 19)).rounded(), y: (p.y + 6).rounded(), phase: Double(i) * 0.25))
+            }
+        case 5:
+            var r = Seeded(55)
+            for j in 0..<4 {
+                for i in 0..<6 {
+                    let x = 176 + Double(i * 14 + (j % 2) * 7) + Double(Int(r.next() * 4 - 2)), y = 392 + Double(j * 13) + Double(Int(r.next() * 3))
+                    let k = Int(r.next() * 5)
+                    out.append(Extra(kind: .bloom, x: x, y: y, v: Double([0, 1, 3, 6, -1][k]), phase: r.next() * 4))
+                }
+            }
+        case 6:
+            out.append(Extra(kind: .fruitTree, x: 24, y: 258))
+            out.append(Extra(kind: .fruitTree, x: 78, y: 246))
+            out.append(Extra(kind: .line, x: 52, y: 284))
+        default: break
+        }
+        if let popAt {
+            for i in out.indices {
+                out[i].pop = popAt + (out[i].kind == .lamp ? out[i].phase : 0) + (out[i].kind == .bloom ? hypot(out[i].x - focus.x, out[i].y - focus.y) / 140 : 0)
+            }
+        }
+        return out
+    }
+
+    /// Each stage between here and `target` opens in turn: the camera goes there, the bushes shiver and scatter, the
+    /// new things pop in, the pet runs over and twirls. Then the camera goes back to following it.
+    private func open(upTo target: Int) {
+        opening = (WorldMap.openings.filter { $0.stage > stage && $0.stage <= target }, target)
+        pet.target = nil
+        if pet.mode == .sleep || pet.mode == .nap { pet.mode = .idle; pet.emote = nil }
+        pet.busy = 99
+        glide = nil
+        after(0.6) { [weak self] in self?.openNext() }
+    }
+
+    private func openNext() {
+        guard var o = opening else { return }
+        guard let next = o.queue.first else {
+            stage = o.target
+            if builtStage != stage { rebuildExtras() }
+            opening = nil
+            pet.busy = 0
+            follow = true
+            onStageSeen?(stage)
+            return
+        }
+        o.queue.removeFirst()
+        opening = o
+        let f = next.focus
+        follow = false
+        camTween = (cam.x, cam.y, clampX(f.x - Double(viewW) / 2), clampY(f.y - Double(viewH) * 0.55), 0, reduceMotion ? 0.01 : 0.9)
+        after(1.0) { [weak self] in
+            guard let self else { return }
+            let blocking = self.extras.indices.filter { self.extras[$0].kind == .overgrowth && self.extras[$0].until == next.stage }
+            if !blocking.isEmpty {
+                for i in blocking { self.extras[i].shake = 1 }
+                self.sound.play("rustle", volume: 0.5)
+            }
+            self.after(blocking.isEmpty ? 0 : 0.55) { [weak self] in
+                guard let self else { return }
+                for i in blocking {
+                    let e = self.extras[i]
+                    self.leaves(e.x, e.y - 8)
+                    if i % 2 == 0 { for q in 0..<4 { self.effects.append(Effect(kind: .dirt, x: e.x, y: e.y - 4, vx: (Double(q) - 1.5) * 18, vy: -30 - Double(q) * 6, d: 0.5)) } }
+                }
+                if !blocking.isEmpty { self.sound.play("pop", volume: 0.4) }
+                if next.stage == 3 {
+                    self.effects.append(Effect(kind: .smoke, x: self.map.tent.x, y: self.map.tent.y - 6, d: 0.6))
+                    self.sound.play("swoosh", volume: 0.4)
+                }
+                self.after(next.stage == 3 ? 0.3 : 0.25) { [weak self] in
+                    guard let self else { return }
+                    self.stage = next.stage
+                    self.rebuildExtras(popping: next.stage)
+                    if next.stage == 3 { self.tentPop = self.t }
+                    if next.stage == 1 { for i in self.bedPop.indices { self.bedPop[i] = self.t + hypot(self.map.beds[i].x - f.x, self.map.beds[i].y - f.y) / 140 } }
+                    self.burst(f.x, f.y - 20, 4, .spark)
+                    self.sound.play("reveal", volume: 0.5)
+                    self.after(0.7) { [weak self] in
+                        guard let self else { return }
+                        self.pet.busy = 0
+                        self.walk(to: f.x + (self.pet.x < f.x ? -22 : 22), f.y + (next.stage == 3 ? 26 : 18)) { [weak self] in
+                            guard let self else { return }
+                            self.pet.busy = 99
+                            self.hop(1.2)
+                            self.emote("star", 1.2)
+                            self.sound.play("yay", volume: 0.4)
+                            for k in 1...4 { self.after(0.14 * Double(k)) { [weak self] in self?.pet.face *= -1 } }
+                            self.after(1.2) { [weak self] in self?.openNext() }
+                        }
+                        self.follow = false
+                    }
+                }
+            }
+        }
+    }
+
     /// The server's world: today's undug mounds (where along the path, which side), what's put down, the beds.
     func setThings(digs: [(spot: Int, u: Double, side: Int, item: String)], placed: [Placed], beds: [Bed]) {
         mounds = digs.map { d in
@@ -153,6 +317,10 @@ final class WorldEngine {
     var onMailbox: (() -> Void)?
     /// The pet has taken a snack from the basket.
     var onSnack: (() -> Void)?
+    /// The pet has reached the sign: at home it leads to a friend's island, on a visit back home.
+    var onSign: (() -> Void)?
+    /// On a friend's island: their mailbox takes a letter from your pet instead of opening (`giftsWaiting` 1: today's letter not sent yet).
+    var visiting: Bool { map.island != .home }
 
     let map: WorldMap
     var pet: Pet
@@ -213,16 +381,22 @@ final class WorldEngine {
     private var viewW = 0, viewH = 0
     private var cloudShadow: CGImage?
 
-    init(petSheet: String) {
-        let map = WorldMap()
+    /// `host` is the friend's pet sheet when visiting their island.
+    init(petSheet: String, island: WorldMap.Island = .home, host: String? = nil) {
+        let map = WorldMap(island)
         self.map = map
         pet = Pet(sheet: petSheet)
         pet.x = map.entry.x
         pet.y = map.entry.y
         wilds = map.wilds.map { Critter(name: $0.name, x: $0.x, y: $0.y, hx: $0.x, hy: $0.y, tx: $0.x, ty: $0.y, t: Double.random(in: 0..<5)) }
+        if let host {
+            let h = map.hostHome
+            wilds.append(Critter(name: "\(host)-idle", x: h.x, y: h.y, hx: h.x, hy: h.y, tx: h.x, ty: h.y, face: -1))
+        }
         let spot = map.frogSpots[0]
         frog = Frog(x: spot.x, y: spot.y)
-        hen = Hen(x: 40, y: 230, tx: 40, ty: 230)
+        let henAt = map.henHome ?? (-99, -99)
+        hen = Hen(x: henAt.x - 10, y: henAt.y - 6, tx: henAt.x - 10, ty: henAt.y - 6)
         let colors: [(String, String)] = [("#ffd166", "#ffb23a"), ("#ffffff", "#c9d6ff"), ("#ff8fb1", "#e0577a")]
         flies = (0..<3).map { i in
             let x = 40 + Double.random(in: 0..<180), y = 220 + Double.random(in: 0..<280)
@@ -276,10 +450,11 @@ final class WorldEngine {
     func tap(at point: CGPoint) {
         let x = point.x / Self.scale + cam.x, y = point.y / Self.scale + cam.y
         if eggPhase != .none { tapEgg(x, y); return }
+        if opening != nil { return }
         if pet.mode == .sleep { wakeUp(); return }
         if pet.mode == .nap && hitsPet(x, y) { pet.mode = .idle; emote("bang", 0.8); hop(0.7); return }
         if !frog.hidden && abs(x - frog.x) < 12 && y > frog.y - 18 && y < frog.y + 5 { spookFrog(tapped: true); faceToward(frog.x); emote("bang", 0.8); return }
-        if abs(x - hen.x) < 12 && y > hen.y - 18 && y < hen.y + 5 { spookHen(); faceToward(hen.x); emote("bang", 0.8); return }
+        if map.henHome != nil && abs(x - hen.x) < 12 && y > hen.y - 18 && y < hen.y + 5 { spookHen(); faceToward(hen.x); emote("bang", 0.8); return }
         if let i = flies.firstIndex(where: { abs(x - $0.x) < 9 && abs(y - ($0.y - $0.z)) < 9 }) {
             flies[i].flee = 1.4
             flies[i].tx = flies[i].x + (flies[i].x < pet.x ? -60 : 60)
@@ -309,7 +484,17 @@ final class WorldEngine {
             walk(to: p.x + (pet.x < p.x ? -14 : 14), p.y + 2) { [weak self] in self?.faceToward(p.x); self?.pickUp(p) }
             return
         }
-        if !beds.isEmpty, let i = map.beds.indices.first(where: { abs(x - map.beds[$0].x) < 9 && y > map.beds[$0].y - 16 && y < map.beds[$0].y + 6 }), i < beds.count {
+        if let i = extras.indices.reversed().first(where: { extraHit(extras[$0], x, y) }) {
+            extras[i].shake = 1
+            let e = extras[i]
+            switch e.kind {
+            case .overgrowth, .fruitTree: leaves(e.x, e.y - (e.kind == .fruitTree ? 36 : 10)); sound.play("rustle", volume: 0.45)
+            case .lamp, .line: sound.play("tap", volume: 0.35)
+            case .bloom: walk(to: e.x, e.y + 4)
+            }
+            return
+        }
+        if stage >= 1, !beds.isEmpty, let i = map.beds.indices.first(where: { abs(x - map.beds[$0].x) < 9 && y > map.beds[$0].y - 16 && y < map.beds[$0].y + 6 }), i < beds.count {
             let b = map.beds[i]
             walk(to: b.x + (pet.x < b.x ? -14 : 14), b.y + 4) { [weak self] in self?.faceToward(b.x); self?.tend(i) }
             return
@@ -352,11 +537,29 @@ final class WorldEngine {
         case .rock, .mush: sound.play("boop", volume: 0.35)
         case .mailbox: walk(to: e.x - 18, e.y + 6) { [weak self] in self?.openMailbox(i) }
         case .basket: walk(to: e.x + 20, e.y + 4) { [weak self] in self?.eatFromBasket(i) }
-        case .sign: sound.play("swoosh", volume: 0.35)
+        case .sign:
+            sound.play("swoosh", volume: 0.35)
+            walk(to: e.x + (e.back ? 14 : -14), e.y + 6) { [weak self] in
+                guard let self else { return }
+                self.faceToward(e.x)
+                self.hop(0.6)
+                self.after(0.35) { [weak self] in self?.onSign?() }
+            }
         case .fire: hop(0.6)
         case .tent:
             if time == .night { goToBed() } else { walk(to: map.tent.x - 2, map.tent.y + 14) { [weak self] in self?.hop(0.7) } }
         }
+    }
+
+    private func extraHit(_ e: Extra, _ x: Double, _ y: Double) -> Bool {
+        let b: (Double, Double, Double) = switch e.kind {
+        case .overgrowth: (9, 14, 3)
+        case .lamp: (6, 30, 3)
+        case .fruitTree: (20, 46, 3)
+        case .line: (24, 28, 3)
+        case .bloom: (0, 0, 0)
+        }
+        return b.0 > 0 && abs(x - e.x) < max(12, b.0 + 3) && y > e.y - b.1 - 6 && y < e.y + b.2 + 6
     }
 
     // MARK: digging, putting down, the garden
@@ -427,7 +630,7 @@ final class WorldEngine {
     /// From the pocket: a seed goes into the first empty bed (it walks over).
     @discardableResult
     func plantFromPocket() -> Bool {
-        guard pocket["seed", default: 0] > 0, let i = beds.indices.first(where: { beds[$0].crop == nil }) else { return false }
+        guard stage >= 1, opening == nil, pocket["seed", default: 0] > 0, let i = beds.indices.first(where: { beds[$0].crop == nil }) else { return false }
         let b = map.beds[i]
         walk(to: b.x + (pet.x < b.x ? -14 : 14), b.y + 4) { [weak self] in self?.faceToward(b.x); self?.plant(i) }
         return true
@@ -467,6 +670,7 @@ final class WorldEngine {
         let e = map.things[i]
         pet.face = 1
         shake[i] = 1
+        if visiting { postLetter(e); return }
         guard giftsWaiting > 0 else { sound.play("boop", volume: 0.35); emote("dots", 0.9); return }
         let n = min(3, giftsWaiting)
         giftsWaiting = 0
@@ -480,6 +684,20 @@ final class WorldEngine {
             }))
         }
         after(0.4) { [weak self] in self?.onMailbox?() }
+    }
+
+    /// On a friend's island: a letter flies from your pet into their mailbox.
+    private func postLetter(_ e: WorldMap.Thing) {
+        faceToward(e.x)
+        guard giftsWaiting > 0 else { sound.play("boop", volume: 0.35); emote("dots", 0.9); return }
+        giftsWaiting = 0
+        sound.play("swoosh", volume: 0.35)
+        effects.append(Effect(kind: .flight, x: pet.x, y: pet.y - 24, x1: e.x - 6, y1: e.y - 26, d: reduceMotion ? 0.01 : 0.5, item: "world-i-letter", then: { [weak self] in
+            self?.burst(e.x, e.y - 24, 2, .spark)
+            self?.sound.play("pop", volume: 0.35)
+            self?.hop(0.7)
+            self?.onMailbox?()
+        }))
     }
 
     private func eatFromBasket(_ i: Int) {
@@ -637,7 +855,7 @@ final class WorldEngine {
         hen.t += dt
         hen.flee = max(0, hen.flee - dt)
         hen.peck = max(0, hen.peck - dt)
-        if !asleep {
+        if let henHome = map.henHome, !asleep {
             if hen.flee <= 0 && pet.mode == .walk && hypot(pet.x - hen.x, pet.y - hen.y) < 20 { spookHen() }
             let dx = hen.tx - hen.x, dy = hen.ty - hen.y, d = hypot(dx, dy)
             if d > 1 {
@@ -650,8 +868,8 @@ final class WorldEngine {
                 if hen.next <= 0 {
                     hen.next = 1.5 + Double.random(in: 0..<3)
                     if Bool.random() { hen.peck = 0.8 } else {
-                        hen.tx = map.henHome.x + Double.random(in: -35...35)
-                        hen.ty = map.henHome.y + Double.random(in: -20...20)
+                        hen.tx = henHome.x + Double.random(in: -35...35)
+                        hen.ty = henHome.y + Double.random(in: -20...20)
                     }
                 }
             }
@@ -856,10 +1074,16 @@ final class WorldEngine {
 
         for (k, v) in shake { shake[k] = v - dt * 2 > 0 ? v - dt * 2 : nil }
         for i in bedShake.indices where bedShake[i] > 0 { bedShake[i] = max(0, bedShake[i] - dt * 2) }
+        for i in extras.indices where extras[i].shake > 0 { extras[i].shake = max(0, extras[i].shake - dt * 2) }
         prints.removeAll { t - $0.t >= 8 }
 
         // camera: follows the pet, unless you're looking around
-        if let g = glide {
+        if var tw = camTween {
+            tw.t += dt
+            let q = min(1, tw.t / tw.d), k = q < 0.5 ? 4 * q * q * q : 1 - pow(-2 * q + 2, 3) / 2
+            cam = (tw.fx + (tw.tx - tw.fx) * k, tw.fy + (tw.ty - tw.fy) * k)
+            camTween = q >= 1 ? nil : tw
+        } else if let g = glide {
             cam = (clampX(cam.x + g.vx * dt), clampY(cam.y + g.vy * dt))
             let k = exp(-dt * 5), next = (vx: g.vx * k, vy: g.vy * k)
             glide = hypot(next.vx, next.vy) < 4 ? nil : next
@@ -1003,7 +1227,7 @@ final class WorldEngine {
         }
         c.setAlpha(1)
         drawMounds(c)
-        if !beds.isEmpty { drawSoil(c) }
+        if stage >= 1 && !beds.isEmpty { drawSoil(c) }
         if let m = marker {
             let q = m.t / 0.6, r = 3 + q * 7
             c.setAlpha(1 - q)
@@ -1017,10 +1241,11 @@ final class WorldEngine {
         for f in map.flowers where f.u <= bloom { list.append((f.y, { self.drawFlower(f, c) })) }
         for m in wilds { list.append((m.y, { self.drawCritter(m, c) })) }
         list.append((frog.y, { self.drawFrog(c) }))
-        list.append((hen.y, { self.drawHen(c) }))
+        if map.henHome != nil { list.append((hen.y, { self.drawHen(c) })) }
         for e in eggs { list.append((e.y, { self.drawEgg(e, c) })) }
         for p in placed { list.append((p.y, { self.drawPlaced(p, c) })) }
-        for i in beds.indices where i < map.beds.count { list.append((map.beds[i].y, { self.drawBed(i, c) })) }
+        if stage >= 1 { for i in beds.indices where i < map.beds.count { list.append((map.beds[i].y, { self.drawBed(i, c) })) } }
+        for e in extras { list.append((e.y, { self.drawExtra(e, c) })) }
         if pet.mode != .sleep && !pet.unborn { list.append((pet.y, { self.drawPet(c) })) }
         for item in list.sorted(by: { $0.y < $1.y }) { item.draw() }
         // butterflies flutter above everything on the ground
@@ -1060,6 +1285,7 @@ final class WorldEngine {
             c.ctx.setBlendMode(.normal)
             glow(c, map.tent.x, map.tent.y - 8, 34, .hex("#ffbe5a", goalMet ? 0.55 : 0.22))
             if goalMet { glow(c, 156, 178, 30 + sin(t * 9) * 2, .hex("#ff8c32", 0.5)) }
+            for e in extras where e.kind == .lamp { glow(c, e.x + 1, e.y - 24, 20, .hex("#ffd77a", 0.45)) }
             for i in 0..<10 {
                 let a = t * 0.8 + Double(i) * 2.1
                 let wx = 30 + Double((i * 53) % 200) + sin(a) * 8, wy = 210 + Double((i * 97) % 320) + cos(a * 0.7) * 6
@@ -1140,7 +1366,7 @@ final class WorldEngine {
         case .tree:
             if e.big {
                 shadow(c, e.x, e.y, 16, 3)
-                c.draw(WorldArt.tile("world-nature", 3, 18, 3, 3), e.x - 24 + s, e.y - 47)
+                c.draw(WorldArt.tile("world-nature", map.treeColumn, 18, 3, 3), e.x - 24 + s, e.y - 47)
             } else {
                 shadow(c, e.x, e.y, 11, 3)
                 c.draw(WorldArt.tile("world-nature", 6, 8, 2, 2), e.x - 16 + s, e.y - 31)
@@ -1159,8 +1385,15 @@ final class WorldEngine {
         case .mush:
             c.draw(WorldArt.tile("world-nature", e.v > 0.5 ? 3 : 0, 11), e.x - 8 + (s / 2).rounded(), e.y - 15)
         case .tent:
-            shadow(c, e.x, e.y + 1, 24, 4)
-            c.draw(WorldArt.tile("world-camp", 4, 0, 3, 3), e.x - 24, e.y - 47)
+            if stage >= 3 {
+                shadow(c, e.x, e.y + 1, 32, 4)
+                c.scaled(about: e.x, e.y, popScale(tentPop), popScale(tentPop)) {
+                    c.draw(WorldArt.tile("world-house", 0, 0, 4, 3), e.x - 32, e.y - 47)
+                }
+            } else {
+                shadow(c, e.x, e.y + 1, 24, 4)
+                c.draw(WorldArt.tile("world-camp", map.tentColumn, 0, 3, 3), e.x - 24, e.y - 47)
+            }
             if time == .night {
                 c.setAlpha(goalMet ? 0.55 + 0.08 * sin(t * 6) : 0.25)
                 c.rect(e.x - 7, e.y - 14, 14, 11, .hex("#ffcf6a"))
@@ -1205,6 +1438,51 @@ final class WorldEngine {
         }
     }
 
+    /// A scale-in that overshoots a little (the prototype's pop), 1 when it's done.
+    private func popScale(_ since: Double) -> Double {
+        let age = t - since
+        guard !reduceMotion, age >= 0, age < 0.45 else { return age < 0 && !reduceMotion ? 0.01 : 1 }
+        let q = age / 0.45 - 1
+        return max(0.01, 1 + 2.7 * q * q * q + 1.7 * q * q)
+    }
+
+    private func drawExtra(_ e: Extra, _ c: PixelCanvas) {
+        let s = e.shake > 0 ? (sin(e.shake * 30) * 2 * e.shake).rounded() : 0
+        c.scaled(about: e.x, e.y, popScale(e.pop), popScale(e.pop)) {
+            switch e.kind {
+            case .overgrowth:
+                shadow(c, e.x, e.y, 8)
+                let tile = e.v > 0.75 ? (1, 10) : e.v > 0.5 ? (10, 10) : e.v > 0.25 ? (0, 10) : (6, 10)
+                c.draw(WorldArt.tile("world-nature", tile.0, tile.1), e.x - 8 + (s * 0.7).rounded(), e.y - 15)
+            case .lamp:
+                let ink = CGColor.hex("#2a2418"), w = (s * 0.75).rounded(), lit = time == .night
+                shadow(c, e.x + 1, e.y, 4, 1)
+                c.rect(e.x, e.y - 20, 2, 20, ink)
+                c.rect(e.x - 1, e.y - 1, 4, 1, ink)
+                c.rect(e.x - 2 + w, e.y - 28, 6, 8, ink)
+                c.rect(e.x - 1 + w, e.y - 27, 4, 6, .hex(lit ? "#ffd77a" : "#f2e6c8"))
+                c.rect(e.x - 3 + w, e.y - 29, 8, 2, .hex("#c0563f"))
+            case .bloom:
+                if e.v >= 0 { c.draw(WorldArt.tile("world-nature", Int(e.v), 11), e.x - 8, e.y - 15) }
+                else { c.draw(WorldArt.frame("world-daisy", Int(t * 4 + e.phase), width: 16), e.x - 8, e.y - 16) }
+            case .fruitTree:
+                shadow(c, e.x, e.y, 16, 3)
+                c.draw(WorldArt.tile("world-nature", 3, 18, 3, 3), e.x - 24 + s, e.y - 47)
+                for (dx, dy) in [(-13.0, -34.0), (6, -38), (-3, -27)] { apple(c, e.x + dx + s, e.y + dy) }
+            case .line:
+                let w = (s * 1).rounded()
+                c.draw(WorldArt.tile("world-element", 11, 2, 3, 2), e.x - 24, e.y - 28)
+                c.draw(WorldArt.tile("world-element", 14, 2, 2, 2), e.x - 16 + w, e.y - 28)
+            }
+        }
+    }
+
+    private func apple(_ c: PixelCanvas, _ x: Double, _ y: Double) {
+        let red = CGColor.hex("#e8414c")
+        c.rect(x, y + 1, 5, 4, red); c.rect(x + 1, y, 3, 1, red); c.rect(x + 1, y + 5, 3, 1, .hex("#c22f3b"))
+        c.rect(x + 1, y + 1, 1, 1, .hex("#ff9a9a")); c.rect(x + 2, y - 1, 1, 1, .hex("#6a4a2a")); c.rect(x + 3, y - 1, 2, 1, .hex("#5aa84a"))
+    }
+
     /// Spots worth digging: a mound and a glint.
     private func drawMounds(_ c: PixelCanvas) {
         for d in openMounds {
@@ -1244,7 +1522,7 @@ final class WorldEngine {
         let b = map.beds[i], st = stage(beds[i])
         let k = bedShake[i], sx = k > 0 ? (sin(k * 30) * 1.2 * k).rounded() : 0
         // a pop when it changes look
-        let age = t - bedPop[i], q = age / 0.45 - 1, grow = reduceMotion || age < 0 || age >= 0.45 ? 1 : max(0.01, 1 + 2.7 * q * q * q + 1.7 * q * q)
+        let grow = popScale(bedPop[i])
         c.scaled(about: b.x, b.y, grow, grow) {
             switch st {
             case 0: c.draw(WorldArt.tile("world-nature", 2, 11), b.x - 8 + sx, b.y - 14)

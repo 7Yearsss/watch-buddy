@@ -1068,6 +1068,16 @@ export function digSpots(s: GameState): { i: number; u: number; side: 1 | -1; it
   });
 }
 
+/**
+ * The world grows with steps (docs/design/14, "世界怎么长大"): stage n opens at STAGE_STEPS[n] growth steps. A day's
+ * steps past 15,000 count half, so one huge day can't rush it.
+ */
+export const STAGE_STEPS = [0, 20_000, 50_000, 95_000, 160_000, 260_000, 410_000, 640_000];
+const DAY_FULL = 15_000;
+export const growthOf = (steps: number) => (steps <= DAY_FULL ? steps : DAY_FULL + (steps - DAY_FULL) / 2);
+/** Growth steps since hatching, before today. */
+export const grownBefore = (s: GameState) => Math.round(s.history.reduce((n, d) => (d.date >= s.installDate && d.worn ? n + growthOf(d.steps ?? 0) : n), 0));
+
 /** Steps walked since hatching, before today. */
 export const walkedBefore = (s: GameState) => s.history.reduce((n, d) => (d.date >= s.installDate && d.worn ? n + (d.steps ?? 0) : n), 0);
 const walkedNow = (s: GameState, todaySteps: number) => walkedBefore(s) + Math.max(0, Math.min(TODAY_STEPS_MAX, Math.round(todaySteps)));
@@ -1123,6 +1133,8 @@ export function worldAct(prev: GameState, a: WorldAction): GameState {
     }
     case "plant": {
       if (a.plot < 0 || a.plot >= PLOTS || w.plots[a.plot]) throw new WorldRefusal("plot_taken");
+      // the garden opens at stage 1
+      if (grownBefore(s) + growthOf(Math.max(0, Math.min(TODAY_STEPS_MAX, a.todaySteps))) < STAGE_STEPS[1]!) throw new WorldRefusal("garden_locked");
       take("seed");
       w.plots[a.plot] = { crop: CROPS[hashStr(`${s.userId}:${s.today}:plant:${w.nextId++}`) % CROPS.length]!, at: walkedNow(s, a.todaySteps) };
       break;

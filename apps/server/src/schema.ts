@@ -66,6 +66,8 @@ export const WorldView = z
     plots: z.array(z.object({ crop: z.string().nullable(), at: z.number() })).openapi({ description: "The vegetable beds; `at` is the step count (since hatching) when it was planted" }),
     digs: z.array(z.object({ spot: z.number().int(), u: z.number(), side: z.number().int(), item: z.string() })).openapi({ description: "Today's undug mounds: `u` along the path (0 bottom … 1 camp), on which side" }),
     walked: z.number().openapi({ description: "Steps since hatching, before today; crops grow with this plus today's" }),
+    grown: z.number().openapi({ description: "Growth steps since hatching, before today (past 15,000 a day count half); the world's stage follows" }),
+    stageSteps: z.array(z.number()).openapi({ description: "Growth steps each stage opens at (stage 0 is 0)" }),
     growSteps: z.number().int().openapi({ description: "Steps from seed to harvest" }),
     bitesLeft: z.number().int().openapi({ description: "How many more things it can eat today (snacks and crops share it)" }),
   })

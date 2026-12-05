@@ -18,25 +18,54 @@ struct WorldHome: View {
     @State private var pending: JournalPage?
     @State private var engine: WorldEngine?
     @State private var pocketShown = false
+    /// A friend's island being visited, the friend list the sign brings up, and the iris between islands (1: open).
+    @State private var visit: Visit?
+    @State private var picking = false
+    @State private var iris: CGFloat = 1
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        WorldView(
-            look: PetFigure.Look(view.display), bloom: bloom, goalMet: bloom >= 1,
-            giftsWaiting: model.friends?.gifts.count ?? 0, snacks: view.snacks, feedsLeft: view.feedsLeft,
-            onMailbox: openGifts, onSnack: { Task { await model.feedSnack() } },
-            things: things, todaySteps: model.stepsSoFar ?? 0,
-            onDeed: { deed in Task { await model.world(deed) } },
-            onEngine: { engine = $0 }
-        )
-        .overlay(alignment: .bottomTrailing) { pocketButton.animation(Motion.pop, value: view.world?.pocket.isEmpty ?? true) }
+        ZStack {
+            WorldView(
+                look: PetFigure.Look(view.display), bloom: bloom, goalMet: bloom >= 1,
+                giftsWaiting: model.friends?.gifts.count ?? 0, snacks: view.snacks, feedsLeft: view.feedsLeft,
+                onMailbox: openGifts, onSnack: { Task { await model.feedSnack() } },
+                things: things, todaySteps: model.stepsSoFar ?? 0,
+                onDeed: { deed in Task { await model.world(deed) } },
+                onEngine: { engine = $0 },
+                onSign: { if model.friends?.friends.isEmpty == false { picking = true } else { show(.friends) } },
+                active: visit == nil
+            )
+            if let visit {
+                WorldView(
+                    look: PetFigure.Look(view.display), goalMet: bloom >= 1,
+                    giftsWaiting: model.friends?.friends.first { $0.id == visit.id }?.giftedToday == false ? 1 : 0,
+                    onMailbox: { Task { await model.sendGift(visit.id) } },
+                    island: visit.island, host: visit.sheet,
+                    onSign: { go(to: nil) }
+                )
+                .id(visit.id)
+                .overlay(alignment: .top) { visitBar(visit) }
+                .transition(.opacity)
+            }
+        }
+        .overlay { IrisShape(open: iris).fill(Color.black, style: FillStyle(eoFill: true)).ignoresSafeArea().allowsHitTesting(iris < 1) }
+        .sheet(isPresented: $picking) {
+            FriendPicker(friends: model.friends?.friends ?? []) { f in
+                picking = false
+                go(to: Visit(f))
+            }
+        }
+        .overlay(alignment: .bottomTrailing) { if visit == nil { pocketButton.animation(Motion.pop, value: view.world?.pocket.isEmpty ?? true) } }
         .sheet(isPresented: $pocketShown) {
             PocketSheet(items: pocketItems) { item in
                 pocketShown = false
                 use(item)
             }
         }
-            .overlay(alignment: .top) { topBar }
+            .overlay(alignment: .top) { if visit == nil { topBar.transition(.opacity) } }
             .overlay(alignment: .bottomLeading) {
+                if visit == nil {
                 Button { show(nil) } label: {
                     Image(systemName: "book.closed.fill").font(.title3.weight(.semibold)).frame(width: 52, height: 52)
                 }
@@ -46,6 +75,8 @@ struct WorldHome: View {
                 .padding(.leading, 20)
                 .padding(.bottom, 12)
                 .accessibilityLabel(Text("手账"))
+                .transition(.opacity)
+                }
             }
             .sheet(isPresented: $drawer, onDismiss: openPending) {
                 JournalDrawer { p in pending = p; drawer = false }
@@ -69,6 +100,37 @@ struct WorldHome: View {
             .task { if model.friends == nil { await model.loadFriends() } }
     }
 
+    /// Into a friend's island (nil: home): the iris closes on this one and opens on the other.
+    private func go(to next: Visit?) {
+        if reduceMotion {
+            withAnimation(Motion.base) { visit = next }
+            return
+        }
+        withAnimation(.easeIn(duration: 0.4)) { iris = 0 } completion: {
+            visit = next
+            withAnimation(.easeOut(duration: 0.5).delay(0.08)) { iris = 1 }
+        }
+    }
+
+    /// On a visit: whose island it is, and the way home.
+    private func visitBar(_ v: Visit) -> some View {
+        HStack {
+            Button { go(to: nil) } label: {
+                Image(systemName: "house.fill").font(.headline).frame(width: 40, height: 40)
+            }
+            .buttonStyle(.plain)
+            .glassCircle()
+            .accessibilityLabel(Text("回家"))
+            Spacer()
+            Text(v.name).font(.headline).padding(.horizontal, 14).frame(height: 40).glassCapsule()
+            Spacer()
+            Color.clear.frame(width: 40, height: 40)
+        }
+        .foregroundStyle(Palette.ink)
+        .padding(.horizontal, 16)
+        .padding(.top, 4)
+    }
+
     private var things: WorldThings? {
         guard let w = view.world else { return nil }
         return WorldThings(
@@ -77,7 +139,9 @@ struct WorldHome: View {
             beds: w.plots.map { .init(crop: $0.crop, at: $0.at) },
             pocket: Dictionary(w.pocket.map { ($0.item, $0.count) }, uniquingKeysWith: +),
             walked: w.walked,
-            growSteps: Double(w.growSteps)
+            growSteps: Double(w.growSteps),
+            grown: w.grown,
+            stageSteps: w.stageSteps
         )
     }
 
@@ -429,5 +493,71 @@ struct PocketSheet: View {
         .presentationBackground(Palette.bg)
         .presentationCornerRadius(28)
         .sensoryFeedback(.selection, trigger: items.map(\.count))
+    }
+}
+
+
+/// A friend's island: whose, their pet's sheets, and which island it is (fixed per friend).
+struct Visit: Equatable {
+    let id: String
+    let name: String
+    let sheet: String
+    let island: WorldMap.Island
+
+    init(_ f: Friend) {
+        id = f.id
+        name = f.name
+        sheet = WorldView.sheetBase(.pet(starter: f.starter, stage: f.stage, variant: f.variant, shiny: false))
+        island = f.id.unicodeScalars.reduce(0) { $0 &+ Int($1.value) } % 2 == 0 ? .autumn : .beach
+    }
+}
+
+/// The ring that closes on one island and opens on the next.
+struct IrisShape: Shape {
+    var open: CGFloat
+    var animatableData: CGFloat {
+        get { open }
+        set { open = newValue }
+    }
+
+    func path(in rect: CGRect) -> Path {
+        var p = Path(rect)
+        let r = hypot(rect.width, rect.height) / 2 * max(0, open)
+        p.addEllipse(in: CGRect(x: rect.midX - r, y: rect.midY - r, width: r * 2, height: r * 2))
+        return p
+    }
+}
+
+/// The sign's list: a friend's pet and name; their island opens on a tap. A check marks today's letter sent.
+struct FriendPicker: View {
+    let friends: [Friend]
+    let pick: (Friend) -> Void
+
+    var body: some View {
+        ScrollView {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 96), spacing: 12)], spacing: 12) {
+                ForEach(friends, id: \.id) { f in
+                    Button { pick(f) } label: {
+                        VStack(spacing: 6) {
+                            PetFigure(look: .pet(starter: f.starter, stage: f.stage, variant: f.variant, shiny: false), size: 64)
+                            Text(f.name).font(.subheadline.weight(.semibold)).lineLimit(1)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 12)
+                        .background(Palette.card, in: .rect(cornerRadius: 20))
+                        .overlay(alignment: .topTrailing) {
+                            if f.giftedToday {
+                                Image(systemName: "envelope.badge.fill").font(.caption).foregroundStyle(Palette.accent).padding(8)
+                            }
+                        }
+                    }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(Palette.ink)
+                }
+            }
+            .padding(20)
+        }
+        .presentationDetents([.height(friends.count > 3 ? 360 : 220), .large])
+        .presentationDragIndicator(.visible)
     }
 }

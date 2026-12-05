@@ -24,15 +24,24 @@ struct WorldView: View {
     /// First launch: three eggs instead of the pet (see WorldOnboarding).
     var eggs: [String]? = nil
     var onEngine: ((WorldEngine) -> Void)? = nil
+    /// A friend's island (with their pet as `host`) instead of your own.
+    var island: WorldMap.Island = .home
+    var host: String? = nil
+    /// The pet reached the sign.
+    var onSign: (() -> Void)? = nil
+    /// False while another island is on top: frames stop, the pet waits where it is.
+    var active = true
 
     @State private var engine: WorldEngine?
+    /// The world's stage already seen opening (-1: never), so each opening plays once.
+    @AppStorage("worldStage") private var seenStage = -1
     @State private var dragging = false
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         GeometryReader { geo in
-            TimelineView(.animation(paused: scenePhase != .active)) { context in
+            TimelineView(.animation(paused: scenePhase != .active || !active)) { context in
                 if let engine, let img = render(engine, context.date, geo.size) {
                     Image(decorative: img, scale: 1)
                         .interpolation(.none)
@@ -42,7 +51,7 @@ struct WorldView: View {
                         .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
                         .clipped()
                 } else {
-                    Color(cgColor: WorldMap.Theme().grass)
+                    Color(cgColor: WorldMap.Theme(island).grass)
                 }
             }
             .contentShape(Rectangle())
@@ -64,7 +73,7 @@ struct WorldView: View {
         .accessibilityLabel("小世界")
         .onAppear {
             if engine == nil {
-                let e = WorldEngine(petSheet: Self.sheetBase(look))
+                let e = WorldEngine(petSheet: Self.sheetBase(look), island: island, host: host)
                 if let eggs { e.showEggs(eggs) }
                 engine = e
                 onEngine?(e)
@@ -78,10 +87,16 @@ struct WorldView: View {
             engine?.onMailbox = onMailbox
             engine?.onSnack = onSnack
             engine?.onDeed = onDeed
+            engine?.onSign = onSign
+            engine?.onStageSeen = { seenStage = $0 }
             apply(things)
         }
         .onChange(of: things) { _, w in apply(w) }
-        .onChange(of: todaySteps) { _, n in if let w = things { engine?.walked = w.walked + n } }
+        .onChange(of: todaySteps) { _, n in
+            guard let w = things else { return }
+            engine?.walked = w.walked + n
+            engine?.setGrowth(w.grown + Self.growth(n), stageSteps: w.stageSteps, seen: seenStage < 0 ? nil : seenStage)
+        }
         .onChange(of: giftsWaiting) { _, n in engine?.giftsWaiting = n }
         .onChange(of: snacks) { _, n in engine?.snacks = n }
         .onChange(of: feedsLeft) { _, n in engine?.feedsLeft = n }
@@ -90,6 +105,7 @@ struct WorldView: View {
         .onChange(of: goalMet) { _, g in engine?.goalMet = g }
         .onChange(of: look) { _, l in engine?.pet.sheet = Self.sheetBase(l) }
         .onChange(of: scenePhase) { _, p in if p != .active { engine?.pause() } }
+        .onChange(of: active) { _, on in if !on { engine?.pause() } }
         .onDisappear { engine?.pause() }
         .task(id: scenePhase) {
             // the real weather, now and every 20 minutes while it's open
@@ -108,7 +124,11 @@ struct WorldView: View {
         engine.pocket = w.pocket
         engine.setThings(digs: w.digs.map { (spot: $0.spot, u: $0.u, side: $0.side, item: $0.item) }, placed: w.placed, beds: w.beds)
         engine.walked = w.walked + todaySteps
+        engine.setGrowth(w.grown + Self.growth(todaySteps), stageSteps: w.stageSteps, seen: seenStage < 0 ? nil : seenStage)
     }
+
+    /// A day's steps past 15,000 count half toward the world's growth (as on the server).
+    static func growth(_ steps: Double) -> Double { steps <= 15_000 ? max(0, steps) : 15_000 + (steps - 15_000) / 2 }
 
     private func render(_ engine: WorldEngine, _ date: Date, _ size: CGSize) -> CGImage? {
         engine.time = Self.timeOfDay(date)
@@ -142,4 +162,7 @@ struct WorldThings: Equatable {
     /// Steps since hatching, before today.
     var walked: Double
     var growSteps: Double
+    /// Growth steps before today (past 15,000 a day count half), and where each stage opens.
+    var grown: Double
+    var stageSteps: [Double]
 }
