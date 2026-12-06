@@ -1498,7 +1498,8 @@ final class WorldEngine {
         if dark > 0.01 {
             c.setAlpha(dark)
             c.ctx.setBlendMode(.multiply)
-            c.rect(0, 0, W, H, .hex("#3a427e"))
+            // A blue night you can still see the island in (about half the light), the lamps and fire warm against it.
+            c.rect(0, 0, W, H, .hex("#727fc4"))
             c.ctx.setBlendMode(.normal)
             c.setAlpha(1)
         }
