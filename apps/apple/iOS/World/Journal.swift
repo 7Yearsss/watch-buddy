@@ -156,8 +156,8 @@ struct WorldHome: View {
             growSteps: Double(w.growSteps),
             grown: w.grown,
             stageSteps: w.stageSteps,
-            lure: Dictionary(w.spots.map { ($0.spot, $0.items) }, uniquingKeysWith: { a, _ in a }),
-            lureOpen: Set(w.spots.filter(\.open).map(\.spot)),
+            lure: Dictionary((w.spots ?? []).map { ($0.spot, $0.items) }, uniquingKeysWith: { a, _ in a }),
+            lureOpen: Set((w.spots ?? []).filter(\.open).map(\.spot)),
             visitors: Dictionary(grouping: model.visitorsToday, by: \.spot).flatMap { spot, list in
                 list.enumerated().map { i, v in WorldEngine.Visitor(species: v.species, spot: spot, shiny: v.shiny, index: i) }
             }

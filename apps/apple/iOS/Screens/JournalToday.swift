@@ -20,7 +20,7 @@ struct JournalToday: View {
                 header
                 JournalScene(page: .today, pet: .init(view.display))
                 if let card = view.card { lastNight(card) }
-                if let w = view.world, !w.visits.isEmpty { visitors(w) }
+                if view.world?.visits?.isEmpty == false { visitors }
                 tiles
                 if !model.echoesToday.isEmpty { EchoCard(echoes: model.echoesToday, names: typeNames) }
                 if let wish = view.wish { wishCard(kind: wish.kind, target: wish.target, text: wish.text, kept: wish.kept) }
@@ -109,11 +109,12 @@ struct JournalToday: View {
     }
 
     /// Who came yesterday to what was set out: each one, its hearts, and what it left.
-    private func visitors(_ w: Components.Schemas.WorldView) -> some View {
-        let hearts = Dictionary(w.hearts.map { ($0.species, $0.n) }, uniquingKeysWith: max)
+    private var visitors: some View {
+        let list = view.world?.visits ?? []
+        let hearts = Dictionary((view.world?.hearts ?? []).map { ($0.species, $0.n) }, uniquingKeysWith: max)
         return ScrollView(.horizontal) {
             HStack(spacing: 14) {
-                ForEach(Array(w.visits.enumerated()), id: \.offset) { _, v in
+                ForEach(Array(list.enumerated()), id: \.offset) { _, v in
                     VStack(spacing: 4) {
                         PetFigure(look: .wild(id: v.species, caught: true), size: 56)
                         HStack(spacing: 2) {

@@ -16,12 +16,13 @@ struct LureSheet: View {
     static let lureItems = ["onigiri", "berry", "carrot", "acorn", "fish", "honey", "blanket", "stool", "pot", "flute", "mirror", "cup"]
 
     private var world: Components.Schemas.WorldView? { view.world }
-    private var here: [String] { world?.spots.first { $0.spot == spot }?.items ?? [] }
+    private var here: [String] { world?.spots?.first { $0.spot == spot }?.items ?? [] }
     private struct Held: Hashable { let item: String; let count: Int }
     private var pocket: [Held] {
         let counts = Dictionary((world?.pocket ?? []).map { ($0.item, $0.count) }, uniquingKeysWith: +)
         return Self.lureItems.compactMap { i in counts[i].flatMap { $0 > 0 ? Held(item: i, count: $0) : nil } }
     }
+    private var beans: Int { world?.beans ?? 0 }
     private var visitors: [RulesEngine.Visit] { model.visitorsToday.filter { $0.spot == spot } }
     private var hearts: [String: Int] { Dictionary((world?.hearts ?? []).map { ($0.species, $0.n) }, uniquingKeysWith: max) }
 
@@ -43,7 +44,7 @@ struct LureSheet: View {
         .foregroundStyle(Paper.ink)
         .background(Color(red: 0.98, green: 0.94, blue: 0.84))
         .environment(\.colorScheme, .light)
-        .sensoryFeedback(.success, trigger: world?.beans) { old, new in (new ?? 0) < (old ?? 0) }
+        .sensoryFeedback(.success, trigger: beans) { old, new in new < old }
         .animation(reduceMotion ? nil : Motion.pop, value: here)
         .animation(reduceMotion ? nil : Motion.pop, value: pocket)
     }
@@ -127,7 +128,7 @@ struct LureSheet: View {
     private var shop: some View {
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 4), spacing: 10) {
             ForEach(world?.shop ?? [], id: \.item) { offer in
-                let afford = (world?.beans ?? 0) >= offer.price
+                let afford = beans >= offer.price
                 Button { act(.buy(item: offer.item)) } label: {
                     VStack(spacing: 4) {
                         ItemTile(item: offer.item, size: 44)

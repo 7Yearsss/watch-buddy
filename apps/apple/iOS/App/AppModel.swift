@@ -614,9 +614,10 @@ final class AppModel {
 
     /// Who has turned up by now (the draw is for the whole day; each comes at its hour).
     func refreshVisitors() {
-        guard let w = view?.world else { visitorsToday = []; return }
-        let spots = Dictionary(w.spots.filter(\.open).map { ($0.spot, $0.items) }, uniquingKeysWith: { a, _ in a })
-        let input = RulesEngine.LureInput(userId: w.seed, date: Self.dayString(.now), spots: spots, echoes: echoesToday, weekly: w.weekly, shinyOdds: w.shinyOdds)
+        // An older server sends none of this: no visitors then.
+        guard let w = view?.world, let places = w.spots, let seed = w.seed else { visitorsToday = []; return }
+        let spots = Dictionary(places.filter(\.open).map { ($0.spot, $0.items) }, uniquingKeysWith: { a, _ in a })
+        let input = RulesEngine.LureInput(userId: seed, date: Self.dayString(.now), spots: spots, echoes: echoesToday, weekly: w.weekly ?? 0, shinyOdds: w.shinyOdds ?? 64)
         let now = Calendar.current.dateComponents([.hour, .minute], from: .now)
         let hour = Double(now.hour ?? 0) + Double(now.minute ?? 0) / 60
         visitorsToday = RulesEngine.shared.visits(input).filter { $0.hour <= hour }
