@@ -653,6 +653,9 @@ function resolveBoss(s: GameState, charge: number) {
   s.boss = { date, opponentName: opponent.name, opponentType: type, result, matchup: bossMatchup(type, petTypes(s.pet)) };
   s.bosses.unshift(s.boss);
   const won = result.winner === "a";
+  // The gold cup (it brings dragons, docs/design/18) is only ever won from a weekly boss: one, if there isn't one yet.
+  const cups = (s.world.pocket.cup ?? 0) + Object.values(s.world.spots).flat().filter((i) => i === "cup").length + s.world.placed.filter((p) => p.item === "cup").length;
+  if (won && cups === 0) s.world.pocket.cup = 1;
   s.feed.unshift({ date, text: msg(won ? "feed.boss.won" : "feed.boss.lost", { type: typeMsg(type) }), kind: "boss" });
   if (s.today === date) s.pendingShort = msg(won ? "short.boss.won" : "short.boss.lost");
   const weekStart = addDays(date, -7);
