@@ -104,6 +104,13 @@ describe("/v1/line", () => {
     expect(calls).toBe(0);
   });
 
+  it("says nothing after a boss fight without Plus or without a fight", async () => {
+    let calls = 0;
+    const t = await hatched({ complete: async () => (calls++, "打得真痛快") });
+    expect((await t.call("POST", "/v1/line", { scene: "battle", key: "2027-03-01" })).body).toEqual({ text: null });
+    expect(calls).toBe(0);
+  });
+
   it("looks back over the week once there's a week and the one before it, once a week", async () => {
     let calls = 0;
     const t = await hatched({ complete: async () => (calls++, "这周比上周走得多一些") });

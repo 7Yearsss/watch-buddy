@@ -41,7 +41,7 @@ struct BattleScreen: View {
                 if let replay = view.battle {
                     BattleResult(replay: replay, display: view.display, foe: .wild(id: boss.id, caught: true), replayAgain: {
                         withAnimation(Motion.base) { stage = .fight }
-                    }, close: close, share: view)
+                    }, close: close, share: view, line: model.account?.plus == true ? { await model.line("battle", key: replay.date) } : nil)
                     .transition(.opacity)
                 }
             }
@@ -1057,7 +1057,10 @@ struct BattleResult: View {
     let close: () -> Void
     /// With the game: a share button (the 9:16 card of this fight).
     var share: PetView?
+    /// Plus: the pet's one line about this fight (written by the server once, kept); nothing shows until it arrives.
+    var line: (() async -> String?)?
     @State private var shown = 0
+    @State private var words: String?
 
     var body: some View {
         ZStack {
@@ -1088,6 +1091,13 @@ struct BattleResult: View {
                     }
                 }
                 .padding(.horizontal, 20)
+                if let words {
+                    Text("“\(words)”")
+                        .font(.system(.body, design: .serif).italic())
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, 32)
+                        .transition(.opacity.combined(with: .offset(y: 6)))
+                }
                 HStack(spacing: 10) {
                     if let share, replay.won {
                         ShareCardButton(view: share, kind: .boss(replay))
@@ -1111,6 +1121,7 @@ struct BattleResult: View {
                 try? await Task.sleep(for: .milliseconds(k == 1 ? 200 : 260))
                 withAnimation(.spring(duration: 0.5, bounce: 0.35)) { shown = k }
             }
+            if let text = await line?() { withAnimation(Motion.base) { words = text } }
         }
     }
 

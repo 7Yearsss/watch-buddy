@@ -2416,13 +2416,14 @@
               "morning",
               "postcard",
               "weekly",
-              "insight"
+              "insight",
+              "battle"
             ]
           },
           "key": {
             "type": "string",
             "maxLength": 40,
-            "description": "Which one: a postcard's outing (its return time), a weekly letter's date, the Monday of the week an insight is about. Morning needs none."
+            "description": "Which one: a postcard's outing (its return time), a weekly letter's date, the Monday of the week an insight is about, a boss fight's date. Morning needs none."
           }
         },
         "required": [

@@ -48,6 +48,7 @@ import {
   pickLocale,
   raw,
   speciesMsg,
+  skillMsg,
   t,
   type GameConfig,
   type Locale,
@@ -568,6 +569,23 @@ export function createApp(deps: Deps) {
             每天站立小时: w.stand![pick],
           });
           facts = { 这周: side("thisWeek"), 上周: side("lastWeek") };
+        }
+      } else if (scene === "battle") {
+        // a line after the week's boss fight: Plus's, like the long letter
+        key = asked ?? "";
+        const b = s.boss;
+        if (s.trial === "active" && b && key === b.date) {
+          const mine = b.result.log.filter((e) => e.actor === "a");
+          const best = mine.reduce<(typeof mine)[number] | null>((m, e) => ((e.damage ?? 0) > (m?.damage ?? 0) ? e : m), null);
+          facts = {
+            对手: t(speciesMsg(b.opponentName), "zh"),
+            结果: b.result.winner === "a" ? "赢了" : "没赢",
+            回合数: b.result.turns,
+            最强一击: best ? { 招式: t(skillMsg(best.skill), "zh"), 伤害: Math.round(best.damage ?? 0) } : null,
+            暴击次数: mine.filter((e) => e.crit).length,
+            闪避次数: b.result.log.filter((e) => e.actor !== "a" && e.dodged).length,
+            属性克制: b.matchup === "petAdvantage" ? "占优" : b.matchup === "bossAdvantage" ? "吃亏" : "均势",
+          };
         }
       } else if (scene === "weekly") {
         // the long letter is Plus's: free players keep the template letter
