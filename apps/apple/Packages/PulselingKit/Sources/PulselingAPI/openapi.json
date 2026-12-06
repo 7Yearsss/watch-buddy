@@ -867,6 +867,34 @@
             },
             "description": "The last 84 settled days, oldest first (the Data page's calendar)"
           },
+          "prep": {
+            "type": "object",
+            "properties": {
+              "bonus": {
+                "type": "integer",
+                "description": "Extra damage in a fight now, in percent, from how the last worn days went"
+              },
+              "max": {
+                "type": "integer",
+                "description": "The most that can be (percent)"
+              },
+              "counted": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                  "example": "2026-11-24"
+                },
+                "description": "The days that count (the last few worn ones)"
+              }
+            },
+            "required": [
+              "bonus",
+              "max",
+              "counted"
+            ],
+            "description": "Getting ready for the weekly boss (docs/design/26): what the days before it add to the fight"
+          },
           "moves": {
             "type": "array",
             "items": {

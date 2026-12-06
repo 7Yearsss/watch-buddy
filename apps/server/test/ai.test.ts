@@ -119,6 +119,14 @@ describe("/v1/line", () => {
     expect(end.body.world.trips).toBe(1);
   });
 
+  it("tells how the days before the boss add to the fight", async () => {
+    const t = await hatched();
+    const pet = await t.call("GET", "/v1/game");
+    expect(pet.body.prep).toMatchObject({ max: 25, counted: ["2027-03-01"] });
+    expect(pet.body.prep.bonus).toBeGreaterThanOrEqual(0);
+    expect(pet.body.prep.bonus).toBeLessThanOrEqual(25);
+  });
+
   it("keeps the weekly letter for Plus, and without a letter or Plus says nothing", async () => {
     let calls = 0;
     const t = await hatched({ complete: async () => (calls++, "这一周真好") });

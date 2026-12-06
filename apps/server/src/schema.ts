@@ -386,6 +386,14 @@ export const PetView = z
     calendar: z
       .array(z.object({ date, quality: z.number().int().openapi({ description: "0–100 against its own usual; -1 = watch not worn" }) }))
       .openapi({ description: "The last 84 settled days, oldest first (the Data page's calendar)" }),
+    prep: z
+      .object({
+        bonus: z.number().int().openapi({ description: "Extra damage in a fight now, in percent, from how the last worn days went" }),
+        max: z.number().int().openapi({ description: "The most that can be (percent)" }),
+        counted: z.array(date).openapi({ description: "The days that count (the last few worn ones)" }),
+      })
+      .optional()
+      .openapi({ description: "Getting ready for the weekly boss (docs/design/26): what the days before it add to the fight" }),
     moves: z.array(z.string()).openapi({ description: "Idle moves it has learned (stretch, hop, spin, wave, dance), in order" }),
     petName: z.string().nullable().openapi({ description: "What its owner calls it (friends see this); null until named" }),
     defence: SparTactic.openapi({ description: "The standing tactic friends meet when they spar with this pet" }),

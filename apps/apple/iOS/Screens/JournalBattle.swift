@@ -14,6 +14,7 @@ struct JournalBattle: View {
             VStack(alignment: .leading, spacing: 14) {
                 SectionHeader(title: "对战")
                 bossCard
+                if pendingType != nil, let prep = view.prep { PrepStrip(days: view.calendar.suffix(7).map { (date: $0.date, quality: $0.quality) }, bonus: prep.bonus, most: prep.max, counted: Set(prep.counted)) }
                 loadout
                 if let c = view.challenge {
                     ChallengeCard(challenge: .init(kind: c.kind, name: c.name, goal: c.goal, week: c.week, done: c.done, item: c.item, itemName: c.itemName, today: c.today))
@@ -191,5 +192,65 @@ struct PaperTactics: View {
         .background(Capsule().fill(Paper.well.opacity(0.45)))
         .animation(reduceMotion ? nil : Motion.pop, value: selected)
         .sensoryFeedback(.selection, trigger: selected)
+    }
+}
+
+/// Getting ready (docs/design/26): the last seven days as seven dots, filled by how that day went against its own usual,
+/// the days that count in the fight ringed; and what they add to the fight, rising as the ringed dots fill.
+struct PrepStrip: View {
+    let days: [(date: String, quality: Int)]
+    let bonus: Int
+    let most: Int
+    let counted: Set<String>
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var shown = false
+
+    var body: some View {
+        HStack(spacing: 8) {
+            ForEach(Array(days.enumerated()), id: \.element.date) { i, day in
+                VStack(spacing: 5) {
+                    ZStack {
+                        Circle().strokeBorder(Paper.soft.opacity(0.35), style: StrokeStyle(lineWidth: 1.5, dash: day.quality < 0 ? [2, 3] : []))
+                        if day.quality >= 0 {
+                            Circle().fill(Paper.good.opacity(0.25 + 0.75 * Double(day.quality) / 100)).padding(3)
+                                .scaleEffect(shown || reduceMotion ? 1 : 0.2)
+                                .animation(reduceMotion ? nil : Motion.pop.delay(Double(i) * 0.04), value: shown)
+                        }
+                        if counted.contains(day.date) {
+                            Circle().strokeBorder(Paper.fire, lineWidth: 2)
+                        }
+                    }
+                    .frame(width: 26, height: 26)
+                    Text(Self.weekday(day.date)).font(.caption2.weight(.semibold)).foregroundStyle(Paper.soft)
+                }
+                .frame(maxWidth: .infinity)
+            }
+            HStack(spacing: 3) {
+                Image(systemName: "bolt.fill").font(.caption.weight(.bold))
+                Text(verbatim: "+\(bonus)%").font(.subheadline.weight(.heavy).monospacedDigit()).contentTransition(.numericText())
+            }
+            .foregroundStyle(bonus > 0 ? Paper.fire : Paper.soft)
+            .padding(.horizontal, 10).padding(.vertical, 7)
+            .background(Capsule().fill(Paper.well.opacity(0.45)))
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text("战前状态 +\(bonus)%，最多 \(most)%"))
+        }
+        .paperCard(padding: 12)
+        .onAppear { shown = true }
+        .animation(reduceMotion ? nil : Motion.slow, value: bonus)
+    }
+
+    private static let parser: DateFormatter = {
+        let f = DateFormatter()
+        f.calendar = Calendar(identifier: .gregorian)
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "yyyy-MM-dd"
+        return f
+    }()
+
+    private static func weekday(_ date: String) -> String {
+        guard let d = parser.date(from: date) else { return "" }
+        let symbols = Calendar.current.veryShortWeekdaySymbols
+        return symbols[Calendar.current.component(.weekday, from: d) - 1]
     }
 }

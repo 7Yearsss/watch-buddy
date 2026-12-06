@@ -252,6 +252,7 @@ export function petView(s: GameState, locale: Locale = "zh") {
     playedToday: s.played === s.today,
     bestCatch: s.bestCatch ?? 0,
     moves: s.moves as string[],
+    prep: { bonus: Math.round((condition(s) - 1) * 100), max: Math.round(activeConfig().engine.condition.max * 100), counted: s.results.filter((r) => r.worn).slice(-activeConfig().engine.condition.days).map((r) => r.date) },
     calendar: s.results.slice(-84).map((r) => ({ date: r.date, quality: r.worn ? Math.round(Math.max(0, Math.min(1, r.quality)) * 100) : -1 })),
     petName: s.petName,
     defence: s.defence,
