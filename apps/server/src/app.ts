@@ -327,9 +327,14 @@ export function createApp(deps: Deps) {
         : b.action === "set" ? { action: "set", spot: need(b.place), item: need(b.item) }
         : b.action === "unset" ? { action: "unset", spot: need(b.place), index: need(b.index) }
         : b.action === "buy" ? { action: "buy", item: need(b.item) }
+        : b.action === "pet" ? { action: "pet" }
+        : b.action === "bathe" ? { action: "bathe" }
+        : b.action === "go" ? { action: "go", kind: need(b.kind), id: need(b.job), hours: b.hours ?? 0, todaySteps: steps }
+        : b.action === "recall" ? { action: "recall", todaySteps: steps }
+        : b.action === "claim" ? { action: "claim", todaySteps: steps }
         : { action: "eat", item: need(b.item) };
       try {
-        return c.json(await viewAfter(c.get("locale"), c.get("userId"), (s) => worldAct(s, a)), 200);
+        return c.json(await viewAfter(c.get("locale"), c.get("userId"), (s) => worldAct(s, a, Date.now())), 200);
       } catch (e) {
         if (e instanceof WorldRefusal) throw new ApiFailure(409, e.code, "Can't do that right now");
         throw e;

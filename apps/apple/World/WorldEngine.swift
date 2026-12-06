@@ -87,6 +87,8 @@ final class WorldEngine {
     enum Deed: Equatable {
         case dig(spot: Int), pickup(id: Int), plant(bed: Int), harvest(bed: Int)
         case place(item: String, x: Double, y: Double), eat(item: String)
+        /// Stroked, or splashed about in the pond (docs/design/19): sent at most every so often.
+        case stroke, bathe
     }
 
     // MARK: what's set from outside
@@ -321,6 +323,14 @@ final class WorldEngine {
     var lookOnly = false
     /// The pet has reached the sign: at home it leads to a friend's island, on a visit back home.
     var onSign: (() -> Void)?
+    /// The notice board was tapped (the pet has walked up to it).
+    var onBoard: (() -> Void)?
+    /// Full, clean and happy, 0–100 (docs/design/19): they only change how it looks.
+    var needs: (full: Double, clean: Double, mood: Double) = (80, 80, 80)
+    /// Out working or at class: not on the island.
+    private(set) var away = false
+    private var route: [(x: Double, y: Double)] = []
+    private var lastStroke = -999.0, lastBath = -999.0, nextNeed = 6.0
     /// One of the four places to set things out was tapped (fire, pond, garden, rock).
     var onSpot: ((String) -> Void)?
     /// What's set out at each open place, and today's visitors so far (worked out on the phone by the rules engine).
@@ -436,14 +446,16 @@ final class WorldEngine {
         viewW = w
         viewH = h
         // one pixel to spare on each axis, so the picture can slide by part of a pixel (see `shift`)
-        canvas = PixelCanvas(width: w + 1, height: h + 1)
+        canvas = PixelCanvas(width: w + 1, height: h + 1, density: density)
         if first { snapCamera() }
     }
 
     private func clampX(_ x: Double) -> Double { max(0, min(map.width - Double(viewW), x)) }
     private func clampY(_ y: Double) -> Double { max(0, min(map.height - Double(viewH), y)) }
     /// The camera's whole pixel: the picture is drawn from here.
-    private var camPixel: (x: Double, y: Double) { (cam.x.rounded(.down), cam.y.rounded(.down)) }
+    private var camPixel: (x: Double, y: Double) { ((cam.x * density).rounded(.down) / density, (cam.y * density).rounded(.down) / density) }
+    /// Bitmap pixels per world pixel (PixelCanvas): the phone draws at 2, so what moves glides a point at a time.
+    var density = 1.0
 
     /// How far, in points, to slide the picture up and left: the part of a pixel the camera is past `camPixel`.
     /// Drawing at whole pixels and sliding the result keeps the view gliding instead of stepping 2 pt at a time.
@@ -487,6 +499,11 @@ final class WorldEngine {
             guard let p = map.lureSpot(spot), abs(x - p.x) < 18, y > p.y - 24, y < p.y + 8 else { continue }
             sound.play("pop", volume: 0.25)
             onSpot?(spot)
+            return
+        }
+        // Out: only the board answers (to see how long it'll be, or to call it back).
+        if away || !route.isEmpty {
+            if let i = thing(at: x, y), map.things[i].kind == .board { touchThing(i) }
             return
         }
         if !frog.hidden && abs(x - frog.x) < 12 && y > frog.y - 18 && y < frog.y + 5 { spookFrog(tapped: true); faceToward(frog.x); emote("bang", 0.8); return }
@@ -536,12 +553,13 @@ final class WorldEngine {
             return
         }
         if let i = thing(at: x, y) { touchThing(i); return }
+        if away { return }
         walk(to: x, y)
         marker = (x, y, 0)
         sound.play("tap", volume: 0.35)
     }
 
-    private func hitsPet(_ x: Double, _ y: Double) -> Bool { !pet.unborn && abs(x - pet.x) < 16 && y > pet.y - 34 && y < pet.y + 4 }
+    private func hitsPet(_ x: Double, _ y: Double) -> Bool { !pet.unborn && !away && abs(x - pet.x) < 16 && y > pet.y - 34 && y < pet.y + 4 }
 
     private func thing(at x: Double, _ y: Double) -> Int? {
         let order = map.things.indices.sorted { map.things[$0].y > map.things[$1].y }
@@ -555,6 +573,7 @@ final class WorldEngine {
             case .mailbox: (8, 30, 3)
             case .basket: (16, 20, 8)
             case .sign: (8, 30, 4)
+            case .board: (24, 36, 4)
             case .tree: e.big ? (20, 46, 3) : (14, 30, 3)
             case .fire: (14, 14, 6)
             }
@@ -580,6 +599,15 @@ final class WorldEngine {
                 self.faceToward(e.x)
                 self.hop(0.6)
                 self.after(0.35) { [weak self] in self?.onSign?() }
+            }
+        case .board:
+            sound.play("swoosh", volume: 0.35)
+            if away { after(0.1) { [weak self] in self?.onBoard?() }; return }
+            walk(to: e.x + 30, e.y + 6) { [weak self] in
+                guard let self else { return }
+                self.faceToward(e.x)
+                self.hop(0.6)
+                self.after(0.3) { [weak self] in self?.onBoard?() }
             }
         case .fire: hop(0.6)
         case .tent:
@@ -783,7 +811,93 @@ final class WorldEngine {
         pet.wake = 0.6
     }
 
+    // MARK: out and home (docs/design/19)
+
+    private var routeEnd: (() -> Void)?
+    /// Walking off or back right now.
+    var onTheWay: Bool { routeEnd != nil }
+
+    /// Where the path leaves the island, and a step past the edge.
+    private var exitPoints: [(x: Double, y: Double)] {
+        let u = max(0, min(1, (map.height - 14 - pet.y) / (map.height - 14 - (map.tent.y + 12))))
+        let steps = Int((u * 6).rounded(.up))
+        var points = (0..<steps).map { k in map.pathAt(u * Double(steps - 1 - k) / Double(max(1, steps))) }
+        let edge = map.pathAt(0)
+        points.append((edge.x, map.height + 30))
+        return points
+    }
+
+    /// Off to work or to class: it hops, turns and walks down the path off the island.
+    func leave() {
+        guard !away, !pet.unborn else { return }
+        if pet.mode == .sleep || pet.mode == .nap { pet.mode = .idle; pet.emote = nil }
+        hop(0.8)
+        emote("note", 1)
+        sound.play("swoosh", volume: 0.35)
+        let points = exitPoints
+        after(0.5) { [weak self] in
+            guard let self else { return }
+            self.pet.target = nil
+            self.pet.idle = 0
+            self.follow = true
+            self.route = points
+            self.routeEnd = { [weak self] in self?.away = true; self?.pet.mode = .idle }
+        }
+    }
+
+    /// Already out when the world opens: not on the island at all.
+    func setAway(_ out: Bool) {
+        guard out != away else { return }
+        route = []
+        routeEnd = nil
+        pet.target = nil
+        if out {
+            away = true
+        } else {
+            away = false
+            pet.x = map.entry.x
+            pet.y = map.entry.y
+            snapCamera()
+        }
+    }
+
+    /// Home: it walks up the path from the edge, and hops when it's back by the camp.
+    func comeBack(then: (() -> Void)? = nil) {
+        guard away else { then?(); return }
+        let edge = map.pathAt(0)
+        pet.x = edge.x
+        pet.y = map.height + 30
+        pet.face = 1
+        pet.mode = .idle
+        away = false
+        follow = true
+        pan = nil
+        glide = nil
+        route = stride(from: 0.0, through: 1.0, by: 0.2).map { map.pathAt($0) } + [(map.entry.x, map.entry.y)]
+        routeEnd = { [weak self] in
+            guard let self else { return }
+            self.hop(1.2)
+            self.emote("heart", 1.4)
+            self.burst(self.pet.x, self.pet.y - 40, 4, .heart)
+            self.sound.play("yay", volume: 0.35)
+            then?()
+        }
+    }
+
+    /// Now and then, how it feels shows: a rice ball over its head when hungry, the sad face when low, dust when grubby.
+    private func updateNeeds(_ dt: Double) {
+        if needs.clean < 30 && pet.mode != .sleep && Double.random(in: 0..<1) < dt * 0.8 {
+            effects.append(Effect(kind: .dust, x: pet.x + Double.random(in: -10...10), y: pet.y - Double.random(in: 4...20), d: 0.5))
+        }
+        nextNeed -= dt
+        guard nextNeed <= 0 else { return }
+        nextNeed = 9 + Double.random(in: 0..<6)
+        guard pet.mode != .sleep, pet.emote == nil, pet.target == nil else { return }
+        if needs.full < 30 { emote("hungry", 1.8) } else if needs.mood < 30 { emote("sweat", 1.6) }
+    }
+
     private func petPet() {
+        if t - lastStroke > 600 { lastStroke = t; onDeed?(.stroke) }
         pet.taps = pet.taps.filter { t - $0 < 1.2 } + [t]
         if pet.taps.count >= 3 { pet.taps = []; dance(); return }
         hop(1.2)
@@ -1089,6 +1203,10 @@ final class WorldEngine {
         return canvas?.image()
     }
 
+    /// The journal is open over the world: its own tune (the world's frames stop meanwhile, so this starts it once and
+    /// it loops; the world's music comes back with its frames).
+    func journalMusic() { sound.music(.journal) }
+
     func pause() {
         last = nil
         sound.stopAll()
@@ -1174,7 +1292,14 @@ final class WorldEngine {
         if pet.mode == .nap { pet.nap -= dt; if pet.nap <= 0 { pet.mode = .idle; hop(0.5) } }
         pet.busy = max(0, pet.busy - dt)
         pet.wake = max(0, pet.wake - dt)
-        guard !pet.unborn else { return }
+        guard !pet.unborn, !away else { return }
+        if swim && t - lastBath > 1200 { lastBath = t; onDeed?(.bathe) }
+        updateNeeds(dt)
+        if pet.target == nil, !route.isEmpty {
+            let next = route.removeFirst()
+            pet.target = next
+            if route.isEmpty { onArrive = routeEnd; routeEnd = nil }
+        }
 
         if let tgt = pet.target, pet.wake <= 0 {
             let dx = tgt.x - pet.x, dy = tgt.y - pet.y, dist = hypot(dx, dy), sp = (swim ? 30 : 52) * dt
@@ -1303,7 +1428,7 @@ final class WorldEngine {
         }
         if stage >= 1 { for i in beds.indices where i < map.beds.count { list.append((map.beds[i].y, { self.drawBed(i, c) })) } }
         for e in extras { list.append((e.y, { self.drawExtra(e, c) })) }
-        if pet.mode != .sleep && !pet.unborn { list.append((pet.y, { self.drawPet(c) })) }
+        if pet.mode != .sleep && !pet.unborn && !away { list.append((pet.y, { self.drawPet(c) })) }
         for item in list.sorted(by: { $0.y < $1.y }) { item.draw() }
         // butterflies flutter above everything on the ground
         if time != .night && rain < 0.3 { for f in flies { drawFly(f, c) } }
@@ -1466,6 +1591,16 @@ final class WorldEngine {
                     let zx = e.x + 8 + Double(i) * 5 + sin(t * 2 + Double(i)), zy = e.y - 24 - Double(i) * 6 - (t * 6 + Double(i) * 4).truncatingRemainder(dividingBy: 6)
                     c.rect(zx, zy, w, 1, white); c.rect(zx + w - 1, zy + 1, 1, 1, white); c.rect(zx, zy + 2, w, 1, white)
                 }
+            }
+        case .board:
+            // Ninja Adventure's long sign over its frame (the world's element sheet); a sheet of paper flutters on it
+            // while the pet is out.
+            shadow(c, e.x, e.y + 1, 20, 3)
+            let w = (s / 2).rounded()
+            c.draw(WorldArt.tile("world-element", 11, 2, 3, 2), e.x - 24 + w, e.y - 30)
+            c.draw(WorldArt.tile("world-element", 11, 1, 3, 1), e.x - 24 + w, e.y - 38)
+            if away, let note = WorldArt.sheet("world-i-letter") {
+                c.draw(note, e.x - 8 + w, e.y - 46 + (reduceMotion ? 0 : (sin(t * 3) * 1).rounded()))
             }
         case .mailbox:
             shadow(c, e.x, e.y + 1, 7)
@@ -1657,7 +1792,7 @@ final class WorldEngine {
     private func drawEmote(_ e: Emote?, x: Double, headY: Double, _ c: PixelCanvas) {
         guard let e, t <= e.until else { return }
         let names = ["heart": "world-emote27", "note": "world-emote6", "bang": "world-emote22", "q": "world-emote23", "z": "world-emote28", "star": "world-emote29", "sweat": "world-emote13", "dots": "world-emote20"]
-        guard let name = names[e.kind], let im = WorldArt.sheet(name) else { return }
+        guard let name = e.kind == "hungry" ? "world-i-onigiri" : names[e.kind], let im = WorldArt.sheet(name) else { return }
         let age = t - e.at, pop = reduceMotion ? 0 : (max(0, 1 - age / 0.15) * 4).rounded(), left = e.until - t
         if left < 0.15 && !reduceMotion { c.setAlpha(left / 0.15) }
         c.draw(im, x + 3, headY - Double(im.height) - 1 + pop)

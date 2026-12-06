@@ -1718,6 +1718,290 @@
           "shinyOdds": {
             "type": "number",
             "description": "One visitor in this many is shiny today (lower during a shiny event)"
+          },
+          "needs": {
+            "type": "object",
+            "properties": {
+              "full": {
+                "type": "number"
+              },
+              "clean": {
+                "type": "number"
+              },
+              "mood": {
+                "type": "number"
+              },
+              "at": {
+                "type": "number",
+                "description": "ms since the epoch: the values are as of then"
+              },
+              "drift": {
+                "type": "object",
+                "properties": {
+                  "full": {
+                    "type": "number"
+                  },
+                  "clean": {
+                    "type": "number"
+                  },
+                  "mood": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "full",
+                  "clean",
+                  "mood"
+                ],
+                "description": "How much each drops an hour"
+              }
+            },
+            "required": [
+              "full",
+              "clean",
+              "mood",
+              "at",
+              "drift"
+            ],
+            "description": "Newer servers only (docs/design/19). Full, clean and happy, 0–100; they only change how it looks"
+          },
+          "outing": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "work",
+                  "study"
+                ]
+              },
+              "id": {
+                "type": "string"
+              },
+              "hours": {
+                "type": "number"
+              },
+              "start": {
+                "type": "number"
+              },
+              "end": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "kind",
+              "id",
+              "hours",
+              "start",
+              "end"
+            ],
+            "description": "Out working or at class (ms since the epoch)"
+          },
+          "back": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "work",
+                  "study"
+                ]
+              },
+              "id": {
+                "type": "string"
+              },
+              "at": {
+                "type": "number"
+              },
+              "beans": {
+                "type": "integer"
+              },
+              "grade": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "A",
+                  "B",
+                  "C",
+                  null
+                ]
+              },
+              "gain": {
+                "type": "integer"
+              },
+              "recalled": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "kind",
+              "id",
+              "at",
+              "beans",
+              "grade",
+              "gain",
+              "recalled"
+            ],
+            "description": "What the last outing brought back"
+          },
+          "board": {
+            "type": "object",
+            "properties": {
+              "jobs": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "rate": {
+                      "type": "integer"
+                    },
+                    "open": {
+                      "type": "boolean"
+                    },
+                    "needs": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "course": {
+                            "type": "string"
+                          },
+                          "n": {
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "course",
+                          "n"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "rate",
+                    "open",
+                    "needs"
+                  ]
+                }
+              },
+              "courses": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "taken": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "taken"
+                  ]
+                }
+              },
+              "work": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "hours": {
+                      "type": "integer"
+                    },
+                    "full": {
+                      "type": "integer"
+                    },
+                    "mood": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "hours",
+                    "full",
+                    "mood"
+                  ]
+                },
+                "description": "The lengths a job can be, and what each costs"
+              },
+              "course": {
+                "type": "object",
+                "properties": {
+                  "hours": {
+                    "type": "integer"
+                  },
+                  "full": {
+                    "type": "integer"
+                  },
+                  "mood": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "hours",
+                  "full",
+                  "mood"
+                ]
+              },
+              "studiedToday": {
+                "type": "boolean"
+              },
+              "grade": {
+                "type": "string",
+                "enum": [
+                  "A",
+                  "B",
+                  "C"
+                ],
+                "description": "A class today would get this grade (last night's sleep)"
+              },
+              "gain": {
+                "type": "object",
+                "properties": {
+                  "A": {
+                    "type": "integer"
+                  },
+                  "B": {
+                    "type": "integer"
+                  },
+                  "C": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "A",
+                  "B",
+                  "C"
+                ]
+              },
+              "moodToGo": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "jobs",
+              "courses",
+              "work",
+              "course",
+              "studiedToday",
+              "grade",
+              "gain",
+              "moodToGo"
+            ],
+            "description": "The notice board: jobs, classes and what going out costs"
           }
         },
         "required": [
@@ -1773,8 +2057,30 @@
               "eat",
               "set",
               "unset",
-              "buy"
+              "buy",
+              "pet",
+              "bathe",
+              "go",
+              "recall",
+              "claim"
             ]
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "work",
+              "study"
+            ],
+            "description": "Going out to work or to a class (go)"
+          },
+          "job": {
+            "type": "string",
+            "maxLength": 20,
+            "description": "The job or the class (go)"
+          },
+          "hours": {
+            "type": "integer",
+            "description": "How long a job (go)"
           },
           "place": {
             "type": "string",
@@ -1812,7 +2118,7 @@
           "todaySteps": {
             "type": "number",
             "minimum": 0,
-            "description": "Steps so far today (plant, harvest)"
+            "description": "Steps so far today (plant, harvest, go, recall, claim)"
           }
         },
         "required": [

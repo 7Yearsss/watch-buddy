@@ -84,23 +84,30 @@ enum WorldArt {
 }
 
 /// A small bitmap drawn in world pixels with y pointing down, like the prototype's canvas: no smoothing, no
-/// anti-aliasing. Shown 2 points per pixel.
+/// anti-aliasing. Shown 2 points per pixel. With a `density` of 2 it holds two bitmap pixels per world pixel, so
+/// things can stand at half a world pixel: what moves glides a point at a time instead of jumping two.
 struct PixelCanvas {
     let ctx: CGContext
     let width: Int, height: Int
+    let density: Double
 
-    init?(width: Int, height: Int) {
-        guard let ctx = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+    init?(width: Int, height: Int, density: Double = 1) {
+        guard let ctx = CGContext(data: nil, width: Int(Double(width) * density), height: Int(Double(height) * density), bitsPerComponent: 8, bytesPerRow: 0,
                                   space: CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB(),
                                   bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
-        ctx.translateBy(x: 0, y: CGFloat(height))
+        ctx.translateBy(x: 0, y: CGFloat(Double(height) * density))
         ctx.scaleBy(x: 1, y: -1)
+        ctx.scaleBy(x: CGFloat(density), y: CGFloat(density))
         ctx.interpolationQuality = .none
         ctx.setShouldAntialias(false)
         self.ctx = ctx
         self.width = width
         self.height = height
+        self.density = density
     }
+
+    /// A position on the bitmap's grid (whole world pixels at density 1, halves at 2).
+    private func q(_ v: Double) -> CGFloat { CGFloat((v * density).rounded() / density) }
 
     func image() -> CGImage? { ctx.makeImage() }
 
@@ -119,7 +126,7 @@ struct PixelCanvas {
         guard let img else { return }
         let w = CGFloat(img.width), h = CGFloat(img.height)
         ctx.saveGState()
-        ctx.translateBy(x: CGFloat(x.rounded()), y: CGFloat(y.rounded()) + h)
+        ctx.translateBy(x: q(x), y: q(y) + h)
         ctx.scaleBy(x: flip ? -1 : 1, y: -1)
         ctx.draw(img, in: CGRect(x: flip ? -w : 0, y: 0, width: w, height: h))
         ctx.restoreGState()
@@ -129,7 +136,7 @@ struct PixelCanvas {
     func draw(_ img: CGImage?, _ x: Double, _ y: Double, width: Double, height: Double) {
         guard let img else { return }
         ctx.saveGState()
-        ctx.translateBy(x: x.rounded(), y: y.rounded() + height)
+        ctx.translateBy(x: q(x), y: q(y) + height)
         ctx.scaleBy(x: 1, y: -1)
         ctx.draw(img, in: CGRect(x: 0, y: 0, width: width, height: height))
         ctx.restoreGState()
@@ -137,7 +144,7 @@ struct PixelCanvas {
 
     func rect(_ x: Double, _ y: Double, _ w: Double, _ h: Double, _ color: CGColor) {
         ctx.setFillColor(color)
-        ctx.fill(CGRect(x: x.rounded(), y: y.rounded(), width: w.rounded(), height: h.rounded()))
+        ctx.fill(CGRect(x: q(x), y: q(y), width: q(w), height: q(h)))
     }
 
     /// A pixel ellipse, row by row (the prototype's `oval`).
@@ -147,7 +154,7 @@ struct PixelCanvas {
         var dy = -ry
         while dy <= ry {
             let w = (rx * (1 - dy * dy / (ry * ry)).squareRoot()).rounded(.down)
-            ctx.fill(CGRect(x: (cx - w).rounded(), y: (cy + dy).rounded(), width: w * 2 + 1, height: 1))
+            ctx.fill(CGRect(x: q(cx - w), y: q(cy + dy), width: w * 2 + 1, height: 1))
             dy += 1
         }
     }

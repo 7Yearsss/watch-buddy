@@ -19,6 +19,7 @@ import {
   SPOT_ITEMS,
   SPOT_STAGE,
   type LureSpot,
+  type Stat,
   type Visit,
   evolutionStatus,
   evolve,
@@ -58,6 +59,7 @@ import { activeConfig, eventsOn, flag } from "./config";
 import { speciesMsg, typeMsg } from "./text";
 import { itemIdFromName, itemMsg, ITEMS, pickSurprise, TREASURE_ITEMS, type IdleMove, type Surprise } from "./surprise";
 import { expeditionFor, PLACE_ITEMS, type Expedition } from "./expedition";
+import { bump as bumpNeeds, CATCH_MOOD, comeHome, FOOD_FULL, goOut, OutingRefusal, stroke, type Needs, type Outing, type Return } from "./outing";
 import { CHALLENGE_GROWTH, CHALLENGE_ITEMS, stepChallenge, type Challenge } from "./challenge";
 import { badges } from "./badges";
 import { firstWish, pickWish, wishKept, wishResultLine, wishReward, WISH_GROWTH, type Wish } from "./wish";
@@ -914,12 +916,13 @@ export const SNACK_GROWTH = 1;
 export const feedsLeft = (s: GameState) => (s.snacks > 0 ? Math.min(s.snacks, FEEDS_PER_DAY - (s.fed?.date === s.today ? s.fed.n : 0)) : 0);
 
 /** Feed it one snack: a bite of growth, a few times a day. */
-export function feedSnack(prev: GameState): GameState {
+export function feedSnack(prev: GameState, now = Date.now()): GameState {
   if (feedsLeft(prev) <= 0) return prev;
   const s: GameState = structuredClone(prev);
   s.snacks -= 1;
   s.fed = { date: s.today, n: (s.fed?.date === s.today ? s.fed.n : 0) + 1 };
   addGrowth(s, SNACK_GROWTH);
+  bumpNeeds(s, now, { full: FOOD_FULL });
   return s;
 }
 
@@ -935,11 +938,12 @@ export interface CatchResult {
 }
 
 /** Score today's round: a little growth for every two caught, a find at the goal, a new best remembered. */
-export function playCatch(prev: GameState, caught: number): { state: GameState; result: CatchResult } {
+export function playCatch(prev: GameState, caught: number, now = Date.now()): { state: GameState; result: CatchResult } {
   if (prev.played === prev.today) return { state: prev, result: { item: null, growth: 0, best: false } };
   const s: GameState = structuredClone(prev);
   const n = Math.max(0, Math.min(CATCH_MAX, Math.round(caught)));
   s.played = s.today;
+  bumpNeeds(s, now, { mood: CATCH_MOOD });
   const best = n > s.bestCatch;
   if (best) s.bestCatch = n;
   const growth = Math.floor(n / 2);
@@ -1065,6 +1069,14 @@ export interface WorldState {
   hearts: Record<string, number>;
   /** The last settled day's visitors. */
   visits: { date: string; list: Visit[] };
+  /** Full, clean, happy (docs/design/19); missing in saves from before them. */
+  needs?: Needs;
+  /** Out working or at class, and what the last outing brought back. */
+  outing?: Outing | null;
+  back?: Return | null;
+  /** Classes taken, by stat; the day of the last one (one a day). */
+  courses?: Partial<Record<Stat, number>>;
+  studied?: string;
 }
 
 /** What mounds turn up (seeds twice as often: they're what the garden needs). */
@@ -1085,7 +1097,7 @@ const WORLD_H = 560;
 /** More than anyone walks in a day; today's count comes from the phone. */
 const TODAY_STEPS_MAX = 100_000;
 
-export const newWorld = (): WorldState => ({ pocket: {}, placed: [], plots: Array.from({ length: PLOTS }, () => null), dug: { date: "", spots: [] }, nextId: 1, spots: { pond: ["blanket"] }, beans: 0, hearts: {}, visits: { date: "", list: [] } });
+export const newWorld = (): WorldState => ({ pocket: {}, placed: [], plots: Array.from({ length: PLOTS }, () => null), dug: { date: "", spots: [] }, nextId: 1, spots: { pond: ["blanket"] }, beans: 0, hearts: {}, visits: { date: "", list: [] }, outing: null, back: null, courses: {} });
 
 /** The world's stage before today (0 at hatching), from growth steps. */
 export const worldStage = (s: GameState) => STAGE_STEPS.filter((n) => n <= grownBefore(s)).length - 1;
@@ -1164,10 +1176,15 @@ export type WorldAction =
   | { action: "eat"; item: string }
   | { action: "set"; spot: LureSpot; item: string }
   | { action: "unset"; spot: LureSpot; index: number }
-  | { action: "buy"; item: string };
+  | { action: "buy"; item: string }
+  | { action: "pet" }
+  | { action: "bathe" }
+  | { action: "go"; kind: "work" | "study"; id: string; hours: number; todaySteps: number }
+  | { action: "recall"; todaySteps: number }
+  | { action: "claim"; todaySteps: number };
 
-/** One thing done in the world. Throws WorldRefusal when it can't be (nothing there, pocket empty, not ripe…). */
-export function worldAct(prev: GameState, a: WorldAction): GameState {
+/** One thing done in the world at `now` (ms). Throws WorldRefusal when it can't be (nothing there, pocket empty, not ripe…). */
+export function worldAct(prev: GameState, a: WorldAction, now = Date.now()): GameState {
   const s: GameState = structuredClone(prev);
   const w = s.world;
   const take = (item: string) => {
@@ -1220,8 +1237,26 @@ export function worldAct(prev: GameState, a: WorldAction): GameState {
       take(a.item);
       s.fed = { date: s.today, n: bitesToday(s) + 1 };
       addGrowth(s, SNACK_GROWTH);
+      bumpNeeds(s, now, { full: FOOD_FULL });
       break;
     }
+    case "pet":
+      stroke(s, now);
+      break;
+    case "bathe":
+      bumpNeeds(s, now, { clean: 100 });
+      break;
+    case "go":
+    case "recall":
+    case "claim":
+      try {
+        if (a.action === "go") goOut(s, now, a.kind, a.id, a.hours, a.todaySteps);
+        else comeHome(s, now, a.todaySteps, a.action === "recall");
+      } catch (e) {
+        if (e instanceof OutingRefusal) throw new WorldRefusal(e.code);
+        throw e;
+      }
+      break;
     case "set": {
       if (!LURE_SPOTS.includes(a.spot) || worldStage(s) < SPOT_STAGE[a.spot]) throw new WorldRefusal("spot_locked");
       if (!lureItem(a.item)) throw new WorldRefusal("unknown_item");

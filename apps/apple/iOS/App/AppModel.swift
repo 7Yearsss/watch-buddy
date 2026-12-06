@@ -2,6 +2,7 @@ import ActivityKit
 import Foundation
 import Observation
 import PulselingKit
+import UserNotifications
 import WidgetKit
 
 /// What the phone shows and where it comes from. Live: the server (rules only run there, decision 67). Demo: a real
@@ -503,12 +504,54 @@ final class AppModel {
         case .harvest(let bed): .harvest(plot: bed, todaySteps: steps)
         case .place(let item, let x, let y): .place(item: item, x: x, y: y)
         case .eat(let item): .eat(item: item)
+        case .stroke: .stroke
+        case .bathe: .bathe
         }
         do {
             view = try await service.world(action)
         } catch {
             if let v = try? await service.pet() { view = v }
         }
+    }
+
+    // MARK: Out from the notice board (docs/design/19)
+
+    /// Out to work or to class, called back, or home at its time. Going out tells the phone when to say it's back.
+    @discardableResult
+    func outing(_ action: WorldAction) async -> Bool {
+        if demo { return false }
+        busy = "outing"
+        defer { busy = nil }
+        do {
+            view = try await service.world(action)
+            await noticeReturn()
+            return true
+        } catch {
+            self.error = Self.describe(error)
+            if let v = try? await service.pet() { view = v }
+            return false
+        }
+    }
+
+    /// Its time is up: bring it home (the world plays it walking back).
+    func homeIfDue() async {
+        guard !demo, busy == nil, let o = view?.world?.outing, Date(timeIntervalSince1970: o.end / 1000) <= .now else { return }
+        await outing(.claim(todaySteps: stepsSoFar ?? 0))
+    }
+
+    /// A notification for when it's due back (none while it's home).
+    private func noticeReturn() async {
+        let center = UNUserNotificationCenter.current()
+        center.removePendingNotificationRequests(withIdentifiers: ["outing"])
+        guard let o = view?.world?.outing else { return }
+        let at = Date(timeIntervalSince1970: o.end / 1000)
+        guard at > .now else { return }
+        let content = UNMutableNotificationContent()
+        content.title = view?.petName ?? view?.display.stageName ?? ""
+        content.body = o.kind.rawValue == "work" ? String(localized: "下班回来了") : String(localized: "下课回来了")
+        content.sound = .default
+        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: max(1, at.timeIntervalSinceNow), repeats: false)
+        try? await center.add(UNNotificationRequest(identifier: "outing", content: content, trigger: trigger))
     }
 
     // MARK: Account and Plus (docs/design/15)

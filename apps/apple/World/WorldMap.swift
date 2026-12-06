@@ -15,7 +15,7 @@ struct Seeded {
 /// One island laid out once (docs/design/14, "世界怎么长大"): ground painted into a single picture, and the things
 /// standing on it. A port of makeWorld/paintGround in design/mockups/world/index.html (home island, first stage).
 struct WorldMap {
-    enum Kind: String { case tree, bush, rock, mush, tent, mailbox, basket, sign, fire }
+    enum Kind: String { case tree, bush, rock, mush, tent, mailbox, basket, sign, fire, board }
 
     /// Whose island: your own, or a friend's (autumn or beach), as in the prototype's home / apao / tuanzi.
     enum Island: String, Sendable {
@@ -176,6 +176,8 @@ struct WorldMap {
             things.append(Thing(kind: .basket, x: 86, y: 170))
             things.append(Thing(kind: .sign, x: 224, y: 492))
             things.append(Thing(kind: .fire, x: 156, y: 184))
+            // the notice board: work and classes (docs/design/19)
+            things.append(Thing(kind: .board, x: 62, y: 196))
         } else {
             things.append(Thing(kind: .sign, x: 30, y: 528, back: true))
         }

@@ -8,12 +8,14 @@ import Foundation
 /// music. Settings' sound switch turns it all off.
 @MainActor
 final class WorldSound {
-    enum Mood: String { case dawn, day, night }
+    enum Mood: String { case dawn, day, night, journal }
 
     private static let playlists: [Mood: [String]] = [
         .dawn: ["sketch-1107", "seaside", "homesteading"],
         .day: ["bird-explore", "homesteading", "bird-cute", "sketch-1120"],
         .night: ["bird-menu", "sketch-1107", "seaside"],
+        // the open journal: a quieter tune of its own
+        .journal: ["bird-decorate"],
     ]
     private static let musicVolume: Float = 0.32
 

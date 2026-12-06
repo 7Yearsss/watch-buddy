@@ -31,6 +31,10 @@ struct WorldHome: View {
     /// The first evening with notifications never asked about: a bell rings by the pet's name.
     @State private var bell = false
     @State private var pocketShown = false
+    /// The notice board (docs/design/19), and what the last outing brought back, shown once when it's home.
+    @State private var boardShown = false
+    @State private var homeWith: OutingBack?
+    @AppStorage("outing.seen") private var backSeen = 0.0
     /// A friend's island being visited, the friend list the sign brings up, and the iris between islands (1: open).
     @State private var visit: Visit?
     @State private var picking = false
@@ -48,7 +52,8 @@ struct WorldHome: View {
                 onEngine: { engine = $0 },
                 onSign: { if model.friends?.friends.isEmpty == false { picking = true } else { show(.friends) } },
                 onSpot: { lureSpot = LureSpotID(id: $0) },
-                active: visit == nil && stage != .open  // hidden under the open book: let it rest
+                active: visit == nil && stage != .open,  // hidden under the open book: let it rest
+                onBoard: { boardShown = true }
             )
             if let visit {
                 WorldView(
@@ -75,6 +80,30 @@ struct WorldHome: View {
             LureSheet(model: model, view: view, spot: s.id)
                 .presentationDetents([.medium, .large])
         }
+        .sheet(isPresented: $boardShown) {
+            OutingSheet(model: model, view: view)
+                .presentationDetents([.medium, .large])
+        }
+        .overlay(alignment: .top) {
+            if let back = homeWith {
+                HomeWith(back: back)
+                    .padding(.top, 56)
+                    .transition(.move(edge: .top).combined(with: .opacity))
+                    .task {
+                        try? await Task.sleep(for: .seconds(3.5))
+                        withAnimation(Motion.base) { homeWith = nil }
+                    }
+            }
+        }
+        .onChange(of: view.world?.back?.at) { _, at in
+            // Home from an outing: once it has walked back up the path, what it brought.
+            guard let at, at > backSeen, let back = OutingBack(view.world), view.world?.outing == nil else { return }
+            backSeen = at
+            Task {
+                try? await Task.sleep(for: .seconds(reduceMotion ? 0.3 : 4))
+                withAnimation(Motion.pop) { homeWith = back }
+            }
+        }
         .sheet(isPresented: $pocketShown) {
             PocketSheet(items: pocketItems) { item in
                 pocketShown = false
@@ -95,6 +124,11 @@ struct WorldHome: View {
             .modifier(Moments(model: model, view: view, active: true))
             .onAppear { follow(model.tab); if model.showSettings { show(.settings) } }
             .onChange(of: model.tab) { _, t in follow(t) }
+            .onChange(of: stage) { _, s in
+                // The world rests under the open book; the journal plays its own tune.
+                guard s == .open else { return }
+                Task { await Task.yield(); engine?.journalMusic() }
+            }
             .onChange(of: model.showSettings) { _, on in if on { show(.settings) } }
             .task { if model.tour { await playTour() } }
             .task { if model.friends == nil { await model.loadFriends() } }
@@ -102,6 +136,7 @@ struct WorldHome: View {
                 // Visitors turn up at their hour: look again every minute while the world is on screen.
                 while !Task.isCancelled {
                     model.refreshVisitors()
+                    await model.homeIfDue()
                     try? await Task.sleep(for: .seconds(60))
                 }
             }
@@ -160,8 +195,16 @@ struct WorldHome: View {
             lureOpen: Set((w.spots ?? []).filter(\.open).map(\.spot)),
             visitors: Dictionary(grouping: model.visitorsToday, by: \.spot).flatMap { spot, list in
                 list.enumerated().map { i, v in WorldEngine.Visitor(species: v.species, spot: spot, shiny: v.shiny, index: i) }
-            }
+            },
+            out: w.outing != nil,
+            full: needs.full, clean: needs.clean, mood: needs.mood
         )
+    }
+
+    /// How full, clean and happy it is now (they drift from the server's reading), whole numbers so the world isn't
+    /// told every moment.
+    private var needs: (full: Double, clean: Double, mood: Double) {
+        Needs(view.world, demo: model.demo).now
     }
 
     private var pocketItems: [PocketSheet.Entry] {

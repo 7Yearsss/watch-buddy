@@ -81,12 +81,48 @@ export const WorldView = z
     seed: z.string().optional().openapi({ description: "Seeds the visitor draw (this save's id), so the phone's draw during the day is the server's" }),
     weekly: z.number().optional().openapi({ description: "0…1, this week's energy so far: the phone's visitor draw needs it to match the server's" }),
     shinyOdds: z.number().optional().openapi({ description: "One visitor in this many is shiny today (lower during a shiny event)" }),
+    needs: z
+      .object({
+        full: z.number(),
+        clean: z.number(),
+        mood: z.number(),
+        at: z.number().openapi({ description: "ms since the epoch: the values are as of then" }),
+        drift: z.object({ full: z.number(), clean: z.number(), mood: z.number() }).openapi({ description: "How much each drops an hour" }),
+      })
+      .optional()
+      .openapi({ description: "Newer servers only (docs/design/19). Full, clean and happy, 0–100; they only change how it looks" }),
+    outing: z
+      .object({ kind: z.enum(["work", "study"]), id: z.string(), hours: z.number(), start: z.number(), end: z.number() })
+      .nullable()
+      .optional()
+      .openapi({ description: "Out working or at class (ms since the epoch)" }),
+    back: z
+      .object({ kind: z.enum(["work", "study"]), id: z.string(), at: z.number(), beans: z.number().int(), grade: z.enum(["A", "B", "C"]).nullable(), gain: z.number().int(), recalled: z.boolean() })
+      .nullable()
+      .optional()
+      .openapi({ description: "What the last outing brought back" }),
+    board: z
+      .object({
+        jobs: z.array(z.object({ id: z.string(), rate: z.number().int(), open: z.boolean(), needs: z.array(z.object({ course: z.string(), n: z.number().int() })) })),
+        courses: z.array(z.object({ id: z.string(), taken: z.number().int() })),
+        work: z.array(z.object({ hours: z.number().int(), full: z.number().int(), mood: z.number().int() })).openapi({ description: "The lengths a job can be, and what each costs" }),
+        course: z.object({ hours: z.number().int(), full: z.number().int(), mood: z.number().int() }),
+        studiedToday: z.boolean(),
+        grade: z.enum(["A", "B", "C"]).openapi({ description: "A class today would get this grade (last night's sleep)" }),
+        gain: z.object({ A: z.number().int(), B: z.number().int(), C: z.number().int() }),
+        moodToGo: z.number().int(),
+      })
+      .optional()
+      .openapi({ description: "The notice board: jobs, classes and what going out costs" }),
   })
   .openapi("WorldView");
 
 export const WorldActionBody = z
   .object({
-    action: z.enum(["dig", "place", "pickup", "plant", "harvest", "eat", "set", "unset", "buy"]),
+    action: z.enum(["dig", "place", "pickup", "plant", "harvest", "eat", "set", "unset", "buy", "pet", "bathe", "go", "recall", "claim"]),
+    kind: z.enum(["work", "study"]).optional().openapi({ description: "Going out to work or to a class (go)" }),
+    job: z.string().max(20).optional().openapi({ description: "The job or the class (go)" }),
+    hours: z.number().int().optional().openapi({ description: "How long a job (go)" }),
     place: z.enum(["fire", "pond", "garden", "rock"]).optional().openapi({ description: "Where to set something out, or take it from (set, unset)" }),
     index: z.number().int().optional().openapi({ description: "Which of the things at `place` (unset)" }),
     spot: z.number().int().optional(),
@@ -95,7 +131,7 @@ export const WorldActionBody = z
     y: z.number().optional(),
     id: z.number().int().optional(),
     plot: z.number().int().optional(),
-    todaySteps: z.number().min(0).optional().openapi({ description: "Steps so far today (plant, harvest)" }),
+    todaySteps: z.number().min(0).optional().openapi({ description: "Steps so far today (plant, harvest, go, recall, claim)" }),
   })
   .openapi("WorldActionBody");
 

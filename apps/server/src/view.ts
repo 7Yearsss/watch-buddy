@@ -44,6 +44,20 @@ import {
   type ReplyId,
   wavesNow,
   WAVE_DAYS,
+  COURSE_COST,
+  COURSE_GAIN,
+  COURSE_HOURS,
+  coursesTaken,
+  freshNeeds,
+  gradeFor,
+  JOBS,
+  jobOpen,
+  MOOD_TO_GO,
+  NEED_DRIFT,
+  needsAt,
+  studiedToday,
+  WORK_HOURS,
+  workCost,
 } from "@pulseling/game";
 import { addDays, getSkill, stageThreshold, knownSkills, petStats, petTypes, RARITIES, WILD_ROSTER, LURE_SPOTS, SPOT_STAGE, weeklyEnergy, weeklyEnergyFraction } from "@pulseling/engine";
 
@@ -231,6 +245,7 @@ export function petView(s: GameState, locale: Locale = "zh") {
       seed: s.userId,
       weekly: weeklyEnergyFraction(weeklyEnergy(s.results, s.today), activeConfig().engine),
       shinyOdds: Math.max(4, activeConfig().engine.encounter.shinyOdds / eventsOn(s.today).reduce((m, e) => m * Math.max(1, e.effect.shinyBoost ?? 1), 1)),
+      ...board(s),
     },
     playedToday: s.played === s.today,
     bestCatch: s.bestCatch ?? 0,
@@ -267,4 +282,27 @@ function weeks(history: { worn: boolean; steps?: number; sleepMinutes?: number; 
     { metric: "workouts" as const, thisWeek: workouts(a), lastWeek: workouts(b) },
     { metric: "stand" as const, thisWeek: avg(a, (d) => d.standHours), lastWeek: avg(b, (d) => d.standHours) },
   ];
+}
+
+/** The needs as of now, the outing, and the notice board (docs/design/19). */
+function board(s: GameState) {
+  const now = Date.now();
+  const n = needsAt(s.world.needs ?? freshNeeds(now), now);
+  const taken = coursesTaken(s);
+  const o = s.world.outing;
+  return {
+    needs: { full: Math.round(n.full), clean: Math.round(n.clean), mood: Math.round(n.mood), at: now, drift: NEED_DRIFT },
+    outing: o ? { kind: o.kind, id: o.id, hours: o.hours, start: o.start, end: o.end } : null,
+    back: s.world.back ?? null,
+    board: {
+      jobs: JOBS.map((j) => ({ id: j.id, rate: j.rate, open: jobOpen(s, j.id), needs: Object.entries(j.needs).map(([course, k]) => ({ course, n: k! })) })),
+      courses: Object.entries(taken).map(([id, k]) => ({ id, taken: k })),
+      work: WORK_HOURS.map((hours) => ({ hours, ...workCost(hours) })),
+      course: { hours: COURSE_HOURS, ...COURSE_COST },
+      studiedToday: studiedToday(s),
+      grade: gradeFor(s),
+      gain: { ...COURSE_GAIN },
+      moodToGo: MOOD_TO_GO,
+    },
+  };
 }

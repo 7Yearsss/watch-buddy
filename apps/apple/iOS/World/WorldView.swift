@@ -34,11 +34,15 @@ struct WorldView: View {
     var onSpot: ((String) -> Void)? = nil
     /// False while another island is on top: frames stop, the pet waits where it is.
     var active = true
+    /// The notice board was tapped (docs/design/19).
+    var onBoard: (() -> Void)? = nil
 
     @State private var engine: WorldEngine?
     /// The world's stage already seen opening (-1: never), so each opening plays once.
     @AppStorage("worldStage") private var seenStage = -1
     @State private var dragging = false
+    /// The server's things have come in once: from then on, going out and coming home are walked, not jumped.
+    @State private var primed = false
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -68,6 +72,7 @@ struct WorldView: View {
         .onAppear {
             if engine == nil {
                 let e = WorldEngine(petSheet: Self.sheetBase(look), island: island, host: host)
+                e.density = 2
                 if let eggs { e.showEggs(eggs) }
                 engine = e
                 onEngine?(e)
@@ -83,6 +88,7 @@ struct WorldView: View {
             engine?.onDeed = onDeed
             engine?.onSign = onSign
             engine?.onSpot = onSpot
+            engine?.onBoard = onBoard
             engine?.onStageSeen = { seenStage = $0 }
             apply(things)
         }
@@ -115,6 +121,13 @@ struct WorldView: View {
 
     private func apply(_ w: WorldThings?) {
         guard let engine, let w else { return }
+        engine.needs = (w.full, w.clean, w.mood)
+        if !primed {
+            primed = true
+            engine.setAway(w.out)
+        } else if w.out != engine.away && !engine.onTheWay {
+            if w.out { engine.leave() } else { engine.comeBack() }
+        }
         engine.growSteps = w.growSteps
         engine.lure = w.lure
         engine.lureOpen = w.lureOpen
@@ -153,6 +166,9 @@ struct WorldThings: Equatable {
     var lure: [String: [String]] = [:]
     var lureOpen: Set<String> = []
     var visitors: [WorldEngine.Visitor] = []
+    /// Out working or at class; how full, clean and happy it is now (docs/design/19).
+    var out = false
+    var full = 80.0, clean = 80.0, mood = 80.0
 }
 
 /// The world's picture on a layer, driven by the display: each refresh draws the frame for the moment it will be on
@@ -238,7 +254,7 @@ private final class WorldLayerView: UIView {
         CATransaction.setDisableActions(true)
         picture.contents = img
         picture.frame = CGRect(x: -engine.shift.width, y: -engine.shift.height,
-                               width: CGFloat(img.width) * WorldEngine.scale, height: CGFloat(img.height) * WorldEngine.scale)
+                               width: CGFloat(img.width) * WorldEngine.scale / engine.density, height: CGFloat(img.height) * WorldEngine.scale / engine.density)
         CATransaction.commit()
     }
 }
