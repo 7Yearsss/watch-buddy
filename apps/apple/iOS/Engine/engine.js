@@ -22,7 +22,9 @@ var PulselingEngine = (() => {
   // packages/engine/src/phone.ts
   var phone_exports = {};
   __export(phone_exports, {
-    todayEchoes: () => todayEchoes
+    beans: () => beans,
+    todayEchoes: () => todayEchoes,
+    visits: () => visits
   });
 
   // packages/engine/src/config.ts
@@ -317,11 +319,223 @@ var PulselingEngine = (() => {
     return out;
   }
 
+  // packages/engine/src/rng.ts
+  function hashString(s) {
+    let h = 2166136261;
+    for (let i = 0; i < s.length; i++) {
+      h ^= s.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return h >>> 0;
+  }
+  function createRng(seed) {
+    let a = hashString(seed);
+    return () => {
+      a = a + 1831565813 >>> 0;
+      let t = a;
+      t = Math.imul(t ^ t >>> 15, t | 1);
+      t ^= t + Math.imul(t ^ t >>> 7, t | 61);
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+
+  // packages/engine/src/skills.ts
+  var typeSkill = (type, id) => ({ id, type, kind: "attack", power: 50 });
+  var ultimate = (type, id) => ({ id, type, kind: "ultimate", power: 100 });
+  var SKILLS = {
+    tackle: { id: "tackle", type: null, kind: "attack", power: 35 },
+    guard: { id: "guard", type: null, kind: "shield", power: 0 },
+    rest: { id: "rest", type: null, kind: "heal", power: 30 },
+    chill: { id: "chill", type: null, kind: "slow", power: 0 },
+    "leaf-cut": typeSkill("grass", "leaf-cut"),
+    "tide-push": typeSkill("water", "tide-push"),
+    "ember-bite": typeSkill("fire", "ember-bite"),
+    "static-jolt": typeSkill("electric", "static-jolt"),
+    "rock-stomp": typeSkill("ground", "rock-stomp"),
+    "iron-fist": typeSkill("fighting", "iron-fist"),
+    "gust-dive": typeSkill("flying", "gust-dive"),
+    "night-fang": typeSkill("shadow", "night-fang"),
+    "wyrm-claw": typeSkill("dragon", "wyrm-claw"),
+    "bloom-storm": ultimate("grass", "bloom-storm"),
+    "tidal-crash": ultimate("water", "tidal-crash"),
+    "blaze-burst": ultimate("fire", "blaze-burst"),
+    "sky-strike": ultimate("flying", "sky-strike"),
+    "titan-blow": ultimate("fighting", "titan-blow"),
+    "dragon-roar": ultimate("dragon", "dragon-roar"),
+    "thunder-dash": ultimate("electric", "thunder-dash"),
+    quake: ultimate("ground", "quake"),
+    eclipse: ultimate("shadow", "eclipse")
+  };
+  var TYPE_SKILL = {
+    grass: "leaf-cut",
+    water: "tide-push",
+    fire: "ember-bite",
+    electric: "static-jolt",
+    ground: "rock-stomp",
+    fighting: "iron-fist",
+    flying: "gust-dive",
+    shadow: "night-fang",
+    dragon: "wyrm-claw"
+  };
+
+  // packages/engine/src/encounter.ts
+  var wild = (id, type, rarity, base) => ({
+    id,
+    type,
+    rarity,
+    base,
+    teaches: TYPE_SKILL[type]
+  });
+  var WILD_ROSTER = [
+    wild("sprout", "grass", "common", { hp: 60, recovery: 50, attack: 45, speed: 45, defense: 50 }),
+    wild("puddle", "water", "common", { hp: 55, recovery: 55, attack: 45, speed: 45, defense: 50 }),
+    wild("spark", "fire", "common", { hp: 50, recovery: 40, attack: 60, speed: 55, defense: 45 }),
+    wild("zap", "electric", "common", { hp: 45, recovery: 40, attack: 55, speed: 65, defense: 45 }),
+    wild("pebble", "ground", "common", { hp: 60, recovery: 40, attack: 50, speed: 35, defense: 65 }),
+    wild("knuckle", "fighting", "common", { hp: 55, recovery: 40, attack: 65, speed: 45, defense: 45 }),
+    wild("feather", "flying", "common", { hp: 45, recovery: 45, attack: 50, speed: 65, defense: 45 }),
+    wild("murk", "shadow", "common", { hp: 50, recovery: 55, attack: 50, speed: 50, defense: 45 }),
+    wild("wyrmling", "dragon", "common", { hp: 50, recovery: 50, attack: 50, speed: 50, defense: 50 }),
+    wild("thornback", "grass", "rare", { hp: 55, recovery: 45, attack: 55, speed: 40, defense: 55 }),
+    wild("coralis", "water", "rare", { hp: 60, recovery: 60, attack: 40, speed: 40, defense: 50 }),
+    wild("cinderfox", "fire", "rare", { hp: 45, recovery: 40, attack: 60, speed: 65, defense: 40 }),
+    wild("voltail", "electric", "rare", { hp: 50, recovery: 45, attack: 60, speed: 60, defense: 35 }),
+    wild("dunemole", "ground", "rare", { hp: 65, recovery: 45, attack: 55, speed: 30, defense: 55 }),
+    wild("brawlbit", "fighting", "rare", { hp: 60, recovery: 35, attack: 70, speed: 45, defense: 40 }),
+    wild("skylark", "flying", "epic", { hp: 45, recovery: 45, attack: 55, speed: 70, defense: 35 }),
+    wild("umbra", "shadow", "epic", { hp: 50, recovery: 60, attack: 55, speed: 50, defense: 35 }),
+    wild("elderwyrm", "dragon", "epic", { hp: 55, recovery: 50, attack: 55, speed: 45, defense: 45 })
+  ];
+
+  // packages/engine/src/lure.ts
+  var LURE_SPOTS = ["fire", "pond", "garden", "rock"];
+  var SPOT_TYPES = {
+    fire: ["fire", "fighting"],
+    pond: ["water", "shadow"],
+    garden: ["grass", "ground"],
+    rock: ["flying", "electric"]
+  };
+  var LURE_ITEMS = [
+    { id: "onigiri", kind: "food", tags: ["grass", "fighting"], price: 4 },
+    { id: "berry", kind: "food", tags: ["grass", "flying"], price: 3 },
+    { id: "carrot", kind: "food", tags: ["ground", "grass"] },
+    { id: "acorn", kind: "food", tags: ["ground", "shadow"], price: 3 },
+    { id: "fish", kind: "food", tags: ["water", "fire"], price: 5 },
+    { id: "honey", kind: "food", tags: ["flying", "electric"], price: 5 },
+    { id: "blanket", kind: "furniture", tags: ["grass", "water"] },
+    { id: "stool", kind: "furniture", tags: ["ground", "fighting"], price: 40 },
+    { id: "pot", kind: "furniture", tags: ["fire", "fighting"], price: 50 },
+    { id: "flute", kind: "toy", tags: ["flying", "electric"], price: 70 },
+    { id: "mirror", kind: "toy", tags: ["shadow", "electric"] },
+    { id: "cup", kind: "treasure", tags: ["dragon"] }
+  ];
+  var lureItem = (id) => LURE_ITEMS.find((i) => i.id === id);
+  var WINDOWS = { day: [9, 17], evening: [17, 21], night: [21, 24], any: [8, 22], morning: [6, 10] };
+  var LIKES = {
+    sprout: { items: ["onigiri"], spot: "garden", when: "day" },
+    puddle: { items: ["fish"], spot: "pond", when: "any" },
+    spark: { items: ["pot"], spot: "fire", when: "evening" },
+    zap: { items: ["honey"], spot: "rock", when: "any" },
+    pebble: { items: ["acorn"], spot: "rock", when: "any" },
+    knuckle: { items: ["stool"], spot: "fire", when: "day" },
+    feather: { items: ["berry"], spot: "rock", when: "day" },
+    murk: { items: ["mirror"], spot: "pond", when: "night" },
+    wyrmling: { items: ["cup"], spot: null, when: "any" },
+    thornback: { items: ["carrot"], spot: "garden", when: "day" },
+    coralis: { items: ["blanket"], spot: "pond", when: "morning" },
+    cinderfox: { items: ["pot"], spot: "fire", when: "night" },
+    voltail: { items: ["flute"], spot: "rock", when: "evening" },
+    dunemole: { items: ["acorn"], spot: "garden", when: "any" },
+    brawlbit: { items: ["stool", "onigiri"], spot: "fire", when: "day" },
+    skylark: { items: ["flute", "berry"], spot: "rock", when: "morning" },
+    umbra: { items: ["mirror"], spot: "pond", when: "night" },
+    elderwyrm: { items: ["cup", "honey", "fish"], spot: null, when: "any" }
+  };
+  var ABOVE = 0.15;
+  var WELL_ABOVE = 0.4;
+  var MAX_VISITS = 4;
+  var weighted = (rng, items, weight) => {
+    const total = items.reduce((s, t) => s + weight(t), 0);
+    if (total <= 0) return void 0;
+    let r = rng() * total;
+    for (const t of items) {
+      r -= weight(t);
+      if (r < 0) return t;
+    }
+    return items.at(-1);
+  };
+  function bodyFits(sp, echoes) {
+    const e = (t) => echoes[t] ?? 0;
+    if (sp.type === "dragon") {
+      const vals = Object.values(echoes).filter((v) => typeof v === "number");
+      return sp.rarity === "epic" ? vals.filter((v) => v > WELL_ABOVE).length >= 3 : vals.filter((v) => v > ABOVE).length >= 2;
+    }
+    return e(sp.type) > (sp.rarity === "epic" ? WELL_ABOVE : sp.rarity === "rare" ? ABOVE : -1);
+  }
+  function eligible(sp, spot, items, input) {
+    const likes = LIKES[sp.id];
+    if (!likes) return false;
+    const atPlace = likes.spot === null || likes.spot === spot;
+    const has = likes.items.filter((i) => items.includes(i));
+    switch (sp.rarity) {
+      case "common":
+        return sp.type === "dragon" ? has.length > 0 && bodyFits(sp, input.echoes) : has.length > 0 || likes.spot === spot;
+      case "rare":
+        return atPlace && has.length > 0 && bodyFits(sp, input.echoes);
+      default:
+        return atPlace && has.length === likes.items.length && bodyFits(sp, input.echoes) && input.weekly >= 0.5;
+    }
+  }
+  function dayVisits(input, roster = WILD_ROSTER) {
+    const rng = createRng(`${input.userId}:${input.date}:lure`);
+    const visits2 = [];
+    const left = {};
+    for (const spot of LURE_SPOTS) left[spot] = [...input.spots[spot] ?? []];
+    const echo = (t) => Math.max(0, input.echoes[t] ?? 0);
+    for (const spot of LURE_SPOTS) {
+      const items = input.spots[spot] ?? [];
+      if (!items.length) continue;
+      const lean = Math.max(...SPOT_TYPES[spot].map(echo));
+      const chances = lean > ABOVE ? 2 : 1;
+      for (let c = 0; c < chances && visits2.length < MAX_VISITS; c++) {
+        if (rng() >= 0.55 + 0.4 * Math.min(1, lean)) continue;
+        const now = left[spot];
+        const pool = roster.filter((sp) => eligible(sp, spot, now, input));
+        const species = weighted(rng, pool, (sp) => {
+          const tagged = now.some((i) => lureItem(i)?.tags.includes(sp.type)) ? 1.5 : 1;
+          const rarity = sp.rarity === "common" ? 1 : sp.rarity === "rare" ? 0.5 : 0.25;
+          return (1 + 2 * echo(sp.type)) * tagged * rarity;
+        });
+        if (!species) continue;
+        const [from, to] = WINDOWS[LIKES[species.id].when];
+        const hour = from + rng() * (to - from);
+        const food = now.find((i) => lureItem(i)?.kind === "food");
+        if (food) now.splice(now.indexOf(food), 1);
+        const g = rng();
+        const gift = g < 0.3 ? { beans: 2 + Math.floor(rng() * 4) } : g < 0.38 ? { item: rng() < 0.15 ? "mirror" : rng() < 0.5 ? "seed" : "shell" } : void 0;
+        visits2.push({ species: species.id, spot, hour, shiny: rng() < 1 / 64, ...food ? { ate: food } : {}, ...gift ? { gift } : {} });
+      }
+    }
+    return visits2.sort((a, b) => a.hour - b.hour);
+  }
+  function dayBeans(day) {
+    const steps = Math.min(15, Math.floor((day.steps ?? 0) / 1e3));
+    const sleep = (day.sleepMinutes ?? 0) >= 420 ? 5 : 0;
+    const workout = (day.cardioMinutes ?? 0) + (day.strengthMinutes ?? 0) + (day.highIntensityMinutes ?? 0) >= 20 ? 5 : 0;
+    return steps + sleep + workout;
+  }
+
   // packages/engine/src/phone.ts
   function todayEchoes(todayJSON, historyJSON) {
     const today = JSON.parse(todayJSON);
     const history = JSON.parse(historyJSON);
     return JSON.stringify(dayEchoes(today, history, defaultConfig));
+  }
+  function visits(inputJSON) {
+    return JSON.stringify(dayVisits(JSON.parse(inputJSON)));
+  }
+  function beans(todayJSON) {
+    return dayBeans(JSON.parse(todayJSON));
   }
   return __toCommonJS(phone_exports);
 })();

@@ -5,6 +5,7 @@
  */
 import { defaultConfig } from "./config";
 import { dayEchoes } from "./echo";
+import { dayBeans, dayVisits, type LureInput } from "./lure";
 import type { DailyHealth } from "./types";
 
 /** Today so far against your usual: one echo per type in [-1, 1] (0 is your usual). `history`: the days before. */
@@ -12,4 +13,14 @@ export function todayEchoes(todayJSON: string, historyJSON: string): string {
   const today = JSON.parse(todayJSON) as DailyHealth;
   const history = JSON.parse(historyJSON) as DailyHealth[];
   return JSON.stringify(dayEchoes(today, history, defaultConfig));
+}
+
+/** The day's visitors from what's set out (LureInput as JSON), the same draw the server settles. */
+export function visits(inputJSON: string): string {
+  return JSON.stringify(dayVisits(JSON.parse(inputJSON) as LureInput));
+}
+
+/** Heartbeat beans today has earned so far. */
+export function beans(todayJSON: string): number {
+  return dayBeans(JSON.parse(todayJSON) as DailyHealth);
 }
