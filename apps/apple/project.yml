@@ -44,6 +44,11 @@ targets:
       - Shared
       - World  # the small world's engine and art, shared with the watch
       - Link  # phone <-> watch (not in the widget extension)
+      # The journal's book (Pixel Journal by Antahonist), from the private watch-buddy-art repo; its licence forbids
+      # redistributing the files, so they are never in this repo. Missing or empty: the journal falls back to plain pages.
+      - path: Art/JournalArt
+        type: folder
+        optional: true
       - path: WidgetKitShared/BossActivity.swift
     dependencies:
       - package: PulselingKit

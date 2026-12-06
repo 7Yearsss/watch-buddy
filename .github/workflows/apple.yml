@@ -41,6 +41,7 @@ jobs:
     runs-on: xcode-27 # macOS 27 with Xcode 27 (iOS 27 / watchOS 27 SDKs and simulators)
     timeout-minutes: 90
     env:
+      HAS_ART: ${{ secrets.ART_DEPLOY_KEY != '' }}
       SHOTS: ${{ (github.event_name == 'workflow_dispatch' && inputs.shots) || contains(github.event.head_commit.message, '[shots]') || contains(github.event.head_commit.message, '[allshots]') || contains(github.event.head_commit.message, '[clips]') }}
       # [shots] takes the screens that change most (~15); [allshots] (or a manual run) takes all of them.
       ALLSHOTS: ${{ github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[allshots]') }}
@@ -50,6 +51,16 @@ jobs:
       PHONE_PREFER: ${{ (github.event_name == 'workflow_dispatch' && inputs.store) && 'Pro Max$' || 'Pro$' }}
     steps:
       - uses: actions/checkout@v4
+      # Art whose licence forbids redistribution lives in a private repo (watch-buddy-art) and lands in apps/apple/Art,
+      # which git ignores. Without the ART_DEPLOY_KEY secret the step is skipped and the apps fall back to their old look.
+      - name: Art (private)
+        if: env.HAS_ART == 'true'
+        uses: actions/checkout@v4
+        with:
+          repository: 7Yearsss/watch-buddy-art
+          ssh-key: ${{ secrets.ART_DEPLOY_KEY }}
+          path: apps/apple/Art
+          sparse-checkout: JournalArt  # only what the app loads, not the whole packs
       - name: Xcode
         run: xcodebuild -version
       # The server pins Apple Root CA - G3 to check App Store purchases; a Mac has the real one to compare against.
@@ -89,7 +100,7 @@ jobs:
         run: swift test --package-path apps/apple/Packages/PulselingKit
       - name: Generate the Xcode project
         working-directory: apps/apple
-        run: brew install xcodegen && xcodegen generate
+        run: mkdir -p Art/JournalArt && brew install xcodegen && xcodegen generate  # an empty art folder still builds
       - name: Build (iPhone app with the watch app and widgets)
         if: env.SHOTS != 'true'
         working-directory: apps/apple
@@ -137,12 +148,23 @@ jobs:
     runs-on: xcode-27 # macOS 27 with Xcode 27 (iOS 27 / watchOS 27 SDKs and simulators)
     timeout-minutes: 60
     env:
+      HAS_ART: ${{ secrets.ART_DEPLOY_KEY != '' }}
       ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
       ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
       TEAM: ${{ secrets.APPLE_TEAM_ID }}
       BUNDLE_PREFIX: ${{ secrets.BUNDLE_PREFIX }}
     steps:
       - uses: actions/checkout@v4
+      # Art whose licence forbids redistribution lives in a private repo (watch-buddy-art) and lands in apps/apple/Art,
+      # which git ignores. Without the ART_DEPLOY_KEY secret the step is skipped and the apps fall back to their old look.
+      - name: Art (private)
+        if: env.HAS_ART == 'true'
+        uses: actions/checkout@v4
+        with:
+          repository: 7Yearsss/watch-buddy-art
+          ssh-key: ${{ secrets.ART_DEPLOY_KEY }}
+          path: apps/apple/Art
+          sparse-checkout: JournalArt  # only what the app loads, not the whole packs
       - name: Xcode
         run: xcodebuild -version && xcrun simctl list runtimes
       - name: Check secrets
@@ -186,7 +208,7 @@ jobs:
           restore-keys: spm-${{ runner.os }}-
       - name: Generate the Xcode project
         working-directory: apps/apple
-        run: brew install xcodegen && xcodegen generate
+        run: mkdir -p Art/JournalArt && brew install xcodegen && xcodegen generate  # an empty art folder still builds
       - name: Archive (cloud signing via the API key)
         working-directory: apps/apple
         shell: bash

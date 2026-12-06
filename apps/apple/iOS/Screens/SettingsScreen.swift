@@ -10,6 +10,7 @@ struct SettingsScreen: View {
     @Bindable var model: AppModel
     let check: CheckModel
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.closeJournal) private var closer
     @AppStorage("notify.morning") private var morning = true
     @AppStorage("notify.boss") private var boss = true
     @AppStorage("notify.letter") private var letter = true
@@ -80,7 +81,15 @@ struct SettingsScreen: View {
             .navigationTitle("设置")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("完成") { dismiss() } }
+                if let closer {
+                    // A page of the journal: the way out closes the book.
+                    ToolbarItem(placement: .topBarLeading) {
+                        Button { closer.close() } label: { Image(systemName: "chevron.down") }
+                            .accessibilityLabel(Text("合上手账"))
+                    }
+                } else {
+                    ToolbarItem(placement: .confirmationAction) { Button("完成") { dismiss() } }
+                }
             }
             .task { await model.loadAccount() }
             .sheet(isPresented: $plusShown) { PlusSheet(model: model) }

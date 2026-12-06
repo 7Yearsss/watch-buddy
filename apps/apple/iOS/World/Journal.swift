@@ -2,20 +2,29 @@ import PulselingKit
 import SwiftUI
 import UIKit
 
-/// The app after hatching (docs/design/14, "手账"): the small world fills the screen; everything that isn't the world
-/// lives in the journal. The book in the corner opens a small drawer of pages; a page opens full screen, with one way
-/// back. Things in the world are shortcuts: the pet's name opens its page, the step count opens the data.
+/// The app after hatching (docs/design/14, "手账"; 16, "外壳定稿"): the small world fills the screen; everything that
+/// isn't the world lives in the journal. The little book in the corner rises, opens and becomes the page (JournalBook.swift);
+/// its bookmarks and the page curl move between pages, and it closes back into the corner. Things in the world are
+/// shortcuts: the pet's name opens its page, the step count opens the data.
 /// `model.tab` still names where to go (notifications, links, the tour), so setting it opens that page.
 struct WorldHome: View {
     @Bindable var model: AppModel
     let view: PetView
     let check: CheckModel
 
-    @State private var drawer = false
-    @State private var page: JournalPage?
-    @State private var settings = false
-    /// Picked in the drawer: opens once the drawer has gone.
-    @State private var pending: JournalPage?
+    /// The journal: which page it's on (kept while closed, so it opens where it was left) and how far open it is.
+    @State private var bookPage: JournalPage = .today
+    @State private var stage: JournalStage.Stage = .shut
+    /// The little book in the corner, where the book rises from and goes back to.
+    @State private var corner: CGRect = .zero
+    @State private var lift: CGFloat = 0
+    @State private var strip: JournalArt.Strip?
+    @State private var frame = 0
+    @State private var slide: CGFloat = 0
+    @State private var spread: CGFloat = 0
+    @State private var dim: CGFloat = 0
+    /// Bumped by each open or close, so a newer one stops an older one's steps.
+    @State private var bookRun = 0
     @State private var engine: WorldEngine?
     @State private var pocketShown = false
     /// A friend's island being visited, the friend list the sign brings up, and the iris between islands (1: open).
@@ -34,7 +43,7 @@ struct WorldHome: View {
                 onDeed: { deed in Task { await model.world(deed) } },
                 onEngine: { engine = $0 },
                 onSign: { if model.friends?.friends.isEmpty == false { picking = true } else { show(.friends) } },
-                active: visit == nil
+                active: visit == nil && stage != .open  // hidden under the open book: let it rest
             )
             if let visit {
                 WorldView(
@@ -64,35 +73,17 @@ struct WorldHome: View {
             }
         }
             .overlay(alignment: .top) { if visit == nil { topBar.transition(.opacity) } }
-            .overlay(alignment: .bottomLeading) {
-                if visit == nil {
-                Button { show(nil) } label: {
-                    Image(systemName: "book.closed.fill").font(.title3.weight(.semibold)).frame(width: 52, height: 52)
-                }
-                .buttonStyle(.plain)
-                .foregroundStyle(Palette.ink)
-                .glassCircle()
-                .padding(.leading, 20)
-                .padding(.bottom, 12)
-                .accessibilityLabel(Text("手账"))
-                .transition(.opacity)
+            .overlay(alignment: .bottomLeading) { if visit == nil { bookButton.transition(.opacity) } }
+            .overlay {
+                ZStack {
+                    JournalStage(stage: stage, corner: corner, lift: lift, strip: strip, frame: frame, slide: slide, spread: spread, dim: dim)
+                    if stage == .open {
+                        JournalBook(model: model, view: view, check: check, page: $bookPage) { closeBook() }
+                            .transition(.opacity)
+                    }
                 }
             }
-            .sheet(isPresented: $drawer, onDismiss: openPending) {
-                JournalDrawer { p in pending = p; drawer = false }
-                    .modifier(Moments(model: model, view: view, active: true))
-            }
-            .background {
-                Color.clear.fullScreenCover(item: $page) { p in
-                    JournalPageView(model: model, view: view, page: p) { page = nil }
-                        .sheet(isPresented: Binding(get: { settings && page != nil }, set: { settings = $0 })) { settingsSheet }
-                        .modifier(Moments(model: model, view: view, active: !settings))
-                }
-                .background {
-                    Color.clear.sheet(isPresented: Binding(get: { settings && page == nil && !drawer }, set: { settings = $0 })) { settingsSheet }
-                }
-            }
-            .modifier(Moments(model: model, view: view, active: page == nil && !drawer && !settings))
+            .modifier(Moments(model: model, view: view, active: true))
             .onAppear { follow(model.tab); if model.showSettings { show(.settings) } }
             .onChange(of: model.tab) { _, t in follow(t) }
             .onChange(of: model.showSettings) { _, on in if on { show(.settings) } }
@@ -186,9 +177,27 @@ struct WorldHome: View {
         engine.putDown(item)
     }
 
-    private var settingsSheet: some View {
-        SettingsScreen(model: model, check: check)
-            .modifier(Moments(model: model, view: view, active: true))
+    /// The little book in the corner. It leaves the corner while the journal is open (the open one is the same book).
+    private var bookButton: some View {
+        Button { show(nil) } label: {
+            if let closed = JournalArt.closed {
+                Image(uiImage: closed).interpolation(.none).resizable()
+                    .frame(width: 44, height: 55)
+                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { corner = $0 }
+                    .shadow(color: .black.opacity(0.3), radius: 0, y: 3)
+                    .frame(width: 52, height: 60)
+            } else {
+                Image(systemName: "book.closed.fill").font(.title3.weight(.semibold)).frame(width: 52, height: 52)
+                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { corner = $0 }
+                    .glassCircle()
+            }
+        }
+        .buttonStyle(PressScale())
+        .foregroundStyle(Palette.ink)
+        .opacity(stage == .shut ? 1 : 0)
+        .padding(.leading, 20)
+        .padding(.bottom, 12)
+        .accessibilityLabel(Text("手账"))
     }
 
     private var topBar: some View {
@@ -215,18 +224,86 @@ struct WorldHome: View {
         .padding(.top, 4)
     }
 
-    /// Opens a page (nil: the drawer of pages). Settings comes up as a sheet over whatever is showing.
+    /// Opens the journal at a page (nil: where it was left); already open, turns to it.
     private func show(_ p: JournalPage?) {
         model.showSettings = false
-        if drawer {
-            pending = p
-            drawer = false
+        if let p { bookPage = p }
+        if stage == .shut { openBook() }
+    }
+
+    /// Rises from the corner, opens, and the right-hand page grows into the page (JournalStage). Without the art, or
+    /// with reduce motion, the book just fades in.
+    private func openBook() {
+        bookRun += 1
+        let run = bookRun
+        guard JournalArt.ready, !reduceMotion, let opening = JournalArt.opening else {
+            dim = 1
+            withAnimation(Motion.base) { stage = .open }
             return
         }
-        switch p {
-        case nil: if page == nil && !settings { drawer = true }
-        case .settings?: settings = true
-        case let p?: settings = false; page = p
+        Task {
+            lift = 0
+            dim = 0
+            stage = .lifting
+            await Task.yield()
+            await animate(.spring(duration: 0.35, bounce: 0.18)) { lift = 1; dim = 1 }
+            guard run == bookRun else { return }
+            strip = opening
+            frame = 0
+            slide = 0
+            stage = .turning
+            withAnimation(.easeInOut(duration: opening.duration)) { slide = 1 }
+            for (i, seconds) in opening.seconds.enumerated() {
+                frame = i
+                try? await Task.sleep(for: .seconds(seconds))
+                guard run == bookRun else { return }
+            }
+            spread = 0
+            stage = .spreading
+            await Task.yield()
+            await animate(.timingCurve(0.2, 0.8, 0.2, 1, duration: 0.35)) { spread = 1 }
+            guard run == bookRun else { return }
+            withAnimation(Motion.fast) { stage = .open }
+        }
+    }
+
+    /// The opening backwards: the page shrinks back into the spread, the kit's closing frames, and down into the corner.
+    private func closeBook() {
+        guard stage == .open else { return }
+        bookRun += 1
+        let run = bookRun
+        guard JournalArt.ready, !reduceMotion, let closing = JournalArt.closing else {
+            withAnimation(Motion.base) { stage = .shut }
+            dim = 0
+            return
+        }
+        Task {
+            spread = 1
+            await animate(Motion.fast) { stage = .spreading }
+            guard run == bookRun else { return }
+            await animate(.timingCurve(0.4, 0, 0.2, 1, duration: 0.3)) { spread = 0 }
+            guard run == bookRun else { return }
+            strip = closing
+            frame = 0
+            slide = 1
+            stage = .turning
+            withAnimation(.easeInOut(duration: closing.duration)) { slide = 0 }
+            for (i, seconds) in closing.seconds.enumerated() {
+                frame = i
+                try? await Task.sleep(for: .seconds(seconds))
+                guard run == bookRun else { return }
+            }
+            lift = 1
+            stage = .lifting
+            await animate(.spring(duration: 0.35, bounce: 0)) { lift = 0; dim = 0 }
+            guard run == bookRun else { return }
+            stage = .shut
+        }
+    }
+
+    private func animate(_ animation: Animation, _ change: () -> Void) async {
+        await withCheckedContinuation { done in
+            withAnimation(animation, completionCriteria: .logicallyComplete, change) { done.resume() }
         }
     }
 
@@ -234,12 +311,6 @@ struct WorldHome: View {
     private func openGifts() {
         guard let gifts = model.friends?.gifts else { return }
         Task { for g in gifts { _ = await model.openGift(g) } }
-    }
-
-    private func openPending() {
-        guard let p = pending else { return }
-        pending = nil
-        show(p)
     }
 
     private func follow(_ tab: AppModel.Tab) {
@@ -259,15 +330,11 @@ struct WorldHome: View {
     private func playTour() async {
         let pause = { (s: Double) in try? await Task.sleep(for: .seconds(s)) }
         await pause(16)
-        for p in [JournalPage.today, .pet, .dex, .friends, .data] {
+        for p in JournalPage.allCases {
             show(p)
-            await pause(2.8)
+            await pause(p == .today ? 4 : 2.8)
         }
-        page = nil
-        await pause(0.8)
-        show(.settings)
-        await pause(2.6)
-        settings = false
+        closeBook()
     }
 }
 
@@ -321,57 +388,33 @@ enum JournalPage: Hashable, CaseIterable, Identifiable {
     }
 }
 
-/// The journal's drawer: just its pages, as a grid, at the height it needs.
-struct JournalDrawer: View {
-    let pick: (JournalPage) -> Void
-
-    var body: some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 3), spacing: 12) {
-            ForEach(JournalPage.allCases) { p in
-                Button { pick(p) } label: {
-                    VStack(spacing: 8) {
-                        Image(systemName: p.symbol).font(.title2).foregroundStyle(p.tint)
-                        Text(p.title).font(.subheadline.weight(.semibold)).foregroundStyle(Palette.ink)
-                    }
-                    .frame(maxWidth: .infinity, minHeight: 84)
-                    .background(Palette.card, in: .rect(cornerRadius: 20))
-                }
-                .buttonStyle(PressScale())
-            }
-        }
-        .padding(.horizontal, 16)
-        .padding(.top, 26)
-        .frame(maxHeight: .infinity, alignment: .top)
-        .presentationDetents([.height(244)])
-        .presentationDragIndicator(.visible)
-        .presentationBackground(Palette.bg)
-        .presentationCornerRadius(28)
-    }
-}
-
-/// A page of the journal, full screen. Pages with a navigation bar get a close button at its leading edge; the
-/// today and pet pages draw their own (they read `inJournal`), so there is never a second one.
+/// A page of the journal, on its paper (JournalBook). Pages with a navigation bar get a close button at its leading
+/// edge; the today and pet pages draw their own and settings its own bar (they read `inJournal`), so there is never a
+/// second one.
 struct JournalPageView: View {
     @Bindable var model: AppModel
     let view: PetView
+    let check: CheckModel
     let page: JournalPage
     let close: () -> Void
 
     var body: some View {
-        NavigationStack {
-            content
-                .background(Palette.bg)
-                .toolbar {
-                    if page != .today && page != .pet {
-                        ToolbarItem(placement: .topBarLeading) {
-                            Button(action: close) { Image(systemName: "chevron.down") }
-                                .accessibilityLabel(Text("关闭"))
+        if page == .settings {
+            SettingsScreen(model: model, check: check)
+        } else {
+            NavigationStack {
+                content
+                    .background(Palette.bg)
+                    .toolbar {
+                        if page != .today && page != .pet {
+                            ToolbarItem(placement: .topBarLeading) {
+                                Button(action: close) { Image(systemName: "chevron.down") }
+                                    .accessibilityLabel(Text("合上手账"))
+                            }
                         }
                     }
-                }
+            }
         }
-        .environment(\.inJournal, true)
-        .sensoryFeedback(.selection, trigger: page)
     }
 
     @ViewBuilder
@@ -392,12 +435,13 @@ extension EnvironmentValues {
     @Entry var inJournal = false
 }
 
-/// Closes the journal page it's on: a round glass button, for pages that draw their own top bar.
+/// Closes the journal: a round glass button, for pages that draw their own top bar.
 struct JournalCloseButton: View {
+    @Environment(\.closeJournal) private var closer
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        Button { dismiss() } label: {
+        Button { if let closer { closer.close() } else { dismiss() } } label: {
             Image(systemName: "chevron.down").font(.body.weight(.semibold)).frame(width: 40, height: 40)
         }
         .buttonStyle(.plain)
