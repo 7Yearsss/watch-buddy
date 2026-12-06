@@ -217,9 +217,19 @@ private final class WorldLayerView: UIView {
     private var link: CADisplayLink?
     private let picture = CALayer()
     private var fast = false
+    /// How long a frame's own work takes, smoothed (seconds), and when the camera last moved.
+    private var cost = 0.004
+    private var movedAt: CFTimeInterval = -10
 
-    private static let calm = CAFrameRateRange(minimum: 30, maximum: 60, preferred: 60)
-    private static let quick = CAFrameRateRange(minimum: 60, maximum: 120, preferred: 120)
+    /// Evenly spaced frames look smoother than more of them that arrive unevenly, so each range is a single rate:
+    /// 60 normally, 120 only while the camera moves and only while a frame's work fits well inside its 8 ms.
+    /// (A wide 60–120 range with work that didn't fit made the display switch between the two while you walked.)
+    private static let calm = CAFrameRateRange(minimum: 60, maximum: 60, preferred: 60)
+    private static let quick = CAFrameRateRange(minimum: 120, maximum: 120, preferred: 120)
+    /// Going to 120 needs the work under 3.8 ms; coming back needs it over 5.8 ms (so it doesn't flap between them).
+    private static let toQuick = 0.0038, toCalm = 0.0058
+    /// The camera still counts as moving this long after it eases to a stop (its tail is too slow to see but real).
+    private static let hold = 0.6
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -248,6 +258,7 @@ private final class WorldLayerView: UIView {
         } else if !on {
             stop()
         }
+        lastStamp = 0
     }
 
     func stop() {
@@ -255,21 +266,74 @@ private final class WorldLayerView: UIView {
         link = nil
     }
 
+    // MARK: DIAGNOSTIC — frame readout for finding the home page's dropped frames. Remove before launch: everything
+    // from this MARK to `record`'s closing brace, the `lastStamp = 0` line in `relink` and the `record` call in `step`.
+    // Set `diagnose` to false to hide it without removing anything.
+
+    private static let diagnose = true
+
+    /// One second of frames: how many, how many arrived late (more than half a frame after they were due), the
+    /// work each took (drawing and handing the picture over; seconds) and the worst of them.
+    private struct Window { var n = 0, late = 0; var sum = 0.0, peak = 0.0 }
+    private var walking = Window(), resting = Window()
+    private var lastStamp: CFTimeInterval = 0
+    private var windowStart: CFTimeInterval = 0
+    private let readout = UILabel()
+
+    private func record(_ l: CADisplayLink, spent: Double, moving: Bool) {
+        let due = l.targetTimestamp - l.timestamp
+        let gap = lastStamp > 0 ? l.timestamp - lastStamp : 0
+        lastStamp = l.timestamp
+        var w = moving ? walking : resting
+        w.n += 1
+        if gap > due * 1.5 && gap < 0.5 { w.late += 1 }
+        w.sum += spent
+        w.peak = max(w.peak, spent)
+        if moving { walking = w } else { resting = w }
+
+        if windowStart == 0 { windowStart = l.timestamp }
+        guard l.timestamp - windowStart >= 1 else { return }
+        windowStart = l.timestamp
+        func line(_ name: String, _ w: Window) -> String {
+            guard w.n > 0 else { return "\(name)  -" }
+            return String(format: "%@ %3d fps  work avg %.1f max %.1f ms  late %d", name, w.n, w.sum / Double(w.n) * 1000, w.peak * 1000, w.late)
+        }
+        if readout.superview == nil {
+            readout.font = .monospacedSystemFont(ofSize: 10, weight: .regular)
+            readout.textColor = .white
+            readout.backgroundColor = UIColor.black.withAlphaComponent(0.55)
+            readout.numberOfLines = 3
+            addSubview(readout)
+        }
+        readout.text = "\(fast ? 120 : 60) Hz  cost \(Int(cost * 10000) / 10) ms\n" + line("walk", walking) + "\n" + line("rest", resting)
+        readout.frame = CGRect(x: 8, y: (window?.safeAreaInsets.top ?? 50) + 72, width: 300, height: 38)
+        walking = Window()
+        resting = Window()
+    }
+
     fileprivate func step(_ l: CADisplayLink) {
         guard let engine, let render, bounds.width > 0, bounds.height > 0 else { return }
         // The time this frame will be shown, so motion is spaced by the display, not by when the work got done.
-        let date = Date(timeIntervalSinceNow: l.targetTimestamp - CACurrentMediaTime())
+        let began = CACurrentMediaTime()
+        let date = Date(timeIntervalSinceNow: l.targetTimestamp - began)
         guard let img = render(engine, date, bounds.size) else { return }
-        if engine.camMoving != fast {
-            fast = engine.camMoving
-            l.preferredFrameRateRange = fast ? Self.quick : Self.calm
-        }
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         picture.contents = img
         picture.frame = CGRect(x: -engine.shift.width, y: -engine.shift.height,
                                width: CGFloat(img.width) * WorldEngine.scale / engine.density, height: CGFloat(img.height) * WorldEngine.scale / engine.density)
         CATransaction.commit()
+
+        // the frame rate: one steady rate at a time (see `calm`), chosen from the camera and what a frame costs
+        let spent = CACurrentMediaTime() - began
+        cost += (spent - cost) * 0.1
+        if Self.diagnose { record(l, spent: spent, moving: engine.camMoving) }
+        if engine.camMoving { movedAt = began }
+        let wantFast = began - movedAt < Self.hold && cost < (fast ? Self.toCalm : Self.toQuick)
+        if wantFast != fast {
+            fast = wantFast
+            l.preferredFrameRateRange = fast ? Self.quick : Self.calm
+        }
     }
 }
 

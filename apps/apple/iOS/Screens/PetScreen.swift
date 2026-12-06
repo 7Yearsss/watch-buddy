@@ -9,10 +9,31 @@ struct PetScreen: View {
     /// it has collected is the keepsakes page.
     enum Part { case all, me, keepsakes }
 
+    /// "它" is long, so it opens on how it looks and the other two are a tap away (not a swipe: the book's own page turn
+    /// is the swipe): what it can do, and how it has fought.
+    enum Facet: CaseIterable {
+        case look, power, record
+        var symbol: String {
+            switch self {
+            case .look: "sparkles"
+            case .power: "bolt.heart.fill"
+            case .record: "flag.2.crossed.fill"
+            }
+        }
+        var name: LocalizedStringKey {
+            switch self {
+            case .look: "外貌"
+            case .power: "能力"
+            case .record: "战绩"
+            }
+        }
+    }
+
     @Bindable var model: AppModel
     let view: PetView
     var part: Part = .all
     @State private var statsShown = false
+    @State private var facet = Facet.look
     /// The album page tapped (nil: the newest), and a bump each tap so it hops.
     @State private var albumPick: Int?
     @State private var albumHop = 0
@@ -28,19 +49,20 @@ struct PetScreen: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 28) {
-                if part != .keepsakes {
-                    hero
-                    evolution.padding(.horizontal, 16)
-                    if !view.partnerChoices.isEmpty { partnerEggs.padding(.horizontal, 16) }
+                if part != .keepsakes { hero }
+                if part == .me { FacetPicker(facet: $facet).padding(.horizontal, 16) }
+                if part != .keepsakes && shows(.look) {
+                    evolution.padding(.horizontal, 16).transition(.opacity)
+                    if !view.partnerChoices.isEmpty { partnerEggs.padding(.horizontal, 16).transition(.opacity) }
                 }
                 if part == .all, view.album.count > 1 || d.stage != .adult { album.padding(.horizontal, 16) }
                 if part != .keepsakes {
-                    stats.padding(.horizontal, 16)
-                    rarity.padding(.horizontal, 16)
+                    if shows(.power) { stats.padding(.horizontal, 16).transition(.opacity) }
+                    if shows(.look) { rarity.padding(.horizontal, 16).transition(.opacity) }
                 }
                 if part == .me {
-                    growth.padding(.horizontal, 16)
-                    JournalBattle(model: model, view: view).padding(.horizontal, 16)
+                    if shows(.power) { growth.padding(.horizontal, 16).transition(.opacity) }
+                    if shows(.record) { JournalBattle(model: model, view: view).padding(.horizontal, 16).transition(.opacity) }
                 }
                 if part == .keepsakes {
                     StampShelf().padding(.horizontal, 16)
@@ -64,6 +86,9 @@ struct PetScreen: View {
     }
 
     /// What the last two weeks grew it by (moved here from the data page: it's the pet's story, not the phone's).
+    /// The whole page outside the journal; in it, the facet picked.
+    private func shows(_ f: Facet) -> Bool { part != .me || facet == f }
+
     private var growth: some View {
         VStack(alignment: .leading, spacing: 12) {
             SectionHeader(title: "最近 14 天的成长", trailing: String(localized: "合计 \(view.growth.reduce(0) { $0 + $1.gain })"))
@@ -832,5 +857,37 @@ enum BadgeLook {
             "keepsakes": "archivebox.fill", "early-bird": "bed.double.fill", "weekend-walker": "figure.walk",
             "shiny-hunter": "sparkle.magnifyingglass",
         ][id] ?? "star.fill"
+    }
+}
+
+/// The three facets of "它" as paper chips under its picture.
+private struct FacetPicker: View {
+    @Binding var facet: PetScreen.Facet
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        HStack(spacing: 8) {
+            ForEach(PetScreen.Facet.allCases, id: \.self) { f in
+                let on = facet == f
+                Button {
+                    guard !on else { return }
+                    JournalSound.paper()
+                    withAnimation(reduceMotion ? nil : Motion.base) { facet = f }
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: f.symbol).font(.subheadline.weight(.bold))
+                        Text(f.name).font(PixelFont.font(14))
+                    }
+                    .foregroundStyle(on ? Paper.ink : Paper.soft)
+                    .frame(maxWidth: .infinity, minHeight: 40)
+                    .background(on ? Paper.well.opacity(0.55) : .clear, in: .capsule)
+                    .overlay { Capsule().strokeBorder(Paper.soft.opacity(on ? 0 : 0.35), lineWidth: 1.5) }
+                    .contentShape(.capsule)
+                }
+                .buttonStyle(PressScale())
+                .accessibilityAddTraits(on ? .isSelected : [])
+            }
+        }
+        .sensoryFeedback(.selection, trigger: facet)
     }
 }
