@@ -51,9 +51,15 @@ struct WorldMap {
         var waterLight = CGColor.hex("#9fd2f7")
         var waterDark = CGColor.hex("#3f84c4")
 
-        init(_ island: Island = .home) {
+        init(_ island: Island = .home, season: Season = .autumn) {
             switch island {
-            case .home: break
+            case .home:
+                // the tiles' own grass, so a dug hole's rim or a marker matches the ground
+                switch season {
+                case .summer: grass = .hex("#74a334")
+                case .winter: grass = .hex("#f2eaf1")
+                case .spring, .autumn: break
+                }
             case .autumn: grass = .hex("#b8c46c")
             case .beach:
                 grass = .hex("#efdca4")
@@ -62,10 +68,15 @@ struct WorldMap {
         }
     }
 
+    /// The home island follows the real seasons (docs/design/21): blossom in spring, deep green in summer, orange
+    /// trees in autumn, snow in winter. Friends' islands keep their own look.
+    enum Season: Sendable { case spring, summer, autumn, winter }
+
     /// What's underfoot, for the footsteps.
     enum Ground { case grass, dirt, cloth, water }
 
     let island: Island
+    let season: Season
     let width = 260.0, height = 560.0
     let tent = (x: 130.0, y: 150.0)
     let pond: Pond
@@ -87,7 +98,29 @@ struct WorldMap {
     /// A friend's island: where its owner's pet hangs about.
     let hostHome = (x: 166.0, y: 216.0)
     /// The big trees' look, and the tent's, on this island.
-    var treeColumn: Int { island == .autumn ? 9 : island == .beach ? 0 : 3 }
+    var treeColumn: Int {
+        switch island {
+        case .autumn: 9
+        case .beach: 0
+        case .home:
+            switch season {
+            case .spring: 0
+            case .summer: 3
+            case .autumn: 9
+            case .winter: 6
+            }
+        }
+    }
+
+    /// The small round tree: green, or the blossom and snow ones from the top row (two tiles square).
+    var smallTree: (col: Int, row: Int) {
+        guard island == .home else { return (6, 8) }
+        return switch season {
+        case .spring: (14, 0)
+        case .winter: (12, 0)
+        case .summer, .autumn: (6, 8)
+        }
+    }
     var tentColumn: Int { island == .home ? 4 : 7 }
     /// The vegetable patch beside the camp: a 3×2 field of soil, one bed per tile (the server's plots, in order).
     let garden = (x: 194.0, y: 198.0, cols: 3, rows: 2)
@@ -137,11 +170,12 @@ struct WorldMap {
     }
 
     @MainActor
-    init(_ island: Island = .home) {
+    init(_ island: Island = .home, season: Season = .autumn) {
         self.island = island
+        self.season = island == .home ? season : .autumn
         pond = island == .beach ? Pond(cx: 200, cy: 330, rx: 52, ry: 26) : Pond(cx: 60, cy: 322, rx: 44, ry: 22)
         entry = island == .home ? (128, 262) : (56, 510)
-        theme = Theme(island)
+        theme = Theme(island, season: self.season)
         var rnd = Seeded(island.seed * 977 + 13)
         // trees round the edges
         let spots: [(Double, Double)] = [(18, 70), (52, 40), (250, 48), (284, 90), (14, 190), (290, 200), (20, 440), (284, 420), (270, 300), (36, 560), (100, 96), (210, 92), (262, 560), (286, 500)]
@@ -235,7 +269,10 @@ struct WorldMap {
         let cols = Int((width / 16).rounded(.up)), rows = Int((height / 16).rounded(.up))
         guard let pc = PixelCanvas(width: Int(width), height: Int(height)) else { return }
         var r = Seeded(99 + island.seed)
-        let floorRow = island == .beach ? 0 : 7, waterRow = island == .beach ? 0 : 6
+        // the floor sheet's blocks: sand, two grasses (yellow-green, deep green), snow
+        let floorRow = island == .beach ? 0 : season == .winter ? 14 : 7, waterRow = island == .beach ? 0 : 6
+        let fc = season == .summer && island == .home ? 11 : 0
+        func floor(_ x: Int, _ y: Int) -> CGImage? { WorldArt.tile("world-floor", fc + x, y) }
         func grid(_ f: (Double, Double) -> Bool) -> [[Bool]] {
             (0..<rows).map { y in (0..<cols).map { x in f(Double(x * 16 + 8), Double(y * 16 + 8)) } }
         }
@@ -258,11 +295,11 @@ struct WorldMap {
         for y in 0..<rows {
             for x in 0..<cols {
                 let v = r.next(), px = Double(x * 16), py = Double(y * 16)
-                pc.draw(WorldArt.tile("world-floor", v < 0.8 ? 0 : 1 + Int(v * 97) % 4, floorRow + 5), px, py)
+                pc.draw(floor(v < 0.8 ? 0 : 1 + Int(v * 97) % 4, floorRow + 5), px, py)
                 if dirt[y][x] {
                     let (ax, ay) = Self.auto(dirtAt, x, y)
-                    pc.draw(WorldArt.tile("world-floor", ax, floorRow + ay), px, py)
-                    if ax == 1 && ay == 1 && r.next() < 0.08 { pc.draw(WorldArt.tile("world-floor", r.next() < 0.5 ? 0 : 1, floorRow + 4), px, py) }
+                    pc.draw(floor(ax, floorRow + ay), px, py)
+                    if ax == 1 && ay == 1 && r.next() < 0.08 { pc.draw(floor(r.next() < 0.5 ? 0 : 1, floorRow + 4), px, py) }
                 }
                 if water[y][x] {
                     let (ax, ay) = Self.auto(waterAt, x, y)
@@ -277,7 +314,10 @@ struct WorldMap {
             i += 1
             let x = Int(r.next() * (width - 16)), y = Int(120 + r.next() * (height - 136)), cx = (x + 8) / 16, cy = (y + 12) / 16
             if filled(dirt, cx, cy) || filled(water, cx, cy) || filled(dirt, cx, cy - 1) || filled(water, cx, cy - 1) { continue }
-            pc.draw(WorldArt.tile("world-nature", [3, 4, 9][n % 3], 10), Double(x), Double(y))
+            // frosted tufts in winter
+            if season == .winter { pc.draw(WorldArt.tile("world-nature", [8, 9, 8][n % 3], 13), Double(x), Double(y)) } else {
+                pc.draw(WorldArt.tile("world-nature", [3, 4, 9][n % 3], 10), Double(x), Double(y))
+            }
             n += 1
         }
         for y in 1..<(rows - 1) {

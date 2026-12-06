@@ -377,10 +377,15 @@ final class WorldEngine {
     private var dark = 0.0
     var time = TimeOfDay.day {
         didSet {
+            if time == .night { moon = Self.moon(.now) }
             guard time != oldValue, !pet.unborn else { return }
             if time == .night { goToBed() } else if pet.mode == .sleep { wakeUp() }
         }
     }
+    /// The real weather says it's snowing: flakes drift down over the island, in any season.
+    var snowing = false
+    /// The real sky is covered (cloud, rain, snow): no moon in the pond.
+    var overcast = false
     let sound = WorldSound()
     /// First launch: an egg was picked (its type).
     var onEggPicked: ((String) -> Void)?
@@ -415,6 +420,10 @@ final class WorldEngine {
     private var eggKnock = 0.0
     private var flash = 0.0
     private var rain = 0.0, rainLevel = 0.0, rainRun = 0.0, rainbow = 0.0
+    private var snow = 0.0
+    /// Tonight's moon (phase 0…7, how lit), for its reflection in the pond and how light the night is.
+    private var moon = WorldEngine.moon(.now)
+    private var nextDrift = 3.0
     private var nextBird = 6.0
     private var last: Date?
     private var canvas: PixelCanvas?
@@ -423,7 +432,7 @@ final class WorldEngine {
 
     /// `host` is the friend's pet sheet when visiting their island.
     init(petSheet: String, island: WorldMap.Island = .home, host: String? = nil) {
-        let map = WorldMap(island)
+        let map = WorldMap(island, season: Self.season(.now))
         self.map = map
         pet = Pet(sheet: petSheet)
         pet.x = map.entry.x
@@ -920,9 +929,19 @@ final class WorldEngine {
         for i in 0..<3 { effects.append(Effect(kind: .note, x: pet.x + Double(i - 1) * 10, y: pet.y - 40, vy: -14, t: -Double(i) * 0.2, d: 1)) }
     }
 
+    /// Hungry or unhappy: it shows in how it moves and what it does.
+    private var low: Bool { needs.full < 30 || needs.mood < 30 }
+
     /// Left alone for a bit, it finds something to do.
     private func idleAct() {
+        // low: no dancing or chasing; it mopes about, slowly, and says what's wrong
+        if low {
+            if Double.random(in: 0..<1) < 0.5 { emote(needs.full < 30 ? "hungry" : "sweat", 1.8); return }
+            walk(to: pet.x + Double.random(in: -25...25), pet.y + Double.random(in: -20...20))
+            return
+        }
         if rain > 0.5 && Double.random(in: 0..<1) < 0.5 { dance(); return }
+        if !visitors.isEmpty && Double.random(in: 0..<1) < 0.25 { greetVisitor(); return }
         let r = Double.random(in: 0..<1), P = map.pond
         if time != .night, r < 0.3, let i = flies.firstIndex(where: { hypot($0.x - pet.x, $0.y - pet.y) < 110 && $0.flee <= 0 }) {
             walk(to: flies[i].x - 10, flies[i].y + 2) { [weak self] in
@@ -948,9 +967,60 @@ final class WorldEngine {
         }
         if r < 0.6 && time != .night { pet.mode = .nap; pet.nap = 6; emote("z", 6); return }
         if r < 0.68 { dance(); return }
+        if r < 0.8 && time != .night && seasonAct() { return }
         walk(to: pet.x + Double.random(in: -45...45), pet.y + Double.random(in: -35...35)) { [weak self] in
             if Double.random(in: 0..<1) < 0.4 { self?.emote(["note", "star", "heart"].randomElement()!) }
         }
+    }
+
+    /// Goes over to one of today's visitors and says hello, nose to nose.
+    private func greetVisitor() {
+        guard let v = visitors.randomElement(), let p = map.lureSpot(v.spot) else { return }
+        let side: Double = v.index % 2 == 0 ? 1 : -1
+        let vx = p.x + side * (22 + Double(v.index / 2) * 14), vy = p.y + 3
+        let from: Double = pet.x < vx ? -1 : 1
+        walk(to: vx + from * 13, vy) { [weak self] in
+            guard let self else { return }
+            self.faceToward(vx)
+            self.hop(0.7)
+            self.emote("heart", 1.4)
+            self.burst((self.pet.x + vx) / 2, vy - 22, 1, .heart)
+            self.sound.play("boop", volume: 0.3)
+        }
+    }
+
+    /// Something only this time of year: sniffing a flower in spring and summer, kicking up leaves under an autumn
+    /// tree, a romp in the snow in winter. False when there's nothing to do it with.
+    private func seasonAct() -> Bool {
+        switch map.season {
+        case .spring, .summer:
+            guard let f = map.flowers.filter({ $0.u <= bloom && hypot($0.x - pet.x, $0.y - pet.y) < 140 }).randomElement() else { return false }
+            walk(to: f.x + 9, f.y + 2) { [weak self] in
+                guard let self else { return }
+                self.faceToward(f.x)
+                self.emote("heart", 1.6)
+                self.burst(f.x, f.y - 14, 1, .heart)
+            }
+        case .autumn:
+            guard let tree = map.things.filter({ $0.kind == .tree && hypot($0.x - pet.x, $0.y - pet.y) < 150 }).randomElement() else { return false }
+            walk(to: tree.x + (pet.x < tree.x ? -14 : 14), tree.y + 6) { [weak self] in
+                guard let self else { return }
+                self.hop(0.9)
+                self.leaves(self.pet.x, self.pet.y - 6)
+                self.leaves(self.pet.x + 6, self.pet.y - 14)
+                self.sound.play("rustle", volume: 0.35)
+                self.emote("note", 1.2)
+            }
+        case .winter:
+            walk(to: pet.x + Double.random(in: -40...40), pet.y + Double.random(in: -30...30)) { [weak self] in
+                guard let self else { return }
+                self.hop(1.1)
+                self.burst(self.pet.x, self.pet.y - 2, 5, .shell)
+                self.sound.play("step-cloth-0", volume: 0.3, rate: 0.8)
+                self.emote("star", 1.2)
+            }
+        }
+        return true
     }
 
     // MARK: animals
@@ -1265,6 +1335,8 @@ final class WorldEngine {
         rainRun += dt * (170 + 120 * rainLevel)
         if rainbow > 0 && rain < 0.2 { rainbow = max(0, rainbow - dt / 14) }
         if time != .night && rain < 0.2 && t > nextBird { nextBird = t + 7 + Double.random(in: 0..<12); sound.bird() }
+        snow += ((snowing ? 1 : 0) - snow) * (reduceMotion ? 1 : 1 - exp(-dt * 0.8))
+        drift()
         sound.rain(rainLevel)
         sound.music(time == .night ? .night : time == .dawn ? .dawn : .day)
         flash = max(0, flash - dt * 2.2)
@@ -1336,7 +1408,8 @@ final class WorldEngine {
         }
 
         if let tgt = pet.target, pet.wake <= 0 {
-            let dx = tgt.x - pet.x, dy = tgt.y - pet.y, dist = hypot(dx, dy), sp = (swim ? 30 : 52) * dt
+            // hungry or low, it drags its feet
+            let dx = tgt.x - pet.x, dy = tgt.y - pet.y, dist = hypot(dx, dy), sp = (swim ? 30 : low ? 36 : 52) * dt
             if abs(dx) > 0.5 { pet.face = dx > 0 ? 1 : -1 }
             if dist <= sp {
                 pet.x = tgt.x
@@ -1465,7 +1538,7 @@ final class WorldEngine {
         if pet.mode != .sleep && !pet.unborn && !away { list.append((pet.y, { self.drawPet(c) })) }
         for item in list.sorted(by: { $0.y < $1.y }) { item.draw() }
         // butterflies flutter above everything on the ground
-        if time != .night && rain < 0.3 { for f in flies { drawFly(f, c) } }
+        if time != .night && rain < 0.3 && map.season != .winter { for f in flies { drawFly(f, c) } }
         for f in effects { drawEffect(f, c) }
         // cloud shadows drift over the ground
         if time != .night && rain < 0.95, let cloud = cloudImage() {
@@ -1495,8 +1568,10 @@ final class WorldEngine {
     /// Light over the whole view: night, dawn, rain, the rainbow, the hatching flash.
     private func drawSky(_ c: PixelCanvas) {
         let W = Double(c.width), H = Double(c.height), all = CGRect(x: 0, y: 0, width: W, height: H)
+        let moonlit = overcast || rain > 0.2 ? 0 : moon.lit
         if dark > 0.01 {
-            c.setAlpha(dark)
+            // a full moon lifts the night a little; no moon, the darkest
+            c.setAlpha(dark * (1 - 0.16 * moonlit))
             c.ctx.setBlendMode(.multiply)
             // A blue night you can still see the island in (about half the light), the lamps and fire warm against it.
             c.rect(0, 0, W, H, .hex("#727fc4"))
@@ -1504,10 +1579,11 @@ final class WorldEngine {
             c.setAlpha(1)
         }
         if time == .night {
+            drawMoon(c, moonlit)
             glow(c, map.tent.x, map.tent.y - 8, 34, .hex("#ffbe5a", goalMet ? 0.55 : 0.22))
             if goalMet { glow(c, 156, 178, 30 + sin(t * 9) * 2, .hex("#ff8c32", 0.5)) }
             for e in extras where e.kind == .lamp { glow(c, e.x + 1, e.y - 24, 20, .hex("#ffd77a", 0.45)) }
-            for i in 0..<10 {
+            for i in 0..<(map.season == .winter ? 0 : 10) {
                 let a = t * 0.8 + Double(i) * 2.1
                 let wx = 30 + Double((i * 53) % 200) + sin(a) * 8, wy = 210 + Double((i * 97) % 320) + cos(a * 0.7) * 6
                 c.rect((wx - camPixel.x).rounded(), (wy - camPixel.y).rounded(), 1, 1, .hex("#fff096", 0.45 + 0.45 * sin(a * 2.3)))
@@ -1555,8 +1631,60 @@ final class WorldEngine {
             c.ctx.setBlendMode(.normal)
             c.setAlpha(1)
         }
+        if snow > 0.01 && !reduceMotion { drawSnow(c, W, H) }
         if flash > 0 { c.rect(0, 0, W, H, .hex("#fffdf0", flash)) }
     }
+
+    /// The real moon in the pond (the island is seen from above, so its reflection is where you see it): tonight's
+    /// phase (StarNinjas' moon phases, CC0), trembling with the water, a soft light round it.
+    private func drawMoon(_ c: PixelCanvas, _ lit: Double) {
+        guard moon.phase != 0, lit > 0, dark > 0.3, let m = WorldArt.frame("world-moon", moon.phase, width: 16) else { return }
+        let x = map.pond.cx + 8, y = map.pond.cy - 6
+        let sx = (x - camPixel.x).rounded(), sy = (y - camPixel.y).rounded()
+        glow(c, x, y, 18, .hex("#fff6d0", 0.22 * dark * lit))
+        c.setAlpha(min(1, dark) * 0.8)
+        let wob = reduceMotion ? 0 : (sin(t * 1.6) * 1.2).rounded()
+        // the water breaks the reflection into two halves that sway apart
+        if let top = m.cropping(to: CGRect(x: 0, y: 0, width: 16, height: 8)), let bottom = m.cropping(to: CGRect(x: 0, y: 8, width: 16, height: 8)) {
+            c.draw(top, sx - 8 + wob, sy - 8)
+            c.draw(bottom, sx - 8 - wob, sy)
+        }
+        if !reduceMotion {
+            c.setAlpha(0.35 * dark)
+            c.rect(sx - 10 + (sin(t * 2.3) * 3).rounded(), sy + (sin(t * 0.9) * 5).rounded(), 6, 1, map.theme.waterLight)
+        }
+        c.setAlpha(1)
+    }
+
+    /// Snow from the real weather (the kit's flakes, seven sizes), drifting and swaying.
+    private func drawSnow(_ c: PixelCanvas, _ W: Double, _ H: Double) {
+        c.setAlpha(min(1, snow) * 0.9)
+        for i in 0..<46 {
+            let h = sin(Double(i) * 91.7) * 43758.5453, r = h - h.rounded(.down)
+            let speed = 14 + r * 20, y = (t * speed + Double(i) * 41).truncatingRemainder(dividingBy: H + 16) - 8
+            let x = (r * (W + 20) + sin(t * (0.6 + r) + Double(i)) * 7 + W + 20).truncatingRemainder(dividingBy: W + 20) - 10
+            c.draw(WorldArt.frame("world-snow", i % 7, width: 8), x.rounded() - 4, y.rounded() - 4)
+        }
+        c.setAlpha(1)
+    }
+
+    /// Spring's petals and autumn's leaves come off the trees now and then and drift down.
+    private func drift() {
+        guard t > nextDrift else { return }
+        nextDrift = t + Double.random(in: 1.4...3.2)
+        let sprite: String
+        switch map.season {
+        case .spring: sprite = "world-petal"
+        case .autumn: sprite = "world-leaf-autumn"
+        case .summer, .winter: return
+        }
+        guard !reduceMotion, rain < 0.5, !pet.unborn else { return }
+        let vw = Double(viewW), vh = Double(viewH)
+        let near = map.things.filter { $0.kind == .tree && $0.x > cam.x - 20 && $0.x < cam.x + vw + 20 && $0.y > cam.y && $0.y < cam.y + vh + 40 }
+        guard let tree = near.randomElement() else { return }
+        effects.append(Effect(kind: .leaf, x: tree.x + Double.random(in: -14...14), y: tree.y - (tree.big ? 34 : 22), vy: 9, d: 4.5, item: sprite))
+    }
+
 
     private func glow(_ c: PixelCanvas, _ x: Double, _ y: Double, _ r: Double, _ color: CGColor) {
         let center = CGPoint(x: x - camPixel.x, y: y - camPixel.y)
@@ -1590,7 +1718,7 @@ final class WorldEngine {
                 c.draw(WorldArt.tile("world-nature", map.treeColumn, 18, 3, 3), e.x - 24 + s, e.y - 47)
             } else {
                 shadow(c, e.x, e.y, 11, 3)
-                c.draw(WorldArt.tile("world-nature", 6, 8, 2, 2), e.x - 16 + s, e.y - 31)
+                c.draw(WorldArt.tile("world-nature", map.smallTree.col, map.smallTree.row, 2, 2), e.x - 16 + s, e.y - 31)
             }
         case .bush:
             shadow(c, e.x, e.y, 8)
@@ -1971,7 +2099,8 @@ final class WorldEngine {
             c.draw(WorldArt.frame("world-spark", Int(q * 7), width: 10), f.x - 5, f.y + f.vy * f.t * 2 - 4)
         case .leaf:
             c.setAlpha(min(1, (1 - q) * 3))
-            c.draw(WorldArt.frame("world-leaf", Int(f.t * 8), width: 12), f.x - 6 + sin(f.t * 5) * 5, f.y + q * 30)
+            let leaf = f.item ?? (map.season == .autumn ? "world-leaf-autumn" : "world-leaf")
+            c.draw(WorldArt.frame(leaf, Int(f.t * 8), width: 12), f.x - 6 + sin(f.t * 5) * 5, f.y + q * 30 + f.vy * f.t)
         case .smoke:
             c.setAlpha(0.85)
             c.draw(WorldArt.frame("world-smoke", Int(q * 6), width: 32), f.x - 16, f.y - 26)

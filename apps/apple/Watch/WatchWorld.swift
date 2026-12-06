@@ -35,7 +35,7 @@ struct WatchWorldPage: View {
                         .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
                         .clipped()
                 } else {
-                    Color(cgColor: WorldMap.Theme().grass)
+                    Color(cgColor: WorldMap.Theme(season: WorldEngine.season(.now)).grass)
                 }
             }
             .contentShape(Rectangle())
@@ -101,7 +101,7 @@ struct WatchWorldPage: View {
         .onDisappear { engine?.pause() }
         .task { await model.refreshSteps() }
         .navigationTitle(model.glance.petName.map { Text(verbatim: $0) } ?? Text("第 \(model.glance.dayNumber) 天"))
-        .containerBackground(Color(cgColor: WorldMap.Theme().grass).gradient, for: .tabView)
+        .containerBackground(Color(cgColor: WorldMap.Theme(season: WorldEngine.season(.now)).grass).gradient, for: .tabView)
     }
 
     private func setUp() {

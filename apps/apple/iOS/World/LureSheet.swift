@@ -59,7 +59,7 @@ struct LureSheet: View {
             ForEach(0..<2, id: \.self) { i in
                 if i < here.count {
                     Button { act(.takeBack(place: spot, index: i)) } label: {
-                        ItemTile(item: here[i], size: 64)
+                        PocketTile(item: here[i], size: 64)
                     }
                     .buttonStyle(PressScale())
                     .accessibilityLabel(PocketSheet.name(here[i]))
@@ -105,7 +105,7 @@ struct LureSheet: View {
             HStack(spacing: 10) {
                 ForEach(pocket, id: \.item) { p in
                     Button { act(.setOut(place: spot, item: p.item)) } label: {
-                        ItemTile(item: p.item, size: 48, count: p.count)
+                        PocketTile(item: p.item, size: 48, count: p.count)
                     }
                     .buttonStyle(PressScale())
                     .disabled(here.count >= 2 || busy)
@@ -125,7 +125,7 @@ struct LureSheet: View {
                 let afford = beans >= offer.price
                 Button { act(.buy(item: offer.item)) } label: {
                     VStack(spacing: 4) {
-                        ItemTile(item: offer.item, size: 44)
+                        PocketTile(item: offer.item, size: 44)
                         HStack(spacing: 3) {
                             BeanIcon(size: 12)
                             Text(verbatim: "\(offer.price)").font(.caption.weight(.heavy).monospacedDigit())
@@ -153,7 +153,7 @@ struct LureSheet: View {
 }
 
 /// An item's world sprite on a small paper tile, with a count when there's more than one.
-struct ItemTile: View {
+struct PocketTile: View {
     let item: String
     var size: CGFloat
     var count = 0

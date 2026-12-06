@@ -48,7 +48,7 @@ struct WorldView: View {
 
     var body: some View {
         ZStack {
-            Color(cgColor: WorldMap.Theme(island).grass)
+            Color(cgColor: WorldMap.Theme(island, season: WorldEngine.season(.now)).grass)
             if let engine {
                 WorldLayer(engine: engine, running: scenePhase == .active && active, render: Self.render)
             }
@@ -113,6 +113,8 @@ struct WorldView: View {
             while scenePhase == .active && !Task.isCancelled {
                 if let kind = await SkyReader.shared.kind() {
                     engine?.rainTarget = kind == "storm" ? 1 : kind == "rain" ? 0.4 : 0
+                    engine?.snowing = kind == "snow"
+                    engine?.overcast = kind != "clear"
                 }
                 try? await Task.sleep(for: .seconds(20 * 60))
             }

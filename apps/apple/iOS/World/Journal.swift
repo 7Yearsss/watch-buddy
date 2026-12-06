@@ -733,7 +733,7 @@ struct PocketSheet: View {
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 4), spacing: 10) {
                 ForEach(items, id: \.item) { entry in
                     Button { pick(entry.item) } label: {
-                        ItemTile(item: entry.item, size: 44, count: entry.count)
+                        PocketTile(item: entry.item, size: 44, count: entry.count)
                     }
                     .buttonStyle(PressScale())
                     .accessibilityLabel(Text(Self.name(entry.item)))
