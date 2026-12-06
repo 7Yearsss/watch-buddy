@@ -140,6 +140,8 @@ struct JournalBook: View {
             .padding(JournalArt.page == nil ? EdgeInsets() : JournalArt.pageInsets)
             .background { PaperPage().ignoresSafeArea() }
             .environment(\.inJournal, true)
+            // It's paper in dark mode too: the pages read in their light inks.
+            .environment(\.colorScheme, .light)
             .environment(\.closeJournal, JournalCloser(close: close))
             .environment(\.festiveTopper, festive)
     }

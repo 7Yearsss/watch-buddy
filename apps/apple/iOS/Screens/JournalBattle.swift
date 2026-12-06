@@ -37,7 +37,7 @@ struct JournalBattle: View {
     private var header: some View {
         HStack(alignment: .center, spacing: 12) {
             JournalCloseButton()
-            Text("对战").font(.title.weight(.black))
+            Text("对战").font(PixelFont.font(24))
             Spacer()
         }
         .padding(.top, 8)

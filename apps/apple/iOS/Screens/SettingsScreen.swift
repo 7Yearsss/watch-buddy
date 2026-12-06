@@ -80,12 +80,18 @@ struct SettingsScreen: View {
             }
             .navigationTitle("设置")
             .navigationBarTitleDisplayMode(.inline)
+            // A page of the journal: on its paper, the rows as paper slips.
+            .scrollContentBackground(closer == nil ? .automatic : .hidden)
+            .containerBackground(closer == nil ? AnyShapeStyle(Palette.bg) : AnyShapeStyle(.clear), for: .navigation)
             .toolbar {
                 if let closer {
                     // A page of the journal: the way out closes the book.
                     ToolbarItem(placement: .topBarLeading) {
                         Button { closer.close() } label: { Image(systemName: "chevron.down") }
                             .accessibilityLabel(Text("合上手账"))
+                    }
+                    ToolbarItem(placement: .principal) {
+                        Text("设置").font(PixelFont.font(24)).foregroundStyle(Paper.ink).accessibilityAddTraits(.isHeader)
                     }
                 } else {
                     ToolbarItem(placement: .confirmationAction) { Button("完成") { dismiss() } }

@@ -68,7 +68,7 @@ struct JournalToday: View {
     private var header: some View {
         HStack(alignment: .center, spacing: 12) {
             JournalCloseButton()
-            Text("今天").font(.title.weight(.black))
+            Text("今天").font(PixelFont.font(24))
             Spacer()
             Text("第 \(view.dayNumber) 天").font(.subheadline.weight(.semibold)).foregroundStyle(Paper.soft)
         }

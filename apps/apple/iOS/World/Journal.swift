@@ -407,12 +407,20 @@ struct JournalPageView: View {
         } else {
             NavigationStack {
                 content
-                    .background(Palette.bg)
+                    .scrollContentBackground(.hidden)
+                    .containerBackground(.clear, for: .navigation)
+                    .foregroundStyle(Paper.ink)
+                    .navigationBarTitleDisplayMode(.inline)
                     .toolbar {
                         if page != .today && page != .pet && page != .battle {
                             ToolbarItem(placement: .topBarLeading) {
                                 Button(action: close) { Image(systemName: "chevron.down") }
                                     .accessibilityLabel(Text("合上手账"))
+                            }
+                            // The page's name lettered in the journal's pixel font, in ink.
+                            ToolbarItem(placement: .principal) {
+                                Text(page.title).font(PixelFont.font(24)).foregroundStyle(Paper.ink)
+                                    .accessibilityAddTraits(.isHeader)
                             }
                         }
                     }

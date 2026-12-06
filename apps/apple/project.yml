@@ -64,6 +64,8 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleDisplayName: Pulseling
+        # Fusion Pixel (OFL), the journal's lettering (PixelFont in iOS/Design/Scene.swift).
+        UIAppFonts: [fusion-pixel-12px-proportional-zh_hans.ttf]
         # The sky's colour while it opens (iOS/Assets.xcassets), so there's no white flash before Today.
         UILaunchScreen:
           UIColorName: LaunchBackground
