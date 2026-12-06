@@ -1176,7 +1176,7 @@ struct ChatSection: View {
                     } else {
                         petRow(face: face == line.id) {
                             VStack(alignment: .leading, spacing: 6) {
-                                PetBubble(text: line.text, write: writing == line.id)
+                                PetBubble(text: line.text, write: writing == line.id, voice: WorldEngine.sheetBase(PetFigure.Look(view.display)))
                                 if let promise = line.promise { PromiseSlip(text: promise) }
                             }
                         }
@@ -1428,11 +1428,13 @@ private struct PromiseSlip: View {
 
 private struct PetBubble: View {
     let text: String
+    let voice: String
     @State private var progress: Double
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    init(text: String, write: Bool) {
+    init(text: String, write: Bool, voice: String) {
         self.text = text
+        self.voice = voice
         _progress = State(initialValue: write ? 0 : 1)
     }
 
@@ -1445,6 +1447,8 @@ private struct PetBubble: View {
             .foregroundStyle(Tone.ink)
             .onAppear {
                 guard progress < 1 else { return }
+                // Written out as it arrives, it is also said, in its own voice.
+                Babble.speak(text, seed: voice, volume: 0.4)
                 if reduceMotion {
                     progress = 1
                 } else {

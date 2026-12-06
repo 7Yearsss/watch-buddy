@@ -71,6 +71,7 @@ struct WorldView: View {
         .ignoresSafeArea()
         .accessibilityElement()
         .accessibilityLabel("小世界")
+        .overlay { if let engine { SpeechOverlay(engine: engine, running: scenePhase == .active && active) } }
         .onAppear {
             if engine == nil {
                 let e = WorldEngine(petSheet: Self.sheetBase(look), island: island, host: host)
@@ -92,6 +93,9 @@ struct WorldView: View {
             engine?.onSpot = onSpot
             engine?.onBoard = onBoard
             engine?.onStageSeen = { seenStage = $0 }
+            engine?.quiet = host != nil
+            let voice = Self.sheetBase(look)
+            engine?.onSpeak = { text in Babble.speak(text, seed: voice) }
             apply(things)
         }
         .onChange(of: things) { _, w in apply(w) }
@@ -343,4 +347,54 @@ private final class Tick: NSObject {
     weak var view: WorldLayerView?
     init(_ view: WorldLayerView) { self.view = view }
     @objc func fire(_ l: CADisplayLink) { view?.step(l) }
+}
+
+/// What it says to itself, as a small paper bubble over its head that follows it about: it pops in, stays while the
+/// words are read, and fades. (Nothing to tap; the world underneath still gets every touch.)
+private struct SpeechOverlay: View {
+    let engine: WorldEngine
+    /// Frames only while the world is in front (the bubble moves with the pet, so it is redrawn every frame).
+    let running: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        GeometryReader { geo in
+            TimelineView(.animation(paused: !running)) { _ in
+                if let s = engine.speech {
+                    let age = engine.t - s.from
+                    let fade = max(0, min(1, (s.until - engine.t) / 0.35))
+                    let pop = reduceMotion ? 1 : 0.8 + 0.2 * min(1, max(0, age / 0.18))
+                    let x = min(max(engine.speechAnchor.x, 70), geo.size.width - 70)
+                    Text(s.text)
+                        .font(.system(.footnote, design: .rounded).weight(.semibold))
+                        .foregroundStyle(Paper.ink)
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, 12).padding(.vertical, 7)
+                        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Paper.card))
+                        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(ChipPaper.rim, lineWidth: 1.5))
+                        .overlay(alignment: .bottom) {
+                            Triangle().fill(Paper.card).frame(width: 10, height: 6).offset(x: engine.speechAnchor.x - x, y: 5.5)
+                        }
+                        .fixedSize()
+                        .scaleEffect(pop, anchor: .bottom)
+                        .opacity(min(fade, min(1, age / 0.12)))
+                        .position(x: x, y: engine.speechAnchor.y)
+                        .offset(y: -18)
+                }
+            }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    private struct Triangle: Shape {
+        func path(in r: CGRect) -> Path {
+            var p = Path()
+            p.move(to: CGPoint(x: r.minX, y: r.minY))
+            p.addLine(to: CGPoint(x: r.maxX, y: r.minY))
+            p.addLine(to: CGPoint(x: r.midX, y: r.maxY))
+            p.closeSubpath()
+            return p
+        }
+    }
 }

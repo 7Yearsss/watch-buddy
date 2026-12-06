@@ -353,6 +353,12 @@ final class WorldEngine {
     private(set) var away = false
     private var route: [(x: Double, y: Double)] = []
     private var lastStroke = -999.0, lastBath = -999.0, nextNeed = 6.0
+    /// What it says to itself (docs/design/28): the words, when they came and when they fade. `onSpeak` lets the phone
+    /// give them a voice; `quiet` keeps a visited island's pet from muttering.
+    private(set) var speech: (text: String, from: Double, until: Double)?
+    var onSpeak: ((String) -> Void)?
+    var quiet = false
+    private var nextMurmur = 40.0
     /// One of the four places to set things out was tapped (fire, pond, garden, rock).
     var onSpot: ((String) -> Void)?
     /// What's set out at each open place, and today's visitors so far (worked out on the phone by the rules engine).
@@ -926,13 +932,42 @@ final class WorldEngine {
         guard nextNeed <= 0 else { return }
         nextNeed = 9 + Double.random(in: 0..<6)
         guard pet.mode != .sleep, pet.emote == nil, pet.target == nil else { return }
-        if needs.full < 30 { emote("hungry", 1.8) } else if needs.mood < 30 { emote("sweat", 1.6) }
+        if needs.full < 30 {
+            emote("hungry", 1.8)
+            if Bool.random() { murmur(Murmurs.hungry()) }
+        } else if needs.mood < 30 {
+            emote("sweat", 1.6)
+            if Bool.random() { murmur(Murmurs.lonely()) }
+        } else if needs.clean < 30, Bool.random() {
+            murmur(Murmurs.grubby())
+        }
+    }
+
+    /// Says something to itself: the words float up over its head and the phone (if it can) says them in its voice.
+    func murmur(_ text: String) {
+        guard !quiet, !pet.unborn, speech == nil || t - (speech?.from ?? 0) > 1 else { return }
+        speech = (text, t, t + Murmurs.duration(text))
+        onSpeak?(text)
+    }
+
+    /// Where, in points on the screen, the bubble over its head hangs from.
+    var speechAnchor: CGPoint { CGPoint(x: (pet.x - cam.x) * Self.scale, y: (pet.y - 40 - cam.y) * Self.scale) }
+
+    /// Every minute or two, when it's up and about and nothing else is going on, it says something.
+    private func updateMurmur(_ dt: Double) {
+        if let s = speech, t >= s.until { speech = nil }
+        nextMurmur -= dt
+        guard nextMurmur <= 0 else { return }
+        nextMurmur = 75 + Double.random(in: 0..<75)
+        guard !quiet, speech == nil, pet.mode == .idle || pet.mode == .walk, opening == nil, eggPhase == .none else { return }
+        murmur(Murmurs.idle(hour: Calendar.current.component(.hour, from: .now), raining: rainLevel > 0.3))
     }
 
     private func petPet() {
         if t - lastStroke > 600 { lastStroke = t; onDeed?(.stroke) }
         pet.taps = pet.taps.filter { t - $0 < 1.2 } + [t]
         if pet.taps.count >= 3 { pet.taps = []; dance(); return }
+        if Double.random(in: 0..<1) < 0.4 { murmur(Murmurs.touched()) }
         hop(1.2)
         emote(["heart", "note", "star"][min(2, pet.taps.count - 1)])
         burst(pet.x, pet.y - 36, 3, .heart)
@@ -1477,6 +1512,7 @@ final class WorldEngine {
         guard !pet.unborn, !away else { return }
         if swim && t - lastBath > 1200 { lastBath = t; onDeed?(.bathe) }
         updateNeeds(dt)
+        updateMurmur(dt)
         if pet.target == nil, !route.isEmpty {
             let next = route.removeFirst()
             pet.target = next

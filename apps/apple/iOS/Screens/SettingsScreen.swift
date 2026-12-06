@@ -18,6 +18,7 @@ struct SettingsScreen: View {
     @AppStorage("notify.trip") private var trip = true
     @AppStorage(BedtimeNudge.enabledKey) private var bedtime = true
     @AppStorage(Sound.enabledKey) private var sound = true
+    @AppStorage(Babble.enabledKey) private var voice = true
     @AppStorage(SkyReader.enabledKey) private var sky = false
     @State private var confirmDelete = false
     @State private var plusShown = false
@@ -50,6 +51,8 @@ struct SettingsScreen: View {
 
                 Section {
                     Toggle(isOn: $sound) { Label("音效", systemImage: "speaker.wave.2") }
+                    Toggle(isOn: $voice) { Label("它的声音", systemImage: "bubble.left.and.text.bubble.right") }
+                        .disabled(!sound)
                     Toggle(isOn: $sky) { Label("真实天气", systemImage: "cloud.sun") }
                         .onChange(of: sky) { _, on in if on { SkyReader.shared.requestAccess() } }
                 }
