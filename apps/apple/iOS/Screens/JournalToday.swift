@@ -1,0 +1,259 @@
+import PulselingKit
+import SwiftUI
+
+/// The journal's Today page (docs/design/16, "1 今天"): how yesterday and today went, and how much it grew for it.
+/// The morning's draw plays by itself the first time on a new morning, then folds into the "last night" card. Below:
+/// steps, sleep and workouts against your usual, today's wish, and letters. What happens *now* (the pet on its hill,
+/// snacks, visitors) lives in the world, not here. Drawn on the journal's paper, so always in its light inks.
+struct JournalToday: View {
+    @Bindable var model: AppModel
+    let view: PetView
+    @AppStorage("storySeen") private var storySeen = ""
+    @State private var showStory = false
+    @State private var openLetter: String?
+    @State private var showSteps = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                header
+                if let card = view.card { lastNight(card) }
+                tiles
+                if let wish = view.wish { wishCard(kind: wish.kind, target: wish.target, text: wish.text, kept: wish.kept) }
+                if !view.letters.isEmpty {
+                    LettersSection(letters: view.letters.map { .init(date: $0.date, read: $0.read) }) { openLetter = $0 }
+                }
+            }
+            .padding(.horizontal, 14)
+            .padding(.bottom, 24)
+        }
+        .scrollIndicators(.hidden)
+        .foregroundStyle(Paper.ink)
+        .environment(\.colorScheme, .light)
+        .toolbar(.hidden, for: .navigationBar)
+        .fullScreenCover(isPresented: $showStory) {
+            if let card = view.card {
+                MorningStory(card: card, display: view.display, startPage: model.storyPage, autoplay: model.fixedScreen == nil) { showStory = false }
+            }
+        }
+        .sheet(item: $openLetter) { date in
+            if let letter = view.letters.first(where: { $0.date == date }) {
+                LetterSheet(date: letter.date, text: letter.text, look: .init(view.display))
+                    .task { await model.readLetter(date) }
+            }
+        }
+        .onChange(of: model.pendingOpen, initial: true) { _, target in
+            guard let target else { return }
+            model.pendingOpen = nil
+            if target == "morning", view.card != nil { showStory = true }
+            if target.hasPrefix("letter:") { openLetter = String(target.dropFirst("letter:".count)) }
+        }
+        .task {
+            // The draw plays by itself the first time the journal opens on a new morning.
+            guard let card = view.card, model.fixedScreen == "story" || (model.fixedScreen == nil && storySeen != card.date) else { return }
+            storySeen = card.date
+            try? await Task.sleep(for: .milliseconds(model.tour ? 300 : 500))
+            showStory = true
+        }
+        // While the page is open, steps keep up (every half minute).
+        .task {
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(30))
+                await model.refreshToday()
+            }
+        }
+    }
+
+    private var header: some View {
+        HStack(alignment: .center, spacing: 12) {
+            JournalCloseButton()
+            Text("今天").font(.title.weight(.black))
+            Spacer()
+            Text("第 \(view.dayNumber) 天").font(.subheadline.weight(.semibold)).foregroundStyle(Paper.soft)
+        }
+        .padding(.top, 8)
+    }
+
+    /// Last night, once the draw has played: how it slept, how much it grew, who turned up. Tap to play it again.
+    private func lastNight(_ card: MorningCard) -> some View {
+        Button { showStory = true } label: {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text("昨晚").font(.subheadline.weight(.bold)).foregroundStyle(Paper.soft)
+                    Spacer()
+                    Text("+\(Int(card.gain.rounded()))")
+                        .font(.title2.weight(.black).monospacedDigit())
+                        .foregroundStyle(Paper.good)
+                        .accessibilityLabel(Text("成长 +\(Int(card.gain.rounded()))"))
+                }
+                HStack(spacing: 10) {
+                    Image(systemName: Self.nightIcon(card.night.icon.rawValue)).font(.title3).foregroundStyle(Paper.night)
+                    Text(card.night.text).font(.headline).lineLimit(2)
+                }
+                GrowthBar(from: card.from, to: card.to)
+                if card.surprise.kind != .small {
+                    HStack(spacing: 6) {
+                        Image(systemName: card.surprise.kind == .capture ? "sparkles" : "eye").foregroundStyle(Paper.soft)
+                        Text(card.surprise.label).font(.subheadline.weight(.semibold))
+                    }
+                }
+            }
+            .paperCard()
+        }
+        .buttonStyle(PressScale())
+        .accessibilityHint(Text("再看一遍早上开奖"))
+    }
+
+    /// Steps, sleep and workouts, each against your own usual.
+    private var tiles: some View {
+        let weeks = Dictionary(view.weeks.map { ($0.metric.rawValue, $0) }, uniquingKeysWith: { a, _ in a })
+        let steps = model.stepsSoFar
+        let usualSteps = weeks["steps"]?.thisWeek
+        let sleep = weeks["sleep"]
+        let workouts = weeks["workouts"]
+        return HStack(spacing: 8) {
+            Button { showSteps = true } label: {
+                Tile(icon: "shoeprints.fill", tint: Paper.walk, value: steps.map { Self.short($0) } ?? "—", caption: "今天步数",
+                     trend: Self.trend(steps, usualSteps))
+            }
+            .buttonStyle(PressScale())
+            .popover(isPresented: $showSteps) {
+                StepChart(target: walkTarget) { await model.stepsByHour() }
+                    .presentationCompactAdaptation(.popover)
+            }
+            Tile(icon: "moon.fill", tint: Paper.night, value: sleep.map { Self.hours($0.thisWeek) } ?? "—", caption: "这周每晚",
+                 trend: Self.trend(sleep?.thisWeek, sleep?.lastWeek))
+            Tile(icon: "flame.fill", tint: Paper.fire, value: workouts.map { "\(Int($0.thisWeek.rounded()))" } ?? "—", caption: "这周运动",
+                 trend: Self.trend(workouts?.thisWeek, workouts?.lastWeek))
+        }
+    }
+
+    /// Today's wish: what it hopes for, how far along, and a stamp once kept.
+    private func wishCard(kind: String, target: Double, text: String, kept wasKept: Bool?) -> some View {
+        let progress: Double? = kind == "walk" ? min(1, (model.stepsSoFar ?? 0) / max(1, target)) : nil
+        let kept = wasKept == true || progress == 1
+        return HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("心愿").font(.subheadline.weight(.bold)).foregroundStyle(Paper.soft)
+                Text(text).font(.headline).fixedSize(horizontal: false, vertical: true)
+                if let progress {
+                    ProgressView(value: progress).tint(Paper.walk)
+                }
+            }
+            Spacer(minLength: 0)
+            if kept {
+                WaxSeal(size: 40)
+                    .transition(.scale(scale: 1.6).combined(with: .opacity))
+                    .accessibilityLabel(Text("心愿达成"))
+            }
+        }
+        .paperCard()
+        .animation(reduceMotion ? nil : .spring(duration: 0.4, bounce: 0.35), value: kept)
+        .sensoryFeedback(.success, trigger: kept) { old, new in !old && new }
+    }
+
+    private var walkTarget: Double? {
+        guard let w = view.wish, w.kind == "walk" else { return nil }
+        return w.target
+    }
+
+    static func nightIcon(_ icon: String) -> String {
+        switch icon {
+        case "good": "moon.stars.fill"
+        case "ok": "moon.fill"
+        case "short": "moon.haze.fill"
+        default: "moon.zzz"
+        }
+    }
+
+    static func short(_ n: Double) -> String {
+        n >= 10000 ? String(format: "%.1f万", n / 10000) : "\(Int(n))"
+    }
+
+    static func hours(_ minutes: Double) -> String {
+        let m = Int(minutes.rounded())
+        return "\(m / 60):" + String(format: "%02d", m % 60)
+    }
+
+    /// Up, down or level against the usual (within 5% counts as level).
+    static func trend(_ now: Double?, _ usual: Double?) -> Tile.Trend? {
+        guard let now, let usual, usual > 0 else { return nil }
+        let r = now / usual
+        return r > 1.05 ? .up : r < 0.95 ? .down : .level
+    }
+}
+
+/// One of Today's three: a big number, what it is, and an arrow against your usual.
+struct Tile: View {
+    enum Trend { case up, down, level }
+    let icon: String
+    let tint: Color
+    let value: String
+    let caption: LocalizedStringKey
+    let trend: Trend?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Image(systemName: icon).font(.subheadline).foregroundStyle(tint)
+            Text(value).font(.title2.weight(.black).monospacedDigit()).lineLimit(1).minimumScaleFactor(0.6)
+                .contentTransition(.numericText())
+            HStack(spacing: 3) {
+                if let trend {
+                    Image(systemName: trend == .up ? "arrow.up" : trend == .down ? "arrow.down" : "equal")
+                        .font(.caption2.weight(.bold))
+                        .foregroundStyle(trend == .up ? Paper.good : trend == .down ? Paper.soft : Paper.soft)
+                }
+                Text(caption).font(.caption).foregroundStyle(Paper.soft).lineLimit(1)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .paperCard(padding: 10)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Growth last night: the bar before, and the part it gained in the pet's colour.
+struct GrowthBar: View {
+    let from: Double
+    let to: Double
+
+    var body: some View {
+        GeometryReader { g in
+            ZStack(alignment: .leading) {
+                Capsule().fill(Paper.well)
+                Capsule().fill(Paper.good).frame(width: g.size.width * min(1, max(0, to)))
+                Capsule().fill(Paper.soft.opacity(0.55)).frame(width: g.size.width * min(1, max(0, from)))
+            }
+        }
+        .frame(height: 10)
+        .accessibilityElement()
+        .accessibilityLabel(Text("进化进度 \(Int(to * 100))%"))
+    }
+}
+
+/// Inks for the journal's paper (it's paper in dark mode too).
+enum Paper {
+    static let ink = Color(red: 0.19, green: 0.13, blue: 0.09)
+    static let soft = Color(red: 0.42, green: 0.33, blue: 0.24)
+    static let well = Color(red: 0.82, green: 0.70, blue: 0.50)
+    static let good = Color(red: 0.20, green: 0.50, blue: 0.22)
+    static let walk = Color(red: 0.31, green: 0.56, blue: 0.23)
+    static let night = Color(red: 0.25, green: 0.37, blue: 0.70)
+    static let fire = Color(red: 0.82, green: 0.34, blue: 0.17)
+}
+
+extension View {
+    /// A card on the journal's paper: the kit's paper panel (nine-slice), or a plain light card without the art.
+    func paperCard(padding: CGFloat = 14) -> some View {
+        self.padding(padding)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background {
+                if let panel = JournalArt.panel {
+                    Image(uiImage: panel).interpolation(.none).resizable(capInsets: EdgeInsets(top: 6, leading: 6, bottom: 6, trailing: 6), resizingMode: .tile)
+                } else {
+                    RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color(red: 0.98, green: 0.94, blue: 0.84))
+                }
+            }
+    }
+}

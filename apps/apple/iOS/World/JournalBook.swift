@@ -1,3 +1,4 @@
+import PulselingKit
 import SwiftUI
 import UIKit
 
@@ -23,6 +24,8 @@ enum JournalArt {
     static let closed = image("closed")
     static let tabOn = image("tab-on")
     static let tabOff = image("tab-off")
+    /// A paper panel for cards on the page (the kit's 2x part: one point a file pixel, frame 6).
+    static let panel = image("panel")
     static let opening = Strip.load("open")
     static let closing = Strip.load("close")
 
@@ -179,11 +182,19 @@ struct JournalBook: View {
                     .fill(on ? Palette.accent : Palette.muted)
                     .frame(width: 72, height: height)
             }
-            Image(systemName: p.symbol)
-                .font(.system(size: on ? 17 : 15, weight: .semibold))
-                .foregroundStyle(Color(red: 0.36, green: 0.22, blue: 0.12))
-                .frame(width: Self.tabReach, height: height)
-                .offset(x: 32)
+            Group {
+                // Ninja Adventure's icons (CC0, JournalIcons/), the same pixels as the world.
+                if let icon = UIImage(named: "journal-tab-\(p)") {
+                    Image(uiImage: icon).interpolation(.none).resizable().frame(width: 24, height: 24)
+                        .opacity(on ? 1 : 0.85)
+                } else {
+                    Image(systemName: p.symbol)
+                        .font(.system(size: on ? 17 : 15, weight: .semibold))
+                        .foregroundStyle(Color(red: 0.36, green: 0.22, blue: 0.12))
+                }
+            }
+            .frame(width: Self.tabReach, height: height)
+            .offset(x: 32)
         }
         .frame(width: 72, height: height)
         .contentShape(.rect)

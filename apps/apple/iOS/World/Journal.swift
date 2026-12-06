@@ -420,7 +420,7 @@ struct JournalPageView: View {
     @ViewBuilder
     private var content: some View {
         switch page {
-        case .today: TodayScreen(model: model, view: view)
+        case .today: JournalToday(model: model, view: view)
         case .pet: PetScreen(model: model, view: view)
         case .dex: DexScreen(view: view)
         case .friends: FriendsScreen(model: model, view: view)
