@@ -29,17 +29,10 @@ struct DataScreen: View {
                     .surface()
                     .transition(.opacity.combined(with: .move(edge: .top)))
                 }
-                if view.calendar.count >= 7 {
-                    VStack(alignment: .leading, spacing: 12) {
-                        SectionHeader(title: "\(QualityCalendar.weeks(view.calendar.map { ($0.date, $0.quality) })) 周")
-                        QualityCalendar(days: view.calendar.map { ($0.date, $0.quality) }, tint: Palette.type(view.display.starter.rawValue))
-                            .surface()
-                    }
-                }
                 let weeks = view.weeks.filter { $0.thisWeek > 0 || $0.lastWeek > 0 }.map { WeekCompare.Row(metric: $0.metric.rawValue, now: $0.thisWeek, before: $0.lastWeek) }
                 if !weeks.isEmpty {
                     VStack(alignment: .leading, spacing: 12) {
-                        SectionHeader(title: "这周 · 上周")
+                        SectionHeader(title: "这周和上周")
                         WeekCompare(rows: weeks).surface()
                     }
                 }
@@ -51,9 +44,19 @@ struct DataScreen: View {
                         .surface()
                 }
                 }
+                if view.calendar.count >= 7 {
+                    VStack(alignment: .leading, spacing: 12) {
+                        SectionHeader(title: "每天的状态", trailing: String(localized: "\(QualityCalendar.weeks(view.calendar.map { ($0.date, $0.quality) })) 周"))
+                        VStack(spacing: 10) {
+                            QualityCalendar(days: view.calendar.map { ($0.date, $0.quality) }, tint: Palette.type(view.display.starter.rawValue))
+                            ScaleLegend(low: "差", high: "好", tint: Palette.type(view.display.starter.rawValue))
+                        }
+                        .surface()
+                    }
+                }
                 if view.calendar.count >= 14 {
                     VStack(alignment: .leading, spacing: 12) {
-                        SectionHeader(title: "每周平均")
+                        SectionHeader(title: "每周的状态")
                         WeeklyQuality(days: view.calendar.map { ($0.date, $0.quality) }, tint: Palette.type(view.display.starter.rawValue))
                             .frame(height: 180)
                             .surface()
@@ -595,10 +598,20 @@ struct WeekCompare: View {
 
     var body: some View {
         VStack(spacing: 14) {
+            // Which bar is which: the bold one is this week, the faint one last week.
+            HStack(spacing: 14) {
+                Spacer()
+                legend(strong: true, Text("这周"))
+                legend(strong: false, Text("上周"))
+            }
             ForEach(rows, id: \.self) { r in
                 let top = max(r.now, r.before, 1)
                 HStack(spacing: 12) {
-                    Image(systemName: icon(r.metric)).font(.body.weight(.semibold)).foregroundStyle(Palette.accent).frame(width: 26)
+                    VStack(spacing: 2) {
+                        Image(systemName: icon(r.metric)).font(.body.weight(.semibold)).foregroundStyle(Palette.accent)
+                        name(r.metric).font(.caption2.weight(.semibold)).foregroundStyle(Tone.muted)
+                    }
+                    .frame(width: 36)
                     VStack(alignment: .leading, spacing: 4) {
                         bar(r.now / top, strong: true)
                         bar(r.before / top, strong: false)
@@ -621,11 +634,41 @@ struct WeekCompare: View {
         .onAppear { withAnimation(.smooth(duration: 0.8).delay(0.1)) { shown = true } }
     }
 
+    private func legend(strong: Bool, _ label: Text) -> some View {
+        HStack(spacing: 5) {
+            Capsule().fill(strong ? AnyShapeStyle(Palette.accent.gradient) : AnyShapeStyle(Palette.faint.opacity(0.6)))
+                .frame(width: 16, height: strong ? 8 : 5)
+            label.font(.caption.weight(.semibold)).foregroundStyle(Tone.muted)
+        }
+        .accessibilityHidden(true)
+    }
+
     private func bar(_ p: Double, strong: Bool) -> some View {
         GeometryReader { g in
             Capsule().fill(strong ? AnyShapeStyle(Palette.accent.gradient) : AnyShapeStyle(Palette.faint.opacity(0.6)))
                 .frame(width: max(6, g.size.width * (shown ? p : 0)))
         }
         .frame(height: strong ? 8 : 5)
+    }
+}
+
+/// What the calendar's shades mean, as a ramp: the lightest square is a rough day, the darkest a good one.
+struct ScaleLegend: View {
+    let low: LocalizedStringKey
+    let high: LocalizedStringKey
+    let tint: Color
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Spacer()
+            Text(low).font(.caption2.weight(.semibold)).foregroundStyle(Tone.muted)
+            ForEach(0..<5, id: \.self) { i in
+                RoundedRectangle(cornerRadius: 3, style: .continuous)
+                    .fill(tint.opacity(0.2 + 0.8 * Double(i) / 4))
+                    .frame(width: 14, height: 14)
+            }
+            Text(high).font(.caption2.weight(.semibold)).foregroundStyle(Tone.muted)
+        }
+        .accessibilityHidden(true)
     }
 }

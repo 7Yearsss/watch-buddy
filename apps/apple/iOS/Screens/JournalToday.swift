@@ -28,14 +28,32 @@ struct JournalToday: View {
                 header
                 JournalScene(page: .today, pet: .init(view.display))
                 if firstDay != FirstDay.over { FirstDayStamps(done: FirstDay.done(firstDay)) }
-                if view.world?.needs != nil { CareCard(model: model, view: view) { boardShown = true } }
+                if view.world?.needs != nil {
+                    VStack(alignment: .leading, spacing: 10) {
+                        SectionHeader(title: "它现在")
+                        CareCard(model: model, view: view) { boardShown = true }
+                    }
+                }
                 if let card = view.card { lastNight(card) }
                 if view.world?.visits?.isEmpty == false {
-                    VStack(spacing: 8) { visitors; visitLine }
+                    VStack(alignment: .leading, spacing: 10) {
+                        SectionHeader(title: "昨天来做客")
+                        visitors
+                        visitLine
+                    }
                 }
-                tiles
-                if !model.echoesToday.isEmpty { EchoCard(echoes: model.echoesToday, names: typeNames) }
-                if let wish = view.wish { wishCard(kind: wish.kind, target: wish.target, text: wish.text, kept: wish.kept) }
+                // How today stands against your own usual: the three numbers, then each type's bar.
+                VStack(alignment: .leading, spacing: 10) {
+                    SectionHeader(title: "和你平时比")
+                    tiles
+                    if !model.echoesToday.isEmpty { EchoCard(echoes: model.echoesToday, names: typeNames) }
+                }
+                if let wish = view.wish {
+                    VStack(alignment: .leading, spacing: 10) {
+                        SectionHeader(title: "今天的心愿")
+                        wishCard(kind: wish.kind, target: wish.target, text: wish.text, kept: wish.kept)
+                    }
+                }
                 if !view.letters.isEmpty {
                     LettersSection(letters: view.letters.map { .init(date: $0.date, read: $0.read) }, plus: model.account?.plus == true) { openLetter = $0 }
                 }
@@ -108,8 +126,6 @@ struct JournalToday: View {
     /// The tally (the morning's shipping slip): how it slept, how much it grew, what the visitors left, what it
     /// brought home and what it says, printed a line at a time the first time on a new morning. Tap to play the draw again.
     private func lastNight(_ card: MorningCard) -> some View {
-        let list = view.world?.visits ?? []
-        let visitBeans = list.reduce(0) { $0 + $1.beans }
         let home = tallyHome()
         var rows: [AnyView] = []
         rows.append(AnyView(HStack(spacing: 10) {
@@ -128,17 +144,12 @@ struct JournalToday: View {
                 Text(card.surprise.label).font(.subheadline.weight(.semibold))
             }))
         }
-        if !list.isEmpty {
-            rows.append(AnyView(HStack(spacing: 8) {
-                ForEach(Array(list.prefix(3).enumerated()), id: \.offset) { _, v in
-                    PetFigure(look: .wild(id: v.species, caught: true), size: 30)
-                }
-                Spacer()
-                if visitBeans > 0 { BeanIcon(size: 14); Text(verbatim: "+\(visitBeans)").font(.subheadline.weight(.bold).monospacedDigit()) }
-            }))
-        }
         if let home {
             rows.append(AnyView(HStack(spacing: 8) {
+                // What it brought home from its outing: the bag, then what's in it.
+                if let bag = UIImage(named: "world-i-bag") {
+                    Image(uiImage: bag).interpolation(.none).resizable().scaledToFit().frame(width: 22, height: 22)
+                }
                 if let item = home.found, let ui = UIImage(named: "world-i-\(item)") {
                     Image(uiImage: ui).interpolation(.none).resizable().scaledToFit().frame(width: 22, height: 22)
                 }
@@ -152,19 +163,21 @@ struct JournalToday: View {
                 Text(line).font(.subheadline).foregroundStyle(Paper.soft).fixedSize(horizontal: false, vertical: true)
             }))
         }
-        return Button { showStory = true } label: {
-            VStack(alignment: .leading, spacing: 10) {
-                Text("昨晚").font(.subheadline.weight(.bold)).foregroundStyle(Paper.soft)
-                ForEach(rows.indices, id: \.self) { n in
-                    rows[n]
-                        .opacity((tallySeen == card.date && !printing) || printed > n ? 1 : 0)
-                        .offset(y: (tallySeen == card.date && !printing) || printed > n ? 0 : 6)
+        return VStack(alignment: .leading, spacing: 10) {
+            SectionHeader(title: "昨晚")
+            Button { showStory = true } label: {
+                VStack(alignment: .leading, spacing: 10) {
+                    ForEach(rows.indices, id: \.self) { n in
+                        rows[n]
+                            .opacity((tallySeen == card.date && !printing) || printed > n ? 1 : 0)
+                            .offset(y: (tallySeen == card.date && !printing) || printed > n ? 0 : 6)
+                    }
                 }
+                .paperCard()
             }
-            .paperCard()
+            .buttonStyle(PressScale())
+            .accessibilityHint(Text("再看一遍早上开奖"))
         }
-        .buttonStyle(PressScale())
-        .accessibilityHint(Text("再看一遍早上开奖"))
     }
 
     /// What it brought home from its last outing, if that was since yesterday.
@@ -264,7 +277,6 @@ struct JournalToday: View {
         let kept = wasKept == true || progress == 1
         return HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 8) {
-                Text("心愿").font(.subheadline.weight(.bold)).foregroundStyle(Paper.soft)
                 Text(text).font(.headline).fixedSize(horizontal: false, vertical: true)
                 if let progress {
                     ProgressView(value: progress).tint(Paper.walk)

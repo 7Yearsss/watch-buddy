@@ -8,7 +8,6 @@ import SwiftUI
 struct FriendsScreen: View {
     @Bindable var model: AppModel
     let view: PetView
-    @State private var adding = UserDefaults.standard.string(forKey: "screen") == "friends-add"
     @State private var sparring: Friend?
     @State private var profile: String?
     @State private var naming = false
@@ -45,11 +44,6 @@ struct FriendsScreen: View {
             .animation(Motion.slow, value: model.friends?.friends.map(\.id))
         }
         .navigationTitle("好友")
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button { adding = true } label: { Label("加好友", systemImage: "person.badge.plus") }
-            }
-        }
         .refreshable {
             await model.loadFriends()
             await model.loadSquad()
@@ -61,9 +55,9 @@ struct FriendsScreen: View {
             if UserDefaults.standard.string(forKey: "screen") == "friends-profile" { profile = model.friends?.friends.first?.id }
         }
         .onChange(of: model.invite, initial: true) { _, code in
-            if code != nil { adding = true }
+            if code != nil { model.addingFriend = true }
         }
-        .sheet(isPresented: $adding, onDismiss: { model.invite = nil }) {
+        .sheet(isPresented: $model.addingFriend, onDismiss: { model.invite = nil }) {
             AddFriendSheet(
                 model: model,
                 code: model.friends?.code ?? "",
@@ -94,10 +88,8 @@ struct FriendsScreen: View {
             SparSheet(model: model, view: view, friend: friend)
                 .presentationDetents([.large])
         }
-        .alert("名字", isPresented: $naming) {
-            TextField(view.display.stageName, text: $name)
-            Button("取消", role: .cancel) {}
-            Button("好") { Task { await model.setPetName(name) } }
+        .sheet(isPresented: $naming) {
+            PaperNameSheet(name: $name, placeholder: view.display.stageName) { new in Task { await model.setPetName(new) } }
         }
     }
 
@@ -136,7 +128,7 @@ struct FriendsScreen: View {
                 PetFigure(look: .pet(starter: "grass", stage: "baby", variant: nil, shiny: false), size: 96, dim: true)
                     .scaleEffect(x: -1)
             }
-            Button { adding = true } label: {
+            Button { model.addingFriend = true } label: {
                 Label("加好友", systemImage: "person.badge.plus").frame(maxWidth: .infinity)
             }
             .mainButton()
@@ -412,6 +404,7 @@ struct SparRow: View {
     let react: (String) -> Void
 
     static let emoji = ["grr": "😤", "respect": "🤝", "lol": "😂"]
+    @State private var reacting = false
 
     var body: some View {
         HStack(spacing: 10) {
@@ -442,14 +435,22 @@ struct SparRow: View {
             if let mine = spar.myReaction {
                 Text(Self.emoji[mine] ?? "").font(.title3).frame(width: 36)
             } else {
-                Menu {
-                    ForEach(["grr", "respect", "lol"], id: \.self) { e in
-                        Button(Self.emoji[e] ?? e) { react(e) }
-                    }
-                } label: {
+                Button { reacting = true } label: {
                     Image(systemName: "face.smiling").font(.title3).foregroundStyle(Tone.muted).frame(width: 36, height: 36)
                 }
+                .buttonStyle(PressScale())
                 .accessibilityLabel(Text("回应"))
+                .popover(isPresented: $reacting) {
+                    HStack(spacing: 6) {
+                        ForEach(["grr", "respect", "lol"], id: \.self) { e in
+                            Button { reacting = false; react(e) } label: { Text(Self.emoji[e] ?? e).font(.title).frame(width: 48, height: 48) }
+                                .buttonStyle(PressScale())
+                        }
+                    }
+                    .padding(8)
+                    .presentationCompactAdaptation(.popover)
+                    .presentationBackground(Paper.card)
+                }
             }
         }
         .padding(.horizontal, 8).padding(.vertical, 8)
@@ -511,12 +512,12 @@ private struct AddFriendSheet: View {
                     if let s = strings.first { typed = s }
                 }
                 .labelStyle(.iconOnly)
-                .buttonBorderShape(.capsule)
+                .buttonBorderShape(.roundedRectangle(radius: 8))
+                .tint(Paper.well)
                 ShareLink(item: URL(string: "https://api.pulseling.workers.dev/f/\(code)")!) {
                     Label(code, systemImage: "square.and.arrow.up").font(.subheadline.weight(.semibold).monospaced())
                 }
-                .buttonStyle(.bordered)
-                .buttonBorderShape(.capsule)
+                .otherButtonSmall()
             }
             // Phones nearby on this same page: their pets show up on the radar, a tap adds them.
             Radar(players: nearby.players) { code in

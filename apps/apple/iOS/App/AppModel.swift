@@ -55,6 +55,8 @@ final class AppModel {
     var events: [GameEvent] = []
     /// A friend code from an invite link (pulseling://f/CODE), waiting for the friends page to add it.
     var invite: String?
+    /// The add-a-friend sheet, opened from the friends page's corner or its empty state.
+    var addingFriend = UserDefaults.standard.string(forKey: "screen") == "friends-add"
     /// Free talk with the pet, answered on the device (docs/design/05).
     let talk = PetTalk()
 

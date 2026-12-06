@@ -232,3 +232,41 @@ struct LedgerRow: View {
         }
     }
 }
+
+/// Asking for a name on the paper, in place of the system's alert: a field in a well, and the two buttons.
+struct PaperNameSheet: View {
+    @Binding var name: String
+    let placeholder: String
+    let save: (String) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        VStack(spacing: 16) {
+            Text("名字").font(PixelFont.font(20)).foregroundStyle(Paper.ink)
+            TextField("", text: $name, prompt: Text(placeholder))
+                .focused($focused)
+                .submitLabel(.done)
+                .onSubmit(done)
+                .foregroundStyle(Paper.ink)
+                .padding(.horizontal, 14).frame(height: 44)
+                .background(Paper.well.opacity(0.35), in: .rect(cornerRadius: 10, style: .continuous))
+                .onChange(of: name) { _, new in if new.count > 20 { name = String(new.prefix(20)) } }
+            HStack(spacing: 12) {
+                Button("取消") { dismiss() }.otherButtonSmall()
+                Button("好", action: done).mainButtonSmall()
+            }
+        }
+        .padding(24)
+        .presentationDetents([.height(220)])
+        .presentationBackground(Paper.card)
+        .environment(\.colorScheme, .light)
+        .environment(\.inJournal, true)
+        .task { focused = true }
+    }
+
+    private func done() {
+        save(name.trimmingCharacters(in: .whitespacesAndNewlines))
+        dismiss()
+    }
+}

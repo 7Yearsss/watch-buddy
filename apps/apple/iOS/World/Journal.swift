@@ -497,8 +497,8 @@ enum JournalPage: Hashable, CaseIterable, Identifiable {
     /// settings), reached by turning past the last bookmark.
     case today, pet, dex, friends, keepsakes, data, settings
 
-    /// The pages with a bookmark (docs/design/20).
-    static let marked: [JournalPage] = [.today, .pet, .dex, .friends, .keepsakes]
+    /// The pages with a bookmark: all of them, so the data and the settings can be found without knowing the page turns.
+    static let marked: [JournalPage] = [.today, .pet, .dex, .friends, .keepsakes, .data, .settings]
 
     init?(_ tab: AppModel.Tab) {
         switch tab {
@@ -566,6 +566,7 @@ struct JournalPageView: View {
                     .safeAreaInset(edge: .top, spacing: 0) {
                         if page != .today && page != .pet {
                             JournalScene(page: page, pet: .init(view.display), guest: guest).padding(.horizontal, 14)
+                                .overlay(alignment: .topTrailing) { cornerAction.padding(.trailing, 22).padding(.top, 8) }
                         }
                     }
                     .scrollContentBackground(.hidden)
@@ -582,6 +583,23 @@ struct JournalPageView: View {
                         }
                     }
             }
+        }
+    }
+
+    /// The page's one action, on paper in the scene's corner (the system's toolbar would make it glass).
+    @ViewBuilder
+    private var cornerAction: some View {
+        switch page {
+        case .dex:
+            ShareCardButton(view: view, kind: .dex(caught: view.roster.filter(\.captured).count, of: view.roster.count))
+                .glassCircle()
+        case .friends:
+            Button { model.addingFriend = true } label: { Image(systemName: "person.badge.plus").font(.body.weight(.bold)).frame(width: 40, height: 40) }
+                .buttonStyle(PressScale())
+                .glassCircle()
+                .accessibilityLabel(Text("加好友"))
+        default:
+            EmptyView()
         }
     }
 

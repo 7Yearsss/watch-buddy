@@ -33,11 +33,6 @@ struct DexScreen: View {
         }
         .background(Tone.bg)
         .navigationTitle("图鉴")
-        .toolbar {
-            ToolbarItem(placement: .topBarLeading) {
-                ShareCardButton(view: view, kind: .dex(caught: view.roster.filter(\.captured).count, of: view.roster.count))
-            }
-        }
         .onAppear { withAnimation(.smooth(duration: 0.9).delay(0.1)) { filled = true } }
     }
 
@@ -211,6 +206,7 @@ struct DexDetail: View {
     var likeWhen: String?
 
     private let size: CGFloat = 190
+    @Environment(\.dismiss) private var dismiss
 
     /// Idle: a slow breath (and the halo and the question mark sway with it).
     @State private var breathe = false
@@ -304,6 +300,17 @@ struct DexDetail: View {
         }
         .background(Tone.bg)
         .ignoresSafeArea(.container, edges: .top)
+        // The system's back button would be glass over the sky: a paper one, beside the book's strap.
+        .navigationBarBackButtonHidden()
+        .toolbar(.hidden, for: .navigationBar)
+        .overlay(alignment: .topLeading) {
+            Button { dismiss() } label: { Image(systemName: "chevron.left").font(.body.weight(.bold)).frame(width: 40, height: 40) }
+                .buttonStyle(PressScale())
+                .glassCircle()
+                .accessibilityLabel(Text("返回"))
+                .padding(.leading, JournalCloseButton.width + 22)
+                .padding(.top, 14)
+        }
         .task { await reveal() }
         .onDisappear { hopTask?.cancel() }
     }
