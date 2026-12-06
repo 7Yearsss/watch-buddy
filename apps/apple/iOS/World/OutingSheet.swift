@@ -60,7 +60,7 @@ enum Board {
     }
 
     /// What can be packed for lunch: the garden's crops (the game's WORLD_FOODS).
-    static let foods = PocketSheet.foods
+    static let foods: Set<String> = ["carrot", "radish", "beet", "berry"]
 
     static func course(_ id: String) -> LocalizedStringKey {
         switch id {

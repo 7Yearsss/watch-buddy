@@ -585,7 +585,7 @@ struct JournalCloseButton: View {
                 .scaleEffect(closing ? 0.9 : 1)
         }
         .frame(width: Self.width, alignment: .top)
-        .contentShape(.rect.inset(by: -6))
+        .contentShape(Rectangle().inset(by: -6))
         .onTapGesture { shut() }
         .gesture(
             DragGesture(minimumDistance: 3)
