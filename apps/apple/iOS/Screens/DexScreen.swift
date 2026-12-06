@@ -97,7 +97,8 @@ struct DexScreen: View {
                 LazyVGrid(columns: columns, spacing: 12) {
                     ForEach(shown, id: \.id) { sp in
                         NavigationLink {
-                            DexDetail(id: sp.id, name: sp.name, element: sp.element, typeName: sp.typeName, stars: sp.rarityStars, seen: sp.seen, caught: sp.captured, shiny: sp.shiny, seenOn: sp.seenOn, caughtOn: sp.caughtOn)
+                            DexDetail(id: sp.id, name: sp.name, element: sp.element, typeName: sp.typeName, stars: sp.rarityStars, seen: sp.seen, caught: sp.captured, shiny: sp.shiny, seenOn: sp.seenOn, caughtOn: sp.caughtOn,
+                                      likeItems: sp.likes?.items ?? [], likeSpot: sp.likes?.spot, likeWhen: sp.likes?.when)
                                 .navigationTransition(.zoom(sourceID: sp.id, in: zoom))
                         } label: {
                             tile(sp.id, name: sp.name, element: sp.element, stars: sp.rarityStars, seen: sp.seen, caught: sp.captured, shiny: sp.shiny)
@@ -202,6 +203,10 @@ struct DexDetail: View {
     var shiny = false
     var seenOn: String?
     var caughtOn: String?
+    /// What brings it to the island (docs/design/18): things, a place, a time of day. Shown as pictures while it's uncaught.
+    var likeItems: [String] = []
+    var likeSpot: String?
+    var likeWhen: String?
 
     private let size: CGFloat = 190
 
@@ -231,6 +236,35 @@ struct DexDetail: View {
          "fighting": "dumbbell.fill", "flying": "figure.run", "electric": "bolt.heart.fill", "ground": "figure.stairs", "dragon": "sparkles"][element] ?? "sparkles"
     }
 
+    private var likes: some View {
+        HStack(spacing: 8) {
+            ForEach(likeItems, id: \.self) { item in
+                if let ui = UIImage(named: "world-i-\(item)") {
+                    Image(uiImage: ui).interpolation(.none).resizable().scaledToFit()
+                        .frame(width: 30, height: 30)
+                        .frame(width: 52, height: 52)
+                        .background(tint.opacity(0.16), in: .rect(cornerRadius: 14, style: .continuous))
+                        .transition(.scale(scale: 0.6).combined(with: .opacity))
+                }
+            }
+            if let spot = likeSpot, let symbol = Self.spotSymbols[spot] { likeChip(symbol) }
+            if let when = likeWhen, let symbol = Self.whenSymbols[when] { likeChip(symbol) }
+        }
+        .accessibilityHidden(true)
+    }
+
+    private func likeChip(_ symbol: String) -> some View {
+        Image(systemName: symbol)
+            .font(.title3.weight(.semibold))
+            .foregroundStyle(tint)
+            .frame(width: 52, height: 52)
+            .background(tint.opacity(0.16), in: .rect(cornerRadius: 14, style: .continuous))
+    }
+
+    private static let spotSymbols = ["fire": "flame.fill", "pond": "drop.fill", "garden": "leaf.fill", "rock": "mountain.2.fill"]
+    /// "any" has no picture: it comes whenever.
+    private static let whenSymbols = ["morning": "sunrise.fill", "day": "sun.max.fill", "evening": "sunset.fill", "night": "moon.stars.fill"]
+
     private func short(_ d: String) -> String { d.dropFirst(5).replacingOccurrences(of: "-", with: "/") }
 
     var body: some View {
@@ -244,7 +278,8 @@ struct DexDetail: View {
                 }
                 journey
                     .padding(.top, 4)
-                // Not caught yet: what to do more of to meet it, as its type's colour around an activity.
+                // Not caught yet: what to set out, where, and when, as pictures; then what to do more of to meet it.
+                if !caught, !likeItems.isEmpty { likes }
                 if !caught {
                     Image(systemName: lure)
                         .font(.title2.weight(.semibold))

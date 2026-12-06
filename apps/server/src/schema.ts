@@ -293,7 +293,7 @@ export const PetView = z
     dex: z.record(z.string(), z.unknown()),
     growth: z.array(z.object({ date, gain: z.number().int(), worn: z.boolean() })).openapi({ description: "The last 14 settled days, oldest first" }),
     roster: z
-      .array(z.object({ id: z.string(), element: z.string(), typeName: z.string(), rarity: z.string(), rarityStars: z.number().int(), name: z.string().nullable(), seen: z.boolean(), captured: z.boolean(), shiny: z.boolean(), seenOn: z.string().nullable(), caughtOn: z.string().nullable() }))
+      .array(z.object({ id: z.string(), element: z.string(), typeName: z.string(), rarity: z.string(), rarityStars: z.number().int(), name: z.string().nullable(), seen: z.boolean(), captured: z.boolean(), shiny: z.boolean(), seenOn: z.string().nullable(), caughtOn: z.string().nullable(), likes: z.object({ items: z.array(z.string()), spot: z.string().nullable(), when: z.string() }).nullable().openapi({ description: "What brings it to the island: things, a place (null: anywhere) and a time of day" }) }))
       .openapi({ description: "Every wild species in dex order; name is null until first seen" }),
     dexNames: z.record(z.string(), z.string()).openapi({ description: "Species id → name" }),
     collection: z.array(z.object({ id: z.string(), name: z.string(), count: z.number().int() })),

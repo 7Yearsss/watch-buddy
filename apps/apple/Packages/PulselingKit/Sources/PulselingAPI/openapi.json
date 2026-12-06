@@ -412,6 +412,35 @@
                     "string",
                     "null"
                   ]
+                },
+                "likes": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "spot": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "when": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "spot",
+                    "when"
+                  ],
+                  "description": "What brings it to the island: things, a place (null: anywhere) and a time of day"
                 }
               },
               "required": [
@@ -425,7 +454,8 @@
                 "captured",
                 "shiny",
                 "seenOn",
-                "caughtOn"
+                "caughtOn",
+                "likes"
               ]
             },
             "description": "Every wild species in dex order; name is null until first seen"
