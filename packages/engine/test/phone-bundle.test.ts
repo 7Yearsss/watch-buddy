@@ -14,7 +14,8 @@ const day = (date: string, steps: number, sleepMinutes: number): DailyHealth => 
 
 describe("the phone's engine bundle", () => {
   it("is up to date with packages/engine (run pnpm engine:phone)", async () => {
-    expect(readFileSync(file, "utf8")).toBe(await bundle({ write: false }));
+    // Line endings aside (a Windows checkout turns them into CRLF).
+    expect(readFileSync(file, "utf8").replace(/\r\n/g, "\n")).toBe(await bundle({ write: false }));
   });
 
   it("gives the same echoes as the server's settlement", () => {
