@@ -187,6 +187,28 @@ describe("/v1/line", () => {
       expect((await t.call("POST", "/v1/talk", { text: "早" })).body.left).toBe(19);
     });
 
+    it("writes down a promise for tomorrow and tells how it went the morning after", async () => {
+      const seen: string[] = [];
+      const t = await plus({
+        complete: async (_s, u) => (seen.push(u), u.includes("主人说") && u.includes("走一万步") ? '{"reply":"好，我记下了","note":null,"promise":{"kind":"steps","target":10000}}' : "早安，昨天辛苦啦"),
+      });
+      const r = await t.call("POST", "/v1/talk", { text: "明天我要走一万步" });
+      expect(r.body.promise).toBe("走 10000 步");
+      // the day it was for: not reached
+      for (const [d, steps] of [["2027-03-02", 5000], ["2027-03-03", 4000]] as const) {
+        t.setNow(`2027-03-0${Number(d.slice(-1)) + 1}`);
+        await t.call("POST", "/v1/days", { date: d, health: { worn: true, steps, sleepMinutes: 450 } });
+      }
+      await t.call("POST", "/v1/line", { scene: "morning" });
+      const asked = seen[seen.length - 1]!;
+      expect(asked).toContain("走 10000 步：没做到");
+    });
+
+    it("drops promises the numbers can't show", async () => {
+      const t = await plus({ complete: async () => '{"reply":"好呀","note":null,"promise":{"kind":"steps","target":5}}' });
+      expect((await t.call("POST", "/v1/talk", { text: "明天走5步" })).body.promise).toBeNull();
+    });
+
     it("says it didn't catch that when the model fails or makes up a number, without counting", async () => {
       let say = "";
       const t = await plus({ complete: async () => say });

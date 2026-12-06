@@ -58,6 +58,7 @@ export const TalkView = z
     heavy: z.boolean().openapi({ description: "True when the reply is the fixed, gentle one for heavy words: the model never saw them" }),
     left: z.number().int().openapi({ description: "Turns left today" }),
     note: TalkNoteView.nullable().openapi({ description: "Something it kept from this turn" }),
+    promise: z.string().nullable().openapi({ description: "A promise it wrote down for tomorrow, in words ('走 8000 步'), checked the morning after" }),
   })
   .openapi("Talk");
 export const TalkNotes = z.object({ notes: z.array(TalkNoteView), left: z.number().int() }).openapi("TalkNotes");

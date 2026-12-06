@@ -655,4 +655,6 @@ public struct Talk: Codable, Sendable {
     public let heavy: Bool
     public let left: Int
     public let note: TalkNote?
+    /// What it wrote down for tomorrow ("走 8000 步"), checked against the real day the morning after.
+    public let promise: String?
 }

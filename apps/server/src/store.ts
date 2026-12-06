@@ -55,6 +55,7 @@ export interface PurchaseRow {
 
 /** Everything the API needs from storage. D1 in production, an in-memory map in tests. */
 export interface TalkTurn { day: string; n: number; you: string; it: string }
+export interface TalkPromise { day: string; kind: string; target: number }
 export interface TalkNote { id: string; text: string; at: string }
 
 export interface Store {
@@ -84,6 +85,9 @@ export interface Store {
   /** Keeps `text` (newest last); past `limit` the oldest goes. Returns the note. */
   addTalkNote(userId: string, text: string, at: string, limit: number): Promise<TalkNote>;
   deleteTalkNote(userId: string, id: string): Promise<void>;
+  /** One promise per kind per day: a new one replaces it. */
+  addTalkPromise(userId: string, p: TalkPromise): Promise<void>;
+  talkPromises(userId: string, day: string): Promise<TalkPromise[]>;
   getGame(userId: string): Promise<{ state: GameState; rev: number } | null>;
   /** Inserts when `rev` is 0, otherwise updates only if the stored rev still matches. Returns false on a lost race. */
   saveGame(userId: string, state: GameState, rev: number, now: string, days?: DayRow[]): Promise<boolean>;
@@ -229,6 +233,13 @@ export function d1Store(db: D1Database): Store {
     async deleteTalkNote(userId, id) {
       await db.prepare("DELETE FROM talk_notes WHERE user_id = ? AND id = ?").bind(userId, id).run();
     },
+    async addTalkPromise(userId, p) {
+      await db.prepare("INSERT OR REPLACE INTO talk_promises (user_id, day, kind, target) VALUES (?, ?, ?, ?)").bind(userId, p.day, p.kind, p.target).run();
+    },
+    async talkPromises(userId, day) {
+      const { results } = await db.prepare("SELECT day, kind, target FROM talk_promises WHERE user_id = ? AND day = ?").bind(userId, day).all<TalkPromise>();
+      return results;
+    },
     async countStepBand(band) {
       await db.prepare("INSERT INTO step_bands (band, days) VALUES (?, 1) ON CONFLICT(band) DO UPDATE SET days = days + 1").bind(band).run();
     },
@@ -282,6 +293,7 @@ export function d1Store(db: D1Database): Store {
         db.prepare("DELETE FROM lines WHERE user_id = ?").bind(userId),
         db.prepare("DELETE FROM talk_notes WHERE user_id = ?").bind(userId),
         db.prepare("DELETE FROM talk_turns WHERE user_id = ?").bind(userId),
+        db.prepare("DELETE FROM talk_promises WHERE user_id = ?").bind(userId),
         db.prepare("DELETE FROM games WHERE user_id = ?").bind(userId),
         db.prepare("DELETE FROM tokens WHERE user_id = ?").bind(userId),
         db.prepare("DELETE FROM purchases WHERE user_id = ?").bind(userId),
@@ -441,6 +453,7 @@ export function memoryStore(): Store {
   const lines = new Map<string, string>();
   const turns = new Map<string, TalkTurn[]>();
   const notes = new Map<string, TalkNote[]>();
+  const promises = new Map<string, TalkPromise[]>();
   const copy = <T>(x: T): T => structuredClone(x);
   return {
     async createUser(id, tokenHash) {
@@ -487,6 +500,12 @@ export function memoryStore(): Store {
       notes.set(userId, [...(notes.get(userId) ?? []), note].slice(-limit));
       return copy(note);
     },
+    async addTalkPromise(userId, p) {
+      promises.set(userId, [...(promises.get(userId) ?? []).filter((x) => !(x.day === p.day && x.kind === p.kind)), copy(p)]);
+    },
+    async talkPromises(userId, day) {
+      return (promises.get(userId) ?? []).filter((x) => x.day === day).map(copy);
+    },
     async deleteTalkNote(userId, id) {
       notes.set(userId, (notes.get(userId) ?? []).filter((n) => n.id !== id));
     },
@@ -527,6 +546,7 @@ export function memoryStore(): Store {
       days.delete(userId);
       turns.delete(userId);
       notes.delete(userId);
+      promises.delete(userId);
       for (const k of lines.keys()) if (k.startsWith(`${userId}|`)) lines.delete(k);
       codes.delete(userId);
       friendships.delete(userId);

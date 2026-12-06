@@ -65,7 +65,7 @@ import { AccountInfo, AppleNoticeBody, AppleSignInBody, PlusSyncBody, WorldActio
 import { TopperBody, SkyBody, CatchBody, CatchOutcome, GiftOpened, PartnerBody, SquadInviteBody, SquadJoinBody, SquadView, TitleBody } from "./schema";
 import type { DayRow, Store } from "./store";
 import { petView, weeks } from "./view";
-import { say, talk, isHeavy, HEAVY_REPLY, type Facts, type Gateway } from "./ai";
+import { say, talk, isHeavy, HEAVY_REPLY, type Facts, type Gateway, type Promise_ } from "./ai";
 
 export interface Deps {
   store: Store;
@@ -120,6 +120,14 @@ const json = <T extends z.ZodType>(schema: T, description: string) => ({ content
 const body = <T extends z.ZodType>(schema: T) => ({ body: { content: { "application/json": { schema } }, required: true } });
 const authed = { security: [{ bearer: [] }] };
 const TALKS_PER_DAY = 20;
+const promiseWords = (p: Promise_) => (p.kind === "steps" ? `走 ${p.target} 步` : p.kind === "sleep" ? `睡够 ${Math.floor(p.target / 60)} 小时${p.target % 60 ? ` ${p.target % 60} 分` : ""}` : "运动一次");
+/** Did that day's numbers keep the promise? Undefined when the day wasn't worn (nothing to check). */
+const promiseKept = (p: Promise_, d: DailyHealth | undefined): boolean | undefined => {
+  if (!d?.worn) return undefined;
+  if (p.kind === "steps") return (d.steps ?? 0) >= p.target;
+  if (p.kind === "sleep") return (d.sleepMinutes ?? 0) >= p.target;
+  return (d.cardioMinutes ?? 0) + (d.strengthMinutes ?? 0) + (d.intervalMinutes ?? 0) + (d.highIntensityMinutes ?? 0) >= 10;
+};
 const TALK_NOTES_MAX = 20;
 const errors = { 403: err("Plus only"), 401: err("Missing or unknown token"), 404: err("No pet yet"), 409: err("Conflicts with the current game"), 422: err("Invalid input") };
 
@@ -545,6 +553,13 @@ export function createApp(deps: Deps) {
       let facts: Facts | null = null;
       if (scene === "morning") {
         key = s.today;
+        // what the owner said yesterday they'd do today, and how it went (Plus's: only they can have made one)
+        const yesterday = addDays(s.today, -1);
+        const made = await store.talkPromises(userId, yesterday);
+        const kept = made.map((m) => {
+          const k = promiseKept(m as Promise_, s.history.find((d) => d.date === yesterday));
+          return `${promiseWords(m as Promise_)}：${k === undefined ? "没戴表，不知道" : k ? "做到了" : "没做到"}`;
+        });
         const card = petView(s, "zh").card;
         if (s.morning)
           facts = {
@@ -555,6 +570,7 @@ export function createApp(deps: Deps) {
             outing: card?.expedition ? { place: card.expedition.placeName, brought: card.expedition.itemName } : undefined,
             visitors: (s.world?.visits.list ?? []).map((v) => t(speciesMsg(v.species), "zh")),
             beans: s.world?.beans,
+            约定: kept.length ? kept : undefined,
             returned: s.world?.back ? { job: s.world.back.kind, grade: s.world.back.grade, found: s.world.back.found ?? null, beans: s.world.back.beans } : undefined,
           };
       } else if (scene === "insight") {
@@ -666,14 +682,16 @@ export function createApp(deps: Deps) {
       if (s.trial !== "active") throw new ApiFailure(403, "plus_only", "Talking is for Plus");
       const left = await talksLeft(userId, s.today);
       if (left <= 0) throw new ApiFailure(409, "no_talks", "No turns left today");
-      if (isHeavy(text)) return c.json({ reply: HEAVY_REPLY, heavy: true, left, note: null }, 200);
+      if (isHeavy(text)) return c.json({ reply: HEAVY_REPLY, heavy: true, left, note: null, promise: null }, 200);
       const turns = (await store.talkTurns(userId, addDays(s.today, -1))).slice(-6).map((t) => ({ you: t.you, it: t.it }));
       const notes = (await store.talkNotes(userId)).map((n) => n.text);
       const out = await talk(deps.gateway, s.pet.personality, { text, facts: talkFacts(s), notes, turns });
-      if (!out) return c.json({ reply: null, heavy: false, left, note: null }, 200);
+      if (!out) return c.json({ reply: null, heavy: false, left, note: null, promise: null }, 200);
       await store.addTalkTurn(userId, s.today, text, out.reply, addDays(s.today, -1));
       const note = out.note && !notes.includes(out.note) ? await store.addTalkNote(userId, out.note, s.today, TALK_NOTES_MAX) : null;
-      return c.json({ reply: out.reply, heavy: false, left: left - 1, note }, 200);
+      // what it was promised for tomorrow, to be checked against the real day the morning after
+      if (out.promise) await store.addTalkPromise(userId, { day: addDays(s.today, 1), ...out.promise });
+      return c.json({ reply: out.reply, heavy: false, left: left - 1, note, promise: out.promise ? promiseWords(out.promise) : null }, 200);
     },
   );
 

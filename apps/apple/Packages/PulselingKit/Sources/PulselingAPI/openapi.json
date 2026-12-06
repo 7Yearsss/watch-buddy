@@ -2471,13 +2471,21 @@
               "at"
             ],
             "description": "Something it kept from this turn"
+          },
+          "promise": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A promise it wrote down for tomorrow, in words ('走 8000 步'), checked the morning after"
           }
         },
         "required": [
           "reply",
           "heavy",
           "left",
-          "note"
+          "note",
+          "promise"
         ]
       },
       "TalkRequest": {
