@@ -23,7 +23,7 @@ enum Firsts {
         return kind
     }
 
-    @ViewBuilder static func glyph(_ kind: Kind, size: CGFloat) -> some View {
+    @MainActor @ViewBuilder static func glyph(_ kind: Kind, size: CGFloat) -> some View {
         switch kind {
         case .work: art("world-i-letter", size)
         case .grade: Text(verbatim: "A").font(PixelFont.font(size * 0.9)).foregroundStyle(Paper.ink)
@@ -31,7 +31,7 @@ enum Firsts {
         }
     }
 
-    @ViewBuilder private static func art(_ name: String, _ size: CGFloat) -> some View {
+    @MainActor @ViewBuilder private static func art(_ name: String, _ size: CGFloat) -> some View {
         if let ui = UIImage(named: name) { Image(uiImage: ui).interpolation(.none).resizable().frame(width: size, height: size) }
     }
 
