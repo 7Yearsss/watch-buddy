@@ -27,9 +27,17 @@ public enum WorldAction: Equatable, Sendable {
     case plant(plot: Int, todaySteps: Double)
     case harvest(plot: Int, todaySteps: Double)
     case eat(item: String)
+    /// Set something out at one of the four places for visitors (fire, pond, garden, rock), or take it back.
+    case setOut(place: String, item: String)
+    case takeBack(place: String, index: Int)
+    /// Buy in the shop with heartbeat beans.
+    case buy(item: String)
 
     var name: String {
         switch self {
+        case .setOut: "set"
+        case .takeBack: "unset"
+        case .buy: "buy"
         case .dig: "dig"
         case .place: "place"
         case .pickup: "pickup"
@@ -473,7 +481,9 @@ public struct PulselingService: Sendable {
         case .place(let item, let x, let y): json["item"] = item; json["x"] = x; json["y"] = y
         case .pickup(let id): json["id"] = id
         case .plant(let plot, let steps), .harvest(let plot, let steps): json["plot"] = plot; json["todaySteps"] = max(0, steps)
-        case .eat(let item): json["item"] = item
+        case .eat(let item), .buy(let item): json["item"] = item
+        case .setOut(let place, let item): json["place"] = place; json["item"] = item
+        case .takeBack(let place, let index): json["place"] = place; json["index"] = index
         }
         let body: Components.Schemas.WorldActionBody = try Self.decode(JSONSerialization.data(withJSONObject: json))
         switch try await client.worldAction(body: .json(body)) {

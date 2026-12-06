@@ -28,6 +28,39 @@ final class RulesEngine {
         engine = value?.isUndefined == false ? value : nil
     }
 
+    /// One visitor the day's draw brings to a place (packages/engine lure.ts `Visit`).
+    struct Visit: Decodable, Equatable {
+        let species: String
+        let spot: String
+        /// Local hour it turns up (fractional).
+        let hour: Double
+        let shiny: Bool
+        let ate: String?
+    }
+
+    struct LureInput: Encodable {
+        let userId: String
+        let date: String
+        let spots: [String: [String]]
+        let echoes: [String: Double]
+        let weekly: Double
+        let shinyOdds: Double
+    }
+
+    /// The day's visitors to what's set out: the very draw the server settles the next morning.
+    func visits(_ input: LureInput) -> [Visit] {
+        guard let engine, let json = try? String(decoding: JSONEncoder().encode(input), as: UTF8.self),
+              let out = engine.invokeMethod("visits", withArguments: [json])?.toString(),
+              let data = out.data(using: .utf8) else { return [] }
+        return (try? JSONDecoder().decode([Visit].self, from: data)) ?? []
+    }
+
+    /// Heartbeat beans today has earned so far.
+    func beans(_ today: DailyHealth) -> Int {
+        guard let engine, let json = try? String(decoding: JSONEncoder().encode(today), as: UTF8.self) else { return 0 }
+        return Int(engine.invokeMethod("beans", withArguments: [json])?.toInt32() ?? 0)
+    }
+
     /// Today so far against your usual: one echo per type in -1…1 (0 is usual). `history`: the days before today.
     func todayEchoes(_ today: DailyHealth, history: [DailyHealth]) -> [String: Double] {
         let encoder = JSONEncoder()

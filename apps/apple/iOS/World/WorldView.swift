@@ -29,6 +29,8 @@ struct WorldView: View {
     var host: String? = nil
     /// The pet reached the sign.
     var onSign: (() -> Void)? = nil
+    /// One of the four places to set things out for visitors was tapped.
+    var onSpot: ((String) -> Void)? = nil
     /// False while another island is on top: frames stop, the pet waits where it is.
     var active = true
 
@@ -88,6 +90,7 @@ struct WorldView: View {
             engine?.onSnack = onSnack
             engine?.onDeed = onDeed
             engine?.onSign = onSign
+            engine?.onSpot = onSpot
             engine?.onStageSeen = { seenStage = $0 }
             apply(things)
         }
@@ -121,6 +124,9 @@ struct WorldView: View {
     private func apply(_ w: WorldThings?) {
         guard let engine, let w else { return }
         engine.growSteps = w.growSteps
+        engine.lure = w.lure
+        engine.lureOpen = w.lureOpen
+        engine.visitors = w.visitors
         engine.pocket = w.pocket
         engine.setThings(digs: w.digs.map { (spot: $0.spot, u: $0.u, side: $0.side, item: $0.item) }, placed: w.placed, beds: w.beds)
         engine.walked = w.walked + todaySteps
@@ -151,4 +157,8 @@ struct WorldThings: Equatable {
     /// Growth steps before today (past 15,000 a day count half), and where each stage opens.
     var grown: Double
     var stageSteps: [Double]
+    /// What's set out at each open place for visitors, and today's visitors so far.
+    var lure: [String: [String]] = [:]
+    var lureOpen: Set<String> = []
+    var visitors: [WorldEngine.Visitor] = []
 }

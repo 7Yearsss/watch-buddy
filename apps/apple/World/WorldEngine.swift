@@ -321,6 +321,19 @@ final class WorldEngine {
     var lookOnly = false
     /// The pet has reached the sign: at home it leads to a friend's island, on a visit back home.
     var onSign: (() -> Void)?
+    /// One of the four places to set things out was tapped (fire, pond, garden, rock).
+    var onSpot: ((String) -> Void)?
+    /// What's set out at each open place, and today's visitors so far (worked out on the phone by the rules engine).
+    var lure: [String: [String]] = [:]
+    var lureOpen: Set<String> = []
+    var visitors: [Visitor] = [] {
+        didSet { for v in visitors where visitorBorn[v.key] == nil { visitorBorn[v.key] = t } }
+    }
+    struct Visitor: Equatable {
+        let species: String, spot: String, shiny: Bool, index: Int
+        var key: String { "\(spot)-\(index)-\(species)" }
+    }
+    private var visitorBorn: [String: Double] = [:]
     /// On a friend's island: their mailbox takes a letter from your pet instead of opening (`giftsWaiting` 1: today's letter not sent yet).
     var visiting: Bool { map.island != .home }
 
@@ -467,6 +480,12 @@ final class WorldEngine {
         if opening != nil { return }
         if pet.mode == .sleep { wakeUp(); return }
         if pet.mode == .nap && hitsPet(x, y) { pet.mode = .idle; emote("bang", 0.8); hop(0.7); return }
+        for spot in lureOpen.sorted() {
+            guard let p = map.lureSpot(spot), abs(x - p.x) < 18, y > p.y - 24, y < p.y + 8 else { continue }
+            sound.play("pop", volume: 0.25)
+            onSpot?(spot)
+            return
+        }
         if !frog.hidden && abs(x - frog.x) < 12 && y > frog.y - 18 && y < frog.y + 5 { spookFrog(tapped: true); faceToward(frog.x); emote("bang", 0.8); return }
         if map.henHome != nil && abs(x - hen.x) < 12 && y > hen.y - 18 && y < hen.y + 5 { spookHen(); faceToward(hen.x); emote("bang", 0.8); return }
         if let i = flies.firstIndex(where: { abs(x - $0.x) < 9 && abs(y - ($0.y - $0.z)) < 9 }) {
@@ -1267,6 +1286,15 @@ final class WorldEngine {
         if map.henHome != nil { list.append((hen.y, { self.drawHen(c) })) }
         for e in eggs { list.append((e.y, { self.drawEgg(e, c) })) }
         for p in placed { list.append((p.y, { self.drawPlaced(p, c) })) }
+        for spot in lureOpen {
+            guard let p = map.lureSpot(spot) else { continue }
+            list.append((p.y - (spot == "rock" ? 12 : 0), { self.drawSpot(spot, p, c) }))
+        }
+        for v in visitors {
+            guard let p = map.lureSpot(v.spot) else { continue }
+            let side: Double = v.index % 2 == 0 ? 1 : -1
+            list.append((p.y + 3, { self.drawVisitor(v, x: p.x + side * (22 + Double(v.index / 2) * 14), y: p.y + 3, c) }))
+        }
         if stage >= 1 { for i in beds.indices where i < map.beds.count { list.append((map.beds[i].y, { self.drawBed(i, c) })) } }
         for e in extras { list.append((e.y, { self.drawExtra(e, c) })) }
         if pet.mode != .sleep && !pet.unborn { list.append((pet.y, { self.drawPet(c) })) }
@@ -1542,6 +1570,45 @@ final class WorldEngine {
             c.setAlpha(0.3 + 0.15 * sin(t * 3))
             c.oval(p.x, p.y - 6, 7, 7, .hex("#ffe678"))
             c.setAlpha(1)
+        }
+    }
+
+    /// A place to set things out: the big rock under it (the rock place), what's there, or a faint ring while empty.
+    private func drawSpot(_ spot: String, _ p: (x: Double, y: Double), _ c: PixelCanvas) {
+        var top = p.y
+        if spot == "rock" {
+            c.draw(WorldArt.tile("world-nature", 14, 8, 2, 2), p.x - 16, p.y - 24)
+            top = p.y - 14
+        }
+        let items = lure[spot] ?? []
+        if items.isEmpty {
+            c.setAlpha(0.35 + (reduceMotion ? 0 : 0.15 * sin(t * 2)))
+            c.oval(p.x, top - 1, 8, 4, .hex("#fffdf6"))
+            c.oval(p.x, top - 1, 6, 2.5, spot == "rock" ? .hex("#a0785a") : map.theme.grass)
+            c.setAlpha(1)
+            return
+        }
+        for (i, item) in items.enumerated() {
+            guard let im = WorldArt.sheet("world-i-\(item)") else { continue }
+            let x = p.x + (items.count == 1 ? 0 : i == 0 ? -9 : 9)
+            shadow(c, x, top, 5, 1)
+            c.draw(im, x - Double(im.width / 2), top - Double(im.height))
+        }
+    }
+
+    /// A visitor by a place: one of the wild ones, popping in the first time it's drawn, then idling.
+    private func drawVisitor(_ v: Visitor, x: Double, y: Double, _ c: PixelCanvas) {
+        let name = "wild-\(v.species)"
+        guard WorldArt.sheet(name) != nil else { return }
+        let age = t - (visitorBorn[v.key] ?? -9)
+        let pop = reduceMotion ? 0 : (max(0, sin(min(1, age / 0.5) * .pi)) * 10).rounded()
+        if age < 0.6 && !reduceMotion { c.setAlpha(min(1, age / 0.3)) }
+        shadow(c, x, y, 9, 3)
+        let foot = Double(WorldArt.footY(name))
+        c.draw(WorldArt.frame(name, reduceMotion ? 0 : Int(t * 4), width: 48), x - 24, y - foot + 1 - pop, flip: x > (map.lureSpot(v.spot)?.x ?? x))
+        c.setAlpha(1)
+        if v.shiny && !reduceMotion {
+            c.draw(WorldArt.frame("world-spark", Int(t * 8), width: 10), x + 6, y - 30)
         }
     }
 

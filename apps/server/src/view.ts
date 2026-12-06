@@ -228,6 +228,7 @@ export function petView(s: GameState, locale: Locale = "zh") {
       hearts: Object.entries(s.world.hearts).map(([species, n]) => ({ species, n })),
       visits: s.world.visits.list.map((v) => ({ ...v, date: s.world.visits.date, ate: v.ate ?? null, beans: v.gift && "beans" in v.gift ? v.gift.beans : 0, item: v.gift && "item" in v.gift ? v.gift.item : null, gift: undefined })),
       shop: SHOP,
+      seed: s.userId,
       weekly: weeklyEnergyFraction(weeklyEnergy(s.results, s.today), activeConfig().engine),
       shinyOdds: Math.max(4, activeConfig().engine.encounter.shinyOdds / eventsOn(s.today).reduce((m, e) => m * Math.max(1, e.effect.shinyBoost ?? 1), 1)),
     },

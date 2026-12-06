@@ -77,6 +77,7 @@ export const WorldView = z
       .array(z.object({ species: z.string(), spot: z.string(), hour: z.number(), shiny: z.boolean(), date: z.string(), ate: z.string().nullable(), beans: z.number().int(), item: z.string().nullable() }))
       .openapi({ description: "The last settled day's visitors: when, where, what they ate and left" }),
     shop: z.array(z.object({ item: z.string(), price: z.number().int() })),
+    seed: z.string().openapi({ description: "Seeds the visitor draw (this save's id), so the phone's draw during the day is the server's" }),
     weekly: z.number().openapi({ description: "0…1, this week's energy so far: the phone's visitor draw needs it to match the server's" }),
     shinyOdds: z.number().openapi({ description: "One visitor in this many is shiny today (lower during a shiny event)" }),
   })

@@ -20,6 +20,7 @@ struct JournalToday: View {
                 header
                 JournalScene(page: .today, pet: .init(view.display))
                 if let card = view.card { lastNight(card) }
+                if let w = view.world, !w.visits.isEmpty { visitors(w) }
                 tiles
                 if !model.echoesToday.isEmpty { EchoCard(echoes: model.echoesToday, names: typeNames) }
                 if let wish = view.wish { wishCard(kind: wish.kind, target: wish.target, text: wish.text, kept: wish.kept) }
@@ -72,7 +73,7 @@ struct JournalToday: View {
             JournalCloseButton()
             Text("今天").font(PixelFont.font(24))
             Spacer()
-            Text("第 \(view.dayNumber) 天").font(.subheadline.weight(.semibold)).foregroundStyle(Paper.soft)
+            Beans(n: view.world?.beans ?? 0, today: model.beansToday)
         }
         .padding(.top, 8)
     }
@@ -105,6 +106,36 @@ struct JournalToday: View {
         }
         .buttonStyle(PressScale())
         .accessibilityHint(Text("再看一遍早上开奖"))
+    }
+
+    /// Who came yesterday to what was set out: each one, its hearts, and what it left.
+    private func visitors(_ w: Components.Schemas.WorldView) -> some View {
+        let hearts = Dictionary(w.hearts.map { ($0.species, $0.n) }, uniquingKeysWith: max)
+        return ScrollView(.horizontal) {
+            HStack(spacing: 14) {
+                ForEach(Array(w.visits.enumerated()), id: \.offset) { _, v in
+                    VStack(spacing: 4) {
+                        PetFigure(look: .wild(id: v.species, caught: true), size: 56)
+                        HStack(spacing: 2) {
+                            ForEach(0..<3, id: \.self) { k in
+                                Image(systemName: k < (hearts[v.species] ?? 0) ? "heart.fill" : "heart")
+                                    .font(.system(size: 9)).foregroundStyle(Color(red: 0.86, green: 0.3, blue: 0.35))
+                            }
+                        }
+                        HStack(spacing: 3) {
+                            if v.beans > 0 { BeanIcon(size: 11); Text(verbatim: "+\(v.beans)").font(.caption2.weight(.bold)) }
+                            if let item = v.item, let ui = UIImage(named: "world-i-\(item)") {
+                                Image(uiImage: ui).interpolation(.none).resizable().scaledToFit().frame(width: 14, height: 14)
+                            }
+                        }
+                        .frame(height: 14)
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+            }
+        }
+        .scrollIndicators(.hidden)
+        .paperCard(padding: 10)
     }
 
     /// Steps, sleep and workouts, each against your own usual.

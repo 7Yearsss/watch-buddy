@@ -1707,6 +1707,10 @@
               ]
             }
           },
+          "seed": {
+            "type": "string",
+            "description": "Seeds the visitor draw (this save's id), so the phone's draw during the day is the server's"
+          },
           "weekly": {
             "type": "number",
             "description": "0…1, this week's energy so far: the phone's visitor draw needs it to match the server's"
@@ -1731,6 +1735,7 @@
           "hearts",
           "visits",
           "shop",
+          "seed",
           "weekly",
           "shinyOdds"
         ],

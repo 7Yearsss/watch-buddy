@@ -91,6 +91,17 @@ struct WorldMap {
     var tentColumn: Int { island == .home ? 4 : 7 }
     /// The vegetable patch beside the camp: a 3×2 field of soil, one bed per tile (the server's plots, in order).
     let garden = (x: 194.0, y: 198.0, cols: 3, rows: 2)
+    /// The four places to set things out for visitors (docs/design/18), in world pixels: where the things stand. By
+    /// the fire, on the pond's shore, below the vegetable patch, and on the big rock (which turns up at stage 2).
+    func lureSpot(_ spot: String) -> (x: Double, y: Double)? {
+        switch spot {
+        case "fire": (134, 198)
+        case "pond": (pond.cx + pond.rx * 0.3, pond.cy - pond.ry - 4)
+        case "garden": (218, 250)
+        case "rock": (214, 302)
+        default: nil
+        }
+    }
     var beds: [(x: Double, y: Double)] {
         (0..<(garden.cols * garden.rows)).map { i in (garden.x + 8 + Double(i % garden.cols) * 16, garden.y + 14 + Double(i / garden.cols) * 16) }
     }

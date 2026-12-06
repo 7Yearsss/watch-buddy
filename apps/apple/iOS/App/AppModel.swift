@@ -101,6 +101,10 @@ final class AppModel {
     /// Today so far against your usual, one echo per type (-1…1), worked out on the phone by the engine itself
     /// (RulesEngine). Never uploaded.
     var echoesToday: [String: Double] = [:]
+    /// Today's visitors so far to what's set out, and the beans today has earned so far (both worked out on the
+    /// phone; the server settles the same tomorrow morning).
+    var visitorsToday: [RulesEngine.Visit] = []
+    var beansToday = 0
     /// Finished days read from Health, kept: the days before today don't change.
     private var pastDays: [String: DailyHealth] = [:]
     /// Today's resting heart rate (Health), for the heartbeat you feel holding the pet.
@@ -475,6 +479,18 @@ final class AppModel {
 
     // MARK: The small world's things (docs/design/14)
 
+    /// Set something out for visitors, take it back, or buy in the shop. Today's visitors are drawn again.
+    func lure(_ action: WorldAction) async {
+        if demo { return }
+        do {
+            view = try await service.world(action)
+            refreshVisitors()
+        } catch {
+            self.error = Self.describe(error)
+            if let v = try? await service.pet() { view = v }
+        }
+    }
+
     /// Something done in the world (the engine has played it); the server's answer is the new state of things.
     /// Refused (nothing there any more, full…): the world goes back to what the server has.
     func world(_ deed: WorldEngine.Deed) async {
@@ -592,6 +608,18 @@ final class AppModel {
             }
         }
         echoesToday = RulesEngine.shared.todayEchoes(today, history: history)
+        beansToday = RulesEngine.shared.beans(today)
+        refreshVisitors()
+    }
+
+    /// Who has turned up by now (the draw is for the whole day; each comes at its hour).
+    func refreshVisitors() {
+        guard let w = view?.world else { visitorsToday = []; return }
+        let spots = Dictionary(w.spots.filter(\.open).map { ($0.spot, $0.items) }, uniquingKeysWith: { a, _ in a })
+        let input = RulesEngine.LureInput(userId: w.seed, date: Self.dayString(.now), spots: spots, echoes: echoesToday, weekly: w.weekly, shinyOdds: w.shinyOdds)
+        let now = Calendar.current.dateComponents([.hour, .minute], from: .now)
+        let hour = Double(now.hour ?? 0) + Double(now.minute ?? 0) / 60
+        visitorsToday = RulesEngine.shared.visits(input).filter { $0.hour <= hour }
     }
 
     private func act(_ id: String, _ work: @escaping () async throws -> PetView?) async {

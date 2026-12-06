@@ -1,0 +1,216 @@
+import PulselingKit
+import SwiftUI
+
+struct LureSpotID: Identifiable { let id: String }
+
+/// One of the four places to set things out (docs/design/18): what's there (tap to take it back), who came today and
+/// their hearts, what in the pocket could go there (tap to set it out), and the shop, paid in heartbeat beans.
+struct LureSheet: View {
+    @Bindable var model: AppModel
+    let view: PetView
+    let spot: String
+    @State private var busy = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// Things that bring visitors, in the shop's order (packages/engine lure.ts LURE_ITEMS).
+    static let lureItems = ["onigiri", "berry", "carrot", "acorn", "fish", "honey", "blanket", "stool", "pot", "flute", "mirror", "cup"]
+
+    private var world: Components.Schemas.WorldView? { view.world }
+    private var here: [String] { world?.spots.first { $0.spot == spot }?.items ?? [] }
+    private struct Held: Hashable { let item: String; let count: Int }
+    private var pocket: [Held] {
+        let counts = Dictionary((world?.pocket ?? []).map { ($0.item, $0.count) }, uniquingKeysWith: +)
+        return Self.lureItems.compactMap { i in counts[i].flatMap { $0 > 0 ? Held(item: i, count: $0) : nil } }
+    }
+    private var visitors: [RulesEngine.Visit] { model.visitorsToday.filter { $0.spot == spot } }
+    private var hearts: [String: Int] { Dictionary((world?.hearts ?? []).map { ($0.species, $0.n) }, uniquingKeysWith: max) }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                HStack {
+                    Text(Self.title(spot)).font(PixelFont.font(24))
+                    Spacer()
+                    Beans(n: world?.beans ?? 0, today: model.beansToday)
+                }
+                slots
+                if !visitors.isEmpty { guests }
+                if !pocket.isEmpty { pocketRow }
+                shop
+            }
+            .padding(20)
+        }
+        .foregroundStyle(Paper.ink)
+        .background(Color(red: 0.98, green: 0.94, blue: 0.84))
+        .environment(\.colorScheme, .light)
+        .sensoryFeedback(.success, trigger: world?.beans) { old, new in (new ?? 0) < (old ?? 0) }
+        .animation(reduceMotion ? nil : Motion.pop, value: here)
+        .animation(reduceMotion ? nil : Motion.pop, value: pocket)
+    }
+
+    static func title(_ spot: String) -> LocalizedStringKey {
+        switch spot {
+        case "fire": "火堆旁"
+        case "pond": "池塘边"
+        case "garden": "菜园边"
+        default: "大石头上"
+        }
+    }
+
+    // MARK: What's here
+
+    private var slots: some View {
+        HStack(spacing: 12) {
+            ForEach(0..<2, id: \.self) { i in
+                if i < here.count {
+                    Button { act(.takeBack(place: spot, index: i)) } label: {
+                        ItemTile(item: here[i], size: 64)
+                    }
+                    .buttonStyle(PressScale())
+                    .accessibilityLabel(PocketSheet.name(here[i]))
+                    .accessibilityHint(Text("收回口袋"))
+                    .transition(.scale(scale: 0.6).combined(with: .opacity))
+                } else {
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .strokeBorder(Paper.soft.opacity(0.4), style: StrokeStyle(lineWidth: 2, dash: [5, 4]))
+                        .frame(width: 84, height: 84)
+                        .accessibilityHidden(true)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    // MARK: Who came
+
+    private var guests: some View {
+        HStack(spacing: 14) {
+            ForEach(Array(visitors.enumerated()), id: \.offset) { _, v in
+                VStack(spacing: 4) {
+                    PetFigure(look: .wild(id: v.species, caught: true), size: 64)
+                    HStack(spacing: 2) {
+                        ForEach(0..<3, id: \.self) { k in
+                            Image(systemName: k < (hearts[v.species] ?? 0) + 1 ? "heart.fill" : "heart")
+                                .font(.caption2).foregroundStyle(Color(red: 0.86, green: 0.3, blue: 0.35))
+                        }
+                    }
+                    .accessibilityElement()
+                    .accessibilityLabel(Text("\(min(3, (hearts[v.species] ?? 0) + 1))/3"))
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .paperCard(padding: 10)
+    }
+
+    // MARK: Pocket
+
+    private var pocketRow: some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: 10) {
+                ForEach(pocket, id: \.item) { p in
+                    Button { act(.setOut(place: spot, item: p.item)) } label: {
+                        ItemTile(item: p.item, size: 48, count: p.count)
+                    }
+                    .buttonStyle(PressScale())
+                    .disabled(here.count >= 2 || busy)
+                    .accessibilityLabel(PocketSheet.name(p.item))
+                    .accessibilityHint(Text("摆在这里"))
+                }
+            }
+        }
+        .scrollIndicators(.hidden)
+    }
+
+    // MARK: Shop
+
+    private var shop: some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 4), spacing: 10) {
+            ForEach(world?.shop ?? [], id: \.item) { offer in
+                let afford = (world?.beans ?? 0) >= offer.price
+                Button { act(.buy(item: offer.item)) } label: {
+                    VStack(spacing: 4) {
+                        ItemTile(item: offer.item, size: 44)
+                        HStack(spacing: 3) {
+                            BeanIcon(size: 12)
+                            Text(verbatim: "\(offer.price)").font(.caption.weight(.heavy).monospacedDigit())
+                        }
+                    }
+                    .opacity(afford ? 1 : 0.4)
+                }
+                .buttonStyle(PressScale())
+                .disabled(!afford || busy)
+                .accessibilityLabel(PocketSheet.name(offer.item))
+                .accessibilityValue(Text("\(offer.price)"))
+            }
+        }
+        .paperCard(padding: 12)
+    }
+
+    private func act(_ action: WorldAction) {
+        guard !busy else { return }
+        busy = true
+        Task {
+            await model.lure(action)
+            busy = false
+        }
+    }
+}
+
+/// An item's world sprite on a small paper tile, with a count when there's more than one.
+private struct ItemTile: View {
+    let item: String
+    var size: CGFloat
+    var count = 0
+
+    var body: some View {
+        ZStack(alignment: .bottomTrailing) {
+            Group {
+                if let ui = UIImage(named: "world-i-\(item)") {
+                    Image(uiImage: ui).interpolation(.none).resizable().scaledToFit().padding(size * 0.18)
+                } else {
+                    Color.clear
+                }
+            }
+            .frame(width: size + 20, height: size + 20)
+            .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Paper.well.opacity(0.45)))
+            if count > 1 {
+                Text(verbatim: "\(count)").font(.caption2.weight(.heavy).monospacedDigit())
+                    .padding(.horizontal, 5).padding(.vertical, 1)
+                    .background(Capsule().fill(Paper.ink)).foregroundStyle(.white)
+                    .offset(x: 4, y: 4)
+            }
+        }
+    }
+}
+
+/// Heartbeat beans: the pixel full heart (Ninja Adventure, CC0).
+struct BeanIcon: View {
+    var size: CGFloat = 16
+    var body: some View {
+        if let ui = UIImage(named: "bean") {
+            Image(uiImage: ui).interpolation(.none).resizable().frame(width: size, height: size)
+        } else {
+            Image(systemName: "heart.fill").font(.system(size: size * 0.8)).foregroundStyle(.pink)
+        }
+    }
+}
+
+/// The beans to spend, and what today has earned so far (it lands with tomorrow morning's settlement).
+struct Beans: View {
+    let n: Int
+    var today = 0
+
+    var body: some View {
+        HStack(spacing: 5) {
+            BeanIcon(size: 18)
+            Text(verbatim: "\(n)").font(.headline.monospacedDigit()).contentTransition(.numericText(value: Double(n)))
+            if today > 0 {
+                Text(verbatim: "+\(today)").font(.caption.weight(.bold).monospacedDigit()).foregroundStyle(Paper.good)
+            }
+        }
+        .animation(Motion.base, value: n)
+        .accessibilityElement()
+        .accessibilityLabel(Text("心跳豆 \(n)"))
+    }
+}

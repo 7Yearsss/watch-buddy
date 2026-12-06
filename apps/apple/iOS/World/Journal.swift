@@ -26,6 +26,8 @@ struct WorldHome: View {
     /// Bumped by each open or close, so a newer one stops an older one's steps.
     @State private var bookRun = 0
     @State private var engine: WorldEngine?
+    /// A place to set things out, opened from the world.
+    @State private var lureSpot: LureSpotID?
     /// The first evening with notifications never asked about: a bell rings by the pet's name.
     @State private var bell = false
     @State private var pocketShown = false
@@ -45,6 +47,7 @@ struct WorldHome: View {
                 onDeed: { deed in Task { await model.world(deed) } },
                 onEngine: { engine = $0 },
                 onSign: { if model.friends?.friends.isEmpty == false { picking = true } else { show(.friends) } },
+                onSpot: { lureSpot = LureSpotID(id: $0) },
                 active: visit == nil && stage != .open  // hidden under the open book: let it rest
             )
             if let visit {
@@ -68,6 +71,10 @@ struct WorldHome: View {
             }
         }
         .overlay(alignment: .bottomTrailing) { if visit == nil { pocketButton.animation(Motion.pop, value: view.world?.pocket.isEmpty ?? true) } }
+        .sheet(item: $lureSpot) { s in
+            LureSheet(model: model, view: view, spot: s.id)
+                .presentationDetents([.medium, .large])
+        }
         .sheet(isPresented: $pocketShown) {
             PocketSheet(items: pocketItems) { item in
                 pocketShown = false
@@ -91,6 +98,13 @@ struct WorldHome: View {
             .onChange(of: model.showSettings) { _, on in if on { show(.settings) } }
             .task { if model.tour { await playTour() } }
             .task { if model.friends == nil { await model.loadFriends() } }
+            .task {
+                // Visitors turn up at their hour: look again every minute while the world is on screen.
+                while !Task.isCancelled {
+                    model.refreshVisitors()
+                    try? await Task.sleep(for: .seconds(60))
+                }
+            }
             .task {
                 // Evening (or night): the morning's reveal is next, so now the ask makes sense.
                 let hour = Calendar.current.component(.hour, from: .now)
@@ -141,7 +155,12 @@ struct WorldHome: View {
             walked: w.walked,
             growSteps: Double(w.growSteps),
             grown: w.grown,
-            stageSteps: w.stageSteps
+            stageSteps: w.stageSteps,
+            lure: Dictionary(w.spots.map { ($0.spot, $0.items) }, uniquingKeysWith: { a, _ in a }),
+            lureOpen: Set(w.spots.filter(\.open).map(\.spot)),
+            visitors: Dictionary(grouping: model.visitorsToday, by: \.spot).flatMap { spot, list in
+                list.enumerated().map { i, v in WorldEngine.Visitor(species: v.species, spot: spot, shiny: v.shiny, index: i) }
+            }
         )
     }
 
@@ -543,7 +562,7 @@ struct PocketSheet: View {
     let pick: (String) -> Void
 
     static let foods: Set<String> = ["carrot", "radish", "beet", "berry"]
-    private static let all = ["seed", "carrot", "radish", "beet", "berry", "star", "clover", "shell", "acorn"]
+    private static let all = ["seed", "carrot", "radish", "beet", "berry", "onigiri", "fish", "honey", "acorn", "blanket", "stool", "pot", "flute", "mirror", "cup", "star", "clover", "shell"]
     static func order(_ item: String) -> Int { all.firstIndex(of: item) ?? all.count }
 
     static func name(_ item: String) -> LocalizedStringKey {
@@ -557,6 +576,15 @@ struct PocketSheet: View {
         case "clover": "四叶草"
         case "shell": "贝壳"
         case "acorn": "橡果"
+        case "onigiri": "饭团"
+        case "fish": "烤鱼"
+        case "honey": "蜂蜜"
+        case "blanket": "野餐布"
+        case "stool": "树桩凳"
+        case "pot": "小锅"
+        case "flute": "排箫"
+        case "mirror": "镜子"
+        case "cup": "金杯"
         default: LocalizedStringKey(item)
         }
     }
