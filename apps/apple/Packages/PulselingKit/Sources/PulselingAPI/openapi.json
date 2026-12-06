@@ -2415,13 +2415,14 @@
             "enum": [
               "morning",
               "postcard",
-              "weekly"
+              "weekly",
+              "insight"
             ]
           },
           "key": {
             "type": "string",
             "maxLength": 40,
-            "description": "Which one: a postcard's outing (its return time), a weekly letter's date. Morning needs none."
+            "description": "Which one: a postcard's outing (its return time), a weekly letter's date, the Monday of the week an insight is about. Morning needs none."
           }
         },
         "required": [

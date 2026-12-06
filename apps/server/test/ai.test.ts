@@ -51,7 +51,7 @@ describe("/v1/line", () => {
     // a settled day gives the next morning
     await call("POST", "/v1/days", { date: "2027-03-01", health: { worn: true, steps: 5000, sleepMinutes: 450 } });
     clock = "2027-03-02";
-    return { call };
+    return { call, setNow: (d: string) => void (clock = d) };
   }
 
   it("is null without a gateway", async () => {
@@ -102,5 +102,23 @@ describe("/v1/line", () => {
     const t = await hatched({ complete: async () => (calls++, "这一周真好") });
     expect((await t.call("POST", "/v1/line", { scene: "weekly", key: "2027-03-01" })).body).toEqual({ text: null });
     expect(calls).toBe(0);
+  });
+
+  it("looks back over the week once there's a week and the one before it, once a week", async () => {
+    let calls = 0;
+    const t = await hatched({ complete: async () => (calls++, "这周比上周走得多一些") });
+    // too early: one settled day
+    expect((await t.call("POST", "/v1/line", { scene: "insight", key: "2027-03-01" })).body).toEqual({ text: null });
+    for (let d = 2; d <= 14; d++) {
+      const date = `2027-03-${String(d).padStart(2, "0")}`;
+      t.setNow(`2027-03-${String(d + 1).padStart(2, "0")}`);
+      await t.call("POST", "/v1/days", { date, health: { worn: true, steps: d <= 7 ? 4000 : 6000, sleepMinutes: 420 } });
+    }
+    // Monday the 15th: the week is the one that starts today
+    expect((await t.call("POST", "/v1/line", { scene: "insight", key: "2027-03-08" })).body).toEqual({ text: null }); // not this week's key
+    const a = await t.call("POST", "/v1/line", { scene: "insight", key: "2027-03-15" });
+    expect(a.body).toEqual({ text: "这周比上周走得多一些" });
+    expect((await t.call("POST", "/v1/line", { scene: "insight", key: "2027-03-15" })).body).toEqual(a.body);
+    expect(calls).toBe(1);
   });
 });

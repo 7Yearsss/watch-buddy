@@ -277,6 +277,14 @@ final class AppModel {
         return text
     }
 
+    /// The pet's one look at this week against last (kept per Monday): nil until there are two weeks to set side by side.
+    func insight() async -> String? {
+        var cal = Calendar(identifier: .iso8601)
+        cal.timeZone = .current
+        guard let monday = cal.dateInterval(of: .weekOfYear, for: .now)?.start else { return nil }
+        return await line("insight", key: Self.dayString(monday))
+    }
+
     func readLetter(_ date: String) async {
         guard let v = view, v.letters.contains(where: { $0.date == date && !$0.read }) else { return }
         if demo { return }

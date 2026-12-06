@@ -37,7 +37,7 @@ export function openAiGateway(url: string, key: string, model: string, fetchImpl
   };
 }
 
-export type Scene = "morning" | "postcard" | "weekly";
+export type Scene = "morning" | "postcard" | "weekly" | "insight";
 
 /** What happened, as plain values. The model may only use what's here; numbers in its line must come from here. */
 export type Fact = string | number | boolean | null | undefined | string[] | { [key: string]: Fact };
@@ -54,6 +54,10 @@ const PERSONA: Record<string, string> = {
 const SCENES: Record<Scene, { ask: string; max: number }> = {
   morning: { ask: "这是早上的第一句话，说一说昨天到今早发生的最值得说的一件事，可以提到梦、来访的小伙伴或出门带回的东西。", max: 40 },
   postcard: { ask: "这是你出门回来后，写在明信片上的一句话：说说这次做了什么、路上看到了什么、带回了什么。", max: 30 },
+  insight: {
+    ask: "这是你对主人这一周的一句观察：事实里有这周和上周的几项平均。挑变化最明显的一项，对比上周说一句。只说看到的，不评价好坏，不给建议，不催促；差不多就说差不多。",
+    max: 40,
+  },
   weekly: {
     ask: "这是你写给主人的周信。事实里的 letter 是这一周的内容，请用你自己的口吻重新写一遍：保留信里的具体事（睡眠、步数、成长、这一周的对战结果、下周的小目标），3 到 5 句话。",
     max: 200,

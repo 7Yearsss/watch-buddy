@@ -267,7 +267,7 @@ function usualBedtime(history: { worn: boolean; bedtimeMinutes?: number }[]): nu
 }
 
 /** The last 7 settled days against the 7 before them, for the data page (worn days only; averages per worn day). */
-function weeks(history: { worn: boolean; steps?: number; sleepMinutes?: number; standHours?: number; cardioMinutes?: number; strengthMinutes?: number; highIntensityMinutes?: number }[]) {
+export function weeks(history: { worn: boolean; steps?: number; sleepMinutes?: number; standHours?: number; cardioMinutes?: number; strengthMinutes?: number; highIntensityMinutes?: number }[]) {
   const a = history.slice(-7).filter((d) => d.worn);
   const b = history.slice(-14, -7).filter((d) => d.worn);
   const avg = (days: typeof a, f: (d: (typeof a)[number]) => number | undefined) => {

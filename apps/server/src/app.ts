@@ -63,7 +63,7 @@ import { privacyPage } from "./legal";
 import { AccountInfo, AppleNoticeBody, AppleSignInBody, PlusSyncBody, WorldActionBody } from "./schema";
 import { TopperBody, SkyBody, CatchBody, CatchOutcome, GiftOpened, PartnerBody, SquadInviteBody, SquadJoinBody, SquadView, TitleBody } from "./schema";
 import type { DayRow, Store } from "./store";
-import { petView } from "./view";
+import { petView, weeks } from "./view";
 import { say, type Facts, type Gateway } from "./ai";
 
 export interface Deps {
@@ -554,6 +554,21 @@ export function createApp(deps: Deps) {
             beans: s.world?.beans,
             returned: s.world?.back ? { job: s.world.back.kind, grade: s.world.back.grade, found: s.world.back.found ?? null, beans: s.world.back.beans } : undefined,
           };
+      } else if (scene === "insight") {
+        // one look at the week per week, once there's a week and the one before it to set side by side
+        key = asked ?? "";
+        const worn = (days: typeof s.history) => days.filter((d) => d.worn).length;
+        if (key === weekStart(s.today) && worn(s.history.slice(-7)) >= 3 && worn(s.history.slice(-14, -7)) >= 3) {
+          const w = Object.fromEntries(weeks(s.history).map((x) => [x.metric, x]));
+          const hm = (m: number) => `${Math.floor(m / 60)}小时${m % 60}分`;
+          const side = (pick: "thisWeek" | "lastWeek") => ({
+            每天步数: w.steps![pick],
+            每晚睡眠: hm(w.sleep![pick]),
+            运动天数: w.workouts![pick],
+            每天站立小时: w.stand![pick],
+          });
+          facts = { 这周: side("thisWeek"), 上周: side("lastWeek") };
+        }
       } else if (scene === "weekly") {
         // the long letter is Plus's: free players keep the template letter
         key = asked ?? "";

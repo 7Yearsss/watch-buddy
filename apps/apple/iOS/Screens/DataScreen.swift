@@ -10,12 +10,25 @@ struct DataScreen: View {
     @State private var day: DailyHealth?
     @State private var loading = false
     @State private var nights: [SleepChart.Night] = []
+    /// Its one look at the week, when it has one.
+    @State private var insight: String?
     /// In the journal the growth chart is on the pet's page.
     @Environment(\.inJournal) private var inJournal
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 28) {
+                if let insight {
+                    HStack(alignment: .center, spacing: 12) {
+                        PetFigure(look: .init(view.display), size: 44, action: .idle)
+                        Text(insight)
+                            .font(.system(.subheadline, design: .serif))
+                            .lineSpacing(4)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .surface()
+                    .transition(.opacity.combined(with: .move(edge: .top)))
+                }
                 if view.calendar.count >= 7 {
                     VStack(alignment: .leading, spacing: 12) {
                         SectionHeader(title: "\(QualityCalendar.weeks(view.calendar.map { ($0.date, $0.quality) })) 周")
@@ -76,11 +89,13 @@ struct DataScreen: View {
             .padding(.horizontal, 16)
             .padding(.bottom, 32)
             .animation(Motion.base, value: nights.isEmpty)
+            .animation(Motion.base, value: insight)
         }
         .background(Tone.bg)
         .navigationTitle("数据")
         .task { await load() }
         .task { await loadSleep() }
+        .task { insight = await model.insight() }
     }
 
     /// The last 14 nights straight from HealthKit (the server keeps no per-night history), read side by side. Stays
