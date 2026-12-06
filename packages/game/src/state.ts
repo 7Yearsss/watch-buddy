@@ -10,6 +10,16 @@ import {
   stageThreshold,
   SUPER,
   defaultLoadout,
+  dayBeans,
+  dayVisits,
+  HEARTS_TO_CAPTURE,
+  LURE_ITEMS,
+  LURE_SPOTS,
+  lureItem,
+  SPOT_ITEMS,
+  SPOT_STAGE,
+  type LureSpot,
+  type Visit,
   evolutionStatus,
   evolve,
   hatch,
@@ -389,6 +399,10 @@ export function liveDay(prev: GameState, input: DayInput): GameState {
       if (encounter.shiny) entry.shiny = true;
     }
   }
+  // The day's visitors to what was set out, and the beans the day earned (docs/design/18).
+  settleVisits(s, dayVisits({ userId: s.userId, date, spots: s.world.spots, echoes: settled.result.echoes, weekly: weeklyEnergyFraction(weeklyEnergy(s.results, date), E()), shinyOdds: rollCfg.encounter.shinyOdds }), date, morning);
+  s.world.beans += dayBeans(day);
+
   let surprise: Surprise | undefined;
   if (!encounter) {
     const uncapturedTypes = [...new Set(WILD_ROSTER.filter((sp) => !s.dex[sp.id]?.captured).map((sp) => sp.type as EchoType))].filter((t) => t !== ("dragon" as string));
@@ -949,6 +963,13 @@ export function setPetName(prev: GameState, name: string): GameState {
 /** Fill fields added after a save was written, so old saves keep loading. */
 export function migrate(s: GameState): GameState {
   s.world ??= newWorld();
+  if (!s.world.spots) {
+    // The picnic blanket is there from the start, by the pond.
+    s.world.spots = { pond: ["blanket"] };
+    s.world.beans = 0;
+    s.world.hearts = {};
+    s.world.visits = { date: "", list: [] };
+  }
   s.letters ??= [];
   s.chat ??= { date: s.today, used: 0, log: [] };
   s.promises ??= [];
@@ -1033,13 +1054,23 @@ export interface WorldState {
   /** Which of today's mounds are dug. */
   dug: { date: string; spots: number[] };
   nextId: number;
+  /** What's set out at each of the four places to bring visitors (docs/design/18). */
+  spots: Partial<Record<LureSpot, string[]>>;
+  /** Heartbeat beans: earned by living (steps, sleep, workouts) and from visitors, spent in the shop. */
+  beans: number;
+  /** Species id → hearts from visits; HEARTS_TO_CAPTURE befriends it for good. */
+  hearts: Record<string, number>;
+  /** The last settled day's visitors. */
+  visits: { date: string; list: Visit[] };
 }
 
 /** What mounds turn up (seeds twice as often: they're what the garden needs). */
 export const WORLD_FINDS = ["seed", "seed", "star", "clover", "shell", "acorn", "berry"];
 export const CROPS = ["carrot", "radish", "beet"];
 export const WORLD_FOODS = ["carrot", "radish", "beet", "berry"];
-export const WORLD_ITEMS = ["seed", "star", "clover", "shell", "acorn", "berry", "carrot", "radish", "beet"];
+export const WORLD_ITEMS = ["seed", "star", "clover", "shell", "acorn", "berry", "carrot", "radish", "beet", ...LURE_ITEMS.map((i) => i.id).filter((i) => !["acorn", "berry", "carrot"].includes(i))];
+/** The shop: what beans buy (seeds, and the things that bring visitors that are sold). */
+export const SHOP: { item: string; price: number }[] = [{ item: "seed", price: 2 }, ...LURE_ITEMS.filter((i) => i.price).map((i) => ({ item: i.id, price: i.price! }))];
 /** Steps from seed to harvest; the crop changes look at a third and two thirds. */
 export const GROW_STEPS = 1500;
 export const PLOTS = 6;
@@ -1051,7 +1082,37 @@ const WORLD_H = 560;
 /** More than anyone walks in a day; today's count comes from the phone. */
 const TODAY_STEPS_MAX = 100_000;
 
-export const newWorld = (): WorldState => ({ pocket: {}, placed: [], plots: Array.from({ length: PLOTS }, () => null), dug: { date: "", spots: [] }, nextId: 1 });
+export const newWorld = (): WorldState => ({ pocket: {}, placed: [], plots: Array.from({ length: PLOTS }, () => null), dug: { date: "", spots: [] }, nextId: 1, spots: { pond: ["blanket"] }, beans: 0, hearts: {}, visits: { date: "", list: [] } });
+
+/** The world's stage before today (0 at hatching), from growth steps. */
+export const worldStage = (s: GameState) => STAGE_STEPS.filter((n) => n <= grownBefore(s)).length - 1;
+
+/**
+ * A settled day's visitors: the food they ate goes, each brings a heart (three befriend it: in the dex, its skill
+ * learned), and what they left lands in the pocket or with the beans.
+ */
+function settleVisits(s: GameState, list: Visit[], date: string, morning: string) {
+  const w = s.world;
+  for (const v of list) {
+    if (v.ate) {
+      const at = w.spots[v.spot] ?? [];
+      const i = at.indexOf(v.ate);
+      if (i >= 0) at.splice(i, 1);
+    }
+    const entry = (s.dex[v.species] ??= { seen: date });
+    w.hearts[v.species] = Math.min(HEARTS_TO_CAPTURE + 2, (w.hearts[v.species] ?? 0) + 1);
+    if (w.hearts[v.species]! >= HEARTS_TO_CAPTURE && !entry.captured) {
+      entry.captured = morning;
+      const sp = WILD_ROSTER.find((x) => x.id === v.species);
+      if (sp && !s.learned.includes(sp.teaches)) s.learned.push(sp.teaches);
+      s.feed.unshift({ date: morning, text: msg("feed.capture", { name: speciesMsg(v.species) }), kind: "capture" });
+    }
+    if (v.shiny && entry.captured) entry.shiny = true;
+    if (v.gift && "beans" in v.gift) w.beans += v.gift.beans;
+    if (v.gift && "item" in v.gift) w.pocket[v.gift.item] = (w.pocket[v.gift.item] ?? 0) + 1;
+  }
+  w.visits = { date, list };
+}
 
 export class WorldRefusal extends Error {
   constructor(readonly code: string) {
@@ -1097,7 +1158,10 @@ export type WorldAction =
   | { action: "pickup"; id: number }
   | { action: "plant"; plot: number; todaySteps: number }
   | { action: "harvest"; plot: number; todaySteps: number }
-  | { action: "eat"; item: string };
+  | { action: "eat"; item: string }
+  | { action: "set"; spot: LureSpot; item: string }
+  | { action: "unset"; spot: LureSpot; index: number }
+  | { action: "buy"; item: string };
 
 /** One thing done in the world. Throws WorldRefusal when it can't be (nothing there, pocket empty, not ripe…). */
 export function worldAct(prev: GameState, a: WorldAction): GameState {
@@ -1153,6 +1217,31 @@ export function worldAct(prev: GameState, a: WorldAction): GameState {
       take(a.item);
       s.fed = { date: s.today, n: bitesToday(s) + 1 };
       addGrowth(s, SNACK_GROWTH);
+      break;
+    }
+    case "set": {
+      if (!LURE_SPOTS.includes(a.spot) || worldStage(s) < SPOT_STAGE[a.spot]) throw new WorldRefusal("spot_locked");
+      if (!lureItem(a.item)) throw new WorldRefusal("unknown_item");
+      const at = (w.spots[a.spot] ??= []);
+      if (at.length >= SPOT_ITEMS) throw new WorldRefusal("too_many");
+      take(a.item);
+      at.push(a.item);
+      break;
+    }
+    case "unset": {
+      const at = w.spots[a.spot] ?? [];
+      const item = at[a.index];
+      if (item === undefined) throw new WorldRefusal("nothing_there");
+      at.splice(a.index, 1);
+      give(item);
+      break;
+    }
+    case "buy": {
+      const offer = SHOP.find((o) => o.item === a.item);
+      if (!offer) throw new WorldRefusal("not_sold");
+      if (w.beans < offer.price) throw new WorldRefusal("not_enough_beans");
+      w.beans -= offer.price;
+      give(a.item);
       break;
     }
   }

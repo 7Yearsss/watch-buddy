@@ -1590,6 +1590,130 @@
           "bitesLeft": {
             "type": "integer",
             "description": "How many more things it can eat today (snacks and crops share it)"
+          },
+          "spots": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "spot": {
+                  "type": "string"
+                },
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "open": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "spot",
+                "items",
+                "open"
+              ]
+            },
+            "description": "The four places to set things out for visitors (fire, pond, garden, rock), what's there, and whether the world has grown to it"
+          },
+          "beans": {
+            "type": "integer",
+            "description": "Heartbeat beans to spend in the shop"
+          },
+          "hearts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "species": {
+                  "type": "string"
+                },
+                "n": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "species",
+                "n"
+              ]
+            },
+            "description": "Hearts from visits per species; three befriend it"
+          },
+          "visits": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "species": {
+                  "type": "string"
+                },
+                "spot": {
+                  "type": "string"
+                },
+                "hour": {
+                  "type": "number"
+                },
+                "shiny": {
+                  "type": "boolean"
+                },
+                "date": {
+                  "type": "string"
+                },
+                "ate": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "beans": {
+                  "type": "integer"
+                },
+                "item": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "species",
+                "spot",
+                "hour",
+                "shiny",
+                "date",
+                "ate",
+                "beans",
+                "item"
+              ]
+            },
+            "description": "The last settled day's visitors: when, where, what they ate and left"
+          },
+          "shop": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "item": {
+                  "type": "string"
+                },
+                "price": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "item",
+                "price"
+              ]
+            }
+          },
+          "weekly": {
+            "type": "number",
+            "description": "0…1, this week's energy so far: the phone's visitor draw needs it to match the server's"
+          },
+          "shinyOdds": {
+            "type": "number",
+            "description": "One visitor in this many is shiny today (lower during a shiny event)"
           }
         },
         "required": [
@@ -1601,7 +1725,14 @@
           "grown",
           "stageSteps",
           "growSteps",
-          "bitesLeft"
+          "bitesLeft",
+          "spots",
+          "beans",
+          "hearts",
+          "visits",
+          "shop",
+          "weekly",
+          "shinyOdds"
         ],
         "description": "Always sent; optional so apps keep decoding older servers"
       },
@@ -1642,8 +1773,25 @@
               "pickup",
               "plant",
               "harvest",
-              "eat"
+              "eat",
+              "set",
+              "unset",
+              "buy"
             ]
+          },
+          "place": {
+            "type": "string",
+            "enum": [
+              "fire",
+              "pond",
+              "garden",
+              "rock"
+            ],
+            "description": "Where to set something out, or take it from (set, unset)"
+          },
+          "index": {
+            "type": "integer",
+            "description": "Which of the things at `place` (unset)"
           },
           "spot": {
             "type": "integer"
@@ -3012,7 +3160,7 @@
     "/v1/world": {
       "post": {
         "operationId": "worldAction",
-        "summary": "Dig a mound, put something down or pick it up, plant, harvest, or eat from the pocket",
+        "summary": "Dig a mound, put something down or pick it up, plant, harvest, eat from the pocket, set something out for visitors or take it back, or buy in the shop",
         "security": [
           {
             "bearer": []

@@ -89,6 +89,8 @@ export interface LureInput {
   echoes: EchoScores;
   /** 0…1: how well this week has gone (the weekly energy), for the rare and epic ones. */
   weekly: number;
+  /** One in this many is shiny (64; less while a shiny event runs). */
+  shinyOdds?: number;
 }
 
 export interface Visit {
@@ -179,7 +181,7 @@ export function dayVisits(input: LureInput, roster = WILD_ROSTER): Visit[] {
       if (food) now.splice(now.indexOf(food), 1);
       const g = rng();
       const gift: Visit["gift"] = g < 0.3 ? { beans: 2 + Math.floor(rng() * 4) } : g < 0.38 ? { item: rng() < 0.15 ? "mirror" : rng() < 0.5 ? "seed" : "shell" } : undefined;
-      visits.push({ species: species.id, spot, hour, shiny: rng() < 1 / 64, ...(food ? { ate: food } : {}), ...(gift ? { gift } : {}) });
+      visits.push({ species: species.id, spot, hour, shiny: rng() < 1 / (input.shinyOdds ?? 64), ...(food ? { ate: food } : {}), ...(gift ? { gift } : {}) });
     }
   }
   return visits.sort((a, b) => a.hour - b.hour);

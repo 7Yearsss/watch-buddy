@@ -70,12 +70,23 @@ export const WorldView = z
     stageSteps: z.array(z.number()).openapi({ description: "Growth steps each stage opens at (stage 0 is 0)" }),
     growSteps: z.number().int().openapi({ description: "Steps from seed to harvest" }),
     bitesLeft: z.number().int().openapi({ description: "How many more things it can eat today (snacks and crops share it)" }),
+    spots: z.array(z.object({ spot: z.string(), items: z.array(z.string()), open: z.boolean() })).openapi({ description: "The four places to set things out for visitors (fire, pond, garden, rock), what's there, and whether the world has grown to it" }),
+    beans: z.number().int().openapi({ description: "Heartbeat beans to spend in the shop" }),
+    hearts: z.array(z.object({ species: z.string(), n: z.number().int() })).openapi({ description: "Hearts from visits per species; three befriend it" }),
+    visits: z
+      .array(z.object({ species: z.string(), spot: z.string(), hour: z.number(), shiny: z.boolean(), date: z.string(), ate: z.string().nullable(), beans: z.number().int(), item: z.string().nullable() }))
+      .openapi({ description: "The last settled day's visitors: when, where, what they ate and left" }),
+    shop: z.array(z.object({ item: z.string(), price: z.number().int() })),
+    weekly: z.number().openapi({ description: "0…1, this week's energy so far: the phone's visitor draw needs it to match the server's" }),
+    shinyOdds: z.number().openapi({ description: "One visitor in this many is shiny today (lower during a shiny event)" }),
   })
   .openapi("WorldView");
 
 export const WorldActionBody = z
   .object({
-    action: z.enum(["dig", "place", "pickup", "plant", "harvest", "eat"]),
+    action: z.enum(["dig", "place", "pickup", "plant", "harvest", "eat", "set", "unset", "buy"]),
+    place: z.enum(["fire", "pond", "garden", "rock"]).optional().openapi({ description: "Where to set something out, or take it from (set, unset)" }),
+    index: z.number().int().optional().openapi({ description: "Which of the things at `place` (unset)" }),
     spot: z.number().int().optional(),
     item: z.string().max(20).optional(),
     x: z.number().optional(),

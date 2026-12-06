@@ -513,7 +513,7 @@ var PulselingEngine = (() => {
         if (food) now.splice(now.indexOf(food), 1);
         const g = rng();
         const gift = g < 0.3 ? { beans: 2 + Math.floor(rng() * 4) } : g < 0.38 ? { item: rng() < 0.15 ? "mirror" : rng() < 0.5 ? "seed" : "shell" } : void 0;
-        visits2.push({ species: species.id, spot, hour, shiny: rng() < 1 / 64, ...food ? { ate: food } : {}, ...gift ? { gift } : {} });
+        visits2.push({ species: species.id, spot, hour, shiny: rng() < 1 / (input.shinyOdds ?? 64), ...food ? { ate: food } : {}, ...gift ? { gift } : {} });
       }
     }
     return visits2.sort((a, b) => a.hour - b.hour);

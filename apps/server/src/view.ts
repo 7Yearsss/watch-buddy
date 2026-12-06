@@ -18,6 +18,8 @@ import {
   grownBefore,
   STAGE_STEPS,
   GROW_STEPS,
+  SHOP,
+  worldStage,
   FEEDS_PER_DAY,
   eventsOn,
   toppersUnlocked,
@@ -43,7 +45,7 @@ import {
   wavesNow,
   WAVE_DAYS,
 } from "@pulseling/game";
-import { addDays, getSkill, stageThreshold, knownSkills, petStats, petTypes, RARITIES, WILD_ROSTER } from "@pulseling/engine";
+import { addDays, getSkill, stageThreshold, knownSkills, petStats, petTypes, RARITIES, WILD_ROSTER, LURE_SPOTS, SPOT_STAGE, weeklyEnergy, weeklyEnergyFraction } from "@pulseling/engine";
 
 const REPLY_IDS: ReplyId[] = ["pet", "cheer", "sleep-early", "move", "tired"];
 const STAT_IDS = ["hp", "recovery", "attack", "speed", "defense"] as const;
@@ -221,6 +223,13 @@ export function petView(s: GameState, locale: Locale = "zh") {
       stageSteps: STAGE_STEPS,
       growSteps: GROW_STEPS,
       bitesLeft: Math.max(0, FEEDS_PER_DAY - (s.fed?.date === s.today ? s.fed.n : 0)),
+      spots: LURE_SPOTS.map((spot) => ({ spot, items: s.world.spots[spot] ?? [], open: worldStage(s) >= SPOT_STAGE[spot] })),
+      beans: s.world.beans,
+      hearts: Object.entries(s.world.hearts).map(([species, n]) => ({ species, n })),
+      visits: s.world.visits.list.map((v) => ({ ...v, date: s.world.visits.date, ate: v.ate ?? null, beans: v.gift && "beans" in v.gift ? v.gift.beans : 0, item: v.gift && "item" in v.gift ? v.gift.item : null, gift: undefined })),
+      shop: SHOP,
+      weekly: weeklyEnergyFraction(weeklyEnergy(s.results, s.today), activeConfig().engine),
+      shinyOdds: Math.max(4, activeConfig().engine.encounter.shinyOdds / eventsOn(s.today).reduce((m, e) => m * Math.max(1, e.effect.shinyBoost ?? 1), 1)),
     },
     playedToday: s.played === s.today,
     bestCatch: s.bestCatch ?? 0,

@@ -306,7 +306,7 @@ export function createApp(deps: Deps) {
       method: "post",
       path: "/v1/world",
       operationId: "worldAction",
-      summary: "Dig a mound, put something down or pick it up, plant, harvest, or eat from the pocket",
+      summary: "Dig a mound, put something down or pick it up, plant, harvest, eat from the pocket, set something out for visitors or take it back, or buy in the shop",
       ...authed,
       request: body(WorldActionBody),
       responses: { 200: json(PetView, "Done"), 401: errors[401], 404: errors[404], 409: err("Can't right now (nothing there, not ripe, full…)"), 422: errors[422] },
@@ -324,6 +324,9 @@ export function createApp(deps: Deps) {
         : b.action === "pickup" ? { action: "pickup", id: need(b.id) }
         : b.action === "plant" ? { action: "plant", plot: need(b.plot), todaySteps: steps }
         : b.action === "harvest" ? { action: "harvest", plot: need(b.plot), todaySteps: steps }
+        : b.action === "set" ? { action: "set", spot: need(b.place), item: need(b.item) }
+        : b.action === "unset" ? { action: "unset", spot: need(b.place), index: need(b.index) }
+        : b.action === "buy" ? { action: "buy", item: need(b.item) }
         : { action: "eat", item: need(b.item) };
       try {
         return c.json(await viewAfter(c.get("locale"), c.get("userId"), (s) => worldAct(s, a)), 200);
