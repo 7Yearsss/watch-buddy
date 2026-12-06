@@ -15,5 +15,7 @@ enum JournalSound {
     /// The paper's quieter buttons: the world's soft click.
     static func paper() { sound.play("tap", volume: 0.16) }
     static func stamp() { sound.play("book-stamp", volume: 0.34) }
+    /// One of the world's own clips, for what the panels do to the island (set out, take back, buy, send off, call home).
+    static func world(_ name: String, volume: Float = 0.35, rate: Float = 1) { sound.play(name, volume: volume, rate: rate) }
     static func lift() { sound.play("book-press", volume: 0.16, rate: 1.2) }
 }

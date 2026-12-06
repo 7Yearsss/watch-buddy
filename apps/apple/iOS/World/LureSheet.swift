@@ -148,6 +148,11 @@ struct LureSheet: View {
         Task {
             await model.lure(action)
             busy = false
+            switch action {
+            case .buy: JournalSound.world("coin")
+            case .takeBack: JournalSound.world("pop", volume: 0.3)
+            default: JournalSound.world("drop", volume: 0.35)
+            }
         }
     }
 }

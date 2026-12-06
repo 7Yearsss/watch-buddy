@@ -40,6 +40,8 @@ struct WorldView: View {
     @State private var engine: WorldEngine?
     /// The world's stage already seen opening (-1: never), so each opening plays once.
     @AppStorage("worldStage") private var seenStage = -1
+    /// Settings, held on the version: look at the island as it will be at a stage far off (-1: as it really is).
+    @AppStorage("debug.stage") private var previewStage = -1
     @State private var dragging = false
     /// The server's things have come in once: from then on, going out and coming home are walked, not jumped.
     @State private var primed = false
@@ -96,7 +98,11 @@ struct WorldView: View {
         .onChange(of: todaySteps) { _, n in
             guard let w = things else { return }
             engine?.walked = w.walked + n
-            engine?.setGrowth(w.grown + Self.growth(n), stageSteps: w.stageSteps, seen: seenStage < 0 ? nil : seenStage)
+            engine?.setGrowth(grownSteps(w, today: n), stageSteps: w.stageSteps, seen: seenStage < 0 ? nil : seenStage)
+        }
+        .onChange(of: previewStage) { _, _ in
+            guard let w = things else { return }
+            engine?.setGrowth(grownSteps(w, today: todaySteps), stageSteps: w.stageSteps, seen: seenStage < 0 ? nil : seenStage)
         }
         .onChange(of: giftsWaiting) { _, n in engine?.giftsWaiting = n }
         .onChange(of: snacks) { _, n in engine?.snacks = n }
@@ -137,7 +143,13 @@ struct WorldView: View {
         engine.pocket = w.pocket
         engine.setThings(digs: w.digs.map { (spot: $0.spot, u: $0.u, side: $0.side, item: $0.item) }, placed: w.placed, beds: w.beds)
         engine.walked = w.walked + todaySteps
-        engine.setGrowth(w.grown + Self.growth(todaySteps), stageSteps: w.stageSteps, seen: seenStage < 0 ? nil : seenStage)
+        engine.setGrowth(grownSteps(w, today: todaySteps), stageSteps: w.stageSteps, seen: seenStage < 0 ? nil : seenStage)
+    }
+
+    /// How far it has grown, or the start of the stage being looked at.
+    private func grownSteps(_ w: WorldThings, today: Double) -> Double {
+        if previewStage >= 0, w.stageSteps.indices.contains(previewStage) { return w.stageSteps[previewStage] }
+        return w.grown + Self.growth(today)
     }
 
     static func growth(_ steps: Double) -> Double { WorldEngine.growth(steps) }

@@ -20,6 +20,9 @@ struct SettingsScreen: View {
     @AppStorage(SkyReader.enabledKey) private var sky = false
     @State private var confirmDelete = false
     @State private var plusShown = false
+    /// Held on the version line: a few things for looking at what is a long way off (the island at a later stage).
+    @AppStorage("devMode") private var devMode = false
+    @AppStorage("debug.stage") private var previewStage = -1
     /// Plus is on: the App Store's own sheet to change or cancel it.
     @State private var manageShown = false
     @Environment(\.colorScheme) private var scheme
@@ -61,6 +64,18 @@ struct SettingsScreen: View {
                     Section {
                         ShareLink(item: export, preview: SharePreview(Text(verbatim: export.name))) {
                             Label("导出我的数据", systemImage: "square.and.arrow.up")
+                        }
+                    }
+                }
+
+                if devMode {
+                    Section("开发") {
+                        Stepper(value: $previewStage, in: -1...7) {
+                            HStack {
+                                Text(verbatim: "Island stage")
+                                Spacer()
+                                Text(verbatim: previewStage < 0 ? "—" : "\(previewStage)").foregroundStyle(.secondary).monospacedDigit()
+                            }
                         }
                     }
                 }
@@ -281,6 +296,8 @@ private struct AboutRow: View {
     @State private var spin: Double = 0
     @State private var squish = false
     @State private var happy = false
+    @State private var devTick = 0
+    @AppStorage("devMode") private var devMode = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var version: String {
@@ -306,12 +323,15 @@ private struct AboutRow: View {
                 Text(verbatim: "Pulseling").font(.subheadline.weight(.semibold))
                 Text(verbatim: version).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
             }
+            .contentShape(.rect)
+            .onLongPressGesture(minimumDuration: 1.2) { devMode.toggle(); devTick += 1 }
             Spacer(minLength: 0)
         }
         .sensoryFeedback(trigger: poke) { _, n in
             n > 0 ? .impact(flexibility: .soft, intensity: min(1, 0.3 + Double(n) * 0.1)) : nil
         }
         .sensoryFeedback(.success, trigger: spins)
+        .sensoryFeedback(.impact(weight: .medium), trigger: devTick)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: "Pulseling \(version)"))
     }

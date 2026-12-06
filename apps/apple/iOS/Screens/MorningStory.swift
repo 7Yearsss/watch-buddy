@@ -75,6 +75,7 @@ struct MorningStory: View {
         .offset(y: drag)
         .scaleEffect(1 - drag / 2400)
         .sensoryFeedback(.impact(weight: .light), trigger: page)
+        .onChange(of: page) { _, _ in JournalSound.page() }
         .sensoryFeedback(.selection, trigger: tick)
         .sensoryFeedback(.success, trigger: landed)
         .onAppear { go(min(startPage, pages - 1), first: true) }

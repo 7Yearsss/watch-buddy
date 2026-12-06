@@ -79,6 +79,9 @@ struct PlusSheet: View {
             if model.account?.plus == true { dismiss() }
         }
         .sensoryFeedback(.success, trigger: model.account?.plus) { old, new in old != true && new == true }
+        .onChange(of: model.account?.plus) { old, new in
+            if old != true && new == true { Sound.star.play(volume: 0.5) }
+        }
         .onAppear { Analytics.event("plus_shown") }
         .onDisappear { if !bought { Analytics.event("plus_closed") } }
     }

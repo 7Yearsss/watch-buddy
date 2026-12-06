@@ -805,7 +805,15 @@ struct LetterSheet: View {
         .sensoryFeedback(.impact(weight: .light), trigger: sealBroken)
         .sensoryFeedback(.impact(weight: .light, intensity: 0.5), trigger: unfolded)
         .sensoryFeedback(.impact(weight: .medium, intensity: 0.6), trigger: signed)
-        .sound(.soft, trigger: sealBroken, volume: 0.4)
+        // The seal stamped open (a plain letter just gives), then the paper unfolding. Reduce Motion: it's simply there.
+        .onChange(of: sealBroken) { _, on in
+            guard on, !reduceMotion else { return }
+            plus ? JournalSound.stamp() : JournalSound.page()
+        }
+        .onChange(of: unfolded) { _, on in
+            guard on, !reduceMotion else { return }
+            JournalSound.page()
+        }
         .task { await play() }
     }
 

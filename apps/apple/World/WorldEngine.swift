@@ -111,7 +111,7 @@ final class WorldEngine {
     // MARK: growing (docs/design/14, "世界怎么长大")
 
     private struct Extra {
-        enum Kind { case overgrowth, lamp, bloom, fruitTree, line }
+        enum Kind { case overgrowth, lamp, bloom, fruitTree, line, lily, boat }
         let kind: Kind
         let x: Double, y: Double
         /// overgrowth: which bush; bloom: the nature tile column (-1: the swaying daisy).
@@ -129,6 +129,9 @@ final class WorldEngine {
     private(set) var stage = 0
     private var stageSteps: [Double] = [0, 20_000, 50_000, 95_000, 160_000, 260_000, 410_000, 640_000]
     private var builtStage: Int?
+    /// When the dock's planks started going down (stage 7), and how long the line stays in the water.
+    private var dockPop = -9.0
+    private var fishUntil = 0.0
     private var opening: (queue: [WorldMap.Opening], target: Int)?
     private var camTween: (fx: Double, fy: Double, tx: Double, ty: Double, t: Double, d: Double)?
     private var tentPop = -9.0
@@ -149,6 +152,8 @@ final class WorldEngine {
 
     private func rebuildExtras(popping: Int? = nil) {
         builtStage = stage
+        map.apply(stage: stage)
+        if popping == 7 { dockPop = t }
         var out: [Extra] = []
         var r = Seeded(4 * 977 + 13 + 99)
         for o in WorldMap.openings {
@@ -185,6 +190,10 @@ final class WorldEngine {
                     out.append(Extra(kind: .bloom, x: x, y: y, v: Double([0, 1, 3, 6, -1][k]), phase: r.next() * 4))
                 }
             }
+        case 4:
+            for (i, p) in [(24.0, 340.0), (40.0, 352.0), (78.0, 346.0)].enumerated() { out.append(Extra(kind: .lily, x: p.0, y: p.1, phase: Double(i) * 1.7)) }
+        case 7:
+            out.append(Extra(kind: .boat, x: 24, y: 322))
         case 6:
             out.append(Extra(kind: .fruitTree, x: 24, y: 258))
             out.append(Extra(kind: .fruitTree, x: 78, y: 246))
@@ -253,6 +262,12 @@ final class WorldEngine {
                     if next.stage == 1 { for i in self.bedPop.indices { self.bedPop[i] = self.t + hypot(self.map.beds[i].x - f.x, self.map.beds[i].y - f.y) / 140 } }
                     self.burst(f.x, f.y - 20, 4, .spark)
                     self.sound.play("reveal", volume: 0.5)
+                    if next.stage == 4 {
+                        // the water has come in: rings spread across it
+                        let P = self.map.pond
+                        for k in 0..<5 { self.effects.append(Effect(kind: .ring, x: P.cx + Double(k - 2) * 16, y: P.cy + (k % 2 == 0 ? -8 : 9), t: -Double(k) * 0.12, d: 0.9)) }
+                        self.sound.play("splash", volume: 0.35)
+                    }
                     self.after(0.7) { [weak self] in
                         guard let self else { return }
                         self.pet.busy = 0
@@ -354,7 +369,7 @@ final class WorldEngine {
     /// On a friend's island: their mailbox takes a letter from your pet instead of opening (`giftsWaiting` 1: today's letter not sent yet).
     var visiting: Bool { map.island != .home }
 
-    let map: WorldMap
+    private(set) var map: WorldMap
     var pet: Pet
     /// 0…1: how far up the path today's flowers have opened.
     var bloom = 0.0
@@ -425,6 +440,7 @@ final class WorldEngine {
     private var moon = WorldEngine.moon(.now)
     private var nextDrift = 3.0
     private var nextBird = 6.0
+    private var soundClock = 0.0
     private var last: Date?
     private var canvas: PixelCanvas?
     private var viewW = 0, viewH = 0
@@ -560,6 +576,7 @@ final class WorldEngine {
             case .overgrowth, .fruitTree: leaves(e.x, e.y - (e.kind == .fruitTree ? 36 : 10)); sound.play("rustle", volume: 0.45)
             case .lamp, .line: sound.play("tap", volume: 0.35)
             case .bloom: walk(to: e.x, e.y + 4)
+            case .lily, .boat: break  // flat on the water: a tap on it is a tap on the ground (never gets here)
             }
             return
         }
@@ -637,7 +654,7 @@ final class WorldEngine {
         case .lamp: (6, 30, 3)
         case .fruitTree: (20, 46, 3)
         case .line: (24, 28, 3)
-        case .bloom: (0, 0, 0)
+        case .bloom, .lily, .boat: (0, 0, 0)
         }
         return b.0 > 0 && abs(x - e.x) < max(12, b.0 + 3) && y > e.y - b.1 - 6 && y < e.y + b.2 + 6
     }
@@ -954,6 +971,7 @@ final class WorldEngine {
             }
             return
         }
+        if map.docked && r < 0.48 && Double.random(in: 0..<1) < 0.7 { fishFromDock(); return }
         if r < 0.48 {
             walk(to: P.cx + P.rx + 10, P.cy + 4) { [weak self] in
                 guard let self else { return }
@@ -971,6 +989,59 @@ final class WorldEngine {
         walk(to: pet.x + Double.random(in: -45...45), pet.y + Double.random(in: -35...35)) { [weak self] in
             if Double.random(in: 0..<1) < 0.4 { self?.emote(["note", "star", "heart"].randomElement()!) }
         }
+    }
+
+    private var atDockTip: Bool { hypot(pet.x - WorldMap.dockTip.x, pet.y - WorldMap.dockTip.y) < 6 }
+
+    /// Out along the dock with a line: it waits a while, something bites, and a fish comes up (nothing it keeps).
+    private func fishFromDock() {
+        let d = WorldMap.dockTip
+        walk(to: d.x, d.y) { [weak self] in
+            guard let self else { return }
+            self.pet.face = 1
+            self.pet.idle = -9  // stays a good while before it finds something else to do
+            self.fishUntil = self.t + 12
+            self.after(7) { [weak self] in
+                guard let self, self.fishUntil > self.t, self.atDockTip else { return }
+                let bx = self.pet.x + 26, by = self.pet.y + 11
+                self.splash(bx, by)
+                self.emote("bang", 0.9)
+                self.after(0.6) { [weak self] in
+                    guard let self, self.atDockTip else { return }
+                    self.effects.append(Effect(kind: .fish, x: bx, y: by, x1: self.pet.x + 6, y1: self.pet.y - 14, t: 0, d: 0.8,
+                                               then: { [weak self] in self?.hop(0.8); self?.sound.play("pop", volume: 0.35) }))
+                    self.fishUntil = 0
+                }
+            }
+        }
+    }
+
+    /// The planks go down one by one, row after row from the shore, each with a small pop.
+    private func drawDock(_ c: PixelCanvas) {
+        guard map.docked else { return }
+        let d = WorldMap.dock
+        for row in 0..<d.rows {
+            for col in 0..<d.cols {
+                let px = d.x + Double(col * 16), py = d.y + Double(row * 16)
+                let s = popScale(dockPop + Double(row) * 0.2 + Double(col) * 0.06)
+                c.scaled(about: px + 8, py + 8, s, s) {
+                    c.draw(WorldArt.tile("world-water", col == 0 ? 0 : 2, 12 + row), px, py)
+                }
+            }
+        }
+    }
+
+    /// The line and the float, while it fishes.
+    private func drawLine(_ c: PixelCanvas) {
+        guard fishUntil > t, atDockTip, pet.mode == .idle else { return }
+        let hx = pet.x + 11, hy = pet.y - 15
+        let bx = pet.x + 26, by = pet.y + 11 + (reduceMotion ? 0 : (sin(t * 2) * 0.6).rounded())
+        for i in 0...12 {
+            let u = Double(i) / 12
+            c.rect((hx + (bx - hx) * u).rounded(), (hy + (by - hy) * u + sin(u * .pi) * 3).rounded(), 1, 1, .hex("#3a3226", 0.7))
+        }
+        c.rect(bx - 1, by - 1, 3, 2, .hex("#e8414c"))
+        c.rect(bx - 1, by + 1, 3, 1, .hex("#f4f0e6"))
     }
 
     /// Goes over to one of today's visitors and says hello, nose to nose.
@@ -1337,8 +1408,13 @@ final class WorldEngine {
         if time != .night && rain < 0.2 && t > nextBird { nextBird = t + 7 + Double.random(in: 0..<12); sound.bird() }
         snow += ((snowing ? 1 : 0) - snow) * (reduceMotion ? 1 : 1 - exp(-dt * 0.8))
         drift()
-        sound.rain(rainLevel)
-        sound.music(time == .night ? .night : time == .dawn ? .dawn : .day)
+        // The loops are tended four times a second, not every frame: each look reads the audio player and the settings.
+        soundClock -= dt
+        if soundClock <= 0 {
+            soundClock = 0.25
+            sound.rain(rainLevel)
+            sound.music(time == .night ? .night : time == .dawn ? .dawn : .day)
+        }
         flash = max(0, flash - dt * 2.2)
 
         for (k, v) in shake { shake[k] = v - dt * 2 > 0 ? v - dt * 2 : nil }
@@ -1381,7 +1457,7 @@ final class WorldEngine {
         let wasUp = pet.hop > 0
         pet.t += dt
         pet.hop = max(0, pet.hop - dt * 2.2)
-        let swim = map.pond.contains(pet.x, pet.y)
+        let swim = map.inWater(pet.x, pet.y)
         if wasUp && pet.hop == 0 {
             pet.land = 0.2
             if !swim {
@@ -1493,6 +1569,10 @@ final class WorldEngine {
         c.draw(map.ground, 0, 0)
         // ripples drift across the open water
         for p in map.pools { c.draw(WorldArt.frame("world-ripple", Int(t * 3 + p.phase), width: 16), p.x, p.y) }
+        // what lies on the water: lily pads, the dock, the boat (flat, so under everything that stands)
+        for e in extras where e.kind == .lily { drawExtra(e, c) }
+        drawDock(c)
+        for e in extras where e.kind == .boat { drawExtra(e, c) }
         if bloom < 0.995 && !pet.unborn {
             let p = map.pathAt(bloom)
             c.draw(WorldArt.frame("world-spark", Int(t * 8), width: 10), p.x - 5, p.y - 8 - sin(t * 4).rounded())
@@ -1534,7 +1614,7 @@ final class WorldEngine {
             list.append((p.y + 3, { self.drawVisitor(v, x: p.x + side * (22 + Double(v.index / 2) * 14), y: p.y + 3, c) }))
         }
         if stage >= 1 { for i in beds.indices where i < map.beds.count { list.append((map.beds[i].y, { self.drawBed(i, c) })) } }
-        for e in extras { list.append((e.y, { self.drawExtra(e, c) })) }
+        for e in extras where e.kind != .lily && e.kind != .boat { list.append((e.y, { self.drawExtra(e, c) })) }
         if pet.mode != .sleep && !pet.unborn && !away { list.append((pet.y, { self.drawPet(c) })) }
         for item in list.sorted(by: { $0.y < $1.y }) { item.draw() }
         // butterflies flutter above everything on the ground
@@ -1828,6 +1908,11 @@ final class WorldEngine {
                 shadow(c, e.x, e.y, 16, 3)
                 c.draw(WorldArt.tile("world-nature", 3, 18, 3, 3), e.x - 24 + s, e.y - 47)
                 for (dx, dy) in [(-13.0, -34.0), (6, -38), (-3, -27)] { apple(c, e.x + dx + s, e.y + dy) }
+            case .lily:
+                c.draw(WorldArt.sheet("world-lily"), e.x - 8 + (sin(t * 0.7 + e.phase) * 1.5).rounded(), e.y - 8 + (sin(t * 0.5 + e.phase) * 1).rounded())
+            case .boat:
+                let bob = reduceMotion ? 0 : (sin(t * 0.9 + e.phase) * 1.2).rounded()
+                c.draw(WorldArt.sheet("world-boat"), e.x - 16, e.y - 8 + bob)
             case .line:
                 let w = (s * 1).rounded()
                 c.draw(WorldArt.tile("world-element", 11, 2, 3, 2), e.x - 24, e.y - 28)
@@ -1963,7 +2048,7 @@ final class WorldEngine {
     }
 
     private func drawPet(_ c: PixelCanvas) {
-        let swim = map.pond.contains(pet.x, pet.y)
+        let swim = map.inWater(pet.x, pet.y)
         let b = pet.hop > 0 ? (sin(pet.hop * .pi) * 10 * min(1, pet.hop)).rounded() : 0
         var action = "idle", fps = 4.0
         if pet.mode == .walk { action = "happy"; fps = 9 }
@@ -2000,6 +2085,7 @@ final class WorldEngine {
                 c.scaled(about: pet.x.rounded(), (y + foot - 1).rounded(), sx, sy) { c.draw(img, x, y, flip: flip) }
             }
         }
+        drawLine(c)
         drawEmote(pet.emote, x: pet.x, headY: pet.y - 36 - b + (swim ? 8 : 0), c)
     }
 

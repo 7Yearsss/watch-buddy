@@ -559,6 +559,8 @@ final class AppModel {
         defer { busy = nil }
         do {
             view = try await service.world(action)
+            // off it goes, or back it comes (a touch higher)
+            if case .recall = action { JournalSound.world("swoosh", volume: 0.35, rate: 1.15) } else { JournalSound.world("swoosh") }
             await noticeReturn()
             Analytics.event("outing", ["action": Analytics.kind(action)])
             return true

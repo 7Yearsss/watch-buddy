@@ -79,13 +79,24 @@ struct WorldMap {
     let season: Season
     let width = 260.0, height = 560.0
     let tent = (x: 130.0, y: 150.0)
-    let pond: Pond
+    /// The pond as it starts, and the bigger one stage 4 digs (docs/design/14); the dock (stage 7) reaches into the bigger one.
+    let smallPond: Pond
+    let bigPond: Pond?
+    private(set) var grown = false
+    private(set) var docked = false
+    var pond: Pond { grown ? bigPond ?? smallPond : smallPond }
     let entry: (x: Double, y: Double)
     let theme: Theme
     private(set) var things: [Thing] = []
     private(set) var flowers: [Flower] = []
-    private(set) var pools: [(x: Double, y: Double, phase: Double)] = []
-    private(set) var ground: CGImage?
+    private var poolsSmall: [(x: Double, y: Double, phase: Double)] = []
+    private var poolsBig: [(x: Double, y: Double, phase: Double)] = []
+    private var groundSmall: CGImage?
+    private var groundBig: CGImage?
+    private var allThings: [Thing] = []
+    private var allFlowers: [Flower] = []
+    var pools: [(x: Double, y: Double, phase: Double)] { grown ? poolsBig : poolsSmall }
+    var ground: CGImage? { grown ? groundBig ?? groundSmall : groundSmall }
     private var dirt: [[Bool]] = []
     /// The wild ones that live here, with where they like to be.
     var wilds: [(name: String, x: Double, y: Double)] {
@@ -144,8 +155,10 @@ struct WorldMap {
         Opening(stage: 1, focus: (218, 220), rect: (188, 188, 62, 50)),   // the vegetable patch
         Opening(stage: 2, focus: (130, 340), rect: nil),                  // lamps along the path
         Opening(stage: 3, focus: (130, 150), rect: nil),                  // the tent becomes a cabin
+        Opening(stage: 4, focus: (50, 322), rect: nil),                   // the pond, bigger, with lily pads
         Opening(stage: 5, focus: (208, 412), rect: (164, 380, 96, 60)),   // a flower field
         Opening(stage: 6, focus: (50, 262), rect: (0, 222, 100, 66)),     // fruit trees and a washing line
+        Opening(stage: 7, focus: (32, 312), rect: nil),                   // a dock out over the pond, and a boat
     ]
     static var clearings: [(x: Double, y: Double, w: Double, h: Double)] { openings.compactMap(\.rect) }
     /// The hen's patch (none on the beach).
@@ -156,6 +169,7 @@ struct WorldMap {
     }
 
     func ground(_ x: Double, _ y: Double) -> Ground {
+        if onDock(x, y) { return .cloth }  // planks thud softly
         if pond.contains(x, y) { return .water }
         if island == .beach { return .dirt }
         if abs(x - 86) < 15 && y > 150 && y < 178 { return .cloth }   // the picnic cloth under the basket
@@ -173,7 +187,9 @@ struct WorldMap {
     init(_ island: Island = .home, season: Season = .autumn) {
         self.island = island
         self.season = island == .home ? season : .autumn
-        pond = island == .beach ? Pond(cx: 200, cy: 330, rx: 52, ry: 26) : Pond(cx: 60, cy: 322, rx: 44, ry: 22)
+        smallPond = island == .beach ? Pond(cx: 200, cy: 330, rx: 52, ry: 26) : Pond(cx: 60, cy: 322, rx: 44, ry: 22)
+        // a little deeper and a little further from the path
+        bigPond = island == .home ? Pond(cx: 50, cy: 330, rx: 44, ry: 30) : nil
         entry = island == .home ? (128, 262) : (56, 510)
         theme = Theme(island, season: self.season)
         var rnd = Seeded(island.seed * 977 + 13)
@@ -227,7 +243,34 @@ struct WorldMap {
             flowers.append(Flower(u: u, x: x.rounded(), y: y.rounded(), tile: tile, phase: fr.next() * 4))
         }
         paintGround()
+        allThings = things
+        allFlowers = flowers
     }
+
+    /// What the world has grown to (docs/design/14): stage 4 digs the pond out, stage 7 lays a dock into it. What stood
+    /// where the water is now is gone.
+    mutating func apply(stage: Int) {
+        grown = island == .home && stage >= 4
+        docked = island == .home && stage >= 7
+        guard let big = bigPond else { return }
+        let inBig: (Double, Double) -> Bool = { x, y in pow((x - big.cx) / (big.rx + 14), 2) + pow((y - big.cy) / (big.ry + 14), 2) < 1 }
+        things = grown ? allThings.filter { !inBig($0.x, $0.y) } : allThings
+        flowers = grown ? allFlowers.filter { !inBig($0.x, $0.y) } : allFlowers
+    }
+
+    // MARK: the dock
+
+    /// Two planks wide, three long, from the pond's north shore out over the water; it ends in the water.
+    static let dock = (x: 16.0, y: 288.0, cols: 2, rows: 3)
+    /// Where it stands to fish.
+    static let dockTip = (x: 32.0, y: 331.0)
+
+    func onDock(_ x: Double, _ y: Double) -> Bool {
+        docked && x >= Self.dock.x && x < Self.dock.x + Double(Self.dock.cols * 16) && y >= Self.dock.y && y < Self.dock.y + Double(Self.dock.rows * 16)
+    }
+
+    /// In the water: the pond, but not the planks over it.
+    func inWater(_ x: Double, _ y: Double) -> Bool { pond.contains(x, y) && !onDock(x, y) }
 
     private func clear(_ x: Double, _ y: Double, _ m: Double) -> Bool {
         if pond.contains(x, y) || pow((x - pond.cx) / (pond.rx + m), 2) + pow((y - pond.cy) / (pond.ry + m), 2) < 1 { return false }
@@ -322,10 +365,34 @@ struct WorldMap {
         }
         for y in 1..<(rows - 1) {
             for x in 1..<(cols - 1) where water[y][x] && Self.auto(waterAt, x, y) == (1, 1) {
-                pools.append((Double(x * 16), Double(y * 16), r.next() * 4))
+                poolsSmall.append((Double(x * 16), Double(y * 16), r.next() * 4))
             }
         }
         self.dirt = dirt
-        ground = pc.image()
+        groundSmall = pc.image()
+
+        // The pond after stage 4: the same island with the bigger water laid over it (and the old shore, where the water
+        // has drawn back, grassed over).
+        guard let big = bigPond, let base = groundSmall, let pc2 = PixelCanvas(width: Int(width), height: Int(height)) else { return }
+        pc2.draw(base, 0, 0)
+        let bigWater = grid { x, y in pow((x - big.cx) / (big.rx + 5), 2) + pow((y - big.cy) / (big.ry + 7), 2) < 1 }
+        let bigAt: (Int, Int) -> Bool = { x, y in x < 0 || y < 0 || x >= cols || y >= rows ? false : bigWater[y][x] }
+        for y in 0..<rows {
+            for x in 0..<cols where water[y][x] || bigWater[y][x] {
+                let px = Double(x * 16), py = Double(y * 16)
+                pc2.draw(floor(0, floorRow + 5), px, py)
+                if bigWater[y][x] {
+                    let (ax, ay) = Self.auto(bigAt, x, y)
+                    pc2.draw(WorldArt.tile("world-water", ax, waterRow + ay), px, py)
+                }
+            }
+        }
+        var pr = Seeded(77)
+        for y in 1..<(rows - 1) {
+            for x in 1..<(cols - 1) where bigWater[y][x] && Self.auto(bigAt, x, y) == (1, 1) {
+                poolsBig.append((Double(x * 16), Double(y * 16), pr.next() * 4))
+            }
+        }
+        groundBig = pc2.image()
     }
 }
