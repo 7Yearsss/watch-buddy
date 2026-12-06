@@ -341,7 +341,7 @@ struct WorldHome: View {
 enum JournalPage: Hashable, CaseIterable, Identifiable {
     var id: Self { self }
 
-    case today, pet, dex, friends, data, settings
+    case today, pet, battle, dex, friends, data, settings
 
     init?(_ tab: AppModel.Tab) {
         switch tab {
@@ -358,6 +358,7 @@ enum JournalPage: Hashable, CaseIterable, Identifiable {
         switch self {
         case .today: "今天"
         case .pet: "宠物"
+        case .battle: "对战"
         case .dex: "图鉴"
         case .friends: "好友"
         case .data: "数据"
@@ -369,6 +370,7 @@ enum JournalPage: Hashable, CaseIterable, Identifiable {
         switch self {
         case .today: "sun.max.fill"
         case .pet: "pawprint.fill"
+        case .battle: "bolt.shield.fill"
         case .dex: "square.grid.3x3.fill"
         case .friends: "person.2.fill"
         case .data: "heart.text.square.fill"
@@ -380,6 +382,7 @@ enum JournalPage: Hashable, CaseIterable, Identifiable {
         switch self {
         case .today: .orange
         case .pet: .pink
+        case .battle: .orange
         case .dex: .teal
         case .friends: .green
         case .data: .red
@@ -406,7 +409,7 @@ struct JournalPageView: View {
                 content
                     .background(Palette.bg)
                     .toolbar {
-                        if page != .today && page != .pet {
+                        if page != .today && page != .pet && page != .battle {
                             ToolbarItem(placement: .topBarLeading) {
                                 Button(action: close) { Image(systemName: "chevron.down") }
                                     .accessibilityLabel(Text("合上手账"))
@@ -423,6 +426,7 @@ struct JournalPageView: View {
         case .today: JournalToday(model: model, view: view)
         case .pet: PetScreen(model: model, view: view)
         case .dex: DexScreen(view: view)
+        case .battle: JournalBattle(model: model, view: view)
         case .friends: FriendsScreen(model: model, view: view)
         case .data: DataScreen(model: model, view: view)
         case .settings: EmptyView()

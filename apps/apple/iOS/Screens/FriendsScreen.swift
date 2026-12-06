@@ -29,14 +29,12 @@ struct FriendsScreen: View {
                     if let squad = model.squad, !f.friends.isEmpty || !squad.invites.isEmpty {
                         SquadCard(model: model, squad: squad, friends: f.friends)
                     }
-                    defence(f)
                     if f.friends.isEmpty {
                         empty(f)
                     } else {
                         WeekPodium(me: .init(view.display), myTopper: view.topper, mine: f.weekGrowth, friends: f.friends)
                         list(f)
                         if !f.news.isEmpty { news(f) }
-                        if !f.recent.isEmpty { recent(f) }
                     }
                 } else {
                     ProgressView().frame(maxWidth: .infinity, minHeight: 300)
@@ -129,19 +127,6 @@ struct FriendsScreen: View {
         .surface()
     }
 
-    // MARK: Defence
-
-    private func defence(_ f: FriendsView) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            SectionHeader(title: "守擂")
-            TacticTriangle(selected: f.defence.rawValue, names: f.tacticNames.additionalProperties) { t in
-                Task { await model.setDefence(t) }
-            }
-            .frame(maxWidth: .infinity)
-            .surface()
-        }
-    }
-
     // MARK: Friends
 
     private func empty(_ f: FriendsView) -> some View {
@@ -193,23 +178,6 @@ struct FriendsScreen: View {
                         Task { await model.cheer(n.key) }
                     }
                     if n.key != f.news.last?.key { Divider().padding(.leading, 60) }
-                }
-            }
-            .surface(padding: 8)
-        }
-    }
-
-    private func recent(_ f: FriendsView) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            SectionHeader(title: "最近")
-            VStack(spacing: 0) {
-                ForEach(f.recent, id: \.id) { spar in
-                    SparRow(spar: spar, look: look(spar.friendId, in: f)) {
-                        model.sparShown = spar
-                    } react: { emoji in
-                        Task { await model.react(spar.id, emoji: emoji) }
-                    }
-                    if spar.id != f.recent.last?.id { Divider().padding(.leading, 60) }
                 }
             }
             .surface(padding: 8)
@@ -437,7 +405,7 @@ private struct FriendCard: View {
     }
 }
 
-private struct SparRow: View {
+struct SparRow: View {
     let spar: SparSummary
     let look: PetFigure.Look
     let open: () -> Void
