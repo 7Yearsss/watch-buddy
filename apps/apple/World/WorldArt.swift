@@ -94,7 +94,9 @@ struct PixelCanvas {
     init?(width: Int, height: Int, density: Double = 1) {
         guard let ctx = CGContext(data: nil, width: Int(Double(width) * density), height: Int(Double(height) * density), bitsPerComponent: 8, bytesPerRow: 0,
                                   space: CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB(),
-                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+                                  // BGRA, the order the display's compositor takes as it is: with RGBA every frame handed
+                                  // to a layer is first converted byte by byte on the CPU
+                                  bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue) else { return nil }
         ctx.translateBy(x: 0, y: CGFloat(Double(height) * density))
         ctx.scaleBy(x: 1, y: -1)
         ctx.scaleBy(x: CGFloat(density), y: CGFloat(density))
