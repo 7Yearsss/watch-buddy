@@ -11,6 +11,8 @@ struct WatchWorldPage: View {
 
     @State private var engine: WorldEngine?
     @State private var hopped = 0
+    /// The first look at the world sets the pet's place (out or home); after that it walks off or back.
+    @State private var primed = false
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.isLuminanceReduced) private var dimmed
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -73,6 +75,13 @@ struct WatchWorldPage: View {
                 .transition(.scale.combined(with: .opacity))
             }
         }
+        .overlay(alignment: .top) {
+            if let o = model.view?.world?.outing, !dimmed {
+                OutingTimer(kind: o.kind.rawValue, id: o.id, start: o.start, end: o.end)
+                    .padding(.top, 2)
+                    .transition(.scale(scale: 0.8, anchor: .top).combined(with: .opacity))
+            }
+        }
         .overlay(alignment: .bottomTrailing) {
             HStack(spacing: 2) {
                 if model.sitting, !dimmed {
@@ -89,6 +98,7 @@ struct WatchWorldPage: View {
         }
         .animation(.smooth(duration: 0.4), value: dimmed)
         .animation(.smooth(duration: 0.35), value: model.sitting)
+        .animation(.smooth(duration: 0.35), value: model.view?.world?.outing != nil)
         .sensoryFeedback(.impact(weight: .light), trigger: hopped)
         .onAppear(perform: setUp)
         .onChange(of: model.view?.world) { _, _ in apply() }
@@ -123,6 +133,13 @@ struct WatchWorldPage: View {
         engine.bloom = bloom
         engine.goalMet = bloom >= 1
         guard let w = model.view?.world else { return }
+        let out = w.outing != nil
+        if !primed {
+            primed = true
+            engine.setAway(out)
+        } else if out != engine.away && !engine.onTheWay {
+            if out { engine.leave() } else { engine.comeBack() }
+        }
         let today = steps ?? 0
         engine.growSteps = Double(w.growSteps)
         engine.setThings(
@@ -137,5 +154,46 @@ struct WatchWorldPage: View {
     private func render(_ engine: WorldEngine, _ date: Date, _ size: CGSize) -> CGImage? {
         engine.time = WorldEngine.timeOfDay(date)
         return engine.frame(at: date, size: size)
+    }
+}
+
+/// While it's out: what it's doing and how long still, the same countdown as the notice board on the phone.
+private struct OutingTimer: View {
+    let kind: String
+    let id: String
+    let start: Double
+    let end: Double
+
+    private var symbol: String {
+        if kind == "work" {
+            switch id {
+            case "courier": "envelope.fill"
+            case "shop": "bag.fill"
+            case "porter": "shippingbox.fill"
+            default: "map.fill"
+            }
+        } else {
+            switch id {
+            case "hp": "heart.fill"
+            case "recovery": "leaf.fill"
+            case "attack": "flame.fill"
+            case "speed": "hare.fill"
+            default: "shield.fill"
+            }
+        }
+    }
+
+    var body: some View {
+        let from = Date(timeIntervalSince1970: start / 1000), to = Date(timeIntervalSince1970: max(start + 1000, end) / 1000)
+        HStack(spacing: 5) {
+            Image(systemName: symbol).font(.caption.weight(.bold))
+            Text(timerInterval: from...to, countsDown: true)
+                .font(.system(.caption, design: .rounded).weight(.bold).monospacedDigit())
+        }
+        .foregroundStyle(.white)
+        .padding(.horizontal, 9)
+        .padding(.vertical, 3)
+        .background(.black.opacity(0.4), in: .capsule)
+        .accessibilityElement(children: .combine)
     }
 }
