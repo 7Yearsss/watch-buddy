@@ -104,11 +104,7 @@ struct OutingSheet: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                HStack {
-                    Text("布告栏").font(PixelFont.font(24)).accessibilityAddTraits(.isHeader)
-                    Spacer()
-                    Beans(n: w?.beans ?? 0, today: model.beansToday)
-                }
+                PanelTitle(title: "布告栏") { Beans(n: w?.beans ?? 0, today: model.beansToday) }
                 meters
                 if let o = w?.outing {
                     out(kind: o.kind.rawValue, id: o.id, start: o.start, end: o.end)
@@ -121,10 +117,7 @@ struct OutingSheet: View {
             .padding(20)
             .animation(reduceMotion ? nil : Motion.base, value: w?.outing == nil)
         }
-        .foregroundStyle(Paper.ink)
-        .background(Paper.card)
-        .environment(\.colorScheme, .light)
-        .environment(\.inJournal, true)
+        .islandPanel()
     }
 
     // MARK: How it's doing
@@ -165,19 +158,40 @@ struct OutingSheet: View {
                 }
             }
             .paperCard()
-            HStack {
-                Spacer()
-                Button("叫回来") { confirmRecall = true }
-                    .otherButtonSmall()
-                    .disabled(busy)
-                    .confirmationDialog("现在叫它回来？", isPresented: $confirmRecall, titleVisibility: .visible) {
-                        Button("叫回来") {
-                            Task { await model.outing(.recall(todaySteps: model.stepsSoFar ?? 0)) }
-                        }
-                    } message: {
+            // Calling it back asks first, on a slip of paper that unfolds in place of the button.
+            Group {
+                if confirmRecall {
+                    VStack(alignment: .leading, spacing: 12) {
                         Text(kind == "work" ? "只拿到已经干满的小时，没有加班费。" : "这节课白上了，今天还能再上一节。")
+                            .font(.subheadline)
+                            .foregroundStyle(Paper.soft)
+                            .fixedSize(horizontal: false, vertical: true)
+                        HStack(spacing: 10) {
+                            Spacer()
+                            Button("算了") { confirmRecall = false }
+                                .otherButtonSmall()
+                            Button("叫回来") {
+                                confirmRecall = false
+                                Task { await model.outing(.recall(todaySteps: model.stepsSoFar ?? 0)) }
+                            }
+                            .mainButtonSmall()
+                            .disabled(busy)
+                        }
                     }
+                    .paperCard()
+                    .transition(.asymmetric(insertion: .opacity.combined(with: .scale(scale: 0.96, anchor: .bottomTrailing)),
+                                            removal: .opacity))
+                } else {
+                    HStack {
+                        Spacer()
+                        Button("叫回来") { confirmRecall = true }
+                            .otherButtonSmall()
+                            .disabled(busy)
+                    }
+                    .transition(.opacity)
+                }
             }
+            .animation(reduceMotion ? nil : Motion.base, value: confirmRecall)
         }
     }
 

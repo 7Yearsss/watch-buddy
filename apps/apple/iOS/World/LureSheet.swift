@@ -29,11 +29,7 @@ struct LureSheet: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                HStack {
-                    Text(Self.title(spot)).font(PixelFont.font(24))
-                    Spacer()
-                    Beans(n: world?.beans ?? 0, today: model.beansToday)
-                }
+                PanelTitle(title: Self.title(spot)) { Beans(n: world?.beans ?? 0, today: model.beansToday) }
                 slots
                 if !visitors.isEmpty { guests }
                 if !pocket.isEmpty { pocketRow }
@@ -41,9 +37,7 @@ struct LureSheet: View {
             }
             .padding(20)
         }
-        .foregroundStyle(Paper.ink)
-        .background(Color(red: 0.98, green: 0.94, blue: 0.84))
-        .environment(\.colorScheme, .light)
+        .islandPanel()
         .sensoryFeedback(.success, trigger: beans) { old, new in new < old }
         .animation(reduceMotion ? nil : Motion.pop, value: here)
         .animation(reduceMotion ? nil : Motion.pop, value: pocket)
@@ -159,7 +153,7 @@ struct LureSheet: View {
 }
 
 /// An item's world sprite on a small paper tile, with a count when there's more than one.
-private struct ItemTile: View {
+struct ItemTile: View {
     let item: String
     var size: CGFloat
     var count = 0

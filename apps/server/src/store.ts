@@ -66,6 +66,8 @@ export interface Store {
   /** Inserts or updates by original transaction; the purchase moves to `userId` if another account had it. */
   savePurchase(row: PurchaseRow): Promise<void>;
   purchasesOf(userId: string): Promise<PurchaseRow[]>;
+  /** Who holds a subscription (by its original transaction), if anyone yet. */
+  purchaseOwner(originalId: string): Promise<string | null>;
   getGame(userId: string): Promise<{ state: GameState; rev: number } | null>;
   /** Inserts when `rev` is 0, otherwise updates only if the stored rev still matches. Returns false on a lost race. */
   saveGame(userId: string, state: GameState, rev: number, now: string, days?: DayRow[]): Promise<boolean>;
@@ -179,6 +181,9 @@ export function d1Store(db: D1Database): Store {
         )
         .bind(r.originalId, r.userId, r.product, r.expiresAt, r.revoked ? 1 : 0, r.updatedAt)
         .run();
+    },
+    async purchaseOwner(originalId) {
+      return (await db.prepare("SELECT user_id FROM purchases WHERE original_id = ?").bind(originalId).first<{ user_id: string }>())?.user_id ?? null;
     },
     async purchasesOf(userId) {
       const { results } = await db.prepare("SELECT * FROM purchases WHERE user_id = ?").bind(userId).all<Record<string, unknown>>();
@@ -402,6 +407,9 @@ export function memoryStore(): Store {
     },
     async savePurchase(r) {
       purchases.set(r.originalId, copy(r));
+    },
+    async purchaseOwner(originalId) {
+      return purchases.get(originalId)?.userId ?? null;
     },
     async purchasesOf(userId) {
       return [...purchases.values()].filter((p) => p.userId === userId).map(copy);

@@ -1164,7 +1164,6 @@ struct CloseButton: View {
             Image(systemName: "xmark").font(.body.weight(.bold)).frame(width: 40, height: 40)
         }
         .buttonStyle(.plain)
-        .foregroundStyle(.white)
         .glassCircle()
         .accessibilityLabel(Text("关闭"))
     }

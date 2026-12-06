@@ -81,24 +81,33 @@ extension View {
             }
     }
 
-    /// Liquid Glass on iOS 26, a material before it.
+    /// A chip for a control floating over a scene. On the phone it's the journal's paper (docs/design/21: no system
+    /// glass in the game's own screens); on the watch, Liquid Glass (a material before watchOS 26).
     @ViewBuilder
     func glassCapsule(interactive: Bool = false, tint: Color? = nil) -> some View {
+        #if os(iOS)
+        foregroundStyle(PaperChip.ink).background { PaperChip(shape: Capsule(), tint: tint) }
+        #else
         if #available(iOS 26, watchOS 26, *) {
             glassEffect(interactive ? .regular.tint(tint).interactive() : .regular.tint(tint), in: .capsule)
         } else {
             background(.ultraThinMaterial, in: .capsule)
         }
+        #endif
     }
 
-    /// Liquid Glass circle for a single icon button.
+    /// The same, round, for a single icon button.
     @ViewBuilder
     func glassCircle() -> some View {
+        #if os(iOS)
+        foregroundStyle(PaperChip.ink).background { PaperChip(shape: Circle(), tint: nil) }
+        #else
         if #available(iOS 26, watchOS 26, *) {
             glassEffect(.regular.interactive(), in: .circle)
         } else {
             background(.ultraThinMaterial, in: .circle)
         }
+        #endif
     }
 
     /// The main action on a screen.
@@ -189,3 +198,23 @@ struct GlassGroup<Content: View>: View {
         }
     }
 }
+
+#if os(iOS)
+/// The journal's paper as a chip (docs/design/21): cream paper, an inked rim, a hard shadow a pixel or two down, like
+/// the kit's parts. In dark mode too: it's paper.
+struct PaperChip<S: InsettableShape>: View {
+    let shape: S
+    let tint: Color?
+
+    static var ink: Color { Color(red: 0.24, green: 0.16, blue: 0.1) }
+    private static let paper = Color(red: 0.97, green: 0.92, blue: 0.8)
+    private static let rim = Color(red: 0.36, green: 0.23, blue: 0.14)
+
+    var body: some View {
+        shape.fill(Self.paper)
+            .overlay { if let tint { shape.fill(tint.opacity(0.28)) } }
+            .overlay { shape.strokeBorder(Self.rim, lineWidth: 2) }
+            .background { shape.fill(Self.rim.opacity(0.45)).offset(y: 2) }
+    }
+}
+#endif

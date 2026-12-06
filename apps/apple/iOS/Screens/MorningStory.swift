@@ -45,7 +45,6 @@ struct MorningStory: View {
                             .symbolEffect(.bounce, options: .nonRepeating, value: finished)
                     }
                     .buttonStyle(.plain)
-                    .foregroundStyle(.white)
                     .glassCircle()
                     .accessibilityLabel(Text("关闭"))
                 }

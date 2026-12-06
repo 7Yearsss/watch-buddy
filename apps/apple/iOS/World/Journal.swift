@@ -336,6 +336,7 @@ struct WorldHome: View {
     /// with reduce motion, the book just fades in.
     private func openBook() {
         bookRun += 1
+        JournalSound.open()
         let run = bookRun
         guard JournalArt.ready, !reduceMotion, let opening = JournalArt.opening else {
             dim = 1
@@ -372,6 +373,7 @@ struct WorldHome: View {
     private func closeBook() {
         guard stage == .open else { return }
         bookRun += 1
+        JournalSound.close()
         let run = bookRun
         guard JournalArt.ready, !reduceMotion, let closing = JournalArt.closing else {
             withAnimation(Motion.base) { stage = .shut }
@@ -623,6 +625,7 @@ struct JournalCloseButton: View {
     private func shut() {
         guard !closing else { return }
         closing = true
+        JournalSound.strap()
         let done = { if let closer { closer.close() } else { dismiss() } }
         if reduceMotion { done(); return }
         withAnimation(.spring(duration: 0.18, bounce: 0)) { pull = max(pull, 10) }
@@ -706,30 +709,24 @@ struct PocketSheet: View {
     }
 
     var body: some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 4), spacing: 12) {
-            ForEach(items, id: \.item) { entry in
-                Button { pick(entry.item) } label: {
-                    VStack(spacing: 6) {
-                        if let ui = UIImage(named: "world-i-\(entry.item)") {
-                            Image(uiImage: ui).interpolation(.none).resizable().scaledToFit().frame(width: 36, height: 36)
-                        }
-                        Text(entry.count, format: .number).font(.footnote.weight(.semibold).monospacedDigit()).foregroundStyle(Palette.muted)
+        VStack(alignment: .leading, spacing: 14) {
+            PanelTitle("口袋")
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 4), spacing: 10) {
+                ForEach(items, id: \.item) { entry in
+                    Button { pick(entry.item) } label: {
+                        ItemTile(item: entry.item, size: 44, count: entry.count)
                     }
-                    .frame(maxWidth: .infinity, minHeight: 76)
-                    .background(Palette.card, in: .rect(cornerRadius: 18))
+                    .buttonStyle(PressScale())
+                    .accessibilityLabel(Text(Self.name(entry.item)))
+                    .accessibilityValue(Text("\(entry.count)"))
                 }
-                .buttonStyle(PressScale())
-                .accessibilityLabel(Text(Self.name(entry.item)))
-                .accessibilityValue(Text("\(entry.count)"))
             }
         }
-        .padding(.horizontal, 16)
+        .padding(.horizontal, 20)
         .padding(.top, 26)
         .frame(maxHeight: .infinity, alignment: .top)
-        .presentationDetents([.height(items.count > 4 ? 236 : 148)])
-        .presentationDragIndicator(.visible)
-        .presentationBackground(Palette.bg)
-        .presentationCornerRadius(28)
+        .presentationDetents([.height(items.count > 4 ? 290 : 196)])
+        .islandPanel()
         .sensoryFeedback(.selection, trigger: items.map(\.count))
     }
 }
@@ -782,20 +779,21 @@ struct FriendPicker: View {
                         }
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 12)
-                        .background(Palette.card, in: .rect(cornerRadius: 20))
+                        .background(Paper.well.opacity(0.45), in: .rect(cornerRadius: 14))
                         .overlay(alignment: .topTrailing) {
                             if f.giftedToday {
                                 Image(systemName: "envelope.badge.fill").font(.caption).foregroundStyle(Palette.accent).padding(8)
                             }
                         }
                     }
-                    .buttonStyle(.plain)
-                    .foregroundStyle(Palette.ink)
+                    .buttonStyle(PressScale())
                 }
             }
-            .padding(20)
+            .padding(.horizontal, 20)
+            .padding(.bottom, 20)
         }
-        .presentationDetents([.height(friends.count > 3 ? 360 : 220), .large])
-        .presentationDragIndicator(.visible)
+        .safeAreaInset(edge: .top, spacing: 14) { PanelTitle("好友").padding(.horizontal, 20).padding(.top, 26) }
+        .presentationDetents([.height(friends.count > 3 ? 410 : 270), .large])
+        .islandPanel()
     }
 }

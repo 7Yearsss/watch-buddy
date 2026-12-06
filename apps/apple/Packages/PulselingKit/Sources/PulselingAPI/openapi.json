@@ -2058,6 +2058,19 @@
           "transactions"
         ]
       },
+      "AppleNoticeBody": {
+        "type": "object",
+        "properties": {
+          "signedPayload": {
+            "type": "string",
+            "maxLength": 60000,
+            "description": "App Store Server Notifications V2: the signed payload, as Apple posts it"
+          }
+        },
+        "required": [
+          "signedPayload"
+        ]
+      },
       "WorldActionBody": {
         "type": "object",
         "properties": {
@@ -3469,6 +3482,38 @@
                 }
               }
             }
+          },
+          "422": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/apple/notifications": {
+      "post": {
+        "operationId": "appleNotification",
+        "summary": "App Store Server Notifications V2: renewals, expiries, refunds reach the server without the app",
+        "description": "Apple posts here (the URL is set in App Store Connect). The payload and the transaction inside are checked against Apple's certificates. The subscription is matched by its original transaction, or for a first purchase by the appAccountToken the phone set (the account id).",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AppleNoticeBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Taken (or ignored: another app, no transaction, nobody we know)"
           },
           "422": {
             "description": "Invalid input",

@@ -150,6 +150,10 @@ export const PlusSyncBody = z
   .object({ transactions: z.array(z.string().max(20000)).max(20).openapi({ description: "StoreKit 2 jwsRepresentation of every current entitlement" }) })
   .openapi("PlusSyncBody");
 
+export const AppleNoticeBody = z
+  .object({ signedPayload: z.string().max(60000).openapi({ description: "App Store Server Notifications V2: the signed payload, as Apple posts it" }) })
+  .openapi("AppleNoticeBody");
+
 export const ApiError = z
   .object({ error: z.object({ code: z.string(), message: z.string() }) })
   .openapi("Error");

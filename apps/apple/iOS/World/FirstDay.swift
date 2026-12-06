@@ -66,6 +66,7 @@ struct FirstDayStamps: View {
         .paperCard(padding: 0)
         .animation(reduceMotion ? nil : .spring(duration: 0.35, bounce: 0.35), value: done)
         .sensoryFeedback(.impact(weight: .medium), trigger: done.count)
+        .onChange(of: done.count) { old, new in if new > old { JournalSound.stamp() } }
     }
 
     @ViewBuilder private func icon(_ step: FirstDay.Step) -> some View {

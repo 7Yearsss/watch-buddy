@@ -133,6 +133,7 @@ struct JournalBook: View {
         }
         .ignoresSafeArea()
         .sensoryFeedback(.selection, trigger: page)
+        .onChange(of: page) { JournalSound.page() }
     }
 
     /// One page: the paper, and the page's screen inside its frame.

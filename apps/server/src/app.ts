@@ -54,11 +54,12 @@ import {
   type GameState,
 } from "@pulseling/game";
 import { hashToken, newToken } from "./auth";
-import { AppleProofError, verifyIdentityToken, verifyTransaction, type AppleKeys, type AppStoreTransaction } from "./apple";
+import { AppleProofError, verifyIdentityToken, verifyNotice, verifyTransaction, type AppleKeys, type AppStoreNotice, type AppStoreTransaction } from "./apple";
 import { Account, ApiError, ConfigBody, PublicConfig, Charge, ChatBody, DayResponse, DayUpload, EvolveBody, LoadoutBody, NewGame, PetView, TargetBody, AddFriendBody, DefenceBody, FriendsView, NameBody, ReactBody, SparBody, SparOutcome } from "./schema";
 import { friendsView, nameOf, namesOf, TOGETHER_GOAL, togetherKey, weekSteps, record, sparSummary, type StoredSpar } from "./friends";
 import { squadView, SQUAD_MAX } from "./squads";
-import { AccountInfo, AppleSignInBody, PlusSyncBody, WorldActionBody } from "./schema";
+import { privacyPage } from "./legal";
+import { AccountInfo, AppleNoticeBody, AppleSignInBody, PlusSyncBody, WorldActionBody } from "./schema";
 import { TopperBody, SkyBody, CatchBody, CatchOutcome, GiftOpened, PartnerBody, SquadInviteBody, SquadJoinBody, SquadView, TitleBody } from "./schema";
 import type { DayRow, Store } from "./store";
 import { petView } from "./view";
@@ -83,6 +84,8 @@ export interface Deps {
   appleKeys?: AppleKeys;
   /** Checks a StoreKit 2 signed transaction; tests pass their own. */
   verifyPurchase?: (jws: string, now: Date) => Promise<AppStoreTransaction>;
+  /** Checks an App Store Server Notification's signed payload; tests pass their own. */
+  verifyNotice?: (jws: string, now: Date) => Promise<AppStoreNotice>;
 }
 
 const HISTORY_DAYS = 28;
@@ -144,10 +147,15 @@ export function createApp(deps: Deps) {
     c.header("Vary", "Accept-Language", { append: true });
   });
 
+  // The privacy policy (the App Store and the subscription sheet link here).
+  app.get("/privacy", (c) => c.html(privacyPage(c.get("locale"))));
+
   // Every /v1 route except creating an account needs the bearer token.
   app.use("/v1/*", async (c, next) => {
     if (c.req.method === "POST" && c.req.path === "/v1/accounts") return next();
     if (c.req.method === "GET" && c.req.path === "/v1/config") return next();
+    // Apple's server calls this one; the signed payload is its proof.
+    if (c.req.method === "POST" && c.req.path === "/v1/apple/notifications") return next();
     if (c.req.method === "OPTIONS") return next();
     const token = c.req.header("authorization")?.match(/^Bearer (.+)$/)?.[1];
     const userId = token ? await store.userIdForToken(await hashToken(token)) : null;
@@ -216,6 +224,8 @@ export function createApp(deps: Deps) {
   // ───── Sign in with Apple and Plus (docs/design/15) ─────
 
   const bundleIds = deps.appleBundleIds ?? [];
+  /** The game's Plus switch follows the App Store: on starts it (as the trial did), off ends it. */
+  const followPlus = (plus: boolean) => (s: GameState): GameState => (plus === (s.trial === "active") ? s : plus ? startTrial(s) : { ...s, trial: "none" });
   const plusOf = (rows: Awaited<ReturnType<Store["purchasesOf"]>>) => {
     const t = now().toISOString();
     const live = rows.filter((r) => !r.revoked && (r.expiresAt === null || r.expiresAt > t)).sort((a, b) => (b.expiresAt ?? "9").localeCompare(a.expiresAt ?? "9"));
@@ -295,7 +305,48 @@ export function createApp(deps: Deps) {
         });
       }
       const plus = plusOf(await store.purchasesOf(userId)) !== null;
-      return c.json(await viewAfter(c.get("locale"), userId, (s) => (plus === (s.trial === "active") ? s : plus ? startTrial(s) : { ...s, trial: "none" })), 200);
+      return c.json(await viewAfter(c.get("locale"), userId, followPlus(plus)), 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: "post",
+      path: "/v1/apple/notifications",
+      operationId: "appleNotification",
+      summary: "App Store Server Notifications V2: renewals, expiries, refunds reach the server without the app",
+      description:
+        "Apple posts here (the URL is set in App Store Connect). The payload and the transaction inside are checked against Apple's certificates. The subscription is matched by its original transaction, or for a first purchase by the appAccountToken the phone set (the account id).",
+      request: body(AppleNoticeBody),
+      responses: { 200: { description: "Taken (or ignored: another app, no transaction, nobody we know)" }, 422: errors[422] },
+    }),
+    async (c) => {
+      const at = now();
+      let tx: AppStoreTransaction;
+      try {
+        const notice = await (deps.verifyNotice ?? verifyNotice)(c.req.valid("json").signedPayload, at);
+        const data = notice.data;
+        if (!data?.signedTransactionInfo || (data.bundleId && !bundleIds.includes(data.bundleId))) return c.body(null, 200);
+        tx = await (deps.verifyPurchase ?? verifyTransaction)(data.signedTransactionInfo, at);
+      } catch {
+        // not Apple's signature, or not even a JWS: either way nothing to act on
+        throw new ApiFailure(422, "bad_notification", "Apple couldn't confirm this notification");
+      }
+      if (!bundleIds.includes(tx.bundleId)) return c.body(null, 200);
+      const token = tx.appAccountToken?.toLowerCase();
+      const owner = (await store.purchaseOwner(tx.originalTransactionId)) ?? (token && (await store.getGame(token)) ? token : null);
+      if (!owner) return c.body(null, 200);
+      await store.savePurchase({
+        originalId: tx.originalTransactionId,
+        userId: owner,
+        product: tx.productId,
+        expiresAt: tx.expiresDate ? new Date(tx.expiresDate).toISOString() : null,
+        revoked: tx.revocationDate != null,
+        updatedAt: at.toISOString(),
+      });
+      const plus = plusOf(await store.purchasesOf(owner)) !== null;
+      if (await store.getGame(owner)) await viewAfter("zh", owner, followPlus(plus));
+      return c.body(null, 200);
     },
   );
 

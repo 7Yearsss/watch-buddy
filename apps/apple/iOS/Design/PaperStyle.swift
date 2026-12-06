@@ -60,6 +60,7 @@ struct LeatherButtonStyle: ButtonStyle {
             }
             .contentShape(.rect)
             .sensoryFeedback(.impact(weight: .light), trigger: down) { _, now in now }
+            .onChange(of: down) { _, now in if now { JournalSound.press() } }
     }
 }
 
@@ -84,6 +85,7 @@ struct PaperButtonStyle: ButtonStyle {
             .scaleEffect(down ? 0.97 : 1)
             .animation(down ? Motion.press : Motion.pop, value: down)
             .contentShape(.rect)
+            .onChange(of: down) { _, now in if now { JournalSound.paper() } }
     }
 }
 
@@ -138,6 +140,7 @@ private struct SealToggle: View {
         .buttonStyle(.plain)
         .opacity(enabled ? 1 : 0.5)
         .sensoryFeedback(trigger: configuration.isOn) { _, on in on ? .impact(weight: .medium) : .impact(weight: .light) }
+        .onChange(of: configuration.isOn) { _, on in if on { JournalSound.stamp() } else { JournalSound.lift() } }
         .accessibilityRepresentation {
             Toggle(isOn: configuration.$isOn) { configuration.label }
         }

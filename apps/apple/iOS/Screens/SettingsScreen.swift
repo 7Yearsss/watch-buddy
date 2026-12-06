@@ -20,6 +20,8 @@ struct SettingsScreen: View {
     @AppStorage(SkyReader.enabledKey) private var sky = false
     @State private var confirmDelete = false
     @State private var plusShown = false
+    /// Plus is on: the App Store's own sheet to change or cancel it.
+    @State private var manageShown = false
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
@@ -134,7 +136,7 @@ struct SettingsScreen: View {
             .animation(Motion.fast, value: model.busy)
             .sensoryFeedback(.success, trigger: model.account?.apple) { old, new in old == false && new == true }
 
-            Button { plusShown = true } label: {
+            Button { if model.account?.plus == true { manageShown = true } else { plusShown = true } } label: {
                 HStack {
                     Label { Text(verbatim: "Pulseling Plus") } icon: { Image(systemName: "sparkles").foregroundStyle(.orange) }
                     Spacer()
@@ -145,6 +147,8 @@ struct SettingsScreen: View {
                 .foregroundStyle(Tone.ink)
             }
             .animation(Motion.pop, value: model.account?.plus)
+            .manageSubscriptionsSheet(isPresented: $manageShown)
+            .onChange(of: manageShown) { _, open in if !open { Task { await Plus.sync(model) } } }
         }
     }
 

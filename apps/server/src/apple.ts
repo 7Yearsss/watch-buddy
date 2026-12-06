@@ -190,6 +190,23 @@ async function signedBy(child: Cert, parent: Cert): Promise<boolean> {
  * link's signature and dates, the marker extensions, then the JWS signature itself. `root` can be swapped in tests.
  */
 export async function verifyTransaction(jws: string, now: Date, root = APPLE_ROOT_G3_SHA256): Promise<AppStoreTransaction> {
+  return verifySigned<AppStoreTransaction>(jws, now, root);
+}
+
+/** An App Store Server Notification (V2), as far as the server reads it. */
+export interface AppStoreNotice {
+  notificationType: string;
+  subtype?: string;
+  notificationUUID?: string;
+  data?: { bundleId?: string; environment?: string; signedTransactionInfo?: string };
+}
+
+/** Checks an App Store Server Notification's signedPayload: the same chain and signature as a transaction. */
+export async function verifyNotice(jws: string, now: Date, root = APPLE_ROOT_G3_SHA256): Promise<AppStoreNotice> {
+  return verifySigned<AppStoreNotice>(jws, now, root);
+}
+
+async function verifySigned<T>(jws: string, now: Date, root: string): Promise<T> {
   const [h, p, sig] = jws.split(".");
   if (!h || !p || !sig) fail("not a JWS");
   const header = json(b64urlBytes(h!)) as { alg?: string; x5c?: string[] };
@@ -203,5 +220,5 @@ export async function verifyTransaction(jws: string, now: Date, root = APPLE_ROO
   if (leaf!.curve !== "P-256") fail("unexpected leaf key");
   const ok = await crypto.subtle.verify({ name: "ECDSA", hash: "SHA-256" }, await keyOf(leaf!), b64urlBytes(sig!), new TextEncoder().encode(`${h}.${p}`));
   if (!ok) fail("bad signature");
-  return json(b64urlBytes(p!)) as AppStoreTransaction;
+  return json(b64urlBytes(p!)) as T;
 }

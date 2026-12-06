@@ -114,7 +114,6 @@ struct PetScreen: View {
         .frame(height: inJournal ? 360 : 420)
         .overlay(alignment: .topTrailing) {
             ShareCardButton(view: view, kind: .pet)
-                .foregroundStyle(inJournal ? AnyShapeStyle(Paper.ink) : AnyShapeStyle(.white))
                 .glassCircle()
                 .padding(.trailing, 16)
                 .padding(.top, inJournal ? 4 : 58) // out of the journal, below the status bar: the page runs under it

@@ -8,6 +8,9 @@ import SwiftUI
 enum Plus {
     /// One subscription group, yearly first. Both start with a 7-day free trial (an introductory offer in App Store Connect).
     static let products = ["pulseling.plus.yearly", "pulseling.plus.monthly"]
+    /// Linked from the sheet (the App Store asks for both): our privacy policy, and Apple's standard terms.
+    static let privacy = URL(string: "https://api.pulseling.workers.dev/privacy")!
+    static let terms = URL(string: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/")!
 
     /// For the life of the app: what it holds now, then every change (renewals, refunds, a purchase on another device).
     static func watch(_ model: AppModel) async {
@@ -27,30 +30,43 @@ enum Plus {
     }
 }
 
-/// The App Store's own subscription sheet, under the pet and what Plus adds. Restore is on it too.
+/// The App Store's own subscription sheet (prices, the free week, terms and restore are the system's, as review
+/// expects), on the journal's paper: the pet, and what Plus adds. Purchases carry the account id, so Apple's server
+/// notifications reach the right save.
 struct PlusSheet: View {
     @Bindable var model: AppModel
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         SubscriptionStoreView(productIDs: Plus.products) {
-            VStack(spacing: 18) {
-                if let v = model.view { PetFigure(look: .init(v.display), size: 120) }
-                Text(verbatim: "Pulseling Plus").font(.largeTitle.weight(.bold))
+            VStack(spacing: 16) {
+                if let v = model.view { LivePet(look: .init(v.display), size: 120, moves: v.moves) }
+                Text(verbatim: "Pulseling Plus").font(PixelFont.font(28))
                 VStack(alignment: .leading, spacing: 12) {
                     Label("它会开口说话", systemImage: "bubble.left.and.text.bubble.right.fill")
                     Label("每周一封亲手写的信", systemImage: "envelope.fill")
                     Label("全部历史和趋势", systemImage: "chart.line.uptrend.xyaxis")
                 }
                 .font(.headline)
-                .foregroundStyle(Palette.ink)
+                .padding(14)
+                .paperCard(padding: 0)
             }
+            .foregroundStyle(Paper.ink)
             .padding(.top, 24)
             .padding(.horizontal, 20)
         }
         .subscriptionStoreButtonLabel(.multiline)
         .storeButton(.visible, for: .restorePurchases)
-        .tint(Palette.accent)
+        .storeButton(.visible, for: .policies)
+        .subscriptionStorePolicyDestination(url: Plus.privacy, for: .privacyPolicy)
+        .subscriptionStorePolicyDestination(url: Plus.terms, for: .termsOfService)
+        .containerBackground(for: .subscriptionStore) { PaperPage() }
+        .inAppPurchaseOptions { _ in
+            guard let id = model.account?.userId.flatMap(UUID.init(uuidString:)) else { return [] }
+            return [.appAccountToken(id)]
+        }
+        .environment(\.colorScheme, .light)
+        .tint(Color(red: 0.55, green: 0.27, blue: 0.16))
         .onInAppPurchaseCompletion { _, result in
             guard case .success(.success(let verified)) = result else { return }
             if case .verified(let t) = verified { await t.finish() }

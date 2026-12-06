@@ -67,7 +67,9 @@ public struct AccountStatus: Equatable, Sendable {
     public var plus: Bool
     /// ISO time Plus runs until, if it ends.
     public var plusUntil: String?
-    public init(apple: Bool, plus: Bool, plusUntil: String? = nil) { self.apple = apple; self.plus = plus; self.plusUntil = plusUntil }
+    /// The account id (a UUID): purchases carry it as their appAccountToken, so Apple's notifications find the account.
+    public var userId: String?
+    public init(apple: Bool, plus: Bool, plusUntil: String? = nil, userId: String? = nil) { self.apple = apple; self.plus = plus; self.plusUntil = plusUntil; self.userId = userId }
 }
 
 public enum PulselingServer {
@@ -518,7 +520,7 @@ public struct PulselingService: Sendable {
         switch try await client.getAccount() {
         case .ok(let r):
             let info = try r.body.json
-            return AccountStatus(apple: info.apple, plus: info.plus != nil, plusUntil: info.plus?.expires)
+            return AccountStatus(apple: info.apple, plus: info.plus != nil, plusUntil: info.plus?.expires, userId: info.userId)
         case .undocumented(let status, _): throw PulselingError.server(status: status)
         case let other: throw PulselingError.rejected("\(other)")
         }
