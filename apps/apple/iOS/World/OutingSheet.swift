@@ -24,9 +24,12 @@ struct OutingBack: Equatable {
     let beans: Int
     let grade: String?
     let gain: Int
+    /// Something it picked up on the way.
+    let found: String?
 
     init?(_ w: WorldState?) {
-        guard let b = w?.back, b.beans > 0 || b.gain > 0 else { return nil }
+        guard let b = w?.back, b.beans > 0 || b.gain > 0 || b.found != nil else { return nil }
+        found = b.found ?? nil
         work = b.kind.rawValue == "work"
         id = b.id
         beans = b.beans
@@ -55,6 +58,9 @@ enum Board {
         default: "world-i-scroll"
         }
     }
+
+    /// What can be packed for lunch: the garden's crops (the game's WORLD_FOODS).
+    static let foods = PocketSheet.foods
 
     static func course(_ id: String) -> LocalizedStringKey {
         switch id {
@@ -86,6 +92,8 @@ struct OutingSheet: View {
     @State private var hours = 4
     @State private var course = "hp"
     @State private var confirmRecall = false
+    /// A food from the pocket packed for the way (nil: none).
+    @State private var lunch: String?
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -127,7 +135,7 @@ struct OutingSheet: View {
                 .accessibilityLabel(Text("饱"))
             NeedMeter(art: nil, symbol: "drop.fill", value: needs.clean, tint: Color(red: 0.3, green: 0.6, blue: 0.85))
                 .accessibilityLabel(Text("干净"))
-            NeedMeter(art: "bean", symbol: nil, value: needs.mood, tint: Color(red: 0.86, green: 0.3, blue: 0.35))
+            NeedMeter(art: "heart", symbol: nil, value: needs.mood, tint: Color(red: 0.86, green: 0.3, blue: 0.35))
                 .accessibilityLabel(Text("心情"))
         }
         .frame(maxWidth: .infinity)
@@ -212,8 +220,8 @@ struct OutingSheet: View {
             .animation(reduceMotion ? nil : Motion.pop, value: hours)
             .sensoryFeedback(.selection, trigger: hours)
             let cost = b.work.first { $0.hours == hours }
-            go(full: Double(cost?.full ?? 0), mood: Double(cost?.mood ?? 0), moodToGo: Double(b.moodToGo), title: "出发") {
-                .goOut(kind: "work", job: job, hours: hours, todaySteps: model.stepsSoFar ?? 0)
+            go(w, full: cost?.full ?? 0, mood: cost?.mood ?? 0, title: "出发") {
+                .goOut(kind: "work", job: job, hours: hours, todaySteps: model.stepsSoFar ?? 0, lunch: lunch)
             }
         }
         }
@@ -251,28 +259,40 @@ struct OutingSheet: View {
             .sensoryFeedback(.selection, trigger: course)
             .opacity(b.studiedToday ? 0.45 : 1)
             .disabled(b.studiedToday)
-            go(full: Double(b.course.full), mood: Double(b.course.mood), moodToGo: Double(b.moodToGo), title: "去上课", blocked: b.studiedToday) {
-                .goOut(kind: "study", job: course, hours: b.course.hours, todaySteps: model.stepsSoFar ?? 0)
+            go(w, full: b.course.full, mood: b.course.mood, title: "去上课", blocked: b.studiedToday) {
+                .goOut(kind: "study", job: course, hours: b.course.hours, todaySteps: model.stepsSoFar ?? 0, lunch: lunch)
             }
         }
         }
     }
 
-    /// What going costs (red where it hasn't enough), and the button.
-    private func go(full: Double, mood: Double, moodToGo: Double, title: LocalizedStringKey, blocked: Bool = false, action: @escaping () -> WorldAction) -> some View {
-        let fed = needs.full >= full, happy = needs.mood >= moodToGo
+    /// The foods in the pocket that can go in its lunch box.
+    private func foods(_ w: WorldState) -> [String] {
+        w.pocket.filter { Board.foods.contains($0.item) && $0.count > 0 }.map(\.item)
+    }
+
+    /// The lunch box (tap a food to pack it, again to take it out), what going costs, and the button. It always
+    /// goes: a packed lunch just means its tummy doesn't pay.
+    private func go(_ w: WorldState, full: Int, mood: Int, title: LocalizedStringKey, blocked: Bool = false, action: @escaping () -> WorldAction) -> some View {
+        let packed = lunch.map { foods(w).contains($0) } ?? false
         return HStack(spacing: 12) {
-            Cost(art: "world-i-onigiri", n: Int(full), short: !fed)
-            Cost(art: "bean", n: Int(mood), short: !happy)
+            LunchBox(foods: foods(w), packed: packed ? lunch : nil) { item in
+                lunch = lunch == item ? nil : item
+            }
+            Cost(art: "world-i-onigiri", n: full, spared: packed)
+            Cost(art: "heart", n: mood, spared: false)
             Spacer()
             Button(title) {
+                let sent = action()
                 Task {
-                    if await model.outing(action()) { dismiss() }
+                    if await model.outing(sent) { lunch = nil; dismiss() }
                 }
             }
             .mainButtonSmall()
-            .disabled(!fed || !happy || blocked || busy)
+            .disabled(blocked || busy)
         }
+        .animation(reduceMotion ? nil : Motion.pop, value: packed)
+        .sensoryFeedback(.selection, trigger: lunch)
     }
 }
 
@@ -387,11 +407,11 @@ private struct ArtTile: View {
     }
 }
 
-/// What a trip costs from one of the needs.
+/// What a trip costs from one of the needs; struck through when the lunch box pays it instead.
 private struct Cost: View {
     let art: String
     let n: Int
-    let short: Bool
+    let spared: Bool
 
     var body: some View {
         HStack(spacing: 3) {
@@ -399,9 +419,57 @@ private struct Cost: View {
                 Image(uiImage: ui).interpolation(.none).resizable().frame(width: 16, height: 16)
             }
             Text(verbatim: "−\(n)").font(.caption.weight(.heavy).monospacedDigit())
+                .strikethrough(spared)
         }
-        .foregroundStyle(short ? Paper.fire : Paper.soft)
-        .changeEffect(.shake(rate: .fast), value: short)
+        .foregroundStyle(Paper.soft)
+        .opacity(spared ? 0.45 : 1)
+    }
+}
+
+/// The lunch box: empty, it's a dashed slot; tap and the pocket's foods fan out; tap one and it sits in the box.
+private struct LunchBox: View {
+    let foods: [String]
+    let packed: String?
+    let pick: (String) -> Void
+    @State private var open = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Button { if foods.isEmpty { return }; open.toggle() } label: {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .strokeBorder(Paper.soft.opacity(packed == nil ? 0.6 : 0), style: StrokeStyle(lineWidth: 1.5, dash: [3, 3]))
+                        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Paper.well.opacity(packed == nil ? 0.2 : 0.6)))
+                    if let packed, let ui = UIImage(named: "world-i-\(packed)") {
+                        Image(uiImage: ui).interpolation(.none).resizable().frame(width: 20, height: 20)
+                            .transition(.scale(scale: 0.4).combined(with: .opacity))
+                    } else if let ui = UIImage(named: "world-i-onigiri") {
+                        Image(uiImage: ui).interpolation(.none).resizable().frame(width: 16, height: 16).opacity(0.35)
+                    }
+                }
+                .frame(width: 34, height: 34)
+            }
+            .buttonStyle(PressScale())
+            .opacity(foods.isEmpty ? 0.4 : 1)
+            .accessibilityLabel(Text("便当"))
+            if open {
+                ForEach(foods, id: \.self) { item in
+                    Button { pick(item); open = false } label: {
+                        if let ui = UIImage(named: "world-i-\(item)") {
+                            Image(uiImage: ui).interpolation(.none).resizable().frame(width: 20, height: 20)
+                                .padding(5)
+                                .background(Circle().fill(Paper.well.opacity(item == packed ? 0.8 : 0.35)))
+                        }
+                    }
+                    .buttonStyle(PressScale())
+                    .transition(.scale(scale: 0.5, anchor: .leading).combined(with: .opacity))
+                    .accessibilityLabel(Text(PocketSheet.name(item)))
+                }
+            }
+        }
+        .animation(reduceMotion ? nil : Motion.pop, value: open)
+        .animation(reduceMotion ? nil : Motion.pop, value: packed)
     }
 }
 
@@ -418,6 +486,10 @@ struct HomeWith: View {
                 Text(verbatim: back.grade ?? "").font(PixelFont.font(24))
                 Image(systemName: Board.courseSymbol(back.id))
                 Text(verbatim: "+\(back.gain)").font(.headline.monospacedDigit())
+            }
+            if let found = back.found, let ui = UIImage(named: "world-i-\(found)") {
+                Image(uiImage: ui).interpolation(.none).resizable().frame(width: 20, height: 20)
+                    .transition(.scale.combined(with: .opacity))
             }
         }
         .padding(.horizontal, 16)

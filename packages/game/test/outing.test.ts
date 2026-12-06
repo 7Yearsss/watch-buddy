@@ -10,7 +10,7 @@ describe("needs (docs/design/19)", () => {
   it("drift down with time, never below zero, and food, a bath and a stroke bring them up", () => {
     let s = worldAct(game(), { action: "bathe" }, T0);
     expect(s.world.needs!.clean).toBe(100);
-    expect(needsAt(s.world.needs!, T0 + 10 * H).clean).toBe(70);
+    expect(needsAt(s.world.needs!, T0 + 10 * H).clean).toBe(85);
     expect(needsAt(s.world.needs!, T0 + 100 * H).full).toBe(0);
     const mood = needsAt(s.world.needs!, T0 + H).mood;
     s = worldAct(s, { action: "pet" }, T0 + H);
@@ -57,11 +57,21 @@ describe("outings", () => {
     expect(s.world.courses!.defense).toBe(2);
   });
 
-  it("won't go out hungry or unhappy", () => {
+  it("always goes, even hungry; a packed lunch spares its tummy and it brings something home", () => {
     const s = worldAct(game(), { action: "bathe" }, T0);
-    expect(() => worldAct(s, { action: "go", kind: "work", id: "courier", hours: 8, todaySteps: 0 }, T0 + 20 * H)).toThrow(/hungry/);
-    const sad = structuredClone(s);
-    sad.world.needs = { full: 100, clean: 100, mood: 10, at: T0, petted: 0 };
-    expect(() => worldAct(sad, { action: "go", kind: "work", id: "courier", hours: 1, todaySteps: 0 }, T0)).toThrow(/sad/);
+    s.world.needs = { full: 5, clean: 100, mood: 5, at: T0, petted: 0 };
+    const hungry = worldAct(s, { action: "go", kind: "work", id: "courier", hours: 1, todaySteps: 0 }, T0);
+    expect(hungry.world.needs!.full).toBe(0);
+
+    s.world.pocket.berry = 1;
+    let fed = worldAct(s, { action: "go", kind: "work", id: "courier", hours: 1, todaySteps: 0, lunch: "berry" }, T0);
+    expect(fed.world.pocket.berry).toBeUndefined();
+    expect(fed.world.needs!.full).toBe(5);
+    fed = worldAct(fed, { action: "claim", todaySteps: 0 }, T0 + H);
+    const found = fed.world.back!.found!;
+    expect(found).toBeTruthy();
+    expect(fed.world.pocket[found]).toBe(1);
+
+    expect(() => worldAct(s, { action: "go", kind: "work", id: "courier", hours: 1, todaySteps: 0, lunch: "carrot" }, T0)).toThrow(/not_in_pocket/);
   });
 });

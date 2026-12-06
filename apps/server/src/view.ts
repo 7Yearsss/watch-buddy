@@ -52,7 +52,6 @@ import {
   gradeFor,
   JOBS,
   jobOpen,
-  MOOD_TO_GO,
   NEED_DRIFT,
   needsAt,
   studiedToday,
@@ -292,7 +291,7 @@ function board(s: GameState) {
   const o = s.world.outing;
   return {
     needs: { full: Math.round(n.full), clean: Math.round(n.clean), mood: Math.round(n.mood), at: now, drift: NEED_DRIFT },
-    outing: o ? { kind: o.kind, id: o.id, hours: o.hours, start: o.start, end: o.end } : null,
+    outing: o ? { kind: o.kind, id: o.id, hours: o.hours, start: o.start, end: o.end, lunch: o.lunch ?? null } : null,
     back: s.world.back ?? null,
     board: {
       jobs: JOBS.map((j) => ({ id: j.id, rate: j.rate, open: jobOpen(s, j.id), needs: Object.entries(j.needs).map(([course, k]) => ({ course, n: k! })) })),
@@ -302,7 +301,7 @@ function board(s: GameState) {
       studiedToday: studiedToday(s),
       grade: gradeFor(s),
       gain: { ...COURSE_GAIN },
-      moodToGo: MOOD_TO_GO,
+      moodToGo: 0,
     },
   };
 }

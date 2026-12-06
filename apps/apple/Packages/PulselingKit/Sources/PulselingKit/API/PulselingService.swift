@@ -37,7 +37,7 @@ public enum WorldAction: Equatable, Sendable {
     case stroke
     case bathe
     /// Out from the notice board to work or to a class, called back early, or home at its time.
-    case goOut(kind: String, job: String, hours: Int, todaySteps: Double)
+    case goOut(kind: String, job: String, hours: Int, todaySteps: Double, lunch: String? = nil)
     case recall(todaySteps: Double)
     case claim(todaySteps: Double)
 
@@ -498,7 +498,9 @@ public struct PulselingService: Sendable {
         case .setOut(let place, let item): json["place"] = place; json["item"] = item
         case .takeBack(let place, let index): json["place"] = place; json["index"] = index
         case .stroke, .bathe: break
-        case .goOut(let kind, let job, let hours, let steps): json["kind"] = kind; json["job"] = job; json["hours"] = hours; json["todaySteps"] = max(0, steps)
+        case .goOut(let kind, let job, let hours, let steps, let lunch):
+            json["kind"] = kind; json["job"] = job; json["hours"] = hours; json["todaySteps"] = max(0, steps)
+            if let lunch { json["lunch"] = lunch }
         case .recall(let steps), .claim(let steps): json["todaySteps"] = max(0, steps)
         }
         let body: Components.Schemas.WorldActionBody = try Self.decode(JSONSerialization.data(withJSONObject: json))

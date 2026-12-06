@@ -1179,7 +1179,7 @@ export type WorldAction =
   | { action: "buy"; item: string }
   | { action: "pet" }
   | { action: "bathe" }
-  | { action: "go"; kind: "work" | "study"; id: string; hours: number; todaySteps: number }
+  | { action: "go"; kind: "work" | "study"; id: string; hours: number; todaySteps: number; lunch?: string | null }
   | { action: "recall"; todaySteps: number }
   | { action: "claim"; todaySteps: number };
 
@@ -1250,7 +1250,11 @@ export function worldAct(prev: GameState, a: WorldAction, now = Date.now()): Gam
     case "recall":
     case "claim":
       try {
-        if (a.action === "go") goOut(s, now, a.kind, a.id, a.hours, a.todaySteps);
+        if (a.action === "go") {
+          if (a.lunch && !WORLD_FOODS.includes(a.lunch)) throw new WorldRefusal("not_food");
+          if (a.lunch && !w.outing) take(a.lunch);
+          goOut(s, now, a.kind, a.id, a.hours, a.todaySteps, a.lunch ?? null);
+        }
         else comeHome(s, now, a.todaySteps, a.action === "recall");
       } catch (e) {
         if (e instanceof OutingRefusal) throw new WorldRefusal(e.code);

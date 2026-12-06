@@ -1789,6 +1789,13 @@
               },
               "end": {
                 "type": "number"
+              },
+              "lunch": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "The food packed for the way"
               }
             },
             "required": [
@@ -1839,6 +1846,13 @@
               },
               "recalled": {
                 "type": "boolean"
+              },
+              "found": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Something it picked up on the way (already in the pocket)"
               }
             },
             "required": [
@@ -1988,7 +2002,8 @@
                 ]
               },
               "moodToGo": {
-                "type": "integer"
+                "type": "integer",
+                "description": "Kept for older phones: always 0, it never refuses to go"
               }
             },
             "required": [
@@ -2081,6 +2096,14 @@
           "hours": {
             "type": "integer",
             "description": "How long a job (go)"
+          },
+          "lunch": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 20,
+            "description": "A food from the pocket packed for the way (go)"
           },
           "place": {
             "type": "string",

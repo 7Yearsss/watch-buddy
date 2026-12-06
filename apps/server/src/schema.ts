@@ -92,12 +92,12 @@ export const WorldView = z
       .optional()
       .openapi({ description: "Newer servers only (docs/design/19). Full, clean and happy, 0–100; they only change how it looks" }),
     outing: z
-      .object({ kind: z.enum(["work", "study"]), id: z.string(), hours: z.number(), start: z.number(), end: z.number() })
+      .object({ kind: z.enum(["work", "study"]), id: z.string(), hours: z.number(), start: z.number(), end: z.number(), lunch: z.string().nullable().optional().openapi({ description: "The food packed for the way" }) })
       .nullable()
       .optional()
       .openapi({ description: "Out working or at class (ms since the epoch)" }),
     back: z
-      .object({ kind: z.enum(["work", "study"]), id: z.string(), at: z.number(), beans: z.number().int(), grade: z.enum(["A", "B", "C"]).nullable(), gain: z.number().int(), recalled: z.boolean() })
+      .object({ kind: z.enum(["work", "study"]), id: z.string(), at: z.number(), beans: z.number().int(), grade: z.enum(["A", "B", "C"]).nullable(), gain: z.number().int(), recalled: z.boolean(), found: z.string().nullable().optional().openapi({ description: "Something it picked up on the way (already in the pocket)" }) })
       .nullable()
       .optional()
       .openapi({ description: "What the last outing brought back" }),
@@ -110,7 +110,7 @@ export const WorldView = z
         studiedToday: z.boolean(),
         grade: z.enum(["A", "B", "C"]).openapi({ description: "A class today would get this grade (last night's sleep)" }),
         gain: z.object({ A: z.number().int(), B: z.number().int(), C: z.number().int() }),
-        moodToGo: z.number().int(),
+        moodToGo: z.number().int().openapi({ description: "Kept for older phones: always 0, it never refuses to go" }),
       })
       .optional()
       .openapi({ description: "The notice board: jobs, classes and what going out costs" }),
@@ -123,6 +123,7 @@ export const WorldActionBody = z
     kind: z.enum(["work", "study"]).optional().openapi({ description: "Going out to work or to a class (go)" }),
     job: z.string().max(20).optional().openapi({ description: "The job or the class (go)" }),
     hours: z.number().int().optional().openapi({ description: "How long a job (go)" }),
+    lunch: z.string().max(20).nullable().optional().openapi({ description: "A food from the pocket packed for the way (go)" }),
     place: z.enum(["fire", "pond", "garden", "rock"]).optional().openapi({ description: "Where to set something out, or take it from (set, unset)" }),
     index: z.number().int().optional().openapi({ description: "Which of the things at `place` (unset)" }),
     spot: z.number().int().optional(),

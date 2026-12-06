@@ -329,7 +329,7 @@ export function createApp(deps: Deps) {
         : b.action === "buy" ? { action: "buy", item: need(b.item) }
         : b.action === "pet" ? { action: "pet" }
         : b.action === "bathe" ? { action: "bathe" }
-        : b.action === "go" ? { action: "go", kind: need(b.kind), id: need(b.job), hours: b.hours ?? 0, todaySteps: steps }
+        : b.action === "go" ? { action: "go", kind: need(b.kind), id: need(b.job), hours: b.hours ?? 0, todaySteps: steps, lunch: b.lunch ?? null }
         : b.action === "recall" ? { action: "recall", todaySteps: steps }
         : b.action === "claim" ? { action: "claim", todaySteps: steps }
         : { action: "eat", item: need(b.item) };

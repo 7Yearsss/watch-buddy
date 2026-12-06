@@ -29,6 +29,8 @@ export interface Outing {
   /** The day it went out and today's steps then, for the overtime. */
   day: string;
   stepsAt: number;
+  /** A food from the pocket packed for the way: it won't get hungry out there, and it looks around more. */
+  lunch?: string | null;
 }
 
 /** What the last outing brought back, for the phone to unpack when it's home. */
@@ -40,16 +42,20 @@ export interface Return {
   grade: "A" | "B" | "C" | null;
   gain: number;
   recalled: boolean;
+  /** Something small it picked up on the way (it's in the pocket already). */
+  found?: string | null;
 }
 
-/** Per hour. A day and more to run down. */
-export const NEED_DRIFT = { full: 4, clean: 3, mood: 3 } as const;
+/** Per hour. Two days and more to run down: it's a mood, not a chore. */
+export const NEED_DRIFT = { full: 2, clean: 1.5, mood: 1.5 } as const;
 export const FOOD_FULL = 25;
 export const PET_MOOD = 8;
 export const PET_EVERY_MS = 10 * 60_000;
 export const CATCH_MOOD = 20;
-/** Below this mood it won't go out. */
-export const MOOD_TO_GO = 20;
+/** What it may pick up on the way home (the last is rare). */
+export const FINDS = ["seed", "clover", "shell", "acorn", "star"];
+/** How often it brings something home, with a packed lunch and without. */
+export const FIND_CHANCE = { lunch: 1, none: 0.3 } as const;
 
 export const JOBS: { id: Job; rate: number; needs: Partial<Record<Course, number>> }[] = [
   { id: "courier", rate: 2, needs: {} },
@@ -66,6 +72,12 @@ export const workCost = (hours: number) => ({ full: 8 + 5 * hours, mood: 5 + 2 *
 export const COURSE_COST = { full: 15, mood: 10 };
 
 export const freshNeeds = (now: number): Needs => ({ full: 80, clean: 80, mood: 80, at: now, petted: 0 });
+
+function hash(str: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 16777619);
+  return h >>> 0;
+}
 
 const clamp = (v: number) => Math.max(0, Math.min(100, v));
 
@@ -119,8 +131,9 @@ export class OutingRefusal extends Error {
   }
 }
 
-/** Out on the board's say-so: checks it's fed and happy enough, and the job or class is open. */
-export function goOut(s: GameState, now: number, kind: "work" | "study", id: string, hours: number, todaySteps: number) {
+/** Out on the board's say-so. It always goes (never refuses for being hungry or sad); a packed lunch spares its
+ * tummy and it comes home with something. The lunch is taken from the pocket by the caller. */
+export function goOut(s: GameState, now: number, kind: "work" | "study", id: string, hours: number, todaySteps: number, lunch: string | null = null) {
   if (s.world.outing) throw new OutingRefusal("already_out");
   const n = needsAt(s.world.needs ?? freshNeeds(now), now);
   let cost: { full: number; mood: number };
@@ -136,10 +149,9 @@ export function goOut(s: GameState, now: number, kind: "work" | "study", id: str
     cost = COURSE_COST;
     s.world.studied = s.today;
   }
-  if (n.full < cost.full) throw new OutingRefusal("hungry");
-  if (n.mood < MOOD_TO_GO) throw new OutingRefusal("sad");
-  bump(s, now, { full: -cost.full, mood: -cost.mood });
-  s.world.outing = { kind, id, hours, start: now, end: now + hours * HOUR, day: s.today, stepsAt: Math.max(0, Math.round(todaySteps)) };
+  void n;
+  bump(s, now, { full: lunch ? 0 : -cost.full, mood: -cost.mood });
+  s.world.outing = { kind, id, hours, start: now, end: now + hours * HOUR, day: s.today, stepsAt: Math.max(0, Math.round(todaySteps)), lunch };
 }
 
 /**
@@ -175,8 +187,18 @@ export function comeHome(s: GameState, now: number, todaySteps: number, early: b
     // called back from class: today's class can still be taken
     s.world.studied = undefined;
   }
+  let found: string | null = null;
+  if (!recalled) {
+    const h = hash(`${s.userId}:${o.start}:find`);
+    if ((h % 1000) / 1000 < (o.lunch ? FIND_CHANCE.lunch : FIND_CHANCE.none)) {
+      // the star is a fifth as likely as the rest
+      const r = (h >>> 10) % 21;
+      found = r >= 20 ? FINDS[4]! : FINDS[r % 4]!;
+      s.world.pocket[found] = (s.world.pocket[found] ?? 0) + 1;
+    }
+  }
   s.world.outing = null;
-  s.world.back = { kind: o.kind, id: o.id, at: now, beans, grade, gain, recalled };
+  s.world.back = { kind: o.kind, id: o.id, at: now, beans, grade, gain, recalled, found };
 }
 
 /** A stroke: counts once in ten minutes. */
