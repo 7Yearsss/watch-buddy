@@ -18,6 +18,7 @@ struct JournalToday: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 header
+                JournalScene(page: .today, pet: .init(view.display))
                 if let card = view.card { lastNight(card) }
                 tiles
                 if let wish = view.wish { wishCard(kind: wish.kind, target: wish.target, text: wish.text, kept: wish.kept) }

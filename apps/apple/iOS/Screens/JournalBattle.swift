@@ -13,6 +13,7 @@ struct JournalBattle: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 header
+                JournalScene(page: .battle, pet: .init(view.display), guest: .wild(id: bossID, caught: true))
                 bossCard
                 loadout
                 if let c = view.challenge {
@@ -46,6 +47,11 @@ struct JournalBattle: View {
     // MARK: Boss
 
     private var pendingType: String? { BattleScreen.pendingType(view) }
+
+    private var bossID: String {
+        let type = pendingType ?? view.battle?.opponentType ?? "ground"
+        return view.roster.first { $0.element == type }?.id ?? "pebble"
+    }
 
     /// This week's boss, waiting (its type and how long until it comes), or the last fight with a replay.
     private var bossCard: some View {

@@ -407,6 +407,11 @@ struct JournalPageView: View {
         } else {
             NavigationStack {
                 content
+                    .safeAreaInset(edge: .top, spacing: 0) {
+                        if page != .today && page != .pet && page != .battle {
+                            JournalScene(page: page, pet: .init(view.display), guest: guest).padding(.horizontal, 14)
+                        }
+                    }
                     .scrollContentBackground(.hidden)
                     .containerBackground(.clear, for: .navigation)
                     .foregroundStyle(Paper.ink)
@@ -425,6 +430,15 @@ struct JournalPageView: View {
                         }
                     }
             }
+        }
+    }
+
+    /// Who shares the page's scene: a friend's pet by the signpost, a wild one it has met in the bushes (its shadow until caught).
+    private var guest: PetFigure.Look? {
+        switch page {
+        case .friends: model.friends?.friends.first.map(\.look)
+        case .dex: view.roster.last { $0.seen }.map { PetFigure.Look.wild(id: $0.id, caught: $0.captured) }
+        default: nil
         }
     }
 
