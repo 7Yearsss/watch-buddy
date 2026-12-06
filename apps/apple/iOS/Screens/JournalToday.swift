@@ -48,6 +48,7 @@ struct JournalToday: View {
         .fullScreenCover(isPresented: $showStory) {
             if let card = view.card {
                 MorningStory(card: card, display: view.display, startPage: model.storyPage, autoplay: model.fixedScreen == nil) { showStory = false }
+                    .onAppear { Analytics.event("morning_story") }
             }
         }
         .sheet(item: $openLetter) { date in

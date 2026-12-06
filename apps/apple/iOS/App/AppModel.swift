@@ -184,6 +184,7 @@ final class AppModel {
         } catch {
             // Offline with a saved game: keep showing it, say so quietly. Only a first launch has nothing to show.
             if phase == .ready { self.error = Self.describe(error) } else { phase = .failed(Self.describe(error)) }
+            Analytics.event("open_failed", ["offline_copy": phase == .ready])
         }
     }
 
@@ -223,6 +224,9 @@ final class AppModel {
             }
         }
         view = try await service.hatch(starter: starter, installDate: Self.dayString(.now), history: history)
+        // How many of the last 28 days Health gave (0: not allowed or no data), never what was in them.
+        Analytics.event("hatched", ["starter": starter.rawValue, "health_days": history.count])
+        Task { await loadAccount() }  // the new account's id, without holding up the hatch
         DaySync.shared.onUpdate = { [weak self] in self?.view = $0 }
         // Notifications are asked for later, the first evening (the bell in the world's top bar), when tomorrow
         // morning's reveal is close enough to make sense of.
@@ -486,8 +490,10 @@ final class AppModel {
         do {
             view = try await service.world(action)
             refreshVisitors()
+            Analytics.event("lure", ["action": Analytics.kind(action)])
         } catch {
             self.error = Self.describe(error)
+            Analytics.event("lure_failed", ["action": Analytics.kind(action)])
             if let v = try? await service.pet() { view = v }
         }
     }
@@ -509,7 +515,9 @@ final class AppModel {
         }
         do {
             view = try await service.world(action)
+            Analytics.event("world", ["deed": Analytics.kind(action)])
         } catch {
+            Analytics.event("world_failed", ["deed": Analytics.kind(action)])
             if let v = try? await service.pet() { view = v }
         }
     }
@@ -525,9 +533,11 @@ final class AppModel {
         do {
             view = try await service.world(action)
             await noticeReturn()
+            Analytics.event("outing", ["action": Analytics.kind(action)])
             return true
         } catch {
             self.error = Self.describe(error)
+            Analytics.event("outing_failed", ["action": Analytics.kind(action)])
             if let v = try? await service.pet() { view = v }
             return false
         }
@@ -558,7 +568,10 @@ final class AppModel {
 
     func loadAccount() async {
         guard !demo else { return }
-        if let a = try? await service.account() { account = a }
+        if let a = try? await service.account() {
+            account = a
+            Analytics.identify(a.userId, plus: a.plus)
+        }
     }
 
     /// Sign in with Apple: links this save, or (on a new phone) brings back the one the Apple account already has.
@@ -670,10 +683,16 @@ final class AppModel {
         busy = id
         error = nil
         defer { busy = nil }
+        // `evolve-flying` → action "evolve", what "flying".
+        let parts = id.split(separator: "-", maxSplits: 1).map(String.init)
+        var props: [String: Any] = ["action": parts[0]]
+        if parts.count > 1 { props["what"] = parts[1] }
         do {
             if let next = try await work() { view = next }
+            Analytics.event("action", props)
         } catch {
             self.error = Self.describe(error)
+            Analytics.event("action_failed", props)
         }
     }
 

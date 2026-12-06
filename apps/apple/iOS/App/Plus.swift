@@ -36,6 +36,7 @@ enum Plus {
 struct PlusSheet: View {
     @Bindable var model: AppModel
     @Environment(\.dismiss) private var dismiss
+    @State private var bought = false
 
     var body: some View {
         SubscriptionStoreView(productIDs: Plus.products) {
@@ -69,10 +70,16 @@ struct PlusSheet: View {
         .tint(Color(red: 0.55, green: 0.27, blue: 0.16))
         .onInAppPurchaseCompletion { _, result in
             guard case .success(.success(let verified)) = result else { return }
-            if case .verified(let t) = verified { await t.finish() }
+            if case .verified(let t) = verified {
+                bought = true
+                Analytics.event("plus_bought", ["product": t.productID])
+                await t.finish()
+            }
             await Plus.sync(model)
             if model.account?.plus == true { dismiss() }
         }
         .sensoryFeedback(.success, trigger: model.account?.plus) { old, new in old != true && new == true }
+        .onAppear { Analytics.event("plus_shown") }
+        .onDisappear { if !bought { Analytics.event("plus_closed") } }
     }
 }

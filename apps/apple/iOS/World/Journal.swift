@@ -43,6 +43,18 @@ struct WorldHome: View {
     @State private var iris: CGFloat = 1
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    /// What's in front for analytics: the topmost of the world, its sheets, a friend's island and the book's page.
+    private var screenName: String {
+        if visit != nil { return "visit" }
+        if model.showBattle { return "battle" }
+        if picking { return "friend-picker" }
+        if lureSpot != nil { return "lure" }
+        if boardShown { return "outings" }
+        if pocketShown { return "pocket" }
+        if stage == .open { return "journal/\(bookPage)" }
+        return "world"
+    }
+
     var body: some View {
         ZStack {
             WorldView(
@@ -142,6 +154,13 @@ struct WorldHome: View {
                 Task { await Task.yield(); engine?.journalMusic() }
             }
             .onChange(of: model.showSettings) { _, on in if on { show(.settings) } }
+            .onChange(of: screenName, initial: true) { _, name in Analytics.screen(name) }
+            .onChange(of: firstDay) { old, new in
+                if new == FirstDay.over { if old != FirstDay.over { Analytics.event("first_day_done") }; return }
+                for step in FirstDay.Step.allCases where FirstDay.done(new).contains(step) && !FirstDay.done(old).contains(step) {
+                    Analytics.event("first_day_step", ["step": step.rawValue])
+                }
+            }
             .task { if model.tour { await playTour() } }
             .task { if model.friends == nil { await model.loadFriends() } }
             .task {

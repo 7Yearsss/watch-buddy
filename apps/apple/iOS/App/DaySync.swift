@@ -97,7 +97,8 @@ final class DaySync {
     func requestNotifications() async {
         let center = UNUserNotificationCenter.current()
         guard await center.notificationSettings().authorizationStatus == .notDetermined else { return }
-        _ = try? await center.requestAuthorization(options: [.alert, .sound, .badge])
+        let granted = (try? await center.requestAuthorization(options: [.alert, .sound, .badge])) ?? false
+        Analytics.event("notifications_answered", ["granted": granted])
     }
 
     private func announce(card: MorningCard?, before: PetView, after: PetView) async {

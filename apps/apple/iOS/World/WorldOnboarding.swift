@@ -25,6 +25,7 @@ struct WorldOnboarding: View {
             engine = e
             e.onEggPicked = { type in
                 starter = Starter(rawValue: type) ?? .water
+                Analytics.event("egg_picked", ["starter": type])
                 withAnimation(Motion.slow) { stage = .health }
             }
             e.onHatched = { withAnimation(Motion.slow) { stage = .name } }
@@ -49,6 +50,7 @@ struct WorldOnboarding: View {
         }
         .animation(Motion.pop, value: stage)
         .animation(Motion.base, value: failed)
+        .onChange(of: stage, initial: true) { _, s in Analytics.screen("onboarding/\(s)") }
         .sensoryFeedback(trigger: failed) { _, new in new == nil ? nil : .error }
     }
 
@@ -86,6 +88,7 @@ struct WorldOnboarding: View {
             } catch {
                 engine?.eggWaiting()
                 failed = AppModel.describe(error)
+                Analytics.event("hatch_failed")
             }
         }
     }
@@ -144,6 +147,7 @@ struct WorldOnboarding: View {
         let chosen = name.trimmingCharacters(in: .whitespaces)
         naming = false
         withAnimation(Motion.fast) { finishing = true }
+        Analytics.event("named", ["how": chosen.isEmpty ? "skipped" : suggestions.contains(chosen) ? "suggested" : "typed"])
         Task {
             if !chosen.isEmpty { await model.setPetName(chosen) }
             UserDefaults.standard.set("", forKey: FirstDay.key)  // the first day starts

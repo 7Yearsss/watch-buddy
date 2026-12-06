@@ -4,4 +4,6 @@
 // CI passes both on the xcodebuild command line instead.
 BUNDLE_PREFIX = app.pulseling
 PULSELING_TEAM =
+// PostHog project token (US), public by design: it can only send events in. Empty: the app sends nothing.
+POSTHOG_KEY = phc_AazXXuiAi2cFccu6tGswnJ4GyP56SFH53Wb739gxuDWF
 #include? "Local.xcconfig"
