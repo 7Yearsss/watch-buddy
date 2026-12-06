@@ -14,6 +14,7 @@ public typealias Friend = Components.Schemas.Friend
 public typealias SparSummary = Components.Schemas.SparSummary
 public typealias SparOutcome = Components.Schemas.SparOutcome
 public typealias SparTactic = Components.Schemas.SparTactic
+public typealias WorldState = Components.Schemas.WorldView
 public typealias SquadView = Components.Schemas.SquadView
 public typealias Gift = Components.Schemas.Gift
 public typealias FriendNews = Components.Schemas.FriendNews

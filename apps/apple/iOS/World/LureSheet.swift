@@ -15,7 +15,7 @@ struct LureSheet: View {
     /// Things that bring visitors, in the shop's order (packages/engine lure.ts LURE_ITEMS).
     static let lureItems = ["onigiri", "berry", "carrot", "acorn", "fish", "honey", "blanket", "stool", "pot", "flute", "mirror", "cup"]
 
-    private var world: Components.Schemas.WorldView? { view.world }
+    private var world: WorldState? { view.world }
     private var here: [String] { world?.spots?.first { $0.spot == spot }?.items ?? [] }
     private struct Held: Hashable { let item: String; let count: Int }
     private var pocket: [Held] {
