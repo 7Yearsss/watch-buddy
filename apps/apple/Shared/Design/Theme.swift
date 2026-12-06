@@ -86,7 +86,7 @@ extension View {
     @ViewBuilder
     func glassCapsule(interactive: Bool = false, tint: Color? = nil) -> some View {
         #if os(iOS)
-        foregroundStyle(PaperChip.ink).background { PaperChip(shape: Capsule(), tint: tint) }
+        foregroundStyle(ChipPaper.ink).background { PaperChip(shape: Capsule(), tint: tint) }
         #else
         if #available(iOS 26, watchOS 26, *) {
             glassEffect(interactive ? .regular.tint(tint).interactive() : .regular.tint(tint), in: .capsule)
@@ -100,7 +100,7 @@ extension View {
     @ViewBuilder
     func glassCircle() -> some View {
         #if os(iOS)
-        foregroundStyle(PaperChip.ink).background { PaperChip(shape: Circle(), tint: nil) }
+        foregroundStyle(ChipPaper.ink).background { PaperChip(shape: Circle(), tint: nil) }
         #else
         if #available(iOS 26, watchOS 26, *) {
             glassEffect(.regular.interactive(), in: .circle)
@@ -206,15 +206,18 @@ struct PaperChip<S: InsettableShape>: View {
     let shape: S
     let tint: Color?
 
-    static var ink: Color { Color(red: 0.24, green: 0.16, blue: 0.1) }
-    private static var paper: Color { Color(red: 0.97, green: 0.92, blue: 0.8) }
-    private static var rim: Color { Color(red: 0.36, green: 0.23, blue: 0.14) }
-
     var body: some View {
-        shape.fill(Self.paper)
+        shape.fill(ChipPaper.paper)
             .overlay { if let tint { shape.fill(tint.opacity(0.28)) } }
-            .overlay { shape.strokeBorder(Self.rim, lineWidth: 2) }
-            .background { shape.fill(Self.rim.opacity(0.45)).offset(y: 2) }
+            .overlay { shape.strokeBorder(ChipPaper.rim, lineWidth: 2) }
+            .background { shape.fill(ChipPaper.rim.opacity(0.45)).offset(y: 2) }
     }
+}
+
+/// The chip's paper, rim and ink.
+enum ChipPaper {
+    static let ink = Color(red: 0.24, green: 0.16, blue: 0.1)
+    static let paper = Color(red: 0.97, green: 0.92, blue: 0.8)
+    static let rim = Color(red: 0.36, green: 0.23, blue: 0.14)
 }
 #endif
