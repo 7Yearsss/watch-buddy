@@ -68,6 +68,11 @@ export interface Store {
   purchasesOf(userId: string): Promise<PurchaseRow[]>;
   /** Who holds a subscription (by its original transaction), if anyone yet. */
   purchaseOwner(originalId: string): Promise<string | null>;
+  /** One more settled day in this 2,000-step band (anonymous: no user, no date). */
+  countStepBand(band: number): Promise<void>;
+  /** The line already written for this day and scene: its text (empty if the try failed), or null if none yet. */
+  getLine(userId: string, date: string, scene: string): Promise<string | null>;
+  putLine(userId: string, date: string, scene: string, text: string): Promise<void>;
   getGame(userId: string): Promise<{ state: GameState; rev: number } | null>;
   /** Inserts when `rev` is 0, otherwise updates only if the stored rev still matches. Returns false on a lost race. */
   saveGame(userId: string, state: GameState, rev: number, now: string, days?: DayRow[]): Promise<boolean>;
@@ -181,6 +186,15 @@ export function d1Store(db: D1Database): Store {
         )
         .bind(r.originalId, r.userId, r.product, r.expiresAt, r.revoked ? 1 : 0, r.updatedAt)
         .run();
+    },
+    async getLine(userId, date, scene) {
+      return (await db.prepare("SELECT text FROM lines WHERE user_id = ? AND date = ? AND scene = ?").bind(userId, date, scene).first<{ text: string }>())?.text ?? null;
+    },
+    async putLine(userId, date, scene, text) {
+      await db.prepare("INSERT OR IGNORE INTO lines (user_id, date, scene, text) VALUES (?, ?, ?, ?)").bind(userId, date, scene, text).run();
+    },
+    async countStepBand(band) {
+      await db.prepare("INSERT INTO step_bands (band, days) VALUES (?, 1) ON CONFLICT(band) DO UPDATE SET days = days + 1").bind(band).run();
     },
     async purchaseOwner(originalId) {
       return (await db.prepare("SELECT user_id FROM purchases WHERE original_id = ?").bind(originalId).first<{ user_id: string }>())?.user_id ?? null;
@@ -384,6 +398,8 @@ export function memoryStore(): Store {
   let active: string | null = null;
   const apple = new Map<string, string>(); // user id → Apple sub
   const purchases = new Map<string, PurchaseRow>();
+  const bands = new Map<number, number>();
+  const lines = new Map<string, string>();
   const copy = <T>(x: T): T => structuredClone(x);
   return {
     async createUser(id, tokenHash) {
@@ -407,6 +423,15 @@ export function memoryStore(): Store {
     },
     async savePurchase(r) {
       purchases.set(r.originalId, copy(r));
+    },
+    async getLine(userId, date, scene) {
+      return lines.get(`${userId}|${date}|${scene}`) ?? null;
+    },
+    async putLine(userId, date, scene, text) {
+      if (!lines.has(`${userId}|${date}|${scene}`)) lines.set(`${userId}|${date}|${scene}`, text);
+    },
+    async countStepBand(band) {
+      bands.set(band, (bands.get(band) ?? 0) + 1);
     },
     async purchaseOwner(originalId) {
       return purchases.get(originalId)?.userId ?? null;

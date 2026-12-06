@@ -34,6 +34,8 @@ struct WorldHome: View {
     /// The notice board (docs/design/19), and what the last outing brought back, shown once when it's home.
     @State private var boardShown = false
     @State private var homeWith: OutingBack?
+    /// A first time just happened: its stamp comes down.
+    @State private var ceremony: Firsts.Kind?
     @AppStorage("outing.seen") private var backSeen = 0.0
     /// The first day's steps done so far (FirstDay); "done" once through, and for everyone from before it.
     @AppStorage(FirstDay.key) private var firstDay = FirstDay.over
@@ -113,6 +115,12 @@ struct WorldHome: View {
                     }
             }
         }
+        .overlay {
+            if let kind = ceremony {
+                FirstCeremony(kind: kind) { withAnimation(Motion.base) { ceremony = nil } }
+                    .transition(.opacity)
+            }
+        }
         .onChange(of: view.world?.back?.at) { _, at in
             // Home from an outing: once it has walked back up the path, what it brought.
             guard let at, at > backSeen, let back = OutingBack(view.world), view.world?.outing == nil else { return }
@@ -120,6 +128,10 @@ struct WorldHome: View {
             Task {
                 try? await Task.sleep(for: .seconds(reduceMotion ? 0.3 : 4))
                 withAnimation(Motion.pop) { homeWith = back }
+                if let first = Firsts.claim(for: back) {
+                    try? await Task.sleep(for: .milliseconds(700))
+                    withAnimation(Motion.base) { ceremony = first }
+                }
             }
         }
         .sheet(isPresented: $pocketShown) {

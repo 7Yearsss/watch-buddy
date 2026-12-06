@@ -43,6 +43,7 @@ struct PetScreen: View {
                     JournalBattle(model: model, view: view).padding(.horizontal, 16)
                 }
                 if part == .keepsakes {
+                    StampShelf().padding(.horizontal, 16)
                     if !view.album.isEmpty { album.padding(.horizontal, 16) }
                     if !view.memories.isEmpty { memories.padding(.horizontal, 16) }
                 }

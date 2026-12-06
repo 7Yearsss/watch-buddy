@@ -3,6 +3,8 @@
 #   CLOUDFLARE_API_TOKEN   a token with Workers Scripts:Edit and D1:Edit on the account (My Profile → API Tokens)
 #   CLOUDFLARE_ACCOUNT_ID  the account that owns the "api" Worker and the "pulseling" database
 #   BUNDLE_PREFIX          the phone app's bundle id (shared with apple.yml): Sign in with Apple and purchases must be for it
+#   AI_URL / AI_KEY / AI_MODEL (optional)  the model gateway for the pet's words (docs/design/23): an OpenAI-compatible
+#                          chat-completions URL, its key, and the model name. Without all three the pet just shows what it already shows.
 name: server
 
 on:
@@ -42,7 +44,18 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           BUNDLE_PREFIX: ${{ secrets.BUNDLE_PREFIX }}
+          AI_URL: ${{ secrets.AI_URL }}
+          AI_KEY: ${{ secrets.AI_KEY }}
+          AI_MODEL: ${{ secrets.AI_MODEL }}
         run: |
           test -n "$CLOUDFLARE_API_TOKEN" || { echo "::error::CLOUDFLARE_API_TOKEN secret is missing"; exit 1; }
           npx wrangler d1 migrations apply pulseling --remote
-          npx wrangler deploy --var "APPLE_BUNDLE_IDS:$BUNDLE_PREFIX"
+          vars=(--var "APPLE_BUNDLE_IDS:$BUNDLE_PREFIX")
+          if [ -n "$AI_URL" ] && [ -n "$AI_KEY" ] && [ -n "$AI_MODEL" ]; then
+            vars+=(--var "AI_URL:$AI_URL" --var "AI_MODEL:$AI_MODEL")
+          fi
+          npx wrangler deploy "${vars[@]}"
+          # the key is a secret, not a var; set after deploy so the Worker exists the first time
+          if [ -n "$AI_URL" ] && [ -n "$AI_KEY" ] && [ -n "$AI_MODEL" ]; then
+            printf '%s' "$AI_KEY" | npx wrangler secret put AI_KEY
+          fi

@@ -1,5 +1,6 @@
 import { createApp } from "./app";
 import { d1Store } from "./store";
+import { openAiGateway } from "./ai";
 
 export interface Env {
   DB: D1Database;
@@ -9,6 +10,10 @@ export interface Env {
   ACCOUNTS_LIMITER?: RateLimit;
   /** The phone app's bundle id(s), comma-separated: Sign in with Apple and App Store purchases must be for it. */
   APPLE_BUNDLE_IDS?: string;
+  /** The model gateway for the pet's words (OpenAI-compatible chat completions): URL, key (a secret) and model name. All three or none. */
+  AI_URL?: string;
+  AI_KEY?: string;
+  AI_MODEL?: string;
 }
 
 /** One app per Worker instance (bindings don't change within one), so the config cache survives between requests. */
@@ -21,6 +26,7 @@ export default {
       store: d1Store(env.DB),
       dev: env.DEV === "1",
       appleBundleIds: (env.APPLE_BUNDLE_IDS ?? "").split(",").map((s) => s.trim()).filter(Boolean),
+      gateway: env.AI_URL && env.AI_KEY && env.AI_MODEL ? openAiGateway(env.AI_URL, env.AI_KEY, env.AI_MODEL) : undefined,
       allowNewAccount: limiter ? async (key) => (await limiter.limit({ key })).success : undefined,
     });
     return app.fetch(req, env, ctx);

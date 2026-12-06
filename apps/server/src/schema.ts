@@ -43,6 +43,8 @@ export const NewGame = z
 export const DayUpload = z.object({ date, health: DayHealth }).openapi("DayUpload");
 
 export const Charge = z.object({ charge: z.number().min(0).max(1).openapi({ description: "The watch tap, 0–1" }) }).openapi("Charge");
+export const LineBody = z.object({ scene: z.enum(["morning"]) }).openapi("LineRequest");
+export const LineView = z.object({ text: z.string().nullable().openapi({ description: "The pet's line for today, or null: nothing extra to show" }) }).openapi("Line");
 export const ChatBody = z.object({ reply: z.enum(["pet", "cheer", "sleep-early", "move", "tired"]) }).openapi("Chat");
 export const LoadoutBody = z.object({ skills: z.array(z.string()).length(4), tactic: z.enum(["aggressive", "balanced", "cautious"]) }).openapi("Loadout");
 const variant = z.enum(["pure", "flying", "fighting", "electric", "ground", "shadow", "dragon"]);

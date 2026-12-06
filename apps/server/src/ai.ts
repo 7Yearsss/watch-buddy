@@ -1,0 +1,91 @@
+/**
+ * The pet's voice (docs/design/17, 23). The game rules produce the facts; a model says them in the pet's own words;
+ * a checker makes sure it said only what happened. Nothing here decides a number, a result or an evolution.
+ * Any failure (no gateway, a slow or odd answer, a line that fails the checks) returns null and the screen shows
+ * what it already shows.
+ */
+
+/** An OpenAI-compatible chat endpoint (the user's own new-api gateway; Groq, Gemini and others sit behind it). */
+export interface Gateway {
+  complete(system: string, user: string): Promise<string | null>;
+}
+
+export function openAiGateway(url: string, key: string, model: string, fetchImpl: typeof fetch = fetch): Gateway {
+  return {
+    async complete(system, user) {
+      try {
+        const res = await fetchImpl(url, {
+          method: "POST",
+          headers: { "content-type": "application/json", authorization: `Bearer ${key}` },
+          body: JSON.stringify({
+            model,
+            temperature: 0.9,
+            max_tokens: 120,
+            messages: [{ role: "system", content: system }, { role: "user", content: user }],
+          }),
+          signal: AbortSignal.timeout(8000),
+        });
+        if (!res.ok) return null;
+        const data = (await res.json()) as { choices?: { message?: { content?: string } }[] };
+        return data.choices?.[0]?.message?.content?.trim() ?? null;
+      } catch {
+        return null;
+      }
+    },
+  };
+}
+
+export type Scene = "morning";
+
+/** What happened, as plain values. The model may only use what's here; numbers in its line must come from here. */
+export type Fact = string | number | boolean | null | undefined | string[] | { [key: string]: Fact };
+export type Facts = { [key: string]: Fact };
+
+const PERSONA: Record<string, string> = {
+  genki: "元气满满，爱用感叹号，像刚睡醒就想出去玩的小孩",
+  tsundere: "傲娇，嘴上嫌弃其实在意，常说“才不是”",
+  gentle: "温柔，说话轻轻的，像在身边小声讲",
+  chuuni: "中二，爱用夸张的称号和“命运”“封印”这类词，但不失可爱",
+  chill: "佛系，慢悠悠，凡事随缘",
+};
+
+const SCENES: Record<Scene, { ask: string; max: number }> = {
+  morning: { ask: "这是早上的第一句话，说一说昨天到今早发生的最值得说的一件事，可以提到梦、来访的小伙伴或出门带回的东西。", max: 40 },
+};
+
+const BANNED = /医生|医院|诊断|疾病|症状|药|治疗|病|抑郁|焦虑|减肥|胖|瘦|AI|人工智能|模型|语言模型|助手/;
+
+export function prompt(scene: Scene, personality: string, facts: Facts): { system: string; user: string } {
+  const s = SCENES[scene];
+  const system = [
+    "你是主人手表和手机里的一只像素小宠物。用第一人称，对主人说一句话。",
+    `你的性格：${PERSONA[personality] ?? PERSONA.gentle}。`,
+    s.ask,
+    `只说一句，不超过 ${s.max} 个字，不用表情符号，不用引号，不换行。`,
+    "只能根据“事实”里有的内容说；不要编造数字或没发生的事；数字只能用事实里出现的。",
+    "不评价主人的身体，不给任何健康、医疗或减肥建议，不催促，不责备；睡得少或没动也要温柔。不要提到你是 AI 或模型。",
+  ].join("\n");
+  return { system, user: `事实：${JSON.stringify(facts)}` };
+}
+
+/** The line if it's fit to show, otherwise null. */
+export function check(scene: Scene, text: string | null, facts: Facts): string | null {
+  if (!text) return null;
+  const line = text.replace(/^["“”'「」\s]+|["“”'「」\s]+$/g, "").replace(/\s*\n\s*/g, " ");
+  if (!line || [...line].length > SCENES[scene].max + 10) return null;
+  if (BANNED.test(line)) return null;
+  // every number it says has to be one it was given
+  const given = new Set(JSON.stringify(facts).match(/\d+/g) ?? []);
+  for (const n of line.match(/\d+/g) ?? []) if (!given.has(n)) return null;
+  return line;
+}
+
+export async function say(gateway: Gateway | undefined, scene: Scene, personality: string, facts: Facts): Promise<string | null> {
+  if (!gateway) return null;
+  const { system, user } = prompt(scene, personality, facts);
+  for (let i = 0; i < 2; i++) {
+    const line = check(scene, await gateway.complete(system, user), facts);
+    if (line) return line;
+  }
+  return null;
+}

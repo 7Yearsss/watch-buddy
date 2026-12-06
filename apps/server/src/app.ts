@@ -47,6 +47,7 @@ import {
   withConfig,
   pickLocale,
   raw,
+  speciesMsg,
   t,
   type GameConfig,
   type Locale,
@@ -55,7 +56,7 @@ import {
 } from "@pulseling/game";
 import { hashToken, newToken } from "./auth";
 import { AppleProofError, verifyIdentityToken, verifyNotice, verifyTransaction, type AppleKeys, type AppStoreNotice, type AppStoreTransaction } from "./apple";
-import { Account, ApiError, ConfigBody, PublicConfig, Charge, ChatBody, DayResponse, DayUpload, EvolveBody, LoadoutBody, NewGame, PetView, TargetBody, AddFriendBody, DefenceBody, FriendsView, NameBody, ReactBody, SparBody, SparOutcome } from "./schema";
+import { LineBody, LineView, Account, ApiError, ConfigBody, PublicConfig, Charge, ChatBody, DayResponse, DayUpload, EvolveBody, LoadoutBody, NewGame, PetView, TargetBody, AddFriendBody, DefenceBody, FriendsView, NameBody, ReactBody, SparBody, SparOutcome } from "./schema";
 import { friendsView, nameOf, namesOf, TOGETHER_GOAL, togetherKey, weekSteps, record, sparSummary, type StoredSpar } from "./friends";
 import { squadView, SQUAD_MAX } from "./squads";
 import { privacyPage } from "./legal";
@@ -63,6 +64,7 @@ import { AccountInfo, AppleNoticeBody, AppleSignInBody, PlusSyncBody, WorldActio
 import { TopperBody, SkyBody, CatchBody, CatchOutcome, GiftOpened, PartnerBody, SquadInviteBody, SquadJoinBody, SquadView, TitleBody } from "./schema";
 import type { DayRow, Store } from "./store";
 import { petView } from "./view";
+import { say, type Facts, type Gateway } from "./ai";
 
 export interface Deps {
   store: Store;
@@ -86,6 +88,8 @@ export interface Deps {
   verifyPurchase?: (jws: string, now: Date) => Promise<AppStoreTransaction>;
   /** Checks an App Store Server Notification's signed payload; tests pass their own. */
   verifyNotice?: (jws: string, now: Date) => Promise<AppStoreNotice>;
+  /** The model that puts the pet's words into its own voice (docs/design/23); without one the app shows what it already shows. */
+  gateway?: Gateway;
 }
 
 const HISTORY_DAYS = 28;
@@ -471,7 +475,12 @@ export function createApp(deps: Deps) {
         days.push({ date, input: health as DayInput, response, filled: false, configVersion });
         return { state: s, days, result: response };
       });
-      if (result) return c.json(result, 200);
+      if (result) {
+        // anonymous: only how many days fell in each 2,000-step band, to tune the stages against real walking
+        const steps = (health as DayInput).steps;
+        if ((health as DayInput).worn && typeof steps === "number" && steps >= 0) await store.countStepBand(Math.min(15, Math.floor(steps / 2000)));
+        return c.json(result, 200);
+      }
       const row = await store.getDay(userId, date);
       if (row?.response) return c.json(row.response as z.infer<typeof DayResponse>, 200);
       throw new ApiFailure(409, "day_closed", "That day was settled as not worn");
@@ -505,6 +514,44 @@ export function createApp(deps: Deps) {
     async (c) => {
       if (!dev) throw new ApiFailure(409, "use_app_store", "Plus comes from the App Store");
       return c.json(await viewAfter(c.get("locale"), c.get("userId"), (s) => (s.trial === "active" ? s : startTrial(s))), 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: "post",
+      path: "/v1/line",
+      operationId: "petLine",
+      summary: "The pet's own words for today (written once a day per scene, then kept)",
+      description:
+        "Facts from the rules, said in the pet's voice by a model and checked. At most one try per user per day per scene, " +
+        "so the cost is fixed; `text` is null when there's nothing to add (no model, or the line didn't pass).",
+      ...authed,
+      request: body(LineBody),
+      responses: { 200: json(LineView, "Today's line, or null"), 401: errors[401], 404: errors[404] },
+    }),
+    async (c) => {
+      const userId = c.get("userId");
+      const { scene } = c.req.valid("json");
+      const s = (await load(userId)).state;
+      const kept = await store.getLine(userId, s.today, scene);
+      if (kept !== null) return c.json({ text: kept || null }, 200);
+      if (!deps.gateway || !s.morning) return c.json({ text: null }, 200);
+      const view = petView(s, "zh");
+      const card = view.card;
+      const facts: Facts = {
+        sleep: card?.night.icon,
+        sleepText: card?.night.text,
+        highlights: card?.highlights,
+        news: card?.surprise.text,
+        outing: card?.expedition ? { place: card.expedition.placeName, brought: card.expedition.itemName } : undefined,
+        visitors: (s.world?.visits.list ?? []).map((v) => t(speciesMsg(v.species), "zh")),
+        beans: s.world?.beans,
+        returned: s.world?.back ? { job: s.world.back.kind, grade: s.world.back.grade, found: s.world.back.found ?? null, beans: s.world.back.beans } : undefined,
+      };
+      const text = await say(deps.gateway, scene, s.pet.personality, facts);
+      await store.putLine(userId, s.today, scene, text ?? "");
+      return c.json({ text }, 200);
     },
   );
 

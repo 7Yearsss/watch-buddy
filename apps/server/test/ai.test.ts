@@ -1,0 +1,85 @@
+import { describe, expect, it } from "vitest";
+import { check, say, type Gateway } from "../src/ai";
+import { createApp } from "../src/app";
+import { memoryStore } from "../src/store";
+
+const facts = { sleep: "good", steps: 8000, visitors: ["小火狐"] };
+
+describe("checking a line", () => {
+  it("lets a plain line through, trimmed and on one line", () => {
+    expect(check("morning", "“昨晚睡得真香，小火狐还来串门了！”", facts)).toBe("昨晚睡得真香，小火狐还来串门了！");
+  });
+  it("only allows numbers it was given", () => {
+    expect(check("morning", "你走了8000步", facts)).toBe("你走了8000步");
+    expect(check("morning", "你走了9000步", facts)).toBeNull();
+  });
+  it("refuses medical talk, saying what it is, and runaway length", () => {
+    expect(check("morning", "你该去医院看看", facts)).toBeNull();
+    expect(check("morning", "作为AI我觉得你很棒", facts)).toBeNull();
+    expect(check("morning", "好".repeat(80), facts)).toBeNull();
+    expect(check("morning", "", facts)).toBeNull();
+    expect(check("morning", null, facts)).toBeNull();
+  });
+});
+
+describe("saying it", () => {
+  it("tries twice, then gives up", async () => {
+    let calls = 0;
+    const odd: Gateway = { complete: async () => (calls++, "你要去看医生") };
+    expect(await say(odd, "morning", "genki", facts)).toBeNull();
+    expect(calls).toBe(2);
+    let n = 0;
+    const second: Gateway = { complete: async () => (n++ === 0 ? "你要去看医生" : "早安！") };
+    expect(await say(second, "morning", "genki", facts)).toBe("早安！");
+  });
+  it("is quiet without a model", async () => {
+    expect(await say(undefined, "morning", "genki", facts)).toBeNull();
+  });
+});
+
+describe("/v1/line", () => {
+  async function hatched(gateway?: Gateway) {
+    const store = memoryStore();
+    let clock = "2027-03-01";
+    const app = createApp({ store, now: () => new Date(`${clock}T12:00:00Z`), gateway });
+    const { token } = (await (await app.request("/v1/accounts", { method: "POST" })).json()) as { token: string };
+    const call = async (method: string, path: string, body?: unknown) => {
+      const res = await app.request(path, { method, headers: { "content-type": "application/json", authorization: `Bearer ${token}` }, body: body === undefined ? undefined : JSON.stringify(body) });
+      return { status: res.status, body: (await res.json()) as any };
+    };
+    expect((await call("POST", "/v1/game", { starter: "grass", installDate: clock, history: [] })).status).toBe(201);
+    // a settled day gives the next morning
+    await call("POST", "/v1/days", { date: "2027-03-01", health: { worn: true, steps: 5000, sleepMinutes: 450 } });
+    clock = "2027-03-02";
+    return { call };
+  }
+
+  it("is null without a gateway", async () => {
+    const t = await hatched();
+    expect((await t.call("POST", "/v1/line", { scene: "morning" })).body).toEqual({ text: null });
+  });
+
+  it("writes once a day and keeps it, so the cost is fixed", async () => {
+    let calls = 0;
+    const t = await hatched({ complete: async () => (calls++, "早安，今天也一起慢慢走吧") });
+    const a = await t.call("POST", "/v1/line", { scene: "morning" });
+    expect(a.body).toEqual({ text: "早安，今天也一起慢慢走吧" });
+    const b = await t.call("POST", "/v1/line", { scene: "morning" });
+    expect(b.body).toEqual(a.body);
+    expect(calls).toBe(1);
+  });
+
+  it("doesn't try again the same day after a line fails the checks", async () => {
+    let calls = 0;
+    const t = await hatched({ complete: async () => (calls++, "你该去医院") });
+    expect((await t.call("POST", "/v1/line", { scene: "morning" })).body).toEqual({ text: null });
+    expect(calls).toBe(2);
+    await t.call("POST", "/v1/line", { scene: "morning" });
+    expect(calls).toBe(2);
+  });
+
+  it("needs a token", async () => {
+    const app = createApp({ store: memoryStore() });
+    expect((await app.request("/v1/line", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ scene: "morning" }) })).status).toBe(401);
+  });
+});

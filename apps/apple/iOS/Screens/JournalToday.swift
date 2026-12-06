@@ -9,6 +9,10 @@ struct JournalToday: View {
     @Bindable var model: AppModel
     let view: PetView
     @AppStorage("storySeen") private var storySeen = ""
+    /// The morning the tally has been printed for; a new morning prints it again, line by line.
+    @AppStorage("tallySeen") private var tallySeen = ""
+    @State private var printed = 0
+    @State private var printing = false
     @AppStorage(FirstDay.key) private var firstDay = FirstDay.over
     /// The notice board, opened from the care card.
     @State private var boardShown = false
@@ -63,6 +67,9 @@ struct JournalToday: View {
             if target == "morning", view.card != nil { showStory = true }
             if target.hasPrefix("letter:") { openLetter = String(target.dropFirst("letter:".count)) }
         }
+        .task { await model.loadMorningLine() }
+        // After the draw (or at once if it's been seen), the tally prints.
+        .task(id: showStory) { await printTally() }
         .task {
             // The draw plays by itself the first time the journal opens on a new morning.
             guard let card = view.card, model.fixedScreen == "story" || (model.fixedScreen == nil && storySeen != card.date) else { return }
@@ -89,34 +96,90 @@ struct JournalToday: View {
         .padding(.top, 8)
     }
 
-    /// Last night, once the draw has played: how it slept, how much it grew, who turned up. Tap to play it again.
+    /// The tally (the morning's shipping slip): how it slept, how much it grew, what the visitors left, what it
+    /// brought home and what it says, printed a line at a time the first time on a new morning. Tap to play the draw again.
     private func lastNight(_ card: MorningCard) -> some View {
-        Button { showStory = true } label: {
+        let list = view.world?.visits ?? []
+        let visitBeans = list.reduce(0) { $0 + $1.beans }
+        let home = tallyHome()
+        var rows: [AnyView] = []
+        rows.append(AnyView(HStack(spacing: 10) {
+            Image(systemName: Self.nightIcon(card.night.icon.rawValue)).font(.title3).foregroundStyle(Paper.night)
+            Text(card.night.text).font(.headline).lineLimit(2)
+            Spacer()
+            Text("+\(Int(card.gain.rounded()))")
+                .font(.title2.weight(.black).monospacedDigit())
+                .foregroundStyle(Paper.good)
+                .accessibilityLabel(Text("成长 +\(Int(card.gain.rounded()))"))
+        }))
+        rows.append(AnyView(GrowthBar(from: card.from, to: card.to)))
+        if card.surprise.kind != .small {
+            rows.append(AnyView(HStack(spacing: 6) {
+                Image(systemName: card.surprise.kind == .capture ? "sparkles" : "eye").foregroundStyle(Paper.soft)
+                Text(card.surprise.label).font(.subheadline.weight(.semibold))
+            }))
+        }
+        if !list.isEmpty {
+            rows.append(AnyView(HStack(spacing: 8) {
+                ForEach(Array(list.prefix(3).enumerated()), id: \.offset) { _, v in
+                    PetFigure(look: .wild(id: v.species, caught: true), size: 30)
+                }
+                Spacer()
+                if visitBeans > 0 { BeanIcon(size: 14); Text(verbatim: "+\(visitBeans)").font(.subheadline.weight(.bold).monospacedDigit()) }
+            }))
+        }
+        if let home {
+            rows.append(AnyView(HStack(spacing: 8) {
+                if let item = home.found, let ui = UIImage(named: "world-i-\(item)") {
+                    Image(uiImage: ui).interpolation(.none).resizable().scaledToFit().frame(width: 22, height: 22)
+                }
+                Spacer()
+                if home.beans > 0 { BeanIcon(size: 14); Text(verbatim: "+\(home.beans)").font(.subheadline.weight(.bold).monospacedDigit()) }
+            }))
+        }
+        if let line = model.morningLine {
+            rows.append(AnyView(HStack(alignment: .top, spacing: 8) {
+                PetFigure(look: PetFigure.Look(view.display), size: 30)
+                Text(line).font(.subheadline).foregroundStyle(Paper.soft).fixedSize(horizontal: false, vertical: true)
+            }))
+        }
+        return Button { showStory = true } label: {
             VStack(alignment: .leading, spacing: 10) {
-                HStack(alignment: .firstTextBaseline) {
-                    Text("昨晚").font(.subheadline.weight(.bold)).foregroundStyle(Paper.soft)
-                    Spacer()
-                    Text("+\(Int(card.gain.rounded()))")
-                        .font(.title2.weight(.black).monospacedDigit())
-                        .foregroundStyle(Paper.good)
-                        .accessibilityLabel(Text("成长 +\(Int(card.gain.rounded()))"))
-                }
-                HStack(spacing: 10) {
-                    Image(systemName: Self.nightIcon(card.night.icon.rawValue)).font(.title3).foregroundStyle(Paper.night)
-                    Text(card.night.text).font(.headline).lineLimit(2)
-                }
-                GrowthBar(from: card.from, to: card.to)
-                if card.surprise.kind != .small {
-                    HStack(spacing: 6) {
-                        Image(systemName: card.surprise.kind == .capture ? "sparkles" : "eye").foregroundStyle(Paper.soft)
-                        Text(card.surprise.label).font(.subheadline.weight(.semibold))
-                    }
+                Text("昨晚").font(.subheadline.weight(.bold)).foregroundStyle(Paper.soft)
+                ForEach(rows.indices, id: \.self) { n in
+                    rows[n]
+                        .opacity((tallySeen == card.date && !printing) || printed > n ? 1 : 0)
+                        .offset(y: (tallySeen == card.date && !printing) || printed > n ? 0 : 6)
                 }
             }
             .paperCard()
         }
         .buttonStyle(PressScale())
         .accessibilityHint(Text("再看一遍早上开奖"))
+    }
+
+    /// What it brought home from its last outing, if that was since yesterday.
+    private func tallyHome() -> (found: String?, beans: Int)? {
+        guard let b = view.world?.back, Date().timeIntervalSince1970 * 1000 - b.at < 40 * 3600 * 1000, b.beans > 0 || b.found != nil else { return nil }
+        return (b.found ?? nil, b.beans)
+    }
+
+    /// Prints the tally's lines one after another, once per morning, after the draw has played.
+    private func printTally() async {
+        guard let card = view.card, !showStory, tallySeen != card.date, storySeen == card.date else { return }
+        try? await Task.sleep(for: .milliseconds(700))
+        guard !showStory, !Task.isCancelled else { return }
+        tallySeen = card.date
+        if reduceMotion { return }
+        printing = true
+        printed = 0
+        defer { printing = false }
+        for n in 1...8 {
+            withAnimation(.spring(duration: 0.3, bounce: 0.1)) { printed = n }
+            JournalSound.paper()
+            try? await Task.sleep(for: .milliseconds(260))
+            if Task.isCancelled { return }
+        }
     }
 
     /// Who came yesterday to what was set out: each one, its hearts, and what it left.

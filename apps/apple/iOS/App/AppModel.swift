@@ -106,6 +106,8 @@ final class AppModel {
     /// phone; the server settles the same tomorrow morning).
     var visitorsToday: [RulesEngine.Visit] = []
     var beansToday = 0
+    /// The pet's own words for this morning (written once a day on the server, kept on the phone); nil when there are none.
+    var morningLine: String?
     /// Finished days read from Health, kept: the days before today don't change.
     private var pastDays: [String: DailyHealth] = [:]
     /// Today's resting heart rate (Health), for the heartbeat you feel holding the pet.
@@ -246,6 +248,20 @@ final class AppModel {
             if self.demo { return self.view! }
             return try await self.service.chat(reply)
         }
+    }
+
+    /// This morning's line from the pet: kept on the phone per date, so the server is asked once a morning.
+    func loadMorningLine() async {
+        guard !demo, let date = view?.card?.date else { return }
+        let d = UserDefaults.standard
+        if d.string(forKey: "line.morning.date") == date {
+            morningLine = d.string(forKey: "line.morning").flatMap { $0.isEmpty ? nil : $0 }
+            return
+        }
+        guard let text = try? await service.petLine("morning") else { return }  // offline: ask again next time
+        morningLine = text
+        d.set(date, forKey: "line.morning.date")
+        d.set(text ?? "", forKey: "line.morning")
     }
 
     func readLetter(_ date: String) async {

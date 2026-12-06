@@ -2354,6 +2354,35 @@
           "charge"
         ]
       },
+      "Line": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The pet's line for today, or null: nothing extra to show"
+          }
+        },
+        "required": [
+          "text"
+        ]
+      },
+      "LineRequest": {
+        "type": "object",
+        "properties": {
+          "scene": {
+            "type": "string",
+            "enum": [
+              "morning"
+            ]
+          }
+        },
+        "required": [
+          "scene"
+        ]
+      },
       "Chat": {
         "type": "object",
         "properties": {
@@ -3885,6 +3914,60 @@
           },
           "409": {
             "description": "Not in production: Plus comes from the App Store",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/line": {
+      "post": {
+        "operationId": "petLine",
+        "summary": "The pet's own words for today (written once a day per scene, then kept)",
+        "description": "Facts from the rules, said in the pet's voice by a model and checked. At most one try per user per day per scene, so the cost is fixed; `text` is null when there's nothing to add (no model, or the line didn't pass).",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LineRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Today's line, or null",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Line"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or unknown token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No pet yet",
             "content": {
               "application/json": {
                 "schema": {
