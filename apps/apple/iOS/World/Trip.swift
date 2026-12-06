@@ -14,6 +14,16 @@ enum Trips {
         }
     }
 
+    /// The place's name as plain text (for notifications).
+    static func title(_ id: String) -> String {
+        switch id {
+        case "meadow": String(localized: "花草地")
+        case "forest": String(localized: "森林")
+        case "seaside": String(localized: "海边")
+        default: String(localized: "雪山")
+        }
+    }
+
     static func symbol(_ id: String) -> String {
         switch id {
         case "meadow": "leaf.fill"

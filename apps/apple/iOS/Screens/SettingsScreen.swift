@@ -15,6 +15,7 @@ struct SettingsScreen: View {
     @AppStorage("notify.boss") private var boss = true
     @AppStorage("notify.letter") private var letter = true
     @AppStorage("notify.friends") private var friends = true
+    @AppStorage("notify.trip") private var trip = true
     @AppStorage(BedtimeNudge.enabledKey) private var bedtime = true
     @AppStorage(Sound.enabledKey) private var sound = true
     @AppStorage(SkyReader.enabledKey) private var sky = false
@@ -38,6 +39,7 @@ struct SettingsScreen: View {
                     Toggle("周 Boss 来了", isOn: $boss)
                     Toggle("来信", isOn: $letter)
                     Toggle("好友切磋", isOn: $friends)
+                    Toggle("旅行到站", isOn: $trip)
                     Toggle("睡前", isOn: $bedtime)
                         .onChange(of: bedtime) { _, on in
                             if on, let v = model.view { Task { await BedtimeNudge.update(v) } } else { BedtimeNudge.cancel() }

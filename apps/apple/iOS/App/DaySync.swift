@@ -170,6 +170,36 @@ final class DaySync {
         defaults.set(Array(seen.suffix(200)), forKey: "social.seen")
     }
 
+    // MARK: Trips
+
+    /// While the app is away: the road has reached a stop. The steps come from HealthKit (which wakes us every hour or
+    /// so), the card is fetched and kept here, and a notification says where it got to. Checked at most every ten minutes.
+    func checkTrip() async {
+        guard service.hasAccount, HealthReader.isAvailable, UIApplication.shared.applicationState != .active, Self.on("notify.trip") else { return }
+        let defaults = UserDefaults.standard
+        let now = Date.now.timeIntervalSince1970
+        guard now - defaults.double(forKey: "trip.checked") > 600 else { return }
+        defaults.set(now, forKey: "trip.checked")
+        guard var pet = try? await service.pet(), let steps = try? await reader.stepsToday() else { return }
+        var collected = false
+        while let t = pet.world?.trip {
+            let road = max(0, Double(t.walked) + steps - Double(t.stepsAt))
+            guard min(Trips.stops, Int(road / max(1, Double(t.goal)) * Double(Trips.stops))) > t.got,
+                  let next = try? await service.world(.mail(todaySteps: steps)), let m = next.world?.mail else { break }
+            pet = next
+            Postcards.add(trip: m.dest, stop: m.stop, at: m.at, beans: m.beans, souvenir: m.souvenir)
+            defaults.set(m.at, forKey: "trip.mailSeen")
+            if let words = try? await service.petLine("postcard", key: Postcards.lineKey(m.at)), !words.isEmpty { Postcards.setLine(words, at: m.at) }
+            let place = Trips.title(m.dest)
+            let body = m.stop >= Trips.stops
+                ? String(localized: "到\(place)了，带回了纪念品")
+                : String(localized: "\(place)的路走了 \(m.stop)/\(Trips.stops)，寄来一张明信片")
+            await post("trip-\(Int(m.at))", title: next.petName ?? next.display.stageName, body: body, pet: next)
+            collected = true
+        }
+        if collected { Self.note(pet); onUpdate?(pet) }
+    }
+
     // MARK: Waking up
 
     /// Mornings: try again every ~45 minutes until yesterday is in; otherwise next at 7:00. iOS decides the exact time.
@@ -192,6 +222,7 @@ final class DaySync {
                 Task { @MainActor in
                     await DaySync.shared.run()
                     await DaySync.shared.checkFriends()
+                    await DaySync.shared.checkTrip()
                 }
             }
         }

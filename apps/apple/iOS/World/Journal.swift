@@ -137,7 +137,7 @@ struct WorldHome: View {
                 withAnimation(Motion.base) { ceremony = first }
             }
         }
-        .onChange(of: view.world?.mail?.at) { _, at in
+        .onChange(of: view.world?.mail?.at, initial: true) { _, at in
             // A card from the road: kept now, its line asked for.
             guard let at, at > mailSeen, let m = view.world?.mail else { return }
             mailSeen = at
