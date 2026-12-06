@@ -26,6 +26,8 @@ struct WorldHome: View {
     /// Bumped by each open or close, so a newer one stops an older one's steps.
     @State private var bookRun = 0
     @State private var engine: WorldEngine?
+    /// The first evening with notifications never asked about: a bell rings by the pet's name.
+    @State private var bell = false
     @State private var pocketShown = false
     /// A friend's island being visited, the friend list the sign brings up, and the iris between islands (1: open).
     @State private var visit: Visit?
@@ -89,6 +91,13 @@ struct WorldHome: View {
             .onChange(of: model.showSettings) { _, on in if on { show(.settings) } }
             .task { if model.tour { await playTour() } }
             .task { if model.friends == nil { await model.loadFriends() } }
+            .task {
+                // Evening (or night): the morning's reveal is next, so now the ask makes sense.
+                let hour = Calendar.current.component(.hour, from: .now)
+                guard !model.tour, model.fixedScreen == nil, hour >= 18 || hour < 5, await DaySync.shared.notificationsUndecided() else { return }
+                try? await Task.sleep(for: .seconds(1.5))
+                withAnimation(Motion.pop) { bell = true }
+            }
     }
 
     /// Into a friend's island (nil: home): the iris closes on this one and opens on the other.
@@ -207,6 +216,21 @@ struct WorldHome: View {
             }
             .buttonStyle(.plain)
             .glassCapsule(interactive: true)
+            if bell {
+                Button {
+                    Task {
+                        await DaySync.shared.requestNotifications()
+                        withAnimation(Motion.pop) { bell = false }
+                    }
+                } label: {
+                    Image(systemName: "bell.fill").font(.headline).frame(width: 40, height: 40)
+                        .symbolEffect(.wiggle, options: reduceMotion ? .nonRepeating : .repeat(.periodic(delay: 2.5)), value: bell)
+                }
+                .buttonStyle(.plain)
+                .glassCircle()
+                .transition(.scale(scale: 0.5).combined(with: .opacity))
+                .accessibilityLabel(Text("早上开奖时叫我"))
+            }
             Spacer()
             if let steps = model.stepsSoFar {
                 Button { show(.data) } label: {

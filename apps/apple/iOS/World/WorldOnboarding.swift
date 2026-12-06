@@ -1,19 +1,21 @@
 import PulselingKit
 import SwiftUI
 
-/// First launch in the small world (docs/design/14, "第一次打开"): three eggs wait at the camp and knock now and
-/// then. Tap one and the other two puff away; a card says what Health data is for (the system's own sheet follows);
-/// while the last month is read and the server hatches it, the egg knocks. Then three knocks of your own crack it
-/// open, the pet jumps out, and it gets a name.
+/// First launch in the small world (docs/design/14, "第一次打开"; 16, "新手引导"): night at the camp, three eggs
+/// knocking by the fire. Tap one and the other two puff away; an empty heart floats over it (it's hungry), and tapping
+/// the heart brings the system's Health sheet. The heart fills while the last month is read and the server hatches
+/// it. Then three knocks of your own crack it open, the pet jumps out, the sun comes up, and it gets a name.
 struct WorldOnboarding: View {
     @Bindable var model: AppModel
 
-    private enum Stage { case pick, health, hatching, name }
+    private enum Stage { case pick, health, hatching, knock, name }
     @State private var stage = Stage.pick
     @State private var engine: WorldEngine?
     @State private var starter: Starter = .water
     @State private var allowed = true
     @State private var failed: String?
+    /// Hatched on the server: the heart is full, and goes, leaving the egg to be knocked open.
+    @State private var fed = false
     @State private var name = ""
     @State private var finishing = false
     @FocusState private var naming: Bool
@@ -30,7 +32,7 @@ struct WorldOnboarding: View {
         .overlay(alignment: .bottom) {
             Group {
                 switch stage {
-                case .health: card { healthCard }
+                case .health, .knock: EmptyView()
                 case .hatching: if failed != nil { card { failedCard } }
                 case .name: card { nameCard }
                 case .pick: EmptyView()
@@ -38,6 +40,14 @@ struct WorldOnboarding: View {
             }
             .transition(.move(edge: .bottom).combined(with: .opacity))
         }
+        .overlay {
+            if stage == .health || (stage == .hatching && failed == nil) {
+                HungryHeart(filling: stage == .hatching, fed: fed) { begin(allowed: true) }
+                    .offset(y: -96)
+                    .transition(.scale(scale: 0.4).combined(with: .opacity))
+            }
+        }
+        .animation(Motion.pop, value: stage)
         .animation(Motion.base, value: failed)
         .sensoryFeedback(trigger: failed) { _, new in new == nil ? nil : .error }
     }
@@ -54,20 +64,6 @@ struct WorldOnboarding: View {
 
     // MARK: Health
 
-    private var healthCard: some View {
-        VStack(spacing: 14) {
-            Text("它靠你的健康数据长大").font(.title2.weight(.bold))
-            FeedingEgg(starter: starter.rawValue).frame(height: 220)
-            Label("只读不写，原始记录不离开手机", systemImage: "lock.fill")
-                .font(.subheadline)
-                .foregroundStyle(Palette.muted)
-            Button { begin(allowed: true) } label: { Text("好，去授权").frame(maxWidth: .infinity) }
-                .primaryButton()
-            Button { begin(allowed: false) } label: { Text("先不授权，直接孵化").frame(maxWidth: .infinity) }
-                .secondaryButton()
-        }
-    }
-
     private var failedCard: some View {
         VStack(spacing: 12) {
             Text(failed ?? "").font(.subheadline).foregroundStyle(Palette.bad).multilineTextAlignment(.center)
@@ -83,6 +79,9 @@ struct WorldOnboarding: View {
             do {
                 try await model.hatch(chosen, healthAllowed: allowed)
                 let look: PetFigure.Look = model.view.map { .init($0.display) } ?? .pet(starter: chosen.rawValue, stage: "baby", variant: nil, shiny: false)
+                fed = true
+                try? await Task.sleep(for: .milliseconds(500))
+                withAnimation(Motion.base) { stage = .knock }
                 engine?.eggReady(sheet: WorldView.sheetBase(look))
             } catch {
                 engine?.eggWaiting()
@@ -148,6 +147,53 @@ struct WorldOnboarding: View {
         Task {
             if !chosen.isEmpty { await model.setPetName(chosen) }
             model.phase = .ready
+        }
+    }
+}
+
+/// Over the picked egg: an empty pixel heart (Ninja Adventure, CC0) that breathes until it's tapped, then fills a
+/// quarter at a time while its first meal (the last month of Health data) is read. Tapping is the only way on: the
+/// system's sheet that follows is where Health can be allowed or not.
+private struct HungryHeart: View {
+    let filling: Bool
+    let fed: Bool
+    let tap: () -> Void
+    @State private var fill = 0
+    @State private var breathe = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private static let strip = UIImage(named: "onboard-heart")?.cgImage
+
+    var body: some View {
+        Button(action: tap) {
+            Group {
+                if let strip = Self.strip, let frame = strip.cropping(to: CGRect(x: fill * 16, y: 0, width: 16, height: 16)) {
+                    Image(decorative: frame, scale: 0.25).interpolation(.none)
+                } else {
+                    Image(systemName: fill == 0 ? "heart" : "heart.fill").font(.system(size: 44, weight: .bold)).foregroundStyle(.pink)
+                }
+            }
+            .scaleEffect(breathe && !filling ? 1.12 : 1)
+            .shadow(color: .black.opacity(0.35), radius: 0, y: 3)
+            .frame(width: 88, height: 88)
+            .contentShape(.rect)
+        }
+        .buttonStyle(PressScale())
+        .disabled(filling)
+        .accessibilityLabel(Text("喂它"))
+        .sensoryFeedback(.impact(weight: .light), trigger: fill)
+        .onAppear {
+            guard !reduceMotion else { return }
+            withAnimation(.easeInOut(duration: 0.8).repeatForever(autoreverses: true)) { breathe = true }
+        }
+        .onChange(of: fed) { _, fed in if fed { withAnimation(Motion.pop) { fill = 4 } } }
+        .task(id: filling) {
+            guard filling else { fill = 0; return }
+            // A quarter at a time, the last quarter waits for the hatch.
+            for step in 1...3 {
+                try? await Task.sleep(for: .milliseconds(reduceMotion ? 0 : 450))
+                withAnimation(Motion.pop) { fill = step }
+            }
         }
     }
 }

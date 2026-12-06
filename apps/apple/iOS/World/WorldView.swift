@@ -130,7 +130,7 @@ struct WorldView: View {
     static func growth(_ steps: Double) -> Double { WorldEngine.growth(steps) }
 
     private func render(_ engine: WorldEngine, _ date: Date, _ size: CGSize) -> CGImage? {
-        engine.time = Self.timeOfDay(date)
+        engine.time = engine.forcedTime ?? Self.timeOfDay(date)
         return engine.frame(at: date, size: size)
     }
 

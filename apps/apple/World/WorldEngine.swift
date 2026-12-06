@@ -340,6 +340,11 @@ final class WorldEngine {
             if !now && rain > 0.25 { rainbow = 1 }
         }
     }
+    /// First launch: the camp at night until the egg hatches, whatever the clock says (then the real time comes back
+    /// as a sunrise).
+    var forcedTime: TimeOfDay?
+    /// 0…1: how dark it is. Follows `time`, easing, so night turning to day is a sunrise rather than a cut.
+    private var dark = 0.0
     var time = TimeOfDay.day {
         didSet {
             guard time != oldValue, !pet.unborn else { return }
@@ -949,6 +954,10 @@ final class WorldEngine {
     func showEggs(_ types: [String]) {
         pet.unborn = true
         pet.target = nil
+        // The eggs wait by the fire at night; hatching brings the morning.
+        forcedTime = .night
+        time = .night
+        dark = 1
         let e = map.entry
         eggs = types.enumerated().map { i, type in
             let x = e.x - 34 + Double(i) * 34
@@ -1021,6 +1030,8 @@ final class WorldEngine {
         after(0.7) { [weak self] in
             guard let self, let sheet = self.hatchSheet else { return }
             self.flash = self.reduceMotion ? 0 : 0.9
+            // It's awake, and so is the world: the real time comes back (a sunrise, if it's day).
+            self.forcedTime = nil
             self.eggs = []
             self.sound.play("reveal", volume: 0.4)
             self.effects.append(Effect(kind: .smoke, x: e.x, y: e.y + 2, d: 0.6))
@@ -1070,6 +1081,9 @@ final class WorldEngine {
         updatePet(dt)
         updateAnimals(dt)
         updateEggs(dt)
+
+        let night = time == .night ? 1.0 : 0.0
+        dark += (night - dark) * (reduceMotion ? 1 : 1 - exp(-dt * 0.9))
 
         rain += (rainTarget - rain) * (reduceMotion ? 1 : 1 - exp(-dt * 1.2))
         let gust = 0.8 + 0.1 * sin(t * 0.7) + 0.1 * sin(t * 1.9 + 1)
@@ -1288,10 +1302,14 @@ final class WorldEngine {
     /// Light over the whole view: night, dawn, rain, the rainbow, the hatching flash.
     private func drawSky(_ c: PixelCanvas) {
         let W = Double(c.width), H = Double(c.height), all = CGRect(x: 0, y: 0, width: W, height: H)
-        if time == .night {
+        if dark > 0.01 {
+            c.setAlpha(dark)
             c.ctx.setBlendMode(.multiply)
             c.rect(0, 0, W, H, .hex("#3a427e"))
             c.ctx.setBlendMode(.normal)
+            c.setAlpha(1)
+        }
+        if time == .night {
             glow(c, map.tent.x, map.tent.y - 8, 34, .hex("#ffbe5a", goalMet ? 0.55 : 0.22))
             if goalMet { glow(c, 156, 178, 30 + sin(t * 9) * 2, .hex("#ff8c32", 0.5)) }
             for e in extras where e.kind == .lamp { glow(c, e.x + 1, e.y - 24, 20, .hex("#ffd77a", 0.45)) }

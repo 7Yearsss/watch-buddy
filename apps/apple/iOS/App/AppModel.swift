@@ -214,8 +214,8 @@ final class AppModel {
         }
         view = try await service.hatch(starter: starter, installDate: Self.dayString(.now), history: history)
         DaySync.shared.onUpdate = { [weak self] in self?.view = $0 }
-        // Asked right after hatching, when it's clear what for: tomorrow morning's reveal.
-        await DaySync.shared.requestNotifications()
+        // Notifications are asked for later, the first evening (the bell in the world's top bar), when tomorrow
+        // morning's reveal is close enough to make sense of.
     }
 
     /// Back to the app: send any finished day, and today's steps so far.
