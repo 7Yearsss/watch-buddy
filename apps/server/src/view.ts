@@ -13,6 +13,14 @@ import {
   CHALLENGE_ITEMS,
   RAID_ITEM,
   feedsLeft,
+  digSpots,
+  walkedBefore,
+  grownBefore,
+  STAGE_STEPS,
+  GROW_STEPS,
+  SHOP,
+  worldStage,
+  FEEDS_PER_DAY,
   eventsOn,
   toppersUnlocked,
   TOPPERS,
@@ -36,8 +44,22 @@ import {
   type ReplyId,
   wavesNow,
   WAVE_DAYS,
+  COURSE_COST,
+  COURSE_GAIN,
+  COURSE_HOURS,
+  coursesTaken,
+  freshNeeds,
+  gradeFor,
+  JOBS,
+  jobOpen,
+  MOOD_TO_GO,
+  NEED_DRIFT,
+  needsAt,
+  studiedToday,
+  WORK_HOURS,
+  workCost,
 } from "@pulseling/game";
-import { addDays, getSkill, stageThreshold, knownSkills, petStats, petTypes, RARITIES, WILD_ROSTER } from "@pulseling/engine";
+import { addDays, getSkill, stageThreshold, knownSkills, petStats, petTypes, RARITIES, WILD_ROSTER, LURE_SPOTS, SPOT_STAGE, weeklyEnergy, weeklyEnergyFraction } from "@pulseling/engine";
 
 const REPLY_IDS: ReplyId[] = ["pet", "cheer", "sleep-early", "move", "tired"];
 const STAT_IDS = ["hp", "recovery", "attack", "speed", "defense"] as const;
@@ -205,6 +227,26 @@ export function petView(s: GameState, locale: Locale = "zh") {
     saidGoodnight: saidGoodnight(s),
     album: s.album ?? [],
     feedsLeft: feedsLeft(s),
+    world: {
+      pocket: Object.entries(s.world.pocket).map(([item, count]) => ({ item, count })),
+      placed: s.world.placed,
+      plots: s.world.plots.map((p) => ({ crop: p?.crop ?? null, at: p?.at ?? 0 })),
+      digs: digSpots(s).filter((d) => !d.dug).map((d) => ({ spot: d.i, u: d.u, side: d.side, item: d.item })),
+      walked: walkedBefore(s),
+      grown: grownBefore(s),
+      stageSteps: STAGE_STEPS,
+      growSteps: GROW_STEPS,
+      bitesLeft: Math.max(0, FEEDS_PER_DAY - (s.fed?.date === s.today ? s.fed.n : 0)),
+      spots: LURE_SPOTS.map((spot) => ({ spot, items: s.world.spots[spot] ?? [], open: worldStage(s) >= SPOT_STAGE[spot] })),
+      beans: s.world.beans,
+      hearts: Object.entries(s.world.hearts).map(([species, n]) => ({ species, n })),
+      visits: s.world.visits.list.map((v) => ({ ...v, date: s.world.visits.date, ate: v.ate ?? null, beans: v.gift && "beans" in v.gift ? v.gift.beans : 0, item: v.gift && "item" in v.gift ? v.gift.item : null, gift: undefined })),
+      shop: SHOP,
+      seed: s.userId,
+      weekly: weeklyEnergyFraction(weeklyEnergy(s.results, s.today), activeConfig().engine),
+      shinyOdds: Math.max(4, activeConfig().engine.encounter.shinyOdds / eventsOn(s.today).reduce((m, e) => m * Math.max(1, e.effect.shinyBoost ?? 1), 1)),
+      ...board(s),
+    },
     playedToday: s.played === s.today,
     bestCatch: s.bestCatch ?? 0,
     moves: s.moves as string[],
@@ -240,4 +282,27 @@ function weeks(history: { worn: boolean; steps?: number; sleepMinutes?: number; 
     { metric: "workouts" as const, thisWeek: workouts(a), lastWeek: workouts(b) },
     { metric: "stand" as const, thisWeek: avg(a, (d) => d.standHours), lastWeek: avg(b, (d) => d.standHours) },
   ];
+}
+
+/** The needs as of now, the outing, and the notice board (docs/design/19). */
+function board(s: GameState) {
+  const now = Date.now();
+  const n = needsAt(s.world.needs ?? freshNeeds(now), now);
+  const taken = coursesTaken(s);
+  const o = s.world.outing;
+  return {
+    needs: { full: Math.round(n.full), clean: Math.round(n.clean), mood: Math.round(n.mood), at: now, drift: NEED_DRIFT },
+    outing: o ? { kind: o.kind, id: o.id, hours: o.hours, start: o.start, end: o.end } : null,
+    back: s.world.back ?? null,
+    board: {
+      jobs: JOBS.map((j) => ({ id: j.id, rate: j.rate, open: jobOpen(s, j.id), needs: Object.entries(j.needs).map(([course, k]) => ({ course, n: k! })) })),
+      courses: Object.entries(taken).map(([id, k]) => ({ id, taken: k })),
+      work: WORK_HOURS.map((hours) => ({ hours, ...workCost(hours) })),
+      course: { hours: COURSE_HOURS, ...COURSE_COST },
+      studiedToday: studiedToday(s),
+      grade: gradeFor(s),
+      gain: { ...COURSE_GAIN },
+      moodToGo: MOOD_TO_GO,
+    },
+  };
 }

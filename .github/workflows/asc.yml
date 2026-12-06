@@ -1,0 +1,31 @@
+# Sets up the Pulseling Plus subscriptions in App Store Connect (apps/apple/scripts/asc-subscriptions.mjs). Runs when
+# the script changes, or by hand; only adds what's missing, so running it again is harmless. Uses the same App Store
+# Connect API key as apple.yml (ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8_BASE64) and BUNDLE_PREFIX.
+name: asc
+
+on:
+  push:
+    paths: ["apps/apple/scripts/asc-subscriptions.mjs", "apps/apple/scripts/plus-review.png", ".github/workflows/asc.yml"]
+  workflow_dispatch:
+
+concurrency:
+  group: asc
+  cancel-in-progress: false
+
+jobs:
+  subscriptions:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      BUNDLE_PREFIX: ${{ secrets.BUNDLE_PREFIX }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Write the API key
+        run: echo "${{ secrets.ASC_KEY_P8_BASE64 }}" | base64 --decode > "$RUNNER_TEMP/asc.p8"
+      - name: Subscriptions
+        run: node apps/apple/scripts/asc-subscriptions.mjs "$RUNNER_TEMP/asc.p8"

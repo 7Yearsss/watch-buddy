@@ -1,0 +1,141 @@
+import PulselingKit
+import SwiftUI
+
+/// The watch's main screen (docs/design/14): a window onto the same island as the phone, the pet in the middle and
+/// today's steps at the bottom. The flowers open along the path as you walk, the fire lights at the goal, the light
+/// follows the clock. Tap the ground and it walks there, tap it and it hops, tap the basket and it has a snack.
+/// What's put down and the garden show, but are tended on the phone. Always On: the picture stops and dims.
+struct WatchWorldPage: View {
+    let model: WatchModel
+    var openFriends: () -> Void = {}
+
+    @State private var engine: WorldEngine?
+    @State private var hopped = 0
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.isLuminanceReduced) private var dimmed
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var steps: Double? { model.stepsSoFar }
+    private var bloom: Double {
+        guard let steps else { return 0 }
+        let target = model.view?.wish.flatMap { $0.kind == "walk" ? $0.target : nil } ?? 8000
+        return min(1, steps / max(1, target))
+    }
+    private var waved: Bool { model.view?.waves.isEmpty == false && model.friends?.friends.isEmpty == false }
+
+    var body: some View {
+        GeometryReader { geo in
+            TimelineView(.animation(minimumInterval: 1.0 / 30, paused: scenePhase != .active || dimmed)) { context in
+                if let engine, let img = render(engine, context.date, geo.size) {
+                    Image(decorative: img, scale: 1)
+                        .interpolation(.none)
+                        .resizable()
+                        .frame(width: CGFloat(img.width) * WorldEngine.scale, height: CGFloat(img.height) * WorldEngine.scale)
+                        .offset(x: -engine.shift.width, y: -engine.shift.height)
+                        .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
+                        .clipped()
+                } else {
+                    Color(cgColor: WorldMap.Theme().grass)
+                }
+            }
+            .contentShape(Rectangle())
+            .gesture(SpatialTapGesture().onEnded { v in
+                engine?.tap(at: v.location)
+                hopped += 1
+            })
+        }
+        .ignoresSafeArea()
+        .overlay { if dimmed { Color.black.opacity(0.45).ignoresSafeArea().allowsHitTesting(false) } }
+        .overlay(alignment: .bottom) {
+            if let steps {
+                Text(Int(steps), format: .number)
+                    .font(.system(.title3, design: .rounded).weight(.bold).monospacedDigit())
+                    .contentTransition(.numericText(value: steps))
+                    .foregroundStyle(.white)
+                    .shadow(color: .black.opacity(0.45), radius: 0, x: 0, y: 1.5)
+                    .padding(.bottom, 2)
+                    .opacity(dimmed ? 0.6 : 1)
+                    .animation(.smooth(duration: 0.4), value: steps)
+                    .accessibilityLabel(Text("今天 \(Int(steps)) 步"))
+            }
+        }
+        .overlay(alignment: .topLeading) {
+            if waved, !dimmed {
+                Button(action: openFriends) {
+                    Image(systemName: "hand.wave.fill")
+                        .font(.body.weight(.bold))
+                        .foregroundStyle(.orange)
+                        .symbolEffect(.wiggle, options: .repeat(.periodic(delay: 1.5)))
+                        .frame(width: 34, height: 34)
+                }
+                .buttonStyle(.plain)
+                .padding(.leading, 4)
+                .transition(.scale.combined(with: .opacity))
+            }
+        }
+        .overlay(alignment: .bottomTrailing) {
+            HStack(spacing: 2) {
+                if model.sitting, !dimmed {
+                    Image(systemName: "figure.stand")
+                        .font(.body.weight(.bold))
+                        .foregroundStyle(.green)
+                        .symbolEffect(.bounce, options: .repeating)
+                        .transition(.scale.combined(with: .opacity))
+                }
+                StatusGlyph(offline: model.offline, stale: model.stale, since: model.glance.updatedAt)
+            }
+            .padding(.trailing, 8)
+            .padding(.bottom, 4)
+        }
+        .animation(.smooth(duration: 0.4), value: dimmed)
+        .animation(.smooth(duration: 0.35), value: model.sitting)
+        .sensoryFeedback(.impact(weight: .light), trigger: hopped)
+        .onAppear(perform: setUp)
+        .onChange(of: model.view?.world) { _, _ in apply() }
+        .onChange(of: steps) { _, _ in apply() }
+        .onChange(of: model.view?.snacks) { _, n in engine?.snacks = n ?? 0 }
+        .onChange(of: model.view?.feedsLeft) { _, n in engine?.feedsLeft = n ?? 0 }
+        .onChange(of: model.petLook) { _, l in engine?.pet.sheet = WorldEngine.sheetBase(l) }
+        .onChange(of: reduceMotion) { _, on in engine?.reduceMotion = on }
+        .onChange(of: scenePhase) { _, p in if p != .active { engine?.pause() } }
+        .onDisappear { engine?.pause() }
+        .task { await model.refreshSteps() }
+        .navigationTitle(model.glance.petName.map { Text(verbatim: $0) } ?? Text("第 \(model.glance.dayNumber) 天"))
+        .containerBackground(Color(cgColor: WorldMap.Theme().grass).gradient, for: .tabView)
+    }
+
+    private func setUp() {
+        if engine == nil {
+            let e = WorldEngine(petSheet: WorldEngine.sheetBase(model.petLook))
+            e.lookOnly = true
+            e.onSnack = { Task { await model.feedSnack() } }
+            engine = e
+        }
+        engine?.reduceMotion = reduceMotion
+        engine?.snacks = model.view?.snacks ?? 0
+        engine?.feedsLeft = model.view?.feedsLeft ?? 0
+        apply()
+    }
+
+    /// Today's flowers and fire, and the world's things as the server keeps them.
+    private func apply() {
+        guard let engine else { return }
+        engine.bloom = bloom
+        engine.goalMet = bloom >= 1
+        guard let w = model.view?.world else { return }
+        let today = steps ?? 0
+        engine.growSteps = Double(w.growSteps)
+        engine.setThings(
+            digs: [],
+            placed: w.placed.map { .init(id: $0.id, item: $0.item, x: $0.x, y: $0.y) },
+            beds: w.plots.map { .init(crop: $0.crop, at: $0.at) }
+        )
+        engine.walked = w.walked + today
+        engine.setGrowth(w.grown + WorldEngine.growth(today), stageSteps: w.stageSteps, seen: nil)
+    }
+
+    private func render(_ engine: WorldEngine, _ date: Date, _ size: CGSize) -> CGImage? {
+        engine.time = WorldEngine.timeOfDay(date)
+        return engine.frame(at: date, size: size)
+    }
+}

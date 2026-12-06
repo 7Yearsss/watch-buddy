@@ -1,0 +1,9 @@
+# 手账素材来源
+
+| 素材 | 作者 | 放在 | 许可 |
+|---|---|---|---|
+| [Ninja Adventure Asset Pack](https://pixel-boy.itch.io/ninja-adventure-asset-pack)（完整包） | pixel-boy & AAA | `ninja-ui/`（Theme Wood 面板、按钮、页签），`ninja-icons/`（Skill Icon、Book、Bag、Heart） | CC0，见 `LICENSE-NinjaAdventure.txt` |
+| [Pixel UI Pack](https://kenney.nl/assets/pixel-ui-pack) | Kenney | `kenney-9slice/`（Ancient 羊皮纸、Colored、Outline 九宫格） | CC0，见 `LICENSE-Kenney.txt` |
+| [Fusion Pixel Font](https://github.com/TakWolf/fusion-pixel-font) v2026.11.10，12px 比例宽，简体 | TakWolf | `font/` | OFL 1.1，见 `LICENSE-FusionPixel-OFL.txt` 和 `font/LICENSES/` |
+| [Open Book](https://opengameart.org/content/open-book-0)（164×110 和 328×220 两张） | Snabisch | `book/` | CC0 |
+| [Pixel Journal 免费 Demo](https://antahonist.itch.io/pixel-journal-animated-book-ui-kit) 和 [免费动画 UI 合集](https://antahonist.itch.io/free-animated-pixel-ui-sampler-book-cards-dialog) | Antahonist | `pixel-journal/`（棕色封面、开书、翻页、合书、纸张零件） | 可商用、可打进 App，**不得单独再分发文件**，仓库是公开的，所以这个文件夹用 `.gitignore` 挡在 git 外 |

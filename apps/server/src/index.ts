@@ -7,6 +7,8 @@ export interface Env {
   DEV?: string;
   /** wrangler.jsonc "ratelimits": new accounts per IP per minute. */
   ACCOUNTS_LIMITER?: RateLimit;
+  /** The phone app's bundle id(s), comma-separated: Sign in with Apple and App Store purchases must be for it. */
+  APPLE_BUNDLE_IDS?: string;
 }
 
 /** One app per Worker instance (bindings don't change within one), so the config cache survives between requests. */
@@ -18,6 +20,7 @@ export default {
     app ??= createApp({
       store: d1Store(env.DB),
       dev: env.DEV === "1",
+      appleBundleIds: (env.APPLE_BUNDLE_IDS ?? "").split(",").map((s) => s.trim()).filter(Boolean),
       allowNewAccount: limiter ? async (key) => (await limiter.limit({ key })).success : undefined,
     });
     return app.fetch(req, env, ctx);

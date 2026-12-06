@@ -1,0 +1,727 @@
+import PulselingKit
+import SwiftUI
+import UIKit
+
+/// The app after hatching (docs/design/14, "手账"; 16, "外壳定稿"): the small world fills the screen; everything that
+/// isn't the world lives in the journal. The little book in the corner rises, opens and becomes the page (JournalBook.swift);
+/// its bookmarks and the page curl move between pages, and it closes back into the corner. Things in the world are
+/// shortcuts: the pet's name opens its page, the step count opens the data.
+/// `model.tab` still names where to go (notifications, links, the tour), so setting it opens that page.
+struct WorldHome: View {
+    @Bindable var model: AppModel
+    let view: PetView
+    let check: CheckModel
+
+    /// The journal: which page it's on (kept while closed, so it opens where it was left) and how far open it is.
+    @State private var bookPage: JournalPage = .today
+    @State private var stage: JournalStage.Stage = .shut
+    /// The little book in the corner, where the book rises from and goes back to.
+    @State private var corner: CGRect = .zero
+    @State private var lift: CGFloat = 0
+    @State private var strip: JournalArt.Strip?
+    @State private var frame = 0
+    @State private var slide: CGFloat = 0
+    @State private var spread: CGFloat = 0
+    @State private var dim: CGFloat = 0
+    /// Bumped by each open or close, so a newer one stops an older one's steps.
+    @State private var bookRun = 0
+    @State private var engine: WorldEngine?
+    /// A place to set things out, opened from the world.
+    @State private var lureSpot: LureSpotID?
+    /// The first evening with notifications never asked about: a bell rings by the pet's name.
+    @State private var bell = false
+    @State private var pocketShown = false
+    /// The notice board (docs/design/19), and what the last outing brought back, shown once when it's home.
+    @State private var boardShown = false
+    @State private var homeWith: OutingBack?
+    @AppStorage("outing.seen") private var backSeen = 0.0
+    /// A friend's island being visited, the friend list the sign brings up, and the iris between islands (1: open).
+    @State private var visit: Visit?
+    @State private var picking = false
+    @State private var iris: CGFloat = 1
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        ZStack {
+            WorldView(
+                look: PetFigure.Look(view.display), bloom: bloom, goalMet: bloom >= 1,
+                giftsWaiting: model.friends?.gifts.count ?? 0, snacks: view.snacks, feedsLeft: view.feedsLeft,
+                onMailbox: openGifts, onSnack: { Task { await model.feedSnack() } },
+                things: things, todaySteps: model.stepsSoFar ?? 0,
+                onDeed: { deed in Task { await model.world(deed) } },
+                onEngine: { engine = $0 },
+                onSign: { if model.friends?.friends.isEmpty == false { picking = true } else { show(.friends) } },
+                onSpot: { lureSpot = LureSpotID(id: $0) },
+                active: visit == nil && stage != .open,  // hidden under the open book: let it rest
+                onBoard: { boardShown = true }
+            )
+            if let visit {
+                WorldView(
+                    look: PetFigure.Look(view.display), goalMet: bloom >= 1,
+                    giftsWaiting: model.friends?.friends.first { $0.id == visit.id }?.giftedToday == false ? 1 : 0,
+                    onMailbox: { Task { await model.sendGift(visit.id) } },
+                    island: visit.island, host: visit.sheet,
+                    onSign: { go(to: nil) }
+                )
+                .id(visit.id)
+                .overlay(alignment: .top) { visitBar(visit) }
+                .transition(.opacity)
+            }
+        }
+        .overlay { IrisShape(open: iris).fill(Color.black, style: FillStyle(eoFill: true)).ignoresSafeArea().opacity(iris < 1 ? 1 : 0).allowsHitTesting(iris < 1) }
+        .sheet(isPresented: $picking) {
+            FriendPicker(friends: model.friends?.friends ?? []) { f in
+                picking = false
+                go(to: Visit(f))
+            }
+        }
+        .overlay(alignment: .bottomTrailing) { if visit == nil { pocketButton.animation(Motion.pop, value: view.world?.pocket.isEmpty ?? true) } }
+        .sheet(item: $lureSpot) { s in
+            LureSheet(model: model, view: view, spot: s.id)
+                .presentationDetents([.medium, .large])
+        }
+        .sheet(isPresented: $boardShown) {
+            OutingSheet(model: model, view: view)
+                .presentationDetents([.medium, .large])
+        }
+        .overlay(alignment: .top) {
+            if let back = homeWith {
+                HomeWith(back: back)
+                    .padding(.top, 56)
+                    .transition(.move(edge: .top).combined(with: .opacity))
+                    .task {
+                        try? await Task.sleep(for: .seconds(3.5))
+                        withAnimation(Motion.base) { homeWith = nil }
+                    }
+            }
+        }
+        .onChange(of: view.world?.back?.at) { _, at in
+            // Home from an outing: once it has walked back up the path, what it brought.
+            guard let at, at > backSeen, let back = OutingBack(view.world), view.world?.outing == nil else { return }
+            backSeen = at
+            Task {
+                try? await Task.sleep(for: .seconds(reduceMotion ? 0.3 : 4))
+                withAnimation(Motion.pop) { homeWith = back }
+            }
+        }
+        .sheet(isPresented: $pocketShown) {
+            PocketSheet(items: pocketItems) { item in
+                pocketShown = false
+                use(item)
+            }
+        }
+            .overlay(alignment: .top) { if visit == nil { topBar.transition(.opacity) } }
+            .overlay(alignment: .bottomLeading) { if visit == nil { bookButton.transition(.opacity) } }
+            .overlay {
+                ZStack {
+                    JournalStage(stage: stage, corner: corner, lift: lift, strip: strip, frame: frame, slide: slide, spread: spread, dim: dim)
+                    if stage == .open {
+                        JournalBook(model: model, view: view, check: check, page: $bookPage) { closeBook() }
+                            .transition(.opacity)
+                    }
+                }
+            }
+            .modifier(Moments(model: model, view: view, active: true))
+            .onAppear { follow(model.tab); if model.showSettings { show(.settings) } }
+            .onChange(of: model.tab) { _, t in follow(t) }
+            .onChange(of: stage) { _, s in
+                // The world rests under the open book; the journal plays its own tune.
+                guard s == .open else { return }
+                Task { await Task.yield(); engine?.journalMusic() }
+            }
+            .onChange(of: model.showSettings) { _, on in if on { show(.settings) } }
+            .task { if model.tour { await playTour() } }
+            .task { if model.friends == nil { await model.loadFriends() } }
+            .task {
+                // Visitors turn up at their hour: look again every minute while the world is on screen.
+                while !Task.isCancelled {
+                    model.refreshVisitors()
+                    await model.homeIfDue()
+                    try? await Task.sleep(for: .seconds(60))
+                }
+            }
+            .task {
+                // Evening (or night): the morning's reveal is next, so now the ask makes sense.
+                let hour = Calendar.current.component(.hour, from: .now)
+                guard !model.tour, model.fixedScreen == nil, hour >= 18 || hour < 5, await DaySync.shared.notificationsUndecided() else { return }
+                try? await Task.sleep(for: .seconds(1.5))
+                withAnimation(Motion.pop) { bell = true }
+            }
+    }
+
+    /// Into a friend's island (nil: home): the iris closes on this one and opens on the other.
+    private func go(to next: Visit?) {
+        if reduceMotion {
+            withAnimation(Motion.base) { visit = next }
+            return
+        }
+        withAnimation(.easeIn(duration: 0.4)) { iris = 0 } completion: {
+            visit = next
+            withAnimation(.easeOut(duration: 0.5).delay(0.08)) { iris = 1 }
+        }
+    }
+
+    /// On a visit: whose island it is, and the way home.
+    private func visitBar(_ v: Visit) -> some View {
+        HStack {
+            Button { go(to: nil) } label: {
+                Image(systemName: "house.fill").font(.headline).frame(width: 40, height: 40)
+            }
+            .buttonStyle(.plain)
+            .glassCircle()
+            .accessibilityLabel(Text("回家"))
+            Spacer()
+            Text(v.name).font(.headline).padding(.horizontal, 14).frame(height: 40).glassCapsule()
+            Spacer()
+            Color.clear.frame(width: 40, height: 40)
+        }
+        .foregroundStyle(Palette.ink)
+        .padding(.horizontal, 16)
+        .padding(.top, 4)
+    }
+
+    private var things: WorldThings? {
+        guard let w = view.world else { return nil }
+        return WorldThings(
+            digs: w.digs.map { .init(spot: $0.spot, u: $0.u, side: $0.side, item: $0.item) },
+            placed: w.placed.map { .init(id: $0.id, item: $0.item, x: $0.x, y: $0.y) },
+            beds: w.plots.map { .init(crop: $0.crop, at: $0.at) },
+            pocket: Dictionary(w.pocket.map { ($0.item, $0.count) }, uniquingKeysWith: +),
+            walked: w.walked,
+            growSteps: Double(w.growSteps),
+            grown: w.grown,
+            stageSteps: w.stageSteps,
+            lure: Dictionary((w.spots ?? []).map { ($0.spot, $0.items) }, uniquingKeysWith: { a, _ in a }),
+            lureOpen: Set((w.spots ?? []).filter(\.open).map(\.spot)),
+            visitors: Dictionary(grouping: model.visitorsToday, by: \.spot).flatMap { spot, list in
+                list.enumerated().map { i, v in WorldEngine.Visitor(species: v.species, spot: spot, shiny: v.shiny, index: i) }
+            },
+            out: w.outing != nil,
+            full: needs.full, clean: needs.clean, mood: needs.mood
+        )
+    }
+
+    /// How full, clean and happy it is now (they drift from the server's reading), whole numbers so the world isn't
+    /// told every moment.
+    private var needs: (full: Double, clean: Double, mood: Double) {
+        Needs(view.world, demo: model.demo).now
+    }
+
+    private var pocketItems: [PocketSheet.Entry] {
+        (view.world?.pocket ?? []).map { .init(item: $0.item, count: $0.count) }.sorted { PocketSheet.order($0.item) < PocketSheet.order($1.item) }
+    }
+
+    /// What's in the pocket, by the book in the other corner; it bounces when something goes in.
+    @ViewBuilder
+    private var pocketButton: some View {
+        let n = (view.world?.pocket ?? []).reduce(0) { $0 + $1.count }
+        if n > 0 {
+            Button { pocketShown = true } label: {
+                ZStack(alignment: .topTrailing) {
+                    Image(systemName: "bag.fill").font(.title3.weight(.semibold)).frame(width: 52, height: 52)
+                        .symbolEffect(.bounce, value: n)
+                    Text(n, format: .number)
+                        .font(.caption2.weight(.bold).monospacedDigit())
+                        .contentTransition(.numericText(value: Double(n)))
+                        .padding(.horizontal, 5).frame(minWidth: 18, minHeight: 18)
+                        .background(Palette.accent, in: .capsule)
+                        .foregroundStyle(.white)
+                        .offset(x: 2, y: -2)
+                }
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(Palette.ink)
+            .glassCircle()
+            .padding(.trailing, 20)
+            .padding(.bottom, 12)
+            .transition(.scale(scale: 0.6).combined(with: .opacity))
+            .accessibilityLabel(Text("口袋"))
+            .accessibilityValue(Text("\(n)"))
+        }
+    }
+
+    /// An item from the pocket: food is eaten, a seed goes into an empty bed, anything else is put down.
+    private func use(_ item: String) {
+        guard let engine else { return }
+        if PocketSheet.foods.contains(item) && (view.world?.bitesLeft ?? 0) > 0 { engine.feed(item); return }
+        if item == "seed" && engine.plantFromPocket() { return }
+        engine.putDown(item)
+    }
+
+    /// The little book in the corner. It leaves the corner while the journal is open (the open one is the same book).
+    private var bookButton: some View {
+        Button { show(nil) } label: {
+            if let closed = JournalArt.closed {
+                Image(uiImage: closed).interpolation(.none).resizable()
+                    .frame(width: 44, height: 55)
+                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { corner = $0 }
+                    .shadow(color: .black.opacity(0.3), radius: 0, y: 3)
+                    .frame(width: 52, height: 60)
+            } else {
+                Image(systemName: "book.closed.fill").font(.title3.weight(.semibold)).frame(width: 52, height: 52)
+                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { corner = $0 }
+                    .glassCircle()
+            }
+        }
+        .buttonStyle(PressScale())
+        .foregroundStyle(Palette.ink)
+        .opacity(stage == .shut ? 1 : 0)
+        .padding(.leading, 20)
+        .padding(.bottom, 12)
+        .accessibilityLabel(Text("手账"))
+    }
+
+    private var topBar: some View {
+        HStack {
+            // Just its name: the book in the corner is the way into the journal.
+            Text(view.petName ?? view.display.stageName).font(.headline).padding(.horizontal, 14).frame(height: 40)
+                .glassCapsule()
+                .accessibilityAddTraits(.isHeader)
+            if bell {
+                Button {
+                    Task {
+                        await DaySync.shared.requestNotifications()
+                        withAnimation(Motion.pop) { bell = false }
+                    }
+                } label: {
+                    Image(systemName: "bell.fill").font(.headline).frame(width: 40, height: 40)
+                        .symbolEffect(.wiggle, options: reduceMotion ? .nonRepeating : .repeat(.periodic(delay: 2.5)), value: bell)
+                }
+                .buttonStyle(.plain)
+                .glassCircle()
+                .transition(.scale(scale: 0.5).combined(with: .opacity))
+                .accessibilityLabel(Text("早上开奖时叫我"))
+            }
+            Spacer()
+            if let steps = model.stepsSoFar {
+                Button { show(.data) } label: {
+                    Label { Text(Int(steps), format: .number).contentTransition(.numericText(value: steps)) } icon: { Image(systemName: "shoeprints.fill") }
+                        .font(.headline.monospacedDigit()).padding(.horizontal, 14).frame(height: 40)
+                }
+                .buttonStyle(.plain)
+                .glassCapsule(interactive: true)
+                .animation(Motion.slow, value: steps)
+                .accessibilityLabel(Text("今天 \(Int(steps)) 步"))
+            }
+        }
+        .foregroundStyle(Palette.ink)
+        .padding(.horizontal, 16)
+        .padding(.top, 4)
+    }
+
+    /// Opens the journal at a page (nil: where it was left); already open, turns to it.
+    private func show(_ p: JournalPage?) {
+        model.showSettings = false
+        if let p { bookPage = p }
+        if stage == .shut { openBook() }
+    }
+
+    /// Rises from the corner, opens, and the right-hand page grows into the page (JournalStage). Without the art, or
+    /// with reduce motion, the book just fades in.
+    private func openBook() {
+        bookRun += 1
+        let run = bookRun
+        guard JournalArt.ready, !reduceMotion, let opening = JournalArt.opening else {
+            dim = 1
+            withAnimation(Motion.base) { stage = .open }
+            return
+        }
+        Task {
+            lift = 0
+            dim = 0
+            stage = .lifting
+            await Task.yield()
+            await animate(.spring(duration: 0.35, bounce: 0.18)) { lift = 1; dim = 1 }
+            guard run == bookRun else { return }
+            strip = opening
+            frame = 0
+            slide = 0
+            stage = .turning
+            withAnimation(.easeInOut(duration: opening.duration)) { slide = 1 }
+            for (i, seconds) in opening.seconds.enumerated() {
+                frame = i
+                try? await Task.sleep(for: .seconds(seconds))
+                guard run == bookRun else { return }
+            }
+            spread = 0
+            stage = .spreading
+            await Task.yield()
+            await animate(.timingCurve(0.2, 0.8, 0.2, 1, duration: 0.35)) { spread = 1 }
+            guard run == bookRun else { return }
+            withAnimation(Motion.fast) { stage = .open }
+        }
+    }
+
+    /// The opening backwards: the page shrinks back into the spread, the kit's closing frames, and down into the corner.
+    private func closeBook() {
+        guard stage == .open else { return }
+        bookRun += 1
+        let run = bookRun
+        guard JournalArt.ready, !reduceMotion, let closing = JournalArt.closing else {
+            withAnimation(Motion.base) { stage = .shut }
+            dim = 0
+            return
+        }
+        Task {
+            spread = 1
+            await animate(Motion.fast) { stage = .spreading }
+            guard run == bookRun else { return }
+            await animate(.timingCurve(0.4, 0, 0.2, 1, duration: 0.3)) { spread = 0 }
+            guard run == bookRun else { return }
+            strip = closing
+            frame = 0
+            slide = 1
+            stage = .turning
+            withAnimation(.easeInOut(duration: closing.duration)) { slide = 0 }
+            for (i, seconds) in closing.seconds.enumerated() {
+                frame = i
+                try? await Task.sleep(for: .seconds(seconds))
+                guard run == bookRun else { return }
+            }
+            lift = 1
+            stage = .lifting
+            await animate(.spring(duration: 0.35, bounce: 0)) { lift = 0; dim = 0 }
+            guard run == bookRun else { return }
+            stage = .shut
+        }
+    }
+
+    private func animate(_ animation: Animation, _ change: () -> Void) async {
+        await withCheckedContinuation { done in
+            withAnimation(animation, completionCriteria: .logicallyComplete, change) { done.resume() }
+        }
+    }
+
+    /// The mailbox was opened in the world: unwrap what's in it (the gifts land in the collection book).
+    private func openGifts() {
+        guard let gifts = model.friends?.gifts else { return }
+        Task { for g in gifts { _ = await model.openGift(g) } }
+    }
+
+    private func follow(_ tab: AppModel.Tab) {
+        guard tab != .world, let p = JournalPage(tab) else { return }
+        show(p)
+        model.tab = .world  // so asking for the same page again still opens it
+    }
+
+    /// How far up the path today's flowers have opened: today's steps against the walking wish (or 8,000).
+    private var bloom: Double {
+        guard let steps = model.stepsSoFar else { return 0 }
+        let target = view.wish.flatMap { $0.kind == "walk" ? $0.target : nil } ?? 8000
+        return min(1, steps / max(1, target))
+    }
+
+    /// Demo tour, after hatching: let the morning card play, then open each page and settings.
+    private func playTour() async {
+        let pause = { (s: Double) in try? await Task.sleep(for: .seconds(s)) }
+        await pause(16)
+        for p in JournalPage.allCases {
+            show(p)
+            await pause(p == .today ? 4 : 2.8)
+        }
+        closeBook()
+    }
+}
+
+enum JournalPage: Hashable, CaseIterable, Identifiable {
+    var id: Self { self }
+
+    case today, pet, battle, dex, friends, data, settings
+
+    init?(_ tab: AppModel.Tab) {
+        switch tab {
+        case .world: return nil
+        case .today: self = .today
+        case .pet: self = .pet
+        case .dex: self = .dex
+        case .friends: self = .friends
+        case .data: self = .data
+        }
+    }
+
+    var title: LocalizedStringKey {
+        switch self {
+        case .today: "今天"
+        case .pet: "宠物"
+        case .battle: "对战"
+        case .dex: "图鉴"
+        case .friends: "好友"
+        case .data: "数据"
+        case .settings: "设置"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .today: "sun.max.fill"
+        case .pet: "pawprint.fill"
+        case .battle: "bolt.shield.fill"
+        case .dex: "square.grid.3x3.fill"
+        case .friends: "person.2.fill"
+        case .data: "heart.text.square.fill"
+        case .settings: "gearshape.fill"
+        }
+    }
+
+    var tint: Color {
+        switch self {
+        case .today: .orange
+        case .pet: .pink
+        case .battle: .orange
+        case .dex: .teal
+        case .friends: .green
+        case .data: .red
+        case .settings: .gray
+        }
+    }
+}
+
+/// A page of the journal, on its paper (JournalBook). Pages with a navigation bar get a close button at its leading
+/// edge; the today and pet pages draw their own and settings its own bar (they read `inJournal`), so there is never a
+/// second one.
+struct JournalPageView: View {
+    @Bindable var model: AppModel
+    let view: PetView
+    let check: CheckModel
+    let page: JournalPage
+    let close: () -> Void
+
+    var body: some View {
+        if page == .settings {
+            SettingsScreen(model: model, check: check)
+        } else {
+            NavigationStack {
+                content
+                    .safeAreaInset(edge: .top, spacing: 0) {
+                        if page != .today && page != .pet && page != .battle {
+                            JournalScene(page: page, pet: .init(view.display), guest: guest).padding(.horizontal, 14)
+                        }
+                    }
+                    .scrollContentBackground(.hidden)
+                    .containerBackground(.clear, for: .navigation)
+                    .foregroundStyle(Paper.ink)
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar {
+                        if page != .today && page != .pet && page != .battle {
+                            ToolbarItem(placement: .topBarLeading) {
+                                Button(action: close) { Image(systemName: "chevron.down") }
+                                    .accessibilityLabel(Text("合上手账"))
+                            }
+                            // The page's name lettered in the journal's pixel font, in ink.
+                            ToolbarItem(placement: .principal) {
+                                Text(page.title).font(PixelFont.font(24)).foregroundStyle(Paper.ink)
+                                    .accessibilityAddTraits(.isHeader)
+                            }
+                        }
+                    }
+            }
+        }
+    }
+
+    /// Who shares the page's scene: a friend's pet by the signpost, a wild one it has met in the bushes (its shadow until caught).
+    private var guest: PetFigure.Look? {
+        switch page {
+        case .friends: model.friends?.friends.first.map(\.look)
+        case .dex: view.roster.last { $0.seen }.map { PetFigure.Look.wild(id: $0.id, caught: $0.captured) }
+        default: nil
+        }
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        switch page {
+        case .today: JournalToday(model: model, view: view)
+        case .pet: PetScreen(model: model, view: view)
+        case .dex: DexScreen(view: view)
+        case .battle: JournalBattle(model: model, view: view)
+        case .friends: FriendsScreen(model: model, view: view)
+        case .data: DataScreen(model: model, view: view)
+        case .settings: EmptyView()
+        }
+    }
+}
+
+extension EnvironmentValues {
+    /// Shown as a page of the journal: draw a close button where the page's own top controls are.
+    @Entry var inJournal = false
+}
+
+/// Closes the journal: a round glass button, for pages that draw their own top bar.
+struct JournalCloseButton: View {
+    @Environment(\.closeJournal) private var closer
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        Button { if let closer { closer.close() } else { dismiss() } } label: {
+            Image(systemName: "chevron.down").font(.body.weight(.semibold)).frame(width: 40, height: 40)
+        }
+        .buttonStyle(.plain)
+        .glassCircle()
+        .accessibilityLabel(Text("关闭"))
+    }
+}
+
+/// The full-screen moments (ceremonies, the boss fight, spar replays) and the error banner. A presentation can only
+/// come from the top-most view, so they hang off the world while the journal is closed and off the journal while it's
+/// open: `active` says which one is in charge.
+private struct Moments: ViewModifier {
+    @Bindable var model: AppModel
+    let view: PetView
+    let active: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .fullScreenCover(isPresented: Binding(get: { active && model.ceremony != nil }, set: { if !$0 { model.ceremony = nil } })) {
+                CeremonyView(ceremony: model.ceremony) { model.ceremony = nil }
+            }
+            .background {
+                // A second full-screen cover can't share the view with the ceremony's, so it hangs off the background.
+                Color.clear.fullScreenCover(isPresented: Binding(get: { active && model.showBattle }, set: { model.showBattle = $0 })) {
+                    BattleScreen(model: model, view: model.view ?? view) { model.showBattle = false }
+                }
+                .background {
+                    Color.clear.fullScreenCover(item: Binding(get: { active ? model.sparShown : nil }, set: { model.sparShown = $0 })) { spar in
+                        SparPlayback(model: model, spar: spar, display: (model.view ?? view).display, foe: model.friends?.friends.first { $0.id == spar.friendId }?.look ?? .pet(starter: "grass", stage: "baby", variant: nil, shiny: false)) {
+                            model.sparShown = nil
+                        }
+                    }
+                }
+            }
+            .overlay(alignment: .top) {
+                if active, let error = model.error {
+                    ErrorBanner(text: error) { model.error = nil }
+                        .transition(.move(edge: .top).combined(with: .opacity))
+                }
+            }
+            .animation(Motion.base, value: model.error)
+    }
+}
+
+/// The pocket: what's been dug up and harvested. Tap one to use it (see WorldHome.use).
+struct PocketSheet: View {
+    struct Entry: Hashable { let item: String; let count: Int }
+    let items: [Entry]
+    let pick: (String) -> Void
+
+    static let foods: Set<String> = ["carrot", "radish", "beet", "berry"]
+    private static let all = ["seed", "carrot", "radish", "beet", "berry", "onigiri", "fish", "honey", "acorn", "blanket", "stool", "pot", "flute", "mirror", "cup", "star", "clover", "shell"]
+    static func order(_ item: String) -> Int { all.firstIndex(of: item) ?? all.count }
+
+    static func name(_ item: String) -> LocalizedStringKey {
+        switch item {
+        case "seed": "种子"
+        case "carrot": "胡萝卜"
+        case "radish": "白萝卜"
+        case "beet": "甜菜"
+        case "berry": "红莓"
+        case "star": "星星石"
+        case "clover": "四叶草"
+        case "shell": "贝壳"
+        case "acorn": "橡果"
+        case "onigiri": "饭团"
+        case "fish": "烤鱼"
+        case "honey": "蜂蜜"
+        case "blanket": "野餐布"
+        case "stool": "树桩凳"
+        case "pot": "小锅"
+        case "flute": "排箫"
+        case "mirror": "镜子"
+        case "cup": "金杯"
+        default: LocalizedStringKey(item)
+        }
+    }
+
+    var body: some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 4), spacing: 12) {
+            ForEach(items, id: \.item) { entry in
+                Button { pick(entry.item) } label: {
+                    VStack(spacing: 6) {
+                        if let ui = UIImage(named: "world-i-\(entry.item)") {
+                            Image(uiImage: ui).interpolation(.none).resizable().scaledToFit().frame(width: 36, height: 36)
+                        }
+                        Text(entry.count, format: .number).font(.footnote.weight(.semibold).monospacedDigit()).foregroundStyle(Palette.muted)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 76)
+                    .background(Palette.card, in: .rect(cornerRadius: 18))
+                }
+                .buttonStyle(PressScale())
+                .accessibilityLabel(Text(Self.name(entry.item)))
+                .accessibilityValue(Text("\(entry.count)"))
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 26)
+        .frame(maxHeight: .infinity, alignment: .top)
+        .presentationDetents([.height(items.count > 4 ? 236 : 148)])
+        .presentationDragIndicator(.visible)
+        .presentationBackground(Palette.bg)
+        .presentationCornerRadius(28)
+        .sensoryFeedback(.selection, trigger: items.map(\.count))
+    }
+}
+
+
+/// A friend's island: whose, their pet's sheets, and which island it is (fixed per friend).
+struct Visit: Equatable {
+    let id: String
+    let name: String
+    let sheet: String
+    let island: WorldMap.Island
+
+    init(_ f: Friend) {
+        id = f.id
+        name = f.name
+        sheet = WorldView.sheetBase(.pet(starter: f.starter, stage: f.stage, variant: f.variant, shiny: false))
+        island = f.id.unicodeScalars.reduce(0) { $0 &+ Int($1.value) } % 2 == 0 ? .autumn : .beach
+    }
+}
+
+/// The ring that closes on one island and opens on the next.
+struct IrisShape: Shape {
+    var open: CGFloat
+    var animatableData: CGFloat {
+        get { open }
+        set { open = newValue }
+    }
+
+    func path(in rect: CGRect) -> Path {
+        var p = Path(rect)
+        let r = hypot(rect.width, rect.height) / 2 * max(0, open)
+        p.addEllipse(in: CGRect(x: rect.midX - r, y: rect.midY - r, width: r * 2, height: r * 2))
+        return p
+    }
+}
+
+/// The sign's list: a friend's pet and name; their island opens on a tap. A check marks today's letter sent.
+struct FriendPicker: View {
+    let friends: [Friend]
+    let pick: (Friend) -> Void
+
+    var body: some View {
+        ScrollView {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 96), spacing: 12)], spacing: 12) {
+                ForEach(friends, id: \.id) { f in
+                    Button { pick(f) } label: {
+                        VStack(spacing: 6) {
+                            PetFigure(look: .pet(starter: f.starter, stage: f.stage, variant: f.variant, shiny: false), size: 64)
+                            Text(f.name).font(.subheadline.weight(.semibold)).lineLimit(1)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 12)
+                        .background(Palette.card, in: .rect(cornerRadius: 20))
+                        .overlay(alignment: .topTrailing) {
+                            if f.giftedToday {
+                                Image(systemName: "envelope.badge.fill").font(.caption).foregroundStyle(Palette.accent).padding(8)
+                            }
+                        }
+                    }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(Palette.ink)
+                }
+            }
+            .padding(20)
+        }
+        .presentationDetents([.height(friends.count > 3 ? 360 : 220), .large])
+        .presentationDragIndicator(.visible)
+    }
+}

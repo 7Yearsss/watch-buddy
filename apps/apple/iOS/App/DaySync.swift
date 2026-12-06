@@ -89,6 +89,11 @@ final class DaySync {
 
     // MARK: Notifications (the switches in 设置)
 
+    /// Not asked yet (and so worth asking).
+    func notificationsUndecided() async -> Bool {
+        await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .notDetermined
+    }
+
     func requestNotifications() async {
         let center = UNUserNotificationCenter.current()
         guard await center.notificationSettings().authorizationStatus == .notDetermined else { return }

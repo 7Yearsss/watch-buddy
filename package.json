@@ -10,7 +10,8 @@
     "web": "pnpm --filter @pulseling/web dev",
     "server": "pnpm --filter @pulseling/server dev",
     "copy:zh-hant": "pnpm --filter @pulseling/game copy:zh-hant",
-    "xcstrings:zh-hant": "node scripts/xcstrings-zh-hant.mjs"
+    "xcstrings:zh-hant": "node scripts/xcstrings-zh-hant.mjs",
+    "engine:phone": "node scripts/engine-phone.mjs"
   },
   "devDependencies": {
     "@types/node": "22.10.2",

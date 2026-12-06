@@ -1,7 +1,7 @@
 import { lifestyleAffinity, topAffinity } from "./affinity";
-import { computeBaseline, sanitize } from "./baseline";
+import { sanitize } from "./baseline";
 import type { EngineConfig } from "./config";
-import { echoesFromScores, isActiveDay, scoreMetrics } from "./echo";
+import { dayEchoes, isActiveDay } from "./echo";
 import { dayGrowth, noGrowth, type DayGrowth } from "./growth";
 import { stageThreshold } from "./evolution";
 import { ACTIVE_DAYS_FOR_UPGRADE, rollCosmetics, rollRarity, upgradeRarity } from "./rarity";
@@ -93,9 +93,7 @@ export function processDay(
     return { pet, result: { date: day.date, worn: day.worn, echoes: {}, ...noGrowth() } };
   }
 
-  const prior = history.filter((d) => d.date < day.date).map((d) => sanitize(d, cfg));
-  const baseline = computeBaseline(prior, day.date, cfg);
-  const echoes = echoesFromScores(scoreMetrics(day, prior.filter((d) => d.worn), baseline, cfg), cfg);
+  const echoes = dayEchoes(day, history, cfg);
   const growth = dayGrowth(echoes, cfg);
 
   const t = stageThreshold(pet.stage, cfg);

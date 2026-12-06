@@ -347,7 +347,7 @@ struct OnboardingView: View {
 
 /// Activity, sleep and heart above the egg, each with what it feeds; little lights in the egg's colour stream from
 /// each into it and the egg wobbles as they land. With Reduce Motion the lights and wobble stop; the picture stays.
-private struct FeedingEgg: View {
+struct FeedingEgg: View {
     let starter: String
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private let sources: [(icon: String, title: LocalizedStringKey, feeds: LocalizedStringKey)] = [

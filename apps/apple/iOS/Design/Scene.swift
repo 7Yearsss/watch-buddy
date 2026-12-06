@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// The sky behind the pet: a mesh gradient whose middle points drift slowly, coloured by the time of day and tinted
 /// toward the pet's type. Still when Reduce Motion is on.
@@ -77,33 +78,75 @@ struct Hill: Shape {
     }
 }
 
-/// Section heading on a page: big, rounded, no card chrome.
+/// Section heading on a page: big, rounded, no card chrome. In the journal it's lettered in the pixel font, in ink.
 struct SectionHeader: View {
     let title: LocalizedStringKey
     var trailing: String?
+    @Environment(\.inJournal) private var inJournal
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline) {
-            Text(title).font(.title3.weight(.bold))
-            Spacer()
-            if let trailing { Text(trailing).font(.subheadline).foregroundStyle(Palette.muted) }
+        if inJournal {
+            // Lettered in the pixel font with a dotted rule running out to the margin, like a heading in a notebook.
+            HStack(alignment: .center, spacing: 10) {
+                Text(title).font(PixelFont.font(16)).foregroundStyle(Paper.ink).accessibilityAddTraits(.isHeader)
+                DottedRule()
+                if let trailing { Text(trailing).font(.subheadline.monospacedDigit()).foregroundStyle(Paper.soft) }
+            }
+            .padding(.horizontal, 4)
+        } else {
+            HStack(alignment: .firstTextBaseline) {
+                Text(title).font(.title3.weight(.bold))
+                    .foregroundStyle(Palette.ink)
+                Spacer()
+                if let trailing { Text(trailing).font(.subheadline).foregroundStyle(Palette.muted) }
+            }
+            .padding(.horizontal, 4)
         }
-        .padding(.horizontal, 4)
     }
 }
 
 extension View {
-    /// A quiet surface for grouped content: no border, a little lift, and it eases in as it scrolls into view.
+    /// A quiet surface for grouped content: no border, a little lift, and it eases in as it scrolls into view. In
+    /// the journal it's the kit's paper panel instead (the same card as the today and battle pages).
     func surface(padding: CGFloat = 16) -> some View {
-        self.padding(padding)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Palette.card, in: .rect(cornerRadius: 24, style: .continuous))
-            .shadow(color: .black.opacity(0.04), radius: 12, y: 4)
-            .scrollTransition(.interactive, axis: .vertical) { content, phase in
-                content
-                    .opacity(phase.isIdentity ? 1 : 0.6)
-                    .scaleEffect(phase.isIdentity ? 1 : 0.97)
+        modifier(Surface(padding: padding))
+    }
+}
+
+private struct Surface: ViewModifier {
+    let padding: CGFloat
+    @Environment(\.inJournal) private var inJournal
+
+    func body(content: Content) -> some View {
+        Group {
+            if inJournal {
+                content.paperCard(padding: padding)
+            } else {
+                content.padding(padding)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Palette.card, in: .rect(cornerRadius: 24, style: .continuous))
+                    .shadow(color: .black.opacity(0.04), radius: 12, y: 4)
             }
+        }
+        .scrollTransition(.interactive, axis: .vertical) { content, phase in
+            content
+                .opacity(phase.isIdentity ? 1 : 0.6)
+                .scaleEffect(phase.isIdentity ? 1 : 0.97)
+        }
+    }
+}
+
+/// Fusion Pixel (OFL, iOS/Fonts): the journal's lettering, the same pixels as the world. Sizes are whole multiples of
+/// its 12 px grid in device pixels (16 and 24 pt on a 3x screen) so the strokes stay sharp. Falls back to the
+/// rounded system font if it didn't load.
+@MainActor
+enum PixelFont {
+    static let name: String? = UIFont.familyNames
+        .first { $0.localizedCaseInsensitiveContains("fusion") }
+        .flatMap { UIFont.fontNames(forFamilyName: $0).first }
+
+    static func font(_ size: CGFloat) -> Font {
+        name.map { Font.custom($0, size: size, relativeTo: size >= 24 ? .title : .headline) } ?? .system(size: size, weight: .black, design: .rounded)
     }
 }
 

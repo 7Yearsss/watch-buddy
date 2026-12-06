@@ -50,6 +50,58 @@
           "error"
         ]
       },
+      "AccountInfo": {
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string"
+          },
+          "apple": {
+            "type": "boolean",
+            "description": "Linked to an Apple account (Sign in with Apple): the save survives a new phone"
+          },
+          "plus": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "product": {
+                "type": "string"
+              },
+              "expires": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "product",
+              "expires"
+            ],
+            "description": "Pulseling Plus from a verified App Store subscription, while it lasts"
+          }
+        },
+        "required": [
+          "userId",
+          "apple",
+          "plus"
+        ]
+      },
+      "AppleSignInBody": {
+        "type": "object",
+        "properties": {
+          "identityToken": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 8000
+          }
+        },
+        "required": [
+          "identityToken"
+        ]
+      },
       "PetView": {
         "type": "object",
         "properties": {
@@ -744,6 +796,9 @@
             "type": "integer",
             "description": "Snacks it can still eat today"
           },
+          "world": {
+            "$ref": "#/components/schemas/WorldView"
+          },
           "playedToday": {
             "type": "boolean",
             "description": "Today's fruit game is done"
@@ -1417,6 +1472,551 @@
         ],
         "description": "The last boss fight, for the replay"
       },
+      "WorldView": {
+        "type": "object",
+        "properties": {
+          "pocket": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "item": {
+                  "type": "string"
+                },
+                "count": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "item",
+                "count"
+              ]
+            }
+          },
+          "placed": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "integer"
+                },
+                "item": {
+                  "type": "string"
+                },
+                "x": {
+                  "type": "number"
+                },
+                "y": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "id",
+                "item",
+                "x",
+                "y"
+              ]
+            }
+          },
+          "plots": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "crop": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "at": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "crop",
+                "at"
+              ]
+            },
+            "description": "The vegetable beds; `at` is the step count (since hatching) when it was planted"
+          },
+          "digs": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "spot": {
+                  "type": "integer"
+                },
+                "u": {
+                  "type": "number"
+                },
+                "side": {
+                  "type": "integer"
+                },
+                "item": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "spot",
+                "u",
+                "side",
+                "item"
+              ]
+            },
+            "description": "Today's undug mounds: `u` along the path (0 bottom … 1 camp), on which side"
+          },
+          "walked": {
+            "type": "number",
+            "description": "Steps since hatching, before today; crops grow with this plus today's"
+          },
+          "grown": {
+            "type": "number",
+            "description": "Growth steps since hatching, before today (past 15,000 a day count half); the world's stage follows"
+          },
+          "stageSteps": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "description": "Growth steps each stage opens at (stage 0 is 0)"
+          },
+          "growSteps": {
+            "type": "integer",
+            "description": "Steps from seed to harvest"
+          },
+          "bitesLeft": {
+            "type": "integer",
+            "description": "How many more things it can eat today (snacks and crops share it)"
+          },
+          "spots": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "spot": {
+                  "type": "string"
+                },
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "open": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "spot",
+                "items",
+                "open"
+              ]
+            },
+            "description": "Newer servers only. The four places to set things out for visitors (fire, pond, garden, rock), what's there, and whether the world has grown to it"
+          },
+          "beans": {
+            "type": "integer",
+            "description": "Heartbeat beans to spend in the shop"
+          },
+          "hearts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "species": {
+                  "type": "string"
+                },
+                "n": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "species",
+                "n"
+              ]
+            },
+            "description": "Hearts from visits per species; three befriend it"
+          },
+          "visits": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "species": {
+                  "type": "string"
+                },
+                "spot": {
+                  "type": "string"
+                },
+                "hour": {
+                  "type": "number"
+                },
+                "shiny": {
+                  "type": "boolean"
+                },
+                "date": {
+                  "type": "string"
+                },
+                "ate": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "beans": {
+                  "type": "integer"
+                },
+                "item": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "species",
+                "spot",
+                "hour",
+                "shiny",
+                "date",
+                "ate",
+                "beans",
+                "item"
+              ]
+            },
+            "description": "The last settled day's visitors: when, where, what they ate and left"
+          },
+          "shop": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "item": {
+                  "type": "string"
+                },
+                "price": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "item",
+                "price"
+              ]
+            }
+          },
+          "seed": {
+            "type": "string",
+            "description": "Seeds the visitor draw (this save's id), so the phone's draw during the day is the server's"
+          },
+          "weekly": {
+            "type": "number",
+            "description": "0…1, this week's energy so far: the phone's visitor draw needs it to match the server's"
+          },
+          "shinyOdds": {
+            "type": "number",
+            "description": "One visitor in this many is shiny today (lower during a shiny event)"
+          },
+          "needs": {
+            "type": "object",
+            "properties": {
+              "full": {
+                "type": "number"
+              },
+              "clean": {
+                "type": "number"
+              },
+              "mood": {
+                "type": "number"
+              },
+              "at": {
+                "type": "number",
+                "description": "ms since the epoch: the values are as of then"
+              },
+              "drift": {
+                "type": "object",
+                "properties": {
+                  "full": {
+                    "type": "number"
+                  },
+                  "clean": {
+                    "type": "number"
+                  },
+                  "mood": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "full",
+                  "clean",
+                  "mood"
+                ],
+                "description": "How much each drops an hour"
+              }
+            },
+            "required": [
+              "full",
+              "clean",
+              "mood",
+              "at",
+              "drift"
+            ],
+            "description": "Newer servers only (docs/design/19). Full, clean and happy, 0–100; they only change how it looks"
+          },
+          "outing": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "work",
+                  "study"
+                ]
+              },
+              "id": {
+                "type": "string"
+              },
+              "hours": {
+                "type": "number"
+              },
+              "start": {
+                "type": "number"
+              },
+              "end": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "kind",
+              "id",
+              "hours",
+              "start",
+              "end"
+            ],
+            "description": "Out working or at class (ms since the epoch)"
+          },
+          "back": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "work",
+                  "study"
+                ]
+              },
+              "id": {
+                "type": "string"
+              },
+              "at": {
+                "type": "number"
+              },
+              "beans": {
+                "type": "integer"
+              },
+              "grade": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "A",
+                  "B",
+                  "C",
+                  null
+                ]
+              },
+              "gain": {
+                "type": "integer"
+              },
+              "recalled": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "kind",
+              "id",
+              "at",
+              "beans",
+              "grade",
+              "gain",
+              "recalled"
+            ],
+            "description": "What the last outing brought back"
+          },
+          "board": {
+            "type": "object",
+            "properties": {
+              "jobs": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "rate": {
+                      "type": "integer"
+                    },
+                    "open": {
+                      "type": "boolean"
+                    },
+                    "needs": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "course": {
+                            "type": "string"
+                          },
+                          "n": {
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "course",
+                          "n"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "rate",
+                    "open",
+                    "needs"
+                  ]
+                }
+              },
+              "courses": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "taken": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "taken"
+                  ]
+                }
+              },
+              "work": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "hours": {
+                      "type": "integer"
+                    },
+                    "full": {
+                      "type": "integer"
+                    },
+                    "mood": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "hours",
+                    "full",
+                    "mood"
+                  ]
+                },
+                "description": "The lengths a job can be, and what each costs"
+              },
+              "course": {
+                "type": "object",
+                "properties": {
+                  "hours": {
+                    "type": "integer"
+                  },
+                  "full": {
+                    "type": "integer"
+                  },
+                  "mood": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "hours",
+                  "full",
+                  "mood"
+                ]
+              },
+              "studiedToday": {
+                "type": "boolean"
+              },
+              "grade": {
+                "type": "string",
+                "enum": [
+                  "A",
+                  "B",
+                  "C"
+                ],
+                "description": "A class today would get this grade (last night's sleep)"
+              },
+              "gain": {
+                "type": "object",
+                "properties": {
+                  "A": {
+                    "type": "integer"
+                  },
+                  "B": {
+                    "type": "integer"
+                  },
+                  "C": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "A",
+                  "B",
+                  "C"
+                ]
+              },
+              "moodToGo": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "jobs",
+              "courses",
+              "work",
+              "course",
+              "studiedToday",
+              "grade",
+              "gain",
+              "moodToGo"
+            ],
+            "description": "The notice board: jobs, classes and what going out costs"
+          }
+        },
+        "required": [
+          "pocket",
+          "placed",
+          "plots",
+          "digs",
+          "walked",
+          "grown",
+          "stageSteps",
+          "growSteps",
+          "bitesLeft"
+        ],
+        "description": "Always sent; optional so apps keep decoding older servers"
+      },
       "SparTactic": {
         "type": "string",
         "enum": [
@@ -1425,6 +2025,105 @@
           "guard"
         ],
         "description": "The standing tactic friends meet when they spar with this pet"
+      },
+      "PlusSyncBody": {
+        "type": "object",
+        "properties": {
+          "transactions": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 20000
+            },
+            "maxItems": 20,
+            "description": "StoreKit 2 jwsRepresentation of every current entitlement"
+          }
+        },
+        "required": [
+          "transactions"
+        ]
+      },
+      "WorldActionBody": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "dig",
+              "place",
+              "pickup",
+              "plant",
+              "harvest",
+              "eat",
+              "set",
+              "unset",
+              "buy",
+              "pet",
+              "bathe",
+              "go",
+              "recall",
+              "claim"
+            ]
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "work",
+              "study"
+            ],
+            "description": "Going out to work or to a class (go)"
+          },
+          "job": {
+            "type": "string",
+            "maxLength": 20,
+            "description": "The job or the class (go)"
+          },
+          "hours": {
+            "type": "integer",
+            "description": "How long a job (go)"
+          },
+          "place": {
+            "type": "string",
+            "enum": [
+              "fire",
+              "pond",
+              "garden",
+              "rock"
+            ],
+            "description": "Where to set something out, or take it from (set, unset)"
+          },
+          "index": {
+            "type": "integer",
+            "description": "Which of the things at `place` (unset)"
+          },
+          "spot": {
+            "type": "integer"
+          },
+          "item": {
+            "type": "string",
+            "maxLength": 20
+          },
+          "x": {
+            "type": "number"
+          },
+          "y": {
+            "type": "number"
+          },
+          "id": {
+            "type": "integer"
+          },
+          "plot": {
+            "type": "integer"
+          },
+          "todaySteps": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Steps so far today (plant, harvest, go, recall, claim)"
+          }
+        },
+        "required": [
+          "action"
+        ]
       },
       "NewGame": {
         "type": "object",
@@ -2600,6 +3299,238 @@
             }
           }
         }
+      },
+      "get": {
+        "operationId": "getAccount",
+        "summary": "Whether the save is linked to Apple, and Plus",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The account",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountInfo"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or unknown token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/account/apple": {
+      "post": {
+        "operationId": "signInWithApple",
+        "summary": "Link this save to an Apple account, or switch to the save already linked to it",
+        "description": "First time: this account is linked and keeps going. On another phone (the Apple account already owns a save): answers with a token for that save; the anonymous one stays behind untouched. Either way, keep the returned token.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AppleSignInBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The account to use from now on",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Account"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or unknown token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "This save is already linked to another Apple account",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/plus/sync": {
+      "post": {
+        "operationId": "syncPlus",
+        "summary": "Hand over the App Store's signed subscriptions; Plus follows them",
+        "description": "Each transaction is checked against Apple's certificates. Sent after a purchase, on launch and when StoreKit reports a change.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlusSyncBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Plus updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PetView"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or unknown token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No pet yet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/world": {
+      "post": {
+        "operationId": "worldAction",
+        "summary": "Dig a mound, put something down or pick it up, plant, harvest, eat from the pocket, set something out for visitors or take it back, or buy in the shop",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorldActionBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PetView"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or unknown token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No pet yet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Can't right now (nothing there, not ripe, full…)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/v1/game": {
@@ -2847,7 +3778,7 @@
       "post": {
         "operationId": "startTrial",
         "summary": "Start the Plus trial",
-        "description": "Placeholder until StoreKit: marks the trial active. Later the trial comes from a verified App Store transaction.",
+        "description": "Local development only (the web prototype); real Plus comes from POST /v1/plus/sync.",
         "security": [
           {
             "bearer": []
@@ -2876,6 +3807,16 @@
           },
           "404": {
             "description": "No pet yet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Not in production: Plus comes from the App Store",
             "content": {
               "application/json": {
                 "schema": {

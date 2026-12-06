@@ -16,6 +16,7 @@ struct PetScreen: View {
     @State private var tryCount = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Namespace private var duo
+    @Environment(\.inJournal) private var inJournal
 
     private var d: PetDisplay { view.display }
 
@@ -25,7 +26,6 @@ struct PetScreen: View {
                 hero
                 evolution.padding(.horizontal, 16)
                 if !view.partnerChoices.isEmpty { partnerEggs.padding(.horizontal, 16) }
-                if let battle = view.battle { lastBattle(battle).padding(.horizontal, 16) }
                 if view.album.count > 1 || d.stage != .adult { album.padding(.horizontal, 16) }
                 stats.padding(.horizontal, 16)
                 rarity.padding(.horizontal, 16)
@@ -35,16 +35,19 @@ struct PetScreen: View {
             }
             .padding(.bottom, 32)
         }
-        .background(Palette.bg)
-        .ignoresSafeArea(.container, edges: .top)
+        .background(Tone.bg)
+        // Out of the journal the sky runs up under the status bar; on the page it stays inside the paper's frame.
+        .ignoresSafeArea(.container, edges: inJournal ? [] : .top)
         .toolbar(.hidden, for: .navigationBar)
         .onAppear { withAnimation(.smooth(duration: 0.9).delay(0.15)) { statsShown = true } }
     }
 
     private var hero: some View {
         ZStack(alignment: .bottom) {
-            SkyMesh(type: d.starter.rawValue).accessibilityHidden(true)
-            Hill().fill(Palette.bg).frame(height: 90).accessibilityHidden(true)
+            if !inJournal {
+                SkyMesh(type: d.starter.rawValue).accessibilityHidden(true)
+                Hill().fill(Tone.bg).frame(height: 90).accessibilityHidden(true)
+            }
             VStack(spacing: 10) {
                 HStack(alignment: .bottom, spacing: -24) {
                     LivePet(look: .init(d), size: 180, moves: view.moves)
@@ -67,7 +70,7 @@ struct PetScreen: View {
                 }
                 .animation(.spring(duration: 0.55, bounce: 0.3), value: d.starter)
                 .sensoryFeedback(.impact(weight: .medium), trigger: d.starter)
-                Text(view.petName ?? title).font(.largeTitle.weight(.bold))
+                Text(view.petName ?? title).font(inJournal ? PixelFont.font(32) : .largeTitle.weight(.bold))
                 HStack(spacing: 6) {
                     ForEach(Array(d.typeNames.enumerated()), id: \.offset) { i, name in
                         Pill(text: name, color: Palette.type(d.types[i]))
@@ -79,13 +82,17 @@ struct PetScreen: View {
             }
             .padding(.bottom, 4)
         }
-        .frame(height: 420)
+        .frame(height: inJournal ? 360 : 420)
         .overlay(alignment: .topTrailing) {
             ShareCardButton(view: view, kind: .pet)
-                .foregroundStyle(.white)
+                .foregroundStyle(inJournal ? AnyShapeStyle(Paper.ink) : AnyShapeStyle(.white))
                 .glassCircle()
                 .padding(.trailing, 16)
-                .padding(.top, 58) // below the status bar: this page runs under it
+                .padding(.top, inJournal ? 4 : 58) // out of the journal, below the status bar: the page runs under it
+        }
+        .overlay(alignment: .topLeading) {
+            // level with the share button, opposite it
+            if inJournal { JournalCloseButton().foregroundStyle(Paper.ink).padding(.leading, 16).padding(.top, 4) }
         }
     }
 
@@ -260,7 +267,7 @@ struct PetScreen: View {
     private func unlockMark(away: Int, nearest: (id: String, name: String, progress: Double)?) -> some View {
         if away <= 1, let b = nearest {
             ZStack {
-                Circle().fill(Palette.card)
+                Circle().fill(Tone.card)
                 Circle().stroke(Palette.faint.opacity(0.35), lineWidth: 2.5)
                 Circle().trim(from: 0, to: statsShown ? b.progress : 0)
                     .stroke(Palette.accent, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
@@ -268,7 +275,7 @@ struct PetScreen: View {
                     .animation(.smooth(duration: 0.9), value: statsShown)
                 Image(systemName: BadgeLook.symbol(b.id))
                     .font(.system(size: 10, weight: .bold))
-                    .foregroundStyle(Palette.muted)
+                    .foregroundStyle(Tone.muted)
             }
             .frame(width: 26, height: 26)
             .accessibilityLabel(Text(b.name))
@@ -277,10 +284,10 @@ struct PetScreen: View {
                 Image(systemName: "rosette").font(.system(size: 9, weight: .bold))
                 Text(max(1, away), format: .number).font(.system(size: 10, weight: .bold).monospacedDigit())
             }
-            .foregroundStyle(Palette.muted)
+            .foregroundStyle(Tone.muted)
             .padding(.horizontal, 5)
             .frame(height: 20)
-            .background(Palette.card, in: .capsule)
+            .background(Tone.card, in: .capsule)
             .overlay { Capsule().strokeBorder(Palette.line, lineWidth: 1) }
         }
     }
@@ -355,7 +362,7 @@ struct PetScreen: View {
                             .strokeBorder(style: StrokeStyle(lineWidth: 1.5, dash: [4, 4]))
                             .foregroundStyle(Palette.faint)
                     } else {
-                        RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Palette.chip)
+                        RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Tone.chip)
                     }
                 }
                 .scaleEffect(y: statsShown ? 1 : 0.2, anchor: .bottom)
@@ -376,7 +383,7 @@ struct PetScreen: View {
                             if i < min(12, view.memories.count) - 1 { Rectangle().fill(Palette.line).frame(width: 2).frame(maxHeight: .infinity) }
                         }
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(m.date.dropFirst(5).replacingOccurrences(of: "-", with: "/")).font(.caption.weight(.semibold).monospacedDigit()).foregroundStyle(Palette.muted)
+                            Text(m.date.dropFirst(5).replacingOccurrences(of: "-", with: "/")).font(.caption.weight(.semibold).monospacedDigit()).foregroundStyle(Tone.muted)
                             Text(m.text).font(.subheadline)
                         }
                         .padding(.bottom, 14)
@@ -486,26 +493,6 @@ struct PetScreen: View {
         }
     }
 
-/// The last boss fight in one row; tap to replay it.
-    private func lastBattle(_ b: BattleReplay) -> some View {
-        Button { model.showBattle = true } label: {
-            HStack(spacing: 14) {
-                PetFigure(look: .wild(id: view.roster.first { $0.element == b.opponentType }?.id ?? "pebble", caught: true), size: 52)
-                    .scaleEffect(x: -1)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(b.opponentName).font(.subheadline.weight(.bold))
-                    (b.won ? Text("赢了 · \(b.turns) 回合") : Text("差一点 · \(b.turns) 回合"))
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(b.won ? Palette.good : Palette.muted)
-                }
-                Spacer()
-                Label("回放", systemImage: "play.fill").font(.subheadline.weight(.semibold)).foregroundStyle(Palette.accent)
-            }
-            .surface(padding: 14)
-        }
-        .buttonStyle(PressScale())
-    }
-
     private var rarity: some View {
         VStack(alignment: .leading, spacing: 14) {
             SectionHeader(title: "稀有度", trailing: d.rarityName.localizedCapitalized)
@@ -520,7 +507,7 @@ struct PetScreen: View {
                 }
                 .accessibilityElement()
                 .accessibilityLabel(Text("\(d.rarityStars) 星"))
-                Label("\(d.activeDays) 天", systemImage: "flame.fill").font(.caption.weight(.semibold).monospacedDigit()).foregroundStyle(Palette.muted)
+                Label("\(d.activeDays) 天", systemImage: "flame.fill").font(.caption.weight(.semibold).monospacedDigit()).foregroundStyle(Tone.muted)
             }
             .surface()
         }
@@ -656,7 +643,7 @@ private struct FormCard: View {
                 .symbolEffect(.bounce, value: route.met)
                 .accessibilityLabel(route.met ? Text("已达标") : Text("还没达标"))
             if canEvolve {
-                Button("现在进化", action: evolve).primaryButtonSmall().disabled(busy)
+                Button("现在进化", action: evolve).mainButtonSmall().disabled(busy)
                     .changeEffect(.shine(duration: 1.2).delay(0.4), value: canEvolve)
             } else {
                 Button {
@@ -665,7 +652,7 @@ private struct FormCard: View {
                     Label(isTarget ? LocalizedStringKey("目标") : LocalizedStringKey("设为目标"), systemImage: isTarget ? "scope" : "plus")
                         .contentTransition(.symbolEffect(.replace))
                 }
-                .secondaryButtonSmall()
+                .otherButtonSmall()
                 .tint(isTarget ? tint : nil)
                 .disabled(busy)
             }

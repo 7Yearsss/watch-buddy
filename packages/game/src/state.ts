@@ -10,6 +10,17 @@ import {
   stageThreshold,
   SUPER,
   defaultLoadout,
+  dayBeans,
+  dayVisits,
+  HEARTS_TO_CAPTURE,
+  LURE_ITEMS,
+  LURE_SPOTS,
+  lureItem,
+  SPOT_ITEMS,
+  SPOT_STAGE,
+  type LureSpot,
+  type Stat,
+  type Visit,
   evolutionStatus,
   evolve,
   hatch,
@@ -48,6 +59,7 @@ import { activeConfig, eventsOn, flag } from "./config";
 import { speciesMsg, typeMsg } from "./text";
 import { itemIdFromName, itemMsg, ITEMS, pickSurprise, TREASURE_ITEMS, type IdleMove, type Surprise } from "./surprise";
 import { expeditionFor, PLACE_ITEMS, type Expedition } from "./expedition";
+import { bump as bumpNeeds, CATCH_MOOD, comeHome, FOOD_FULL, goOut, OutingRefusal, stroke, type Needs, type Outing, type Return } from "./outing";
 import { CHALLENGE_GROWTH, CHALLENGE_ITEMS, stepChallenge, type Challenge } from "./challenge";
 import { badges } from "./badges";
 import { firstWish, pickWish, wishKept, wishResultLine, wishReward, WISH_GROWTH, type Wish } from "./wish";
@@ -183,6 +195,8 @@ export interface GameState {
   treasures: { opensOn: string }[];
   /** Which config version settled which days: one entry each time the version changes, so a replay can use the same one. */
   configLog: { from: string; version: string }[];
+  /** The small world's things (docs/design/14): the pocket, what's put down, the garden, today's dug mounds. */
+  world: WorldState;
 }
 
 export type DayInput = Omit<DailyHealth, "date">;
@@ -250,6 +264,7 @@ export function createGame(input: { userId: string; starter: Starter; installDat
     tomorrow: null,
     treasures: [],
     configLog: [{ from: installDate, version: activeConfig().version }],
+    world: newWorld(),
   };
 }
 
@@ -386,6 +401,10 @@ export function liveDay(prev: GameState, input: DayInput): GameState {
       if (encounter.shiny) entry.shiny = true;
     }
   }
+  // The day's visitors to what was set out, and the beans the day earned (docs/design/18).
+  settleVisits(s, dayVisits({ userId: s.userId, date, spots: s.world.spots, echoes: settled.result.echoes, weekly: weeklyEnergyFraction(weeklyEnergy(s.results, date), E()), shinyOdds: rollCfg.encounter.shinyOdds }), date, morning);
+  s.world.beans += dayBeans(day);
+
   let surprise: Surprise | undefined;
   if (!encounter) {
     const uncapturedTypes = [...new Set(WILD_ROSTER.filter((sp) => !s.dex[sp.id]?.captured).map((sp) => sp.type as EchoType))].filter((t) => t !== ("dragon" as string));
@@ -636,6 +655,9 @@ function resolveBoss(s: GameState, charge: number) {
   s.boss = { date, opponentName: opponent.name, opponentType: type, result, matchup: bossMatchup(type, petTypes(s.pet)) };
   s.bosses.unshift(s.boss);
   const won = result.winner === "a";
+  // The gold cup (it brings dragons, docs/design/18) is only ever won from a weekly boss: one, if there isn't one yet.
+  const cups = (s.world.pocket.cup ?? 0) + Object.values(s.world.spots).flat().filter((i) => i === "cup").length + s.world.placed.filter((p) => p.item === "cup").length;
+  if (won && cups === 0) s.world.pocket.cup = 1;
   s.feed.unshift({ date, text: msg(won ? "feed.boss.won" : "feed.boss.lost", { type: typeMsg(type) }), kind: "boss" });
   if (s.today === date) s.pendingShort = msg(won ? "short.boss.won" : "short.boss.lost");
   const weekStart = addDays(date, -7);
@@ -894,12 +916,13 @@ export const SNACK_GROWTH = 1;
 export const feedsLeft = (s: GameState) => (s.snacks > 0 ? Math.min(s.snacks, FEEDS_PER_DAY - (s.fed?.date === s.today ? s.fed.n : 0)) : 0);
 
 /** Feed it one snack: a bite of growth, a few times a day. */
-export function feedSnack(prev: GameState): GameState {
+export function feedSnack(prev: GameState, now = Date.now()): GameState {
   if (feedsLeft(prev) <= 0) return prev;
   const s: GameState = structuredClone(prev);
   s.snacks -= 1;
   s.fed = { date: s.today, n: (s.fed?.date === s.today ? s.fed.n : 0) + 1 };
   addGrowth(s, SNACK_GROWTH);
+  bumpNeeds(s, now, { full: FOOD_FULL });
   return s;
 }
 
@@ -915,11 +938,12 @@ export interface CatchResult {
 }
 
 /** Score today's round: a little growth for every two caught, a find at the goal, a new best remembered. */
-export function playCatch(prev: GameState, caught: number): { state: GameState; result: CatchResult } {
+export function playCatch(prev: GameState, caught: number, now = Date.now()): { state: GameState; result: CatchResult } {
   if (prev.played === prev.today) return { state: prev, result: { item: null, growth: 0, best: false } };
   const s: GameState = structuredClone(prev);
   const n = Math.max(0, Math.min(CATCH_MAX, Math.round(caught)));
   s.played = s.today;
+  bumpNeeds(s, now, { mood: CATCH_MOOD });
   const best = n > s.bestCatch;
   if (best) s.bestCatch = n;
   const growth = Math.floor(n / 2);
@@ -945,6 +969,14 @@ export function setPetName(prev: GameState, name: string): GameState {
 
 /** Fill fields added after a save was written, so old saves keep loading. */
 export function migrate(s: GameState): GameState {
+  s.world ??= newWorld();
+  if (!s.world.spots) {
+    // The picnic blanket is there from the start, by the pond.
+    s.world.spots = { pond: ["blanket"] };
+    s.world.beans = 0;
+    s.world.hearts = {};
+    s.world.visits = { date: "", list: [] };
+  }
   s.letters ??= [];
   s.chat ??= { date: s.today, used: 0, log: [] };
   s.promises ??= [];
@@ -1013,6 +1045,243 @@ export function migrate(s: GameState): GameState {
     if (s.morning.surprise) oldSurprise(s.morning.surprise);
     for (const w of [s.morning.wish, s.morning.wishResult]) if (w) { w.text = asMsg(w.text); w.short = asMsg(w.short); }
     if (s.morning.treasure) s.morning.treasure.item = itemIdFromName(s.morning.treasure.item);
+  }
+  return s;
+}
+
+// ───── the small world's things (docs/design/14, "捡和摆", "菜园") ─────
+
+export interface WorldState {
+  /** Item id → how many. */
+  pocket: Record<string, number>;
+  /** Things put down in the world, in world pixels. */
+  placed: { id: number; item: string; x: number; y: number }[];
+  /** The vegetable patch: what's growing in each bed and the lifetime step count when it went in. */
+  plots: ({ crop: string; at: number } | null)[];
+  /** Which of today's mounds are dug. */
+  dug: { date: string; spots: number[] };
+  nextId: number;
+  /** What's set out at each of the four places to bring visitors (docs/design/18). */
+  spots: Partial<Record<LureSpot, string[]>>;
+  /** Heartbeat beans: earned by living (steps, sleep, workouts) and from visitors, spent in the shop. */
+  beans: number;
+  /** Species id → hearts from visits; HEARTS_TO_CAPTURE befriends it for good. */
+  hearts: Record<string, number>;
+  /** The last settled day's visitors. */
+  visits: { date: string; list: Visit[] };
+  /** Full, clean, happy (docs/design/19); missing in saves from before them. */
+  needs?: Needs;
+  /** Out working or at class, and what the last outing brought back. */
+  outing?: Outing | null;
+  back?: Return | null;
+  /** Classes taken, by stat; the day of the last one (one a day). */
+  courses?: Partial<Record<Stat, number>>;
+  studied?: string;
+}
+
+/** What mounds turn up (seeds twice as often: they're what the garden needs). */
+export const WORLD_FINDS = ["seed", "seed", "star", "clover", "shell", "acorn", "berry"];
+export const CROPS = ["carrot", "radish", "beet"];
+export const WORLD_FOODS = ["carrot", "radish", "beet", "berry"];
+export const WORLD_ITEMS = ["seed", "star", "clover", "shell", "acorn", "berry", "carrot", "radish", "beet", ...LURE_ITEMS.map((i) => i.id).filter((i) => !["acorn", "berry", "carrot"].includes(i))];
+/** The shop: what beans buy (seeds, and the things that bring visitors that are sold). */
+export const SHOP: { item: string; price: number }[] = [{ item: "seed", price: 2 }, ...LURE_ITEMS.filter((i) => i.price).map((i) => ({ item: i.id, price: i.price! }))];
+/** Steps from seed to harvest; the crop changes look at a third and two thirds. */
+export const GROW_STEPS = 1500;
+export const PLOTS = 6;
+export const DIGS_PER_DAY = 3;
+export const PLACED_MAX = 24;
+/** The world map's size in pixels (the phone's WorldMap), for clamping where things are put. */
+const WORLD_W = 260;
+const WORLD_H = 560;
+/** More than anyone walks in a day; today's count comes from the phone. */
+const TODAY_STEPS_MAX = 100_000;
+
+export const newWorld = (): WorldState => ({ pocket: {}, placed: [], plots: Array.from({ length: PLOTS }, () => null), dug: { date: "", spots: [] }, nextId: 1, spots: { pond: ["blanket"] }, beans: 0, hearts: {}, visits: { date: "", list: [] }, outing: null, back: null, courses: {} });
+
+/** The world's stage before today (0 at hatching), from growth steps. */
+export const worldStage = (s: GameState) => STAGE_STEPS.filter((n) => n <= grownBefore(s)).length - 1;
+
+/**
+ * A settled day's visitors: the food they ate goes, each brings a heart (three befriend it: in the dex, its skill
+ * learned), and what they left lands in the pocket or with the beans.
+ */
+function settleVisits(s: GameState, list: Visit[], date: string, morning: string) {
+  const w = s.world;
+  for (const v of list) {
+    if (v.ate) {
+      const at = w.spots[v.spot] ?? [];
+      const i = at.indexOf(v.ate);
+      if (i >= 0) at.splice(i, 1);
+    }
+    const entry = (s.dex[v.species] ??= { seen: date });
+    w.hearts[v.species] = Math.min(HEARTS_TO_CAPTURE + 2, (w.hearts[v.species] ?? 0) + 1);
+    if (w.hearts[v.species]! >= HEARTS_TO_CAPTURE && !entry.captured) {
+      entry.captured = morning;
+      const sp = WILD_ROSTER.find((x) => x.id === v.species);
+      if (sp && !s.learned.includes(sp.teaches)) s.learned.push(sp.teaches);
+      s.feed.unshift({ date: morning, text: msg("feed.capture", { name: speciesMsg(v.species) }), kind: "capture" });
+    }
+    if (v.shiny && entry.captured) entry.shiny = true;
+    if (v.gift && "beans" in v.gift) w.beans += v.gift.beans;
+    if (v.gift && "item" in v.gift) w.pocket[v.gift.item] = (w.pocket[v.gift.item] ?? 0) + 1;
+  }
+  w.visits = { date, list };
+}
+
+export class WorldRefusal extends Error {
+  constructor(readonly code: string) {
+    super(code);
+  }
+}
+
+/** Today's mounds: where along the path (`u`, 0 the bottom edge … 1 the camp), which side, and what's under each. */
+export function digSpots(s: GameState): { i: number; u: number; side: 1 | -1; item: string; dug: boolean }[] {
+  const dug = s.world.dug.date === s.today ? s.world.dug.spots : [];
+  return Array.from({ length: DIGS_PER_DAY }, (_, i) => {
+    const h = hashStr(`${s.userId}:${s.today}:dig:${i}`);
+    return { i, u: 0.06 + ((i + (h % 1000) / 1000) / DIGS_PER_DAY) * 0.86, side: (h >>> 10) & 1 ? 1 : -1, item: WORLD_FINDS[(h >>> 12) % WORLD_FINDS.length]!, dug: dug.includes(i) };
+  });
+}
+
+/**
+ * The world grows with steps (docs/design/14, "世界怎么长大"): stage n opens at STAGE_STEPS[n] growth steps. A day's
+ * steps past 15,000 count half, so one huge day can't rush it.
+ */
+export const STAGE_STEPS = [0, 20_000, 50_000, 95_000, 160_000, 260_000, 410_000, 640_000];
+const DAY_FULL = 15_000;
+export const growthOf = (steps: number) => (steps <= DAY_FULL ? steps : DAY_FULL + (steps - DAY_FULL) / 2);
+/** Growth steps since hatching, before today. */
+export const grownBefore = (s: GameState) => Math.round(s.history.reduce((n, d) => (d.date >= s.installDate && d.worn ? n + growthOf(d.steps ?? 0) : n), 0));
+
+/** Steps walked since hatching, before today. */
+export const walkedBefore = (s: GameState) => s.history.reduce((n, d) => (d.date >= s.installDate && d.worn ? n + (d.steps ?? 0) : n), 0);
+const walkedNow = (s: GameState, todaySteps: number) => walkedBefore(s) + Math.max(0, Math.min(TODAY_STEPS_MAX, Math.round(todaySteps)));
+
+/** 0 just planted … 3 ripe; -1 empty. */
+export const cropStage = (plot: WorldState["plots"][number], walked: number) => {
+  if (!plot) return -1;
+  const g = (walked - plot.at) / GROW_STEPS;
+  return g >= 1 ? 3 : g >= 2 / 3 ? 2 : g >= 1 / 3 ? 1 : 0;
+};
+
+const bitesToday = (s: GameState) => (s.fed?.date === s.today ? s.fed.n : 0);
+
+export type WorldAction =
+  | { action: "dig"; spot: number }
+  | { action: "place"; item: string; x: number; y: number }
+  | { action: "pickup"; id: number }
+  | { action: "plant"; plot: number; todaySteps: number }
+  | { action: "harvest"; plot: number; todaySteps: number }
+  | { action: "eat"; item: string }
+  | { action: "set"; spot: LureSpot; item: string }
+  | { action: "unset"; spot: LureSpot; index: number }
+  | { action: "buy"; item: string }
+  | { action: "pet" }
+  | { action: "bathe" }
+  | { action: "go"; kind: "work" | "study"; id: string; hours: number; todaySteps: number }
+  | { action: "recall"; todaySteps: number }
+  | { action: "claim"; todaySteps: number };
+
+/** One thing done in the world at `now` (ms). Throws WorldRefusal when it can't be (nothing there, pocket empty, not ripe…). */
+export function worldAct(prev: GameState, a: WorldAction, now = Date.now()): GameState {
+  const s: GameState = structuredClone(prev);
+  const w = s.world;
+  const take = (item: string) => {
+    if (!w.pocket[item]) throw new WorldRefusal("not_in_pocket");
+    w.pocket[item] -= 1;
+    if (!w.pocket[item]) delete w.pocket[item];
+  };
+  const give = (item: string) => void (w.pocket[item] = (w.pocket[item] ?? 0) + 1);
+  switch (a.action) {
+    case "dig": {
+      const spot = digSpots(s).find((d) => d.i === a.spot);
+      if (!spot || spot.dug) throw new WorldRefusal("nothing_there");
+      w.dug = { date: s.today, spots: [...(w.dug.date === s.today ? w.dug.spots : []), a.spot] };
+      give(spot.item);
+      break;
+    }
+    case "place": {
+      if (!WORLD_ITEMS.includes(a.item)) throw new WorldRefusal("unknown_item");
+      if (w.placed.length >= PLACED_MAX) throw new WorldRefusal("too_many");
+      take(a.item);
+      w.placed.push({ id: w.nextId++, item: a.item, x: Math.round(Math.max(8, Math.min(WORLD_W - 8, a.x))), y: Math.round(Math.max(8, Math.min(WORLD_H - 4, a.y))) });
+      break;
+    }
+    case "pickup": {
+      const i = w.placed.findIndex((p) => p.id === a.id);
+      if (i < 0) throw new WorldRefusal("nothing_there");
+      give(w.placed[i]!.item);
+      w.placed.splice(i, 1);
+      break;
+    }
+    case "plant": {
+      if (a.plot < 0 || a.plot >= PLOTS || w.plots[a.plot]) throw new WorldRefusal("plot_taken");
+      // the garden opens at stage 1
+      if (grownBefore(s) + growthOf(Math.max(0, Math.min(TODAY_STEPS_MAX, a.todaySteps))) < STAGE_STEPS[1]!) throw new WorldRefusal("garden_locked");
+      take("seed");
+      w.plots[a.plot] = { crop: CROPS[hashStr(`${s.userId}:${s.today}:plant:${w.nextId++}`) % CROPS.length]!, at: walkedNow(s, a.todaySteps) };
+      break;
+    }
+    case "harvest": {
+      const plot = w.plots[a.plot];
+      if (!plot) throw new WorldRefusal("nothing_there");
+      if (cropStage(plot, walkedNow(s, a.todaySteps)) < 3) throw new WorldRefusal("not_ripe");
+      give(plot.crop);
+      w.plots[a.plot] = null;
+      break;
+    }
+    case "eat": {
+      if (!WORLD_FOODS.includes(a.item)) throw new WorldRefusal("not_food");
+      if (bitesToday(s) >= FEEDS_PER_DAY) throw new WorldRefusal("full");
+      take(a.item);
+      s.fed = { date: s.today, n: bitesToday(s) + 1 };
+      addGrowth(s, SNACK_GROWTH);
+      bumpNeeds(s, now, { full: FOOD_FULL });
+      break;
+    }
+    case "pet":
+      stroke(s, now);
+      break;
+    case "bathe":
+      bumpNeeds(s, now, { clean: 100 });
+      break;
+    case "go":
+    case "recall":
+    case "claim":
+      try {
+        if (a.action === "go") goOut(s, now, a.kind, a.id, a.hours, a.todaySteps);
+        else comeHome(s, now, a.todaySteps, a.action === "recall");
+      } catch (e) {
+        if (e instanceof OutingRefusal) throw new WorldRefusal(e.code);
+        throw e;
+      }
+      break;
+    case "set": {
+      if (!LURE_SPOTS.includes(a.spot) || worldStage(s) < SPOT_STAGE[a.spot]) throw new WorldRefusal("spot_locked");
+      if (!lureItem(a.item)) throw new WorldRefusal("unknown_item");
+      const at = (w.spots[a.spot] ??= []);
+      if (at.length >= SPOT_ITEMS) throw new WorldRefusal("too_many");
+      take(a.item);
+      at.push(a.item);
+      break;
+    }
+    case "unset": {
+      const at = w.spots[a.spot] ?? [];
+      const item = at[a.index];
+      if (item === undefined) throw new WorldRefusal("nothing_there");
+      at.splice(a.index, 1);
+      give(item);
+      break;
+    }
+    case "buy": {
+      const offer = SHOP.find((o) => o.item === a.item);
+      if (!offer) throw new WorldRefusal("not_sold");
+      if (w.beans < offer.price) throw new WorldRefusal("not_enough_beans");
+      w.beans -= offer.price;
+      give(a.item);
+      break;
+    }
   }
   return s;
 }

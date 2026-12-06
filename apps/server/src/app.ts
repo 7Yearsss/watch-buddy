@@ -28,6 +28,9 @@ import {
   setTarget,
   setDefence,
   setPetName,
+  worldAct,
+  WorldRefusal,
+  type WorldAction,
   sparFriend,
   snapshotOf,
   claimRaid,
@@ -51,9 +54,11 @@ import {
   type GameState,
 } from "@pulseling/game";
 import { hashToken, newToken } from "./auth";
+import { AppleProofError, verifyIdentityToken, verifyTransaction, type AppleKeys, type AppStoreTransaction } from "./apple";
 import { Account, ApiError, ConfigBody, PublicConfig, Charge, ChatBody, DayResponse, DayUpload, EvolveBody, LoadoutBody, NewGame, PetView, TargetBody, AddFriendBody, DefenceBody, FriendsView, NameBody, ReactBody, SparBody, SparOutcome } from "./schema";
 import { friendsView, nameOf, namesOf, TOGETHER_GOAL, togetherKey, weekSteps, record, sparSummary, type StoredSpar } from "./friends";
 import { squadView, SQUAD_MAX } from "./squads";
+import { AccountInfo, AppleSignInBody, PlusSyncBody, WorldActionBody } from "./schema";
 import { TopperBody, SkyBody, CatchBody, CatchOutcome, GiftOpened, PartnerBody, SquadInviteBody, SquadJoinBody, SquadView, TitleBody } from "./schema";
 import type { DayRow, Store } from "./store";
 import { petView } from "./view";
@@ -72,6 +77,12 @@ export interface Deps {
    * A phone makes one account per install, so a handful per minute is plenty.
    */
   allowNewAccount?: (key: string) => Promise<boolean>;
+  /** Bundle ids Sign in with Apple tokens and App Store transactions must be for (the phone app's). Empty: both are refused. */
+  appleBundleIds?: string[];
+  /** Apple's identity-token keys; tests pass their own. */
+  appleKeys?: AppleKeys;
+  /** Checks a StoreKit 2 signed transaction; tests pass their own. */
+  verifyPurchase?: (jws: string, now: Date) => Promise<AppStoreTransaction>;
 }
 
 const HISTORY_DAYS = 28;
@@ -202,6 +213,135 @@ export function createApp(deps: Deps) {
     },
   );
 
+  // ───── Sign in with Apple and Plus (docs/design/15) ─────
+
+  const bundleIds = deps.appleBundleIds ?? [];
+  const plusOf = (rows: Awaited<ReturnType<Store["purchasesOf"]>>) => {
+    const t = now().toISOString();
+    const live = rows.filter((r) => !r.revoked && (r.expiresAt === null || r.expiresAt > t)).sort((a, b) => (b.expiresAt ?? "9").localeCompare(a.expiresAt ?? "9"));
+    return live[0] ? { product: live[0].product, expires: live[0].expiresAt } : null;
+  };
+
+  app.openapi(
+    createRoute({ method: "get", path: "/v1/account", operationId: "getAccount", summary: "Whether the save is linked to Apple, and Plus", ...authed, responses: { 200: json(AccountInfo, "The account"), 401: errors[401] } }),
+    async (c) => {
+      const userId = c.get("userId");
+      return c.json({ userId, apple: (await store.appleSubOf(userId)) !== null, plus: plusOf(await store.purchasesOf(userId)) }, 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: "post",
+      path: "/v1/account/apple",
+      operationId: "signInWithApple",
+      summary: "Link this save to an Apple account, or switch to the save already linked to it",
+      description:
+        "First time: this account is linked and keeps going. On another phone (the Apple account already owns a save): answers with a token for that save; the anonymous one stays behind untouched. Either way, keep the returned token.",
+      ...authed,
+      request: body(AppleSignInBody),
+      responses: { 200: json(Account, "The account to use from now on"), 401: errors[401], 409: err("This save is already linked to another Apple account"), 422: errors[422] },
+    }),
+    async (c) => {
+      const userId = c.get("userId");
+      let sub: string;
+      try {
+        ({ sub } = await verifyIdentityToken(c.req.valid("json").identityToken, bundleIds, now(), deps.appleKeys));
+      } catch (e) {
+        if (e instanceof AppleProofError) throw new ApiFailure(422, "bad_apple_token", "Apple couldn't confirm this sign-in");
+        throw e;
+      }
+      const owner = await store.appleUser(sub);
+      const mine = await store.appleSubOf(userId);
+      if (!owner && mine && mine !== sub) throw new ApiFailure(409, "other_apple", "This save is already linked to another Apple account");
+      const target = owner ?? userId;
+      if (!owner) await store.setAppleSub(userId, sub);
+      const token = newToken();
+      await store.addToken(target, await hashToken(token), now().toISOString());
+      return c.json({ userId: target, token }, 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: "post",
+      path: "/v1/plus/sync",
+      operationId: "syncPlus",
+      summary: "Hand over the App Store's signed subscriptions; Plus follows them",
+      description: "Each transaction is checked against Apple's certificates. Sent after a purchase, on launch and when StoreKit reports a change.",
+      ...authed,
+      request: body(PlusSyncBody),
+      responses: { 200: json(PetView, "Plus updated"), 401: errors[401], 404: errors[404], 422: errors[422] },
+    }),
+    async (c) => {
+      const userId = c.get("userId");
+      const at = now();
+      for (const jws of c.req.valid("json").transactions) {
+        let tx: AppStoreTransaction;
+        try {
+          tx = await (deps.verifyPurchase ?? verifyTransaction)(jws, at);
+        } catch (e) {
+          if (e instanceof AppleProofError) throw new ApiFailure(422, "bad_transaction", "The App Store couldn't confirm this purchase");
+          throw e;
+        }
+        if (!bundleIds.includes(tx.bundleId)) throw new ApiFailure(422, "bad_transaction", "This purchase is for another app");
+        await store.savePurchase({
+          originalId: tx.originalTransactionId,
+          userId,
+          product: tx.productId,
+          expiresAt: tx.expiresDate ? new Date(tx.expiresDate).toISOString() : null,
+          revoked: tx.revocationDate != null,
+          updatedAt: at.toISOString(),
+        });
+      }
+      const plus = plusOf(await store.purchasesOf(userId)) !== null;
+      return c.json(await viewAfter(c.get("locale"), userId, (s) => (plus === (s.trial === "active") ? s : plus ? startTrial(s) : { ...s, trial: "none" })), 200);
+    },
+  );
+
+  // ───── the small world's things (docs/design/14) ─────
+
+  app.openapi(
+    createRoute({
+      method: "post",
+      path: "/v1/world",
+      operationId: "worldAction",
+      summary: "Dig a mound, put something down or pick it up, plant, harvest, eat from the pocket, set something out for visitors or take it back, or buy in the shop",
+      ...authed,
+      request: body(WorldActionBody),
+      responses: { 200: json(PetView, "Done"), 401: errors[401], 404: errors[404], 409: err("Can't right now (nothing there, not ripe, full…)"), 422: errors[422] },
+    }),
+    async (c) => {
+      const b = c.req.valid("json");
+      const need = <T>(v: T | undefined): T => {
+        if (v === undefined) throw new ApiFailure(422, "invalid", `${b.action} needs more fields`);
+        return v;
+      };
+      const steps = b.todaySteps ?? 0;
+      const a: WorldAction =
+        b.action === "dig" ? { action: "dig", spot: need(b.spot) }
+        : b.action === "place" ? { action: "place", item: need(b.item), x: need(b.x), y: need(b.y) }
+        : b.action === "pickup" ? { action: "pickup", id: need(b.id) }
+        : b.action === "plant" ? { action: "plant", plot: need(b.plot), todaySteps: steps }
+        : b.action === "harvest" ? { action: "harvest", plot: need(b.plot), todaySteps: steps }
+        : b.action === "set" ? { action: "set", spot: need(b.place), item: need(b.item) }
+        : b.action === "unset" ? { action: "unset", spot: need(b.place), index: need(b.index) }
+        : b.action === "buy" ? { action: "buy", item: need(b.item) }
+        : b.action === "pet" ? { action: "pet" }
+        : b.action === "bathe" ? { action: "bathe" }
+        : b.action === "go" ? { action: "go", kind: need(b.kind), id: need(b.job), hours: b.hours ?? 0, todaySteps: steps }
+        : b.action === "recall" ? { action: "recall", todaySteps: steps }
+        : b.action === "claim" ? { action: "claim", todaySteps: steps }
+        : { action: "eat", item: need(b.item) };
+      try {
+        return c.json(await viewAfter(c.get("locale"), c.get("userId"), (s) => worldAct(s, a, Date.now())), 200);
+      } catch (e) {
+        if (e instanceof WorldRefusal) throw new ApiFailure(409, e.code, "Can't do that right now");
+        throw e;
+      }
+    },
+  );
+
   // ───── the pet ─────
 
   app.openapi(
@@ -307,11 +447,14 @@ export function createApp(deps: Deps) {
       path: "/v1/trial",
       operationId: "startTrial",
       summary: "Start the Plus trial",
-      description: "Placeholder until StoreKit: marks the trial active. Later the trial comes from a verified App Store transaction.",
+      description: "Local development only (the web prototype); real Plus comes from POST /v1/plus/sync.",
       ...authed,
-      responses: { 200: json(PetView, "Trial active"), 401: errors[401], 404: errors[404] },
+      responses: { 200: json(PetView, "Trial active"), 401: errors[401], 404: errors[404], 409: err("Not in production: Plus comes from the App Store") },
     }),
-    async (c) => c.json(await viewAfter(c.get("locale"), c.get("userId"), (s) => (s.trial === "active" ? s : startTrial(s))), 200),
+    async (c) => {
+      if (!dev) throw new ApiFailure(409, "use_app_store", "Plus comes from the App Store");
+      return c.json(await viewAfter(c.get("locale"), c.get("userId"), (s) => (s.trial === "active" ? s : startTrial(s))), 200);
+    },
   );
 
   app.openapi(

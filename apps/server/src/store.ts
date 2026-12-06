@@ -42,10 +42,30 @@ export interface GiftRow {
   createdAt: string;
 }
 
+/** A verified App Store subscription (docs/design/15). */
+export interface PurchaseRow {
+  originalId: string;
+  userId: string;
+  product: string;
+  /** ISO time; null for something that doesn't expire. */
+  expiresAt: string | null;
+  revoked: boolean;
+  updatedAt: string;
+}
+
 /** Everything the API needs from storage. D1 in production, an in-memory map in tests. */
 export interface Store {
   createUser(id: string, tokenHash: string, now: string): Promise<void>;
   userIdForToken(tokenHash: string): Promise<string | null>;
+  /** Another device's token for the same account. */
+  addToken(userId: string, tokenHash: string, now: string): Promise<void>;
+  /** The account linked to this Apple account (Sign in with Apple `sub`). */
+  appleUser(sub: string): Promise<string | null>;
+  appleSubOf(userId: string): Promise<string | null>;
+  setAppleSub(userId: string, sub: string): Promise<void>;
+  /** Inserts or updates by original transaction; the purchase moves to `userId` if another account had it. */
+  savePurchase(row: PurchaseRow): Promise<void>;
+  purchasesOf(userId: string): Promise<PurchaseRow[]>;
   getGame(userId: string): Promise<{ state: GameState; rev: number } | null>;
   /** Inserts when `rev` is 0, otherwise updates only if the stored rev still matches. Returns false on a lost race. */
   saveGame(userId: string, state: GameState, rev: number, now: string, days?: DayRow[]): Promise<boolean>;
@@ -134,8 +154,35 @@ export function d1Store(db: D1Database): Store {
       await db.prepare("INSERT INTO users (id, token_hash, created_at) VALUES (?, ?, ?)").bind(id, tokenHash, now).run();
     },
     async userIdForToken(tokenHash) {
-      const r = await db.prepare("SELECT id FROM users WHERE token_hash = ?").bind(tokenHash).first<{ id: string }>();
+      const r = await db
+        .prepare("SELECT id FROM users WHERE token_hash = ?1 UNION ALL SELECT user_id AS id FROM tokens WHERE token_hash = ?1 LIMIT 1")
+        .bind(tokenHash)
+        .first<{ id: string }>();
       return r?.id ?? null;
+    },
+    async addToken(userId, tokenHash, now) {
+      await db.prepare("INSERT INTO tokens (token_hash, user_id, created_at) VALUES (?, ?, ?)").bind(tokenHash, userId, now).run();
+    },
+    async appleUser(sub) {
+      return (await db.prepare("SELECT id FROM users WHERE apple_sub = ?").bind(sub).first<{ id: string }>())?.id ?? null;
+    },
+    async appleSubOf(userId) {
+      return (await db.prepare("SELECT apple_sub FROM users WHERE id = ?").bind(userId).first<{ apple_sub: string | null }>())?.apple_sub ?? null;
+    },
+    async setAppleSub(userId, sub) {
+      await db.prepare("UPDATE users SET apple_sub = ? WHERE id = ?").bind(sub, userId).run();
+    },
+    async savePurchase(r) {
+      await db
+        .prepare(
+          "INSERT INTO purchases (original_id, user_id, product, expires_at, revoked, updated_at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(original_id) DO UPDATE SET user_id = excluded.user_id, product = excluded.product, expires_at = excluded.expires_at, revoked = excluded.revoked, updated_at = excluded.updated_at",
+        )
+        .bind(r.originalId, r.userId, r.product, r.expiresAt, r.revoked ? 1 : 0, r.updatedAt)
+        .run();
+    },
+    async purchasesOf(userId) {
+      const { results } = await db.prepare("SELECT * FROM purchases WHERE user_id = ?").bind(userId).all<Record<string, unknown>>();
+      return results.map((r) => ({ originalId: r.original_id as string, userId: r.user_id as string, product: r.product as string, expiresAt: (r.expires_at as string | null) ?? null, revoked: r.revoked === 1, updatedAt: r.updated_at as string }));
     },
     async getGame(userId) {
       const r = await db.prepare("SELECT state, rev FROM games WHERE user_id = ?").bind(userId).first<{ state: string; rev: number }>();
@@ -178,6 +225,8 @@ export function d1Store(db: D1Database): Store {
         db.prepare("DELETE FROM friends WHERE user_id = ? OR friend_id = ?").bind(userId, userId),
         db.prepare("DELETE FROM days WHERE user_id = ?").bind(userId),
         db.prepare("DELETE FROM games WHERE user_id = ?").bind(userId),
+        db.prepare("DELETE FROM tokens WHERE user_id = ?").bind(userId),
+        db.prepare("DELETE FROM purchases WHERE user_id = ?").bind(userId),
         db.prepare("DELETE FROM users WHERE id = ?").bind(userId),
       ]);
     },
@@ -328,6 +377,8 @@ export function memoryStore(): Store {
   const members = new Map<string, { squad: string; at: string }>(); // user id → squad
   let invites: { squadId: string; from: string; to: string; at: string }[] = [];
   let active: string | null = null;
+  const apple = new Map<string, string>(); // user id → Apple sub
+  const purchases = new Map<string, PurchaseRow>();
   const copy = <T>(x: T): T => structuredClone(x);
   return {
     async createUser(id, tokenHash) {
@@ -335,6 +386,25 @@ export function memoryStore(): Store {
     },
     async userIdForToken(tokenHash) {
       return users.get(tokenHash) ?? null;
+    },
+    async addToken(userId, tokenHash) {
+      users.set(tokenHash, userId);
+    },
+    async appleUser(sub) {
+      for (const [id, s] of apple) if (s === sub) return id;
+      return null;
+    },
+    async appleSubOf(userId) {
+      return apple.get(userId) ?? null;
+    },
+    async setAppleSub(userId, sub) {
+      apple.set(userId, sub);
+    },
+    async savePurchase(r) {
+      purchases.set(r.originalId, copy(r));
+    },
+    async purchasesOf(userId) {
+      return [...purchases.values()].filter((p) => p.userId === userId).map(copy);
     },
     async getGame(userId) {
       const g = games.get(userId);
@@ -358,6 +428,8 @@ export function memoryStore(): Store {
     },
     async deleteUser(userId) {
       for (const [hash, id] of users) if (id === userId) users.delete(hash);
+      apple.delete(userId);
+      for (const [k, p] of purchases) if (p.userId === userId) purchases.delete(k);
       games.delete(userId);
       days.delete(userId);
       codes.delete(userId);

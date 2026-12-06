@@ -2,6 +2,7 @@ import ActivityKit
 import Foundation
 import Observation
 import PulselingKit
+import UserNotifications
 import WidgetKit
 
 /// What the phone shows and where it comes from. Live: the server (rules only run there, decision 67). Demo: a real
@@ -13,7 +14,7 @@ import WidgetKit
 @Observable
 final class AppModel {
     enum Phase: Equatable { case loading, onboarding, ready, failed(String) }
-    enum Tab: String, CaseIterable { case today, pet, dex, friends, data }
+    enum Tab: String, CaseIterable { case world, today, pet, dex, friends, data }
 
     var phase: Phase = .loading
     var view: PetView? {
@@ -39,7 +40,8 @@ final class AppModel {
             WatchLink.shared.share(token: service.token, glance: glance)
         }
     }
-    var tab: Tab = .today
+    /// Where to go: the world, or a page of its journal (set it to open that page; it goes back to `.world`).
+    var tab: Tab = .world
     var showSettings = false
     /// The boss fight, full screen (before, replay, result).
     var showBattle = false
@@ -84,6 +86,8 @@ final class AppModel {
     }
     /// Work in progress for one control at a time, so the right button shows a spinner.
     var busy: String?
+    /// Linked to Apple, and Plus (GET /v1/account); nil until asked.
+    var account: AccountStatus?
     var error: String?
     /// A big moment playing full screen (evolution, capture).
     var ceremony: Ceremony?
@@ -95,6 +99,15 @@ final class AppModel {
     }
     /// Today so far, read on the phone (docs/design/11, "白天这层"); never uploaded.
     var stepsSoFar: Double?
+    /// Today so far against your usual, one echo per type (-1…1), worked out on the phone by the engine itself
+    /// (RulesEngine). Never uploaded.
+    var echoesToday: [String: Double] = [:]
+    /// Today's visitors so far to what's set out, and the beans today has earned so far (both worked out on the
+    /// phone; the server settles the same tomorrow morning).
+    var visitorsToday: [RulesEngine.Visit] = []
+    var beansToday = 0
+    /// Finished days read from Health, kept: the days before today don't change.
+    private var pastDays: [String: DailyHealth] = [:]
     /// Today's resting heart rate (Health), for the heartbeat you feel holding the pet.
     var restingHr: Double?
 
@@ -161,6 +174,8 @@ final class AppModel {
                 if let synced = await DaySync.shared.run() { view = synced }
                 await refreshToday()
                 await loadSquad()
+                await loadAccount()
+                Task { await Plus.watch(self) }
                 if let e = try? await service.events() { events = e }
                 await DaySync.shared.requestNotifications()
             } else {
@@ -209,8 +224,8 @@ final class AppModel {
         }
         view = try await service.hatch(starter: starter, installDate: Self.dayString(.now), history: history)
         DaySync.shared.onUpdate = { [weak self] in self?.view = $0 }
-        // Asked right after hatching, when it's clear what for: tomorrow morning's reveal.
-        await DaySync.shared.requestNotifications()
+        // Notifications are asked for later, the first evening (the bell in the world's top bar), when tomorrow
+        // morning's reveal is close enough to make sense of.
     }
 
     /// Back to the app: send any finished day, and today's steps so far.
@@ -463,6 +478,120 @@ final class AppModel {
         return try? JSONDecoder().decode(FriendsView.self, from: data)
     }
 
+    // MARK: The small world's things (docs/design/14)
+
+    /// Set something out for visitors, take it back, or buy in the shop. Today's visitors are drawn again.
+    func lure(_ action: WorldAction) async {
+        if demo { return }
+        do {
+            view = try await service.world(action)
+            refreshVisitors()
+        } catch {
+            self.error = Self.describe(error)
+            if let v = try? await service.pet() { view = v }
+        }
+    }
+
+    /// Something done in the world (the engine has played it); the server's answer is the new state of things.
+    /// Refused (nothing there any more, full…): the world goes back to what the server has.
+    func world(_ deed: WorldEngine.Deed) async {
+        if demo { return }
+        let steps = stepsSoFar ?? 0
+        let action: WorldAction = switch deed {
+        case .dig(let spot): .dig(spot: spot)
+        case .pickup(let id): .pickup(id: id)
+        case .plant(let bed): .plant(plot: bed, todaySteps: steps)
+        case .harvest(let bed): .harvest(plot: bed, todaySteps: steps)
+        case .place(let item, let x, let y): .place(item: item, x: x, y: y)
+        case .eat(let item): .eat(item: item)
+        case .stroke: .stroke
+        case .bathe: .bathe
+        }
+        do {
+            view = try await service.world(action)
+        } catch {
+            if let v = try? await service.pet() { view = v }
+        }
+    }
+
+    // MARK: Out from the notice board (docs/design/19)
+
+    /// Out to work or to class, called back, or home at its time. Going out tells the phone when to say it's back.
+    @discardableResult
+    func outing(_ action: WorldAction) async -> Bool {
+        if demo { return false }
+        busy = "outing"
+        defer { busy = nil }
+        do {
+            view = try await service.world(action)
+            await noticeReturn()
+            return true
+        } catch {
+            self.error = Self.describe(error)
+            if let v = try? await service.pet() { view = v }
+            return false
+        }
+    }
+
+    /// Its time is up: bring it home (the world plays it walking back).
+    func homeIfDue() async {
+        guard !demo, busy == nil, let o = view?.world?.outing, Date(timeIntervalSince1970: o.end / 1000) <= .now else { return }
+        await outing(.claim(todaySteps: stepsSoFar ?? 0))
+    }
+
+    /// A notification for when it's due back (none while it's home).
+    private func noticeReturn() async {
+        let center = UNUserNotificationCenter.current()
+        center.removePendingNotificationRequests(withIdentifiers: ["outing"])
+        guard let o = view?.world?.outing else { return }
+        let at = Date(timeIntervalSince1970: o.end / 1000)
+        guard at > .now else { return }
+        let content = UNMutableNotificationContent()
+        content.title = view?.petName ?? view?.display.stageName ?? ""
+        content.body = o.kind.rawValue == "work" ? String(localized: "下班回来了") : String(localized: "下课回来了")
+        content.sound = .default
+        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: max(1, at.timeIntervalSinceNow), repeats: false)
+        try? await center.add(UNNotificationRequest(identifier: "outing", content: content, trigger: trigger))
+    }
+
+    // MARK: Account and Plus (docs/design/15)
+
+    func loadAccount() async {
+        guard !demo else { return }
+        if let a = try? await service.account() { account = a }
+    }
+
+    /// Sign in with Apple: links this save, or (on a new phone) brings back the one the Apple account already has.
+    func signInWithApple(identityToken: String) async {
+        if demo { account = AccountStatus(apple: true, plus: account?.plus ?? false); return }
+        busy = "apple"
+        error = nil
+        defer { busy = nil }
+        do {
+            _ = try await service.signInWithApple(identityToken: identityToken)
+            if let v = try await service.pet() {
+                view = v
+                phase = .ready
+            } else {
+                phase = .onboarding
+            }
+            // the watch needs the token too (the same view would not resend it)
+            if let view { WatchLink.shared.share(token: service.token, glance: Glance(view)) }
+            account = try? await service.account()
+            friends = nil
+            await loadSquad()
+        } catch {
+            self.error = Self.describe(error)
+        }
+    }
+
+    /// The App Store's current subscriptions, for the server to check; Plus on the pet follows what it finds.
+    func syncPlus(_ transactions: [String]) async {
+        guard !demo, service.hasAccount, !transactions.isEmpty || account?.plus == true else { return }
+        if let v = try? await service.syncPlus(transactions) { view = v }
+        await loadAccount()
+    }
+
     func deleteEverything() async {
         await act("delete") {
             if !self.demo { try await self.service.deleteAccount() }
@@ -504,6 +633,37 @@ final class AppModel {
         guard !demo, HealthReader.isAvailable, let input = try? await reader.dayInput(for: Self.dayString(.now)) else { return }
         stepsSoFar = input.steps
         if let hr = input.restingHr { restingHr = hr }
+        await refreshEchoes(today: DayRules.day(input))
+    }
+
+    /// The four weeks before today (the engine's baseline window), then today's echoes from them.
+    private func refreshEchoes(today: DailyHealth) async {
+        var history: [DailyHealth] = []
+        let cal = Calendar.current
+        for back in (1...28).reversed() {
+            guard let date = cal.date(byAdding: .day, value: -back, to: .now) else { continue }
+            let key = Self.dayString(date)
+            if let day = pastDays[key] {
+                history.append(day)
+            } else if let day = try? await reader.day(key) {
+                pastDays[key] = day
+                history.append(day)
+            }
+        }
+        echoesToday = RulesEngine.shared.todayEchoes(today, history: history)
+        beansToday = RulesEngine.shared.beans(today)
+        refreshVisitors()
+    }
+
+    /// Who has turned up by now (the draw is for the whole day; each comes at its hour).
+    func refreshVisitors() {
+        // An older server sends none of this: no visitors then.
+        guard let w = view?.world, let places = w.spots, let seed = w.seed else { visitorsToday = []; return }
+        let spots = Dictionary(places.filter(\.open).map { ($0.spot, $0.items) }, uniquingKeysWith: { a, _ in a })
+        let input = RulesEngine.LureInput(userId: seed, date: Self.dayString(.now), spots: spots, echoes: echoesToday, weekly: w.weekly ?? 0, shinyOdds: w.shinyOdds ?? 64)
+        let now = Calendar.current.dateComponents([.hour, .minute], from: .now)
+        let hour = Double(now.hour ?? 0) + Double(now.minute ?? 0) / 60
+        visitorsToday = RulesEngine.shared.visits(input).filter { $0.hour <= hour }
     }
 
     private func act(_ id: String, _ work: @escaping () async throws -> PetView?) async {

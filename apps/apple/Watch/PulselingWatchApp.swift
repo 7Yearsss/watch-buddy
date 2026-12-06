@@ -342,14 +342,8 @@ struct WatchHome: View {
                     EggWait(starter: model.glance.starter, offline: model.offline)
                         .transition(.opacity.combined(with: .scale(scale: 0.85)))
                 } else {
-                    PetPage(
-                        glance: model.glance, ready: model.view?.display.evolution.ready == true, forceDimmed: model.screen == "dimmed",
-                        moves: model.view?.moves ?? [], sitting: model.sitting,
-                        snacks: model.view?.feedsLeft ?? 0, feed: { Task { await model.feedSnack() } },
-                        waved: model.view?.waves.isEmpty == false && model.friends?.friends.isEmpty == false,
-                        openFriends: { withAnimation { model.page = 4 } },
-                        stale: model.stale, offline: model.offline
-                    )
+                    // The world's window (docs/design/14 step 9).
+                    WatchWorldPage(model: model, openFriends: { withAnimation { model.page = 4 } })
                     .transition(.opacity.combined(with: .scale(scale: 1.1)))
                 }
             }
@@ -389,151 +383,6 @@ struct WatchHome: View {
             await model.loadFriends()
             await model.loadSquad()
         }
-    }
-}
-
-/// The pet, its line for right now, and how close the next evolution is. Tap it and it's happy for a moment.
-struct PetPage: View {
-    let glance: Glance
-    /// Ready to evolve: it's excited.
-    var ready = false
-    /// Screenshots of Always On (the simulator can't lower the wrist).
-    var forceDimmed = false
-    /// Moves it has learned; it does one now and then.
-    var moves: [String] = []
-    /// Sat all hour: it stretches and a little standing figure bobs over it.
-    var sitting = false
-    /// Snacks it can still eat today, and feeding one.
-    var snacks = 0
-    var feed: () -> Void = {}
-    /// A friend waved: a little hand by the ring; tap it to go and wave back.
-    var waved = false
-    var openFriends: () -> Void = {}
-    /// The glance is from an earlier day: its words dim and a little clock sits by the ring.
-    var stale = false
-    /// The server can't be reached right now (it's retried by itself): a little glyph by the ring.
-    var offline = false
-    @State private var ate = 0
-    @State private var restingHr: Double?
-    /// A quick flick of the wrist while it's up: the pet spins itself dizzy.
-    @State private var wrist = WristShake()
-    @State private var shown = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.scenePhase) private var scenePhase
-    /// Always On, wrist down: the screen dims and the pet dozes, the ring goes quiet, no words.
-    @Environment(\.isLuminanceReduced) private var luminanceReduced
-    private var dimmed: Bool { luminanceReduced || forceDimmed }
-    private var feelsShakes: Bool { shown && !dimmed && !reduceMotion && scenePhase == .active }
-
-    /// Asleep late at night, happy when it's ready to evolve, otherwise awake.
-    private var mood: PetFigure.Action {
-        let h = Calendar.current.component(.hour, from: .now)
-        if h < 6 || h >= 23 { return .sleep }
-        return ready ? .happy : .idle
-    }
-
-    private var look: PetFigure.Look { .pet(starter: glance.starter, stage: glance.stage, variant: glance.variant, shiny: false) }
-
-    var body: some View {
-        VStack(spacing: 4) {
-            ZStack {
-                Circle().stroke(Palette.faint.opacity(dimmed ? 0.2 : 0.35), lineWidth: 5)
-                Circle()
-                    .trim(from: 0, to: glance.progress)
-                    .stroke(dimmed ? Palette.good.opacity(0.45) : Palette.good, style: StrokeStyle(lineWidth: 5, lineCap: .round))
-                    .rotationEffect(.degrees(-90))
-                if dimmed {
-                    // The sleep sprite draws its own z's.
-                    PetFigure(look: look, size: 92, action: .sleep)
-                        .opacity(0.55)
-                } else {
-                    LivePet(look: look, size: 92, mood: mood, greet: true, moves: moves, shaken: wrist.shakes, heartRate: restingHr ?? 64, showOff: sitting ? "stretch" : nil)
-                        .topper(glance.topper, size: 92, drop: 0.3)
-                        .keyframeAnimator(initialValue: 0.0, trigger: ate) { content, y in content.offset(y: y) } keyframes: { _ in
-                            SpringKeyframe(-12, duration: 0.15)
-                            SpringKeyframe(0, duration: 0.3)
-                        }
-                        .id(sitting)
-                        .overlay(alignment: .bottomTrailing) {
-                            if sitting {
-                                Image(systemName: "figure.stand")
-                                    .font(.title3.weight(.bold))
-                                    .foregroundStyle(.green)
-                                    .symbolEffect(.bounce, options: .repeating)
-                                    .offset(x: 2, y: -4)
-                                    .transition(.scale.combined(with: .opacity))
-                            }
-                        }
-                }
-            }
-            .frame(width: 116, height: 116)
-            .task { restingHr = await WorkoutWatcher.shared.restingHeartRate() }
-            .overlay(alignment: .topLeading) {
-                if waved, !dimmed {
-                    Button(action: openFriends) {
-                        Image(systemName: "hand.wave.fill")
-                            .font(.body.weight(.bold))
-                            .foregroundStyle(.orange)
-                            .symbolEffect(.wiggle, options: .repeat(.periodic(delay: 1.5)))
-                            .frame(width: 30, height: 30)
-                    }
-                    .buttonStyle(.plain)
-                    .offset(x: -6, y: -2)
-                    .transition(.scale.combined(with: .opacity))
-                }
-            }
-            .overlay(alignment: .topTrailing) {
-                StatusGlyph(offline: offline, stale: stale, since: glance.updatedAt)
-                    .offset(x: 4, y: -2)
-            }
-            // The real sky over it: rain or snow inside the ring.
-            .background {
-                if !dimmed, let sky = glance.sky, ["rain", "storm", "snow"].contains(sky) {
-                    Particles(style: sky == "snow" ? .snow() : .rain())
-                        .clipShape(.circle)
-                        .opacity(0.8)
-                }
-            }
-            // A snack in the corner while it can still eat: tap and it's gone into the pet.
-            .overlay(alignment: .bottomLeading) {
-                if snacks > 0, !dimmed {
-                    Button {
-                        ate += 1
-                        feed()
-                    } label: {
-                        Text(verbatim: "🍎").font(.title3)
-                    }
-                    .buttonStyle(.plain)
-                    .offset(x: -10, y: 4)
-                    .transition(.scale.combined(with: .opacity))
-                    .accessibilityLabel(Text(verbatim: "🍎 \(snacks)"))
-                }
-            }
-            .sensoryFeedback(.success, trigger: ate)
-            .animation(.spring(duration: 0.35, bounce: 0.3), value: snacks)
-            // Named: the name is the title, the day count sits under the ring.
-            if glance.petName != nil, !dimmed {
-                Text("第 \(glance.dayNumber) 天").font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
-                    .opacity(stale ? 0.5 : 1)
-            }
-            if let short = glance.short, !dimmed {
-                Text(short).font(.footnote.weight(.medium)).multilineTextAlignment(.center).lineLimit(2)
-                    .padding(.horizontal, 10).padding(.vertical, 5)
-                    .glassCapsule()
-                    // An earlier day's line: still there, but quiet.
-                    .opacity(stale ? 0.45 : 1)
-                    .transition(.opacity)
-            }
-        }
-        .animation(.smooth(duration: 0.4), value: dimmed)
-        .animation(.smooth(duration: 0.4), value: stale)
-        .onAppear { shown = true }
-        .onDisappear { shown = false }
-        .onChange(of: feelsShakes, initial: true) { _, on in
-            if on { wrist.start() } else { wrist.stop() }
-        }
-        .navigationTitle(glance.petName.map { Text(verbatim: $0) } ?? Text("第 \(glance.dayNumber) 天"))
-        .containerBackground(Palette.type(glance.starter).opacity(dimmed ? 0.12 : 0.35).gradient, for: .tabView)
     }
 }
 
@@ -920,7 +769,7 @@ struct WishPage: View {
 /// One small glyph by the ring when what's shown may be behind: no way through to the server right now (it's retried
 /// by itself), else a glance from an earlier day. Nothing at all in the normal case. Swaps with a fade and a little
 /// scale; dimmer in Always On.
-private struct StatusGlyph: View {
+struct StatusGlyph: View {
     var offline: Bool
     var stale: Bool
     var since: Date

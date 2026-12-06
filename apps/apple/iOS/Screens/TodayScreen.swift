@@ -17,6 +17,7 @@ struct TodayScreen: View {
     @AppStorage("storySeen") private var storySeen = ""
     @AppStorage("lastOpened") private var lastOpened = 0.0
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.inJournal) private var inJournal
     @AppStorage(Decor.key) private var decor = ""
     @AppStorage("celebrated") private var celebrated = 0
     /// Where the pet is on screen (snacks are dropped on it), and a tick per snack eaten.
@@ -253,7 +254,7 @@ struct TodayScreen: View {
                                 .font(.headline)
                                 .frame(maxWidth: 280)
                         }
-                        .primaryButton()
+                        .mainButton()
                         .id(p.title)
                         .transition(AnyTransition(.blurReplace))
                     }
@@ -573,6 +574,7 @@ struct TodayScreen: View {
     /// The day count and settings. Evolution progress lives on the pet page, where you act on it.
     private var hud: some View {
         HStack {
+            if inJournal { JournalCloseButton() }
             // Name and day; when it doesn't fit (big text, long names) the name goes first, then the words.
             ViewThatFits(in: .horizontal) {
                 if let name = view.petName { Text("\(name) · ") + Text("第 \(view.dayNumber) 天") }
@@ -806,7 +808,7 @@ struct LetterSheet: View {
             Text(text)
                 .font(.system(.body, design: .serif))
                 .lineSpacing(8)
-                .foregroundStyle(Palette.ink)
+                .foregroundStyle(Tone.ink)
                 .textRenderer(WriteOut(progress: written, byLine: true))
                 .frame(maxWidth: .infinity, alignment: .leading)
             // The signature: a pen stroke, and the pet on it.
@@ -1175,7 +1177,7 @@ struct ChatSection: View {
                         .submitLabel(.send)
                         .onSubmit(send)
                         .padding(.horizontal, 14).frame(height: 40)
-                        .background(Palette.chip, in: .capsule)
+                        .background(Tone.chip, in: .capsule)
                     Button(action: send) {
                         Image(systemName: "arrow.up").font(.headline.weight(.bold)).frame(width: 40, height: 40)
                     }
@@ -1194,7 +1196,7 @@ struct ChatSection: View {
                             Button { say(reply.id, reply.label) } label: {
                                 Text(reply.label).font(.subheadline.weight(.medium))
                             }
-                            .secondaryButtonSmall()
+                            .otherButtonSmall()
                             // Where the chip takes off from (and lands back on, if it couldn't be sent).
                             .background {
                                 if !away { Capsule().fill(.clear).matchedGeometryEffect(id: reply.id, in: space) }
@@ -1278,7 +1280,7 @@ extension ChatSection {
                 }
             }
             .changeEffect(.rise(origin: .top) { Image(systemName: "heart.fill").font(.caption2).foregroundStyle(Palette.bad) }, value: hearts, isEnabled: !reduceMotion)
-            .changeEffect(.rise(origin: .top) { Image(systemName: "zzz").font(.caption2.weight(.bold)).foregroundStyle(Palette.muted) }, value: yawns, isEnabled: !reduceMotion)
+            .changeEffect(.rise(origin: .top) { Image(systemName: "zzz").font(.caption2.weight(.bold)).foregroundStyle(Tone.muted) }, value: yawns, isEnabled: !reduceMotion)
     }
 
     private var faceAction: PetFigure.Action {
@@ -1386,8 +1388,8 @@ private struct PetBubble: View {
             .textRenderer(WriteOut(progress: progress))
             .padding(.horizontal, 14)
             .padding(.vertical, 9)
-            .background(Palette.chip, in: .rect(cornerRadius: 18, style: .continuous))
-            .foregroundStyle(Palette.ink)
+            .background(Tone.chip, in: .rect(cornerRadius: 18, style: .continuous))
+            .foregroundStyle(Tone.ink)
             .onAppear {
                 guard progress < 1 else { return }
                 if reduceMotion {
@@ -1407,14 +1409,14 @@ struct TypingDots: View {
     var body: some View {
         HStack(spacing: 5) {
             ForEach(0..<3, id: \.self) { i in
-                Circle().fill(Palette.muted).frame(width: 7, height: 7)
+                Circle().fill(Tone.muted).frame(width: 7, height: 7)
                     .offset(y: on && !reduceMotion ? -4 : 0)
                     .opacity(on && reduceMotion ? 0.35 : 1)
                     .animation(.easeInOut(duration: 0.4).repeatForever().delay(Double(i) * 0.15), value: on)
             }
         }
         .padding(.horizontal, 14).padding(.vertical, 12)
-        .background(Palette.chip, in: .rect(cornerRadius: 18, style: .continuous))
+        .background(Tone.chip, in: .rect(cornerRadius: 18, style: .continuous))
         .onAppear { on = true }
         .accessibilityHidden(true)
     }
@@ -1452,7 +1454,7 @@ struct FeedSection: View {
                         }
                         .frame(width: 8)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(LettersSection.monthDay(item.date)).font(.caption.monospacedDigit()).foregroundStyle(Palette.muted)
+                            Text(LettersSection.monthDay(item.date)).font(.caption.monospacedDigit()).foregroundStyle(Tone.muted)
                             Text(item.text).font(.subheadline)
                         }
                         .padding(.bottom, 14)
@@ -1589,8 +1591,8 @@ struct SnackBasket: View {
             Text(verbatim: "\(count)")
                 .font(.caption2.weight(.heavy).monospacedDigit())
                 .padding(.horizontal, 6).padding(.vertical, 2)
-                .background(Palette.ink, in: .capsule)
-                .foregroundStyle(Palette.bg)
+                .background(Tone.ink, in: .capsule)
+                .foregroundStyle(Tone.bg)
                 .contentTransition(.numericText(value: Double(count)))
                 .offset(x: 10, y: -8)
         }
@@ -1691,7 +1693,7 @@ struct ChallengeCard: View {
             }
             HStack(spacing: 18) {
                 ZStack {
-                    Circle().stroke(Palette.chip, lineWidth: 6)
+                    Circle().stroke(Tone.chip, lineWidth: 6)
                     Circle().trim(from: 0, to: shown ? min(1, Double(count) / Double(max(1, challenge.goal))) : 0)
                         .stroke(Color.yellow, style: StrokeStyle(lineWidth: 6, lineCap: .round))
                         .rotationEffect(.degrees(-90))
@@ -1709,7 +1711,7 @@ struct ChallengeCard: View {
                         Image(systemName: ItemLook.symbol(challenge.item)).font(.caption)
                         Text(challenge.itemName).font(.caption.weight(.semibold))
                     }
-                    .foregroundStyle(Palette.muted)
+                    .foregroundStyle(Tone.muted)
                 }
             }
         }
@@ -1738,7 +1740,7 @@ struct EventCard: View {
             VStack(spacing: 4) {
                 GeometryReader { g in
                     ZStack(alignment: .leading) {
-                        Capsule().fill(Palette.chip)
+                        Capsule().fill(Tone.chip)
                         Capsule().fill(Color.yellow.gradient).frame(width: max(8, g.size.width * (shown ? progress : 0)))
                     }
                 }
@@ -1749,7 +1751,7 @@ struct EventCard: View {
                     Text(event.end.dropFirst(5).replacingOccurrences(of: "-", with: "/"))
                 }
                 .font(.caption.monospacedDigit())
-                .foregroundStyle(Palette.muted)
+                .foregroundStyle(Tone.muted)
             }
             .frame(width: 220)
             .animation(.smooth(duration: 0.8), value: shown)
@@ -1810,7 +1812,7 @@ struct StepChart: View {
                 HStack(spacing: 8) {
                     GeometryReader { g in
                         ZStack(alignment: .leading) {
-                            Capsule().fill(Palette.chip)
+                            Capsule().fill(Tone.chip)
                             Capsule().fill(Palette.good.gradient)
                                 .frame(width: g.size.width * min(1, (shown ? running.last ?? 0 : 0) / max(1, target)))
                         }

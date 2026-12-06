@@ -58,6 +58,97 @@ export const ReactBody = z.object({ emoji: z.enum(["grr", "respect", "lol"]) }).
 
 export const Account = z.object({ userId: z.string(), token: z.string() }).openapi("Account");
 
+/** The small world's things (docs/design/14): the pocket, what's put down, the garden, today's mounds. */
+export const WorldView = z
+  .object({
+    pocket: z.array(z.object({ item: z.string(), count: z.number().int() })),
+    placed: z.array(z.object({ id: z.number().int(), item: z.string(), x: z.number(), y: z.number() })),
+    plots: z.array(z.object({ crop: z.string().nullable(), at: z.number() })).openapi({ description: "The vegetable beds; `at` is the step count (since hatching) when it was planted" }),
+    digs: z.array(z.object({ spot: z.number().int(), u: z.number(), side: z.number().int(), item: z.string() })).openapi({ description: "Today's undug mounds: `u` along the path (0 bottom … 1 camp), on which side" }),
+    walked: z.number().openapi({ description: "Steps since hatching, before today; crops grow with this plus today's" }),
+    grown: z.number().openapi({ description: "Growth steps since hatching, before today (past 15,000 a day count half); the world's stage follows" }),
+    stageSteps: z.array(z.number()).openapi({ description: "Growth steps each stage opens at (stage 0 is 0)" }),
+    growSteps: z.number().int().openapi({ description: "Steps from seed to harvest" }),
+    bitesLeft: z.number().int().openapi({ description: "How many more things it can eat today (snacks and crops share it)" }),
+    spots: z.array(z.object({ spot: z.string(), items: z.array(z.string()), open: z.boolean() })).optional().openapi({ description: "Newer servers only. The four places to set things out for visitors (fire, pond, garden, rock), what's there, and whether the world has grown to it" }),
+    beans: z.number().int().optional().openapi({ description: "Heartbeat beans to spend in the shop" }),
+    hearts: z.array(z.object({ species: z.string(), n: z.number().int() })).optional().openapi({ description: "Hearts from visits per species; three befriend it" }),
+    visits: z
+      .array(z.object({ species: z.string(), spot: z.string(), hour: z.number(), shiny: z.boolean(), date: z.string(), ate: z.string().nullable(), beans: z.number().int(), item: z.string().nullable() }))
+      .optional()
+      .openapi({ description: "The last settled day's visitors: when, where, what they ate and left" }),
+    shop: z.array(z.object({ item: z.string(), price: z.number().int() })).optional(),
+    seed: z.string().optional().openapi({ description: "Seeds the visitor draw (this save's id), so the phone's draw during the day is the server's" }),
+    weekly: z.number().optional().openapi({ description: "0…1, this week's energy so far: the phone's visitor draw needs it to match the server's" }),
+    shinyOdds: z.number().optional().openapi({ description: "One visitor in this many is shiny today (lower during a shiny event)" }),
+    needs: z
+      .object({
+        full: z.number(),
+        clean: z.number(),
+        mood: z.number(),
+        at: z.number().openapi({ description: "ms since the epoch: the values are as of then" }),
+        drift: z.object({ full: z.number(), clean: z.number(), mood: z.number() }).openapi({ description: "How much each drops an hour" }),
+      })
+      .optional()
+      .openapi({ description: "Newer servers only (docs/design/19). Full, clean and happy, 0–100; they only change how it looks" }),
+    outing: z
+      .object({ kind: z.enum(["work", "study"]), id: z.string(), hours: z.number(), start: z.number(), end: z.number() })
+      .nullable()
+      .optional()
+      .openapi({ description: "Out working or at class (ms since the epoch)" }),
+    back: z
+      .object({ kind: z.enum(["work", "study"]), id: z.string(), at: z.number(), beans: z.number().int(), grade: z.enum(["A", "B", "C"]).nullable(), gain: z.number().int(), recalled: z.boolean() })
+      .nullable()
+      .optional()
+      .openapi({ description: "What the last outing brought back" }),
+    board: z
+      .object({
+        jobs: z.array(z.object({ id: z.string(), rate: z.number().int(), open: z.boolean(), needs: z.array(z.object({ course: z.string(), n: z.number().int() })) })),
+        courses: z.array(z.object({ id: z.string(), taken: z.number().int() })),
+        work: z.array(z.object({ hours: z.number().int(), full: z.number().int(), mood: z.number().int() })).openapi({ description: "The lengths a job can be, and what each costs" }),
+        course: z.object({ hours: z.number().int(), full: z.number().int(), mood: z.number().int() }),
+        studiedToday: z.boolean(),
+        grade: z.enum(["A", "B", "C"]).openapi({ description: "A class today would get this grade (last night's sleep)" }),
+        gain: z.object({ A: z.number().int(), B: z.number().int(), C: z.number().int() }),
+        moodToGo: z.number().int(),
+      })
+      .optional()
+      .openapi({ description: "The notice board: jobs, classes and what going out costs" }),
+  })
+  .openapi("WorldView");
+
+export const WorldActionBody = z
+  .object({
+    action: z.enum(["dig", "place", "pickup", "plant", "harvest", "eat", "set", "unset", "buy", "pet", "bathe", "go", "recall", "claim"]),
+    kind: z.enum(["work", "study"]).optional().openapi({ description: "Going out to work or to a class (go)" }),
+    job: z.string().max(20).optional().openapi({ description: "The job or the class (go)" }),
+    hours: z.number().int().optional().openapi({ description: "How long a job (go)" }),
+    place: z.enum(["fire", "pond", "garden", "rock"]).optional().openapi({ description: "Where to set something out, or take it from (set, unset)" }),
+    index: z.number().int().optional().openapi({ description: "Which of the things at `place` (unset)" }),
+    spot: z.number().int().optional(),
+    item: z.string().max(20).optional(),
+    x: z.number().optional(),
+    y: z.number().optional(),
+    id: z.number().int().optional(),
+    plot: z.number().int().optional(),
+    todaySteps: z.number().min(0).optional().openapi({ description: "Steps so far today (plant, harvest, go, recall, claim)" }),
+  })
+  .openapi("WorldActionBody");
+
+export const AccountInfo = z
+  .object({
+    userId: z.string(),
+    apple: z.boolean().openapi({ description: "Linked to an Apple account (Sign in with Apple): the save survives a new phone" }),
+    plus: z.object({ product: z.string(), expires: z.string().nullable() }).nullable().openapi({ description: "Pulseling Plus from a verified App Store subscription, while it lasts" }),
+  })
+  .openapi("AccountInfo");
+
+export const AppleSignInBody = z.object({ identityToken: z.string().min(10).max(8000) }).openapi("AppleSignInBody");
+
+export const PlusSyncBody = z
+  .object({ transactions: z.array(z.string().max(20000)).max(20).openapi({ description: "StoreKit 2 jwsRepresentation of every current entitlement" }) })
+  .openapi("PlusSyncBody");
+
 export const ApiError = z
   .object({ error: z.object({ code: z.string(), message: z.string() }) })
   .openapi("Error");
@@ -242,6 +333,7 @@ export const PetView = z
     usualBedtime: z.number().int().nullable().openapi({ description: "Usual bedtime, minutes from midnight (negative = before), from the last two weeks; null with too few nights" }),
     album: z.array(z.object({ stage: z.string(), variant: z.string().nullable(), date })).openapi({ description: "Each form it has had and when, oldest first" }),
     feedsLeft: z.number().int().openapi({ description: "Snacks it can still eat today" }),
+    world: WorldView.optional().openapi({ description: "Always sent; optional so apps keep decoding older servers" }),
     playedToday: z.boolean().openapi({ description: "Today's fruit game is done" }),
     bestCatch: z.number().int().openapi({ description: "Most fruit ever caught in one round" }),
     calendar: z

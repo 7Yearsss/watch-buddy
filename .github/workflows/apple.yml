@@ -41,6 +41,7 @@ jobs:
     runs-on: xcode-27 # macOS 27 with Xcode 27 (iOS 27 / watchOS 27 SDKs and simulators)
     timeout-minutes: 90
     env:
+      HAS_ART: ${{ secrets.ART_DEPLOY_KEY != '' }}
       SHOTS: ${{ (github.event_name == 'workflow_dispatch' && inputs.shots) || contains(github.event.head_commit.message, '[shots]') || contains(github.event.head_commit.message, '[allshots]') || contains(github.event.head_commit.message, '[clips]') }}
       # [shots] takes the screens that change most (~15); [allshots] (or a manual run) takes all of them.
       ALLSHOTS: ${{ github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[allshots]') }}
@@ -50,8 +51,26 @@ jobs:
       PHONE_PREFER: ${{ (github.event_name == 'workflow_dispatch' && inputs.store) && 'Pro Max$' || 'Pro$' }}
     steps:
       - uses: actions/checkout@v4
+      # Art whose licence forbids redistribution lives in a private repo (watch-buddy-art) and lands in apps/apple/Art,
+      # which git ignores. Without the ART_DEPLOY_KEY secret the step is skipped and the apps fall back to their old look.
+      - name: Art (private)
+        if: env.HAS_ART == 'true'
+        uses: actions/checkout@v4
+        with:
+          repository: 7Yearsss/watch-buddy-art
+          ssh-key: ${{ secrets.ART_DEPLOY_KEY }}
+          path: apps/apple/Art
+          sparse-checkout: JournalArt  # only what the app loads, not the whole packs
       - name: Xcode
         run: xcodebuild -version
+      # The server pins Apple Root CA - G3 to check App Store purchases; a Mac has the real one to compare against.
+      - name: Apple root certificate matches the server's pin
+        continue-on-error: true
+        run: |
+          have=$(security find-certificate -c "Apple Root CA - G3" -p /System/Library/Keychains/SystemRootCertificates.keychain | openssl x509 -noout -fingerprint -sha256 | cut -d= -f2 | tr -d : | tr A-F a-f)
+          pin=$(grep -o 'APPLE_ROOT_G3_SHA256 = "[0-9a-f]*"' apps/server/src/apple.ts | cut -d'"' -f2)
+          echo "keychain $have"; echo "pinned   $pin"
+          [ -n "$have" ] && [ "$have" = "$pin" ] || { echo "::error::Apple Root CA - G3 fingerprint differs from apps/server/src/apple.ts"; exit 1; }
       # The generated client only changes with openapi.json, so it's cached on that; building the generator is ~4 min.
       - name: Cache the generated API client
         id: api
@@ -81,7 +100,7 @@ jobs:
         run: swift test --package-path apps/apple/Packages/PulselingKit
       - name: Generate the Xcode project
         working-directory: apps/apple
-        run: brew install xcodegen && xcodegen generate
+        run: mkdir -p Art/JournalArt && brew install xcodegen && xcodegen generate  # an empty art folder still builds
       - name: Build (iPhone app with the watch app and widgets)
         if: env.SHOTS != 'true'
         working-directory: apps/apple
@@ -129,12 +148,23 @@ jobs:
     runs-on: xcode-27 # macOS 27 with Xcode 27 (iOS 27 / watchOS 27 SDKs and simulators)
     timeout-minutes: 60
     env:
+      HAS_ART: ${{ secrets.ART_DEPLOY_KEY != '' }}
       ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
       ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
       TEAM: ${{ secrets.APPLE_TEAM_ID }}
       BUNDLE_PREFIX: ${{ secrets.BUNDLE_PREFIX }}
     steps:
       - uses: actions/checkout@v4
+      # Art whose licence forbids redistribution lives in a private repo (watch-buddy-art) and lands in apps/apple/Art,
+      # which git ignores. Without the ART_DEPLOY_KEY secret the step is skipped and the apps fall back to their old look.
+      - name: Art (private)
+        if: env.HAS_ART == 'true'
+        uses: actions/checkout@v4
+        with:
+          repository: 7Yearsss/watch-buddy-art
+          ssh-key: ${{ secrets.ART_DEPLOY_KEY }}
+          path: apps/apple/Art
+          sparse-checkout: JournalArt  # only what the app loads, not the whole packs
       - name: Xcode
         run: xcodebuild -version && xcrun simctl list runtimes
       - name: Check secrets
@@ -144,6 +174,14 @@ jobs:
           done
       - name: API key
         run: echo "${{ secrets.ASC_KEY_P8_BASE64 }}" | base64 --decode > "$RUNNER_TEMP/asc.p8"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # Every run's cloud signing makes a new development certificate; clear the old CI-made ones so the account
+      # never runs out (see the script). Never blocks the upload.
+      - name: Revoke old CI development certificates
+        continue-on-error: true
+        run: node apps/apple/scripts/revoke-ci-certs.mjs "$RUNNER_TEMP/asc.p8"
       # Same caches as the build job (same keys), so the ~4 min generator build and the package downloads are skipped.
       - name: Cache the generated API client
         id: api
@@ -170,7 +208,7 @@ jobs:
           restore-keys: spm-${{ runner.os }}-
       - name: Generate the Xcode project
         working-directory: apps/apple
-        run: brew install xcodegen && xcodegen generate
+        run: mkdir -p Art/JournalArt && brew install xcodegen && xcodegen generate  # an empty art folder still builds
       - name: Archive (cloud signing via the API key)
         working-directory: apps/apple
         shell: bash

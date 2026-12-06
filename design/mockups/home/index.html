@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<title>Pulseling 首页方案</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { --bg:#1d1f24; --ink:#f3f1ea; --mute:#9aa0aa; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.5 -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; }
+  header { display:flex; gap:24px; align-items:center; padding:20px 32px 8px; flex-wrap:wrap; }
+  header h1 { font-size:18px; margin:0 12px 0 0; font-weight:700; }
+  .seg { display:inline-flex; background:#2a2d34; border-radius:10px; padding:3px; gap:2px; }
+  .seg button { border:0; background:transparent; color:var(--mute); padding:6px 12px; border-radius:8px; font:inherit; cursor:pointer; }
+  .seg button.on { background:#454a55; color:var(--ink); }
+  main { display:flex; gap:40px; padding:16px 32px 48px; overflow-x:auto; align-items:flex-start; }
+  figure { margin:0; flex:none; }
+  figcaption { margin:14px 4px 0; max-width:390px; }
+  figcaption b { display:block; font-size:16px; }
+  figcaption span { color:var(--mute); font-size:13px; }
+  .phone { width:390px; height:844px; border-radius:54px; overflow:hidden; position:relative; box-shadow:0 0 0 10px #0c0d10, 0 30px 60px rgba(0,0,0,.5); background:#000; }
+  .phone canvas { position:absolute; inset:0; width:390px; height:844px; image-rendering:pixelated; }
+  .island { position:absolute; top:11px; left:50%; translate:-50% 0; width:124px; height:36px; border-radius:20px; background:#000; z-index:9; }
+  .status { position:absolute; top:16px; left:44px; right:36px; display:flex; justify-content:space-between; font-weight:600; font-size:16px; z-index:8; }
+  .hit { position:absolute; z-index:7; cursor:pointer; }
+  /* ceremony overlay */
+  .cer { position:absolute; inset:0; z-index:20; display:none; }
+  .cer.on { display:block; }
+</style>
+</head>
+<body>
+<header>
+  <h1>首页方案 · 泡泡 第 27 天</h1>
+  <div class="seg" id="time"><button data-v="dawn">早上</button><button data-v="day" class="on">白天</button><button data-v="dusk">傍晚</button><button data-v="night">夜里</button></div>
+  <div class="seg" id="wx"><button data-v="sun">晴</button><button data-v="rain" class="on">雨</button><button data-v="snow">雪</button></div>
+  <div class="seg" id="steps"><button data-v="0.15">走了一点</button><button data-v="0.68" class="on">2,788 / 4,100</button><button data-v="1">走够了</button></div>
+</header>
+<main>
+  <figure><div class="phone" id="A"></div><figcaption><b>A · 一个小世界</b><span>整屏是宠物住的地方。走过的路开花，路尽头是它今晚的窝；好友抱着礼物走进来；早上的梦泡浮在头顶，点开就是开奖。界面只剩四个角。</span></figcaption></figure>
+  <figure><div class="phone" id="B"></div><figcaption><b>B · 一扇窗 + 今天三件事</b><span>上面是同一个小世界的窗口，下面只放今天要处理的三件事，每件都是看得懂的物件。信息最清楚，像 Finch。</span></figcaption></figure>
+  <figure><div class="phone" id="C"></div><figcaption><b>C · 口袋电子机</b><span>整台手机就是一台复古掌机：屏幕里是小世界，下面是三颗实体按键。辨识度最高，和手表最像，也最像"养电子宠物"。</span></figcaption></figure>
+</main>
+<script>
+const SP = "/apps/apple/Shared/Sprites/";
+const sheets = {};
+function load(name){ return new Promise(r=>{ const i=new Image(); i.onload=()=>{sheets[name]=i;r()}; i.src=SP+name+".png"; }); }
+const NAMES = ["pet-water-juvenile-idle","pet-water-juvenile-happy","pet-water-juvenile-sleep","pet-grass-juvenile-idle","pet-fire-juvenile-happy","wild-puddle"];
+
+const state = { time:"day", wx:"rain", steps:0.68, open:null };
+for (const id of ["time","wx","steps"]) document.getElementById(id).onclick = e => {
+  if (!e.target.dataset.v) return;
+  for (const b of e.currentTarget.children) b.classList.toggle("on", b===e.target);
+  state[id] = id==="steps" ? +e.target.dataset.v : e.target.dataset.v;
+};
+
+// ---------- palettes ----------
+const SKY = {
+  dawn:  ["#f6b98f","#f7c9a0","#f6d7b4","#f2e2c8"],
+  day:   ["#7fc3f0","#94cff3","#a9daf5","#bfe4f7"],
+  dusk:  ["#5b4a8a","#8a5a8f","#c4708a","#e99a7f"],
+  night: ["#121a3a","#18224a","#1f2b58","#283666"],
+};
+const RAINSKY = { dawn:["#a89a9a","#b3a7a4","#beb4ae","#c8c0b8"], day:["#8ea6bd","#9cb3c8","#abc0d2","#b9ccdc"], dusk:["#4c4766","#5d5573","#6e6381","#7f718e"], night:["#141a2c","#192034","#1e263d","#242d46"] };
+function pal(){
+  const t=state.time, w=state.wx, dark=t==="night", dim=w!=="sun";
+  const sky = (w==="sun"? SKY:RAINSKY)[t];
+  const shade = (c,k)=>{ // mix towards a tint
+    const n=parseInt(c.slice(1),16), r=n>>16, g=n>>8&255, b=n&255;
+    const tint = dark? [30,40,80] : t==="dusk"? [120,70,90] : dim? [120,130,140] : null;
+    if(!tint) return c; const m=(a,b)=>Math.round(a*(1-k)+b*k);
+    return "#"+((1<<24)|(m(r,tint[0])<<16)|(m(g,tint[1])<<8)|m(b,tint[2])).toString(16).slice(1);
+  };
+  const k = dark?0.6 : t==="dusk"?0.35 : dim?0.25 : 0;
+  const snow = w==="snow";
+  return { sky, k, dark,
+    far: shade(snow?"#c9d6e3":"#8fb3c9",k), mid: shade(snow?"#e4ecf3":"#79b07a",k), midD: shade(snow?"#cdd9e5":"#5f9a63",k),
+    grass: shade(snow?"#eef3f8":"#86c070",k), grassD: shade(snow?"#d3dfea":"#68a85a",k), grassL: shade(snow?"#ffffff":"#a3d68a",k),
+    path: shade(snow?"#d9cbb5":"#d8b878",k), pathD: shade(snow?"#bba98f":"#b8955a",k),
+    water: shade("#4d9be0",k), waterL: shade("#8cc8f5",k), waterD: shade("#2f6fb0",k),
+    wood: shade("#8a5a3a",k), woodD: shade("#5e3b26",k), cloth: shade("#e8615a",k), clothD: shade("#b8443f",k),
+    ui: dark? "#0e1428cc":"#ffffffd9", uiInk: dark? "#e9eefc":"#1d2433", uiMute: dark? "#9aa6c8":"#6b7385",
+  };
+}
+
+// ---------- pixel helpers (1 unit = S css px) ----------
+const S = 3;
+function px(c){ return { r:(x,y,w,h,col)=>{ c.fillStyle=col; c.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h)); } }; }
+function dither(c,x,y,w,h,col){ c.fillStyle=col; for(let j=0;j<h;j++) for(let i=(j%2);i<w;i+=2) c.fillRect(x+i,y+j,1,1); }
+function sprite(c,name,frame,x,y,flip){ const im=sheets[name]; if(!im) return; c.save(); if(flip){ c.translate(x+48,y); c.scale(-1,1); c.drawImage(im,frame*48,0,48,48,0,0,48,48);} else c.drawImage(im,frame*48,0,48,48,x,y,48,48); c.restore(); }
+function seeded(n){ let s=n; return ()=> (s = (s*16807)%2147483647)/2147483647; }
+
+// ---------- the little world ----------
+function world(c, W, H, t, o={}){
+  const P = pal(), p=px(c);
+  const horizon = Math.round(H*0.42);
+  // sky bands with dithered seams
+  const bh = Math.ceil(horizon/4);
+  P.sky.forEach((col,i)=>{ p.r(0,i*bh,W,bh,col); if(i) dither(c,0,i*bh-1,W,2,P.sky[i-1]); });
+  // sun / moon
+  if(state.wx==="sun"){ const sx=W*0.78, sy= state.time==="dusk"? horizon-14 : state.time==="dawn"? horizon-10 : 18;
+    if(state.time==="night"){ p.r(sx,sy,8,8,"#f4f1d0"); p.r(sx+5,sy-1,5,6,P.sky[0]); for(const [a,b] of [[20,10],[40,24],[70,8],[100,30],[12,30],[56,14]]) p.r(a*W/130,b,1,1,"#fff"); }
+    else { p.r(sx-1,sy+2,12,8,"#ffe48a"); p.r(sx+1,sy,8,12,"#ffe48a"); p.r(sx+2,sy+2,6,8,"#fff3c4"); } }
+  else { // clouds
+    const cl=state.time==="night"?"#2c3550":"#dfe6ee", cd=state.time==="night"?"#232b44":"#c6d0db";
+    for(const [x0,y0,w0] of [[8,10,30],[60,6,40],[100,20,26]]){ const x=(x0+t*2)%(W+40)-20; p.r(x,y0+3,w0,6,cd); p.r(x+4,y0,w0-10,6,cl); p.r(x+8,y0-2,w0-20,4,cl); }
+  }
+  // far hills
+  c.fillStyle=P.far; for(let x=0;x<W;x++){ const h=Math.round(6+4*Math.sin(x/13)+3*Math.sin(x/5.7)); c.fillRect(x,horizon-h,1,h); }
+  // mid hills
+  for(let x=0;x<W;x++){ const h=Math.round(3+3*Math.sin(x/9+1)); p.r(x,horizon-h+3,1,h+2,P.mid); }
+  // ground
+  p.r(0,horizon+3,W,H-horizon,P.grass);
+  const rnd=seeded(7); for(let i=0;i<120;i++){ const x=rnd()*W|0, y=horizon+6+rnd()*(H-horizon-6)|0; p.r(x,y,1,2,P.grassD); p.r(x+1,y+1,1,1,P.grassD); }
+  for(let i=0;i<40;i++){ const x=rnd()*W|0, y=horizon+6+rnd()*(H-horizon)|0; p.r(x,y,1,1,P.grassL); }
+  // pond (water pet's home)
+  const px0=6, py0=horizon+18, pw=40, ph=14;
+  for(let j=0;j<ph;j++){ const half = Math.round(pw/2*Math.sqrt(1-Math.pow((j-ph/2)/(ph/2),2))); p.r(px0+pw/2-half, py0+j, half*2, 1, j<2?P.waterL:P.water); }
+  p.r(px0+8,py0+5,8,1,P.waterL); p.r(px0+22,py0+9,6,1,P.waterL); dither(c,px0+10,py0+ph-3,20,2,P.waterD);
+  // the path: from the bottom (walked) to the tent on the horizon (tonight's bed)
+  const pts=[]; for(let i=0;i<=60;i++){ const u=i/60; pts.push({ u, x: W*0.5 + Math.sin(u*3.2)*W*0.16*(1-u)+u*W*0.14, y: H-2 - u*(H-horizon-6), w: 22*(1-u)+4 }); }
+  for(const q of pts){ p.r(q.x-q.w/2, q.y, q.w, 3, P.path); p.r(q.x-q.w/2-1, q.y, 1, 3, P.pathD); p.r(q.x+q.w/2, q.y, 1, 3, P.pathD); }
+  // where the pet is along the path; the path behind it has bloomed
+  const prog = Math.min(state.steps,1), at = pts[Math.round((0.12+prog*0.55)*60)];
+  const fl = ["#ff8fb1","#ffd166","#ffffff","#c39bff"];
+  for(const q of pts){ if(q.y < at.y) break; const r2=seeded(Math.round(q.y)); if(r2()<0.55){ const side = r2()<0.5?-1:1, fx = q.x + side*(q.w/2+2+r2()*3), col=fl[(r2()*4)|0];
+      if(state.wx==="snow"){ p.r(fx,q.y,2,2,"#9fd3ff"); } else { p.r(fx,q.y,1,1,col); p.r(fx-1,q.y+1,3,1,col); p.r(fx,q.y+2,1,1,col); p.r(fx,q.y+1,1,1,"#ffe9a8"); p.r(fx,q.y+3,1,2,P.grassD);} } }
+  // tent at the end of the path: where it sleeps tonight once you've walked enough
+  const tx=pts[60].x-7, ty=pts[60].y-11;
+  p.r(tx+6,ty,2,2,P.clothD); for(let j=0;j<10;j++){ p.r(tx+7-j*0.7, ty+1+j, j*1.4+2, 1, j%3?P.cloth:P.clothD); }
+  p.r(tx+5,ty+6,4,5,P.woodD); if(prog>=1){ p.r(tx+6,ty+7,2,4,"#ffd76a"); }
+  // weather
+  if(state.wx==="rain"){ c.fillStyle= state.time==="night"?"#6f7fa8":"#e8f2ff"; for(let i=0;i<70;i++){ const x=(i*37 + t*20*((i%3)+2))%W, y=(i*53 + t*60*((i%3)+3))%H; c.fillRect(x|0,y|0,1,3); } }
+  if(state.wx==="snow"){ c.fillStyle="#fff"; for(let i=0;i<60;i++){ const x=(i*41 + Math.sin(t+i)*3 + t*3)%W, y=(i*29 + t*12*((i%3)+1))%H; c.fillRect(x|0,y|0,1,1); } }
+  if(state.time==="night"){ // fireflies / window glow
+    for(let i=0;i<6;i++){ const a=t*1.3+i; c.fillStyle=`rgba(255,240,150,${0.5+0.5*Math.sin(a*2)})`; c.fillRect((20+i*17+Math.sin(a)*4)|0,(horizon+20+i*7+Math.cos(a)*3)|0,1,1); } }
+  return { horizon, at, pts, tent:{x:tx,y:ty} };
+}
+
+function giftBox(c,x,y){ const p=px(c); p.r(x,y+3,9,7,"#e25d6a"); p.r(x,y+3,9,1,"#f28a93"); p.r(x+4,y+3,1,7,"#ffd166"); p.r(x-1,y+2,11,2,"#c94657"); p.r(x+4,y+2,1,2,"#ffd166"); p.r(x+2,y,2,2,"#ffd166"); p.r(x+5,y,2,2,"#ffd166"); }
+function basket(c,x,y,n){ const p=px(c); for(let i=0;i<Math.min(n,5);i++){ const ax=x+1+(i%3)*3, ay=y+(i<3?2:0); p.r(ax,ay,3,3,"#e8414c"); p.r(ax,ay,1,1,"#ff8a8a"); p.r(ax+1,ay-1,1,1,"#4f8a3a"); }
+  p.r(x,y+4,11,4,"#b07a3e"); p.r(x,y+4,11,1,"#d49a55"); p.r(x+1,y+8,9,1,"#7d5228"); }
+function dream(c,x,y,t){ const p=px(c), b=Math.round(Math.sin(t*2)); // the night's dream, waiting to be opened
+  p.r(x+2,y+b,14,10,"#ffffff"); p.r(x,y+2+b,18,6,"#ffffff"); p.r(x+3,y+11+b,3,2,"#ffffff"); p.r(x+1,y+14+b,2,2,"#ffffff");
+  p.r(x+6,y+3+b,6,5,"#ffd166"); p.r(x+5,y+4+b,8,3,"#ffd166"); p.r(x+8,y+2+b,2,1,"#ffe9a8"); }
+
+// ---------- A: a little world ----------
+function drawA(c, W, H, t){
+  const w = world(c,W,H,t), P=pal(), p=px(c), f=Math.floor(t*4)%4;
+  const petX = Math.round(w.at.x-24), petY = Math.round(w.at.y-44);
+  // a friend walks in from the left with a gift; another peeks in from the right edge
+  const walk = Math.min(1,(t%14)/4);
+  const fx = Math.round(-30 + walk*30);
+  sprite(c,"pet-grass-juvenile-idle",f,fx,petY+14); giftBox(c,fx+34,petY+52);
+  sprite(c,"pet-fire-juvenile-happy",(f+1)%4,W-22,petY+24,true); giftBox(c,W-30,petY+62);
+  const name = state.steps>=1 && state.time==="night" ? "pet-water-juvenile-sleep" : state.steps>=1? "pet-water-juvenile-happy" : "pet-water-juvenile-idle";
+  p.r(petX+12,petY+46,24,2,"rgba(0,0,0,.18)"); sprite(c,name,f%(name.endsWith("sleep")?2:4),petX,petY);
+  basket(c, petX+40, petY+40, 5);
+  if(state.time!=="night") dream(c, petX+30, petY-16, t);
+  return { petX, petY };
+}
+function hudA(el){
+  el.insertAdjacentHTML("beforeend", `
+  <div style="position:absolute;left:20px;top:58px;z-index:8;display:flex;gap:8px;align-items:center">
+    <div class="pill" style="padding:6px 12px;border-radius:12px;background:var(--ui);color:var(--uiInk);font-weight:700;font-size:15px;box-shadow:0 0 0 2px var(--uiInk) inset">泡泡 <span style="opacity:.6;font-weight:600">27</span></div>
+  </div>
+  <div style="position:absolute;right:20px;top:58px;z-index:8;display:flex;gap:6px">
+    ${[1,1,1,0,0,0,0].map(d=>`<div style="width:9px;height:9px;margin-top:9px;background:${d?'#ffd166':'var(--ui)'};box-shadow:0 0 0 2px var(--uiInk) inset"></div>`).join("")}
+  </div>
+  <div style="position:absolute;left:0;right:0;bottom:104px;z-index:8;display:flex;justify-content:center">
+    <div style="padding:8px 14px;border-radius:4px;background:var(--ui);color:var(--uiInk);font-weight:700;box-shadow:0 0 0 3px var(--uiInk) inset, 0 3px 0 0 rgba(0,0,0,.25)">又碰到水洼了</div>
+  </div>
+  <div style="position:absolute;left:20px;right:20px;bottom:28px;height:64px;z-index:8;border-radius:6px;background:var(--ui);box-shadow:0 0 0 3px var(--uiInk) inset;display:flex;justify-content:space-around;align-items:center;color:var(--uiInk);font-size:12px;font-weight:700">
+    ${["家","进化","图鉴","好友","记录"].map((n,i)=>`<div style="text-align:center;opacity:${i?0.55:1}"><div style="width:20px;height:20px;margin:0 auto 3px;background:currentColor;mask:${ICON[i]} center/contain no-repeat;-webkit-mask:${ICON[i]} center/contain no-repeat"></div>${n}</div>`).join("")}
+  </div>`);
+}
+
+// ---------- B: a window + three things ----------
+function drawB(c, W, H, t){
+  const P=pal(), p=px(c), f=Math.floor(t*4)%4;
+  p.r(0,0,W,H, state.time==="night"?"#151a2b":"#f4efe4");
+  // pattern
+  for(let y=0;y<H;y+=6) for(let x=(y/6%2)*3;x<W;x+=6) p.r(x,y,1,1, state.time==="night"?"#1d2438":"#ebe3d2");
+  // the window
+  const wx=6, wy=20, ww=W-12, wh=Math.round(H*0.5);
+  const off = document.createElement("canvas"); off.width=ww; off.height=wh; const oc=off.getContext("2d"); oc.imageSmoothingEnabled=false;
+  const w = world(oc, ww, wh, t);
+  const petX=Math.round(w.at.x-24), petY=Math.round(w.at.y-44);
+  sprite(oc,"pet-grass-juvenile-idle",f,4,petY+18); giftBox(oc,30,petY+56);
+  oc.fillStyle="rgba(0,0,0,.18)"; oc.fillRect(petX+12,petY+46,24,2);
+  sprite(oc, state.steps>=1?"pet-water-juvenile-happy":"pet-water-juvenile-idle", f, petX, petY);
+  c.drawImage(off, wx, wy);
+  // frame
+  const ink = state.time==="night"?"#e9eefc":"#2a2f3d";
+  p.r(wx-2,wy-2,ww+4,2,ink); p.r(wx-2,wy+wh,ww+4,2,ink); p.r(wx-2,wy,2,wh,ink); p.r(wx+ww,wy,2,wh,ink);
+  p.r(wx,wy+wh+2,ww,2,"rgba(0,0,0,.15)");
+  return { wy, wh };
+}
+function hudB(el){
+  el.insertAdjacentHTML("beforeend", `
+  <div style="position:absolute;left:26px;top:72px;z-index:8;padding:5px 10px;border-radius:4px;background:var(--ui);color:var(--uiInk);font-weight:800;box-shadow:0 0 0 3px var(--uiInk) inset">泡泡 <span style="opacity:.55">27</span></div>
+  <div style="position:absolute;left:20px;right:20px;top:500px;z-index:8;display:grid;gap:12px">
+    ${[
+      ["#ffd166","昨晚的梦","+15","梦"],
+      ["#86c070","2,788","4,100","步"],
+      ["#e25d6a","阿跑 · 团子","2","礼"],
+    ].map(([col,a,b,k])=>`<div style="display:flex;align-items:center;gap:14px;padding:12px 14px;border-radius:6px;background:var(--card);box-shadow:0 0 0 3px var(--cardInk) inset, 0 4px 0 0 var(--cardInk);color:var(--cardInk)">
+        <div style="width:44px;height:44px;border-radius:4px;background:${col};box-shadow:0 0 0 3px var(--cardInk) inset;display:grid;place-items:center;font-weight:900;color:#2a2f3d">${k}</div>
+        <div style="flex:1;font-weight:800;font-size:17px">${a}</div>
+        <div style="font-weight:800;opacity:.6">${b}</div></div>`).join("")}
+  </div>
+  <div style="position:absolute;left:20px;right:20px;bottom:28px;height:64px;z-index:8;border-radius:6px;background:var(--card);box-shadow:0 0 0 3px var(--cardInk) inset;display:flex;justify-content:space-around;align-items:center;color:var(--cardInk);font-size:12px;font-weight:700">
+    ${["家","进化","图鉴","好友","记录"].map((n,i)=>`<div style="text-align:center;opacity:${i?0.5:1}"><div style="width:20px;height:20px;margin:0 auto 3px;background:currentColor;mask:${ICON[i]} center/contain no-repeat;-webkit-mask:${ICON[i]} center/contain no-repeat"></div>${n}</div>`).join("")}
+  </div>`);
+}
+
+// ---------- C: a pocket handheld ----------
+function drawC(c, W, H, t){
+  const p=px(c), f=Math.floor(t*4)%4;
+  const shell="#3fb6a8", shellD="#2c8f84", shellL="#7fd9cd";
+  p.r(0,0,W,H,shell);
+  for(let y=0;y<H;y+=4) for(let x=(y/4%2)*2;x<W;x+=4) p.r(x,y,1,1,"#45bfb1");
+  // screen bezel
+  const sx=10, sy=24, sw=W-20, sh=Math.round(H*0.47);
+  p.r(sx-6,sy-6,sw+12,sh+20,"#23303a"); p.r(sx-6,sy+sh+8,sw+12,6,"#1b252e");
+  const off=document.createElement("canvas"); off.width=sw; off.height=sh; const oc=off.getContext("2d"); oc.imageSmoothingEnabled=false;
+  const w=world(oc,sw,sh,t); const petX=Math.round(w.at.x-24), petY=Math.round(w.at.y-44);
+  oc.fillStyle="rgba(0,0,0,.18)"; oc.fillRect(petX+12,petY+46,24,2);
+  sprite(oc, state.steps>=1?"pet-water-juvenile-happy":"pet-water-juvenile-idle", f, petX, petY);
+  giftBox(oc, sw-16, petY+30);
+  // scanlines
+  oc.fillStyle="rgba(0,0,0,.07)"; for(let y=0;y<sh;y+=2) oc.fillRect(0,y,sw,1);
+  c.drawImage(off,sx,sy);
+  // segmented step bar under the screen
+  const segs=14, on=Math.round(Math.min(state.steps,1)*segs);
+  for(let i=0;i<segs;i++) p.r(sx+2+i*((sw-4)/segs), sy+sh+1, (sw-4)/segs-1, 4, i<on?"#ffd166":"#3a4652");
+  // three keys
+  const ky = sy+sh+40;
+  const keys=[[W*0.2,"#ffd166"],[W*0.5,"#e25d6a"],[W*0.8,"#86c070"]];
+  for(const [kx,col] of keys){ const r=11; for(let j=-r;j<=r;j++){ const half=Math.round(Math.sqrt(r*r-j*j)); p.r(kx-half,ky+j+2,half*2,1,shellD); p.r(kx-half,ky+j,half*2,1,j<-r+3?"#ffffff88":col); } }
+  // speaker grill
+  for(let i=0;i<6;i++) p.r(W*0.62+i*5, H-36, 2, 10, shellD);
+  return { ky };
+}
+function hudC(el){
+  el.insertAdjacentHTML("beforeend", `
+  <div style="position:absolute;left:0;right:0;top:532px;z-index:8;display:flex;justify-content:space-around;padding:0 18px;color:#14302c;font-weight:900;font-size:13px">
+    <div style="width:80px;text-align:center;margin-top:72px">梦 +15</div><div style="width:80px;text-align:center;margin-top:72px">礼物 2</div><div style="width:80px;text-align:center;margin-top:72px">零食 5</div>
+  </div>
+  <div style="position:absolute;left:28px;bottom:40px;z-index:8;color:#14302c;font-weight:900;font-size:15px;letter-spacing:1px">PULSELING</div>
+  <div style="position:absolute;left:26px;top:76px;z-index:8;padding:4px 8px;background:#23303acc;color:#e9f7f4;font-weight:800;font-size:14px">泡泡 27</div>`);
+}
+
+const ICON = [
+  `url('data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 8 8%27 shape-rendering=%27crispEdges%27%3E%3Cpath d=%27M3 0h2v1h1v1h1v1h1v5H5V5H3v3H0V3h1V2h1V1h1z%27/%3E%3C/svg%3E')`,
+  `url('data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 8 8%27 shape-rendering=%27crispEdges%27%3E%3Cpath d=%27M3 0h2v2h2v2H5v4H3V4H1V2h2z%27/%3E%3C/svg%3E')`,
+  `url('data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 8 8%27 shape-rendering=%27crispEdges%27%3E%3Cpath d=%27M0 0h3v3H0zM5 0h3v3H5zM0 5h3v3H0zM5 5h3v3H5z%27/%3E%3C/svg%3E')`,
+  `url('data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 8 8%27 shape-rendering=%27crispEdges%27%3E%3Cpath d=%27M1 0h2v3H1zM5 0h2v3H5zM0 4h4v4H0zM4 4h4v4H4z%27/%3E%3C/svg%3E')`,
+  `url('data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 8 8%27 shape-rendering=%27crispEdges%27%3E%3Cpath d=%27M1 0h6v8H1zM2 1v1h4V1zM2 3v1h4V3zM2 5v1h3V5z%27 fill-rule=%27evenodd%27/%3E%3C/svg%3E')`,
+];
+
+function phone(id, draw, hud, scale=3){
+  const el=document.getElementById(id);
+  el.innerHTML=`<div class="island"></div><div class="status"><span>9:41</span><span>●●● ▮</span></div><canvas width="${Math.round(390/scale)}" height="${Math.round(844/scale)}"></canvas>`;
+  const cv=el.querySelector("canvas"), c=cv.getContext("2d"); c.imageSmoothingEnabled=false;
+  hud(el);
+  const setVars=()=>{ const P=pal(); const dark=state.time==="night";
+    el.style.setProperty("--ui", dark?"#0e1428e6":"#fffaf0f0"); el.style.setProperty("--uiInk", dark?"#e9eefc":"#2a2f3d");
+    el.style.setProperty("--card", dark?"#1f2740":"#fffaf0"); el.style.setProperty("--cardInk", dark?"#e9eefc":"#2a2f3d");
+    el.querySelector(".status").style.color = id==="C"? "#14302c" : dark||state.time==="dusk"? "#fff":"#1d2433"; };
+  return t=>{ setVars(); draw(c,cv.width,cv.height,t); };
+}
+Promise.all(NAMES.map(load)).then(()=>{
+  const frames=[phone("A",drawA,hudA,4), phone("B",drawB,hudB), phone("C",drawC,hudC)];
+  const loop=ms=>{ const t=ms/1000; frames.forEach(f=>f(t)); requestAnimationFrame(loop); };
+  requestAnimationFrame(loop);
+});
+</script>
+</body>
+</html>

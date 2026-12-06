@@ -26,12 +26,12 @@ struct SquadCard: View {
                         .frame(width: 60, height: 60)
                         .background(Palette.type(inv.starter).opacity(0.16), in: .circle)
                     Text(inv.fromName).font(.headline).lineLimit(1)
-                    Image(systemName: "person.2.fill").foregroundStyle(Palette.muted)
+                    Image(systemName: "person.2.fill").foregroundStyle(Tone.muted)
                     Spacer(minLength: 4)
                     Button { Task { await model.declineSquad(inv.squadId) } } label: {
                         Image(systemName: "xmark").font(.headline).frame(width: 44, height: 44)
                     }
-                    .buttonStyle(.plain).foregroundStyle(Palette.muted).background(Palette.chip, in: .circle)
+                    .buttonStyle(.plain).foregroundStyle(Tone.muted).background(Tone.chip, in: .circle)
                     .accessibilityLabel(Text("不了"))
                     Button { Task { await model.joinSquad(inv.squadId) } } label: {
                         Image(systemName: "checkmark").font(.headline).frame(width: 44, height: 44)
@@ -115,7 +115,7 @@ struct SquadCard: View {
                         .frame(maxWidth: .infinity, minHeight: 52)
                         .contentTransition(.symbolEffect(.replace))
                 }
-                .primaryButton()
+                .mainButton()
                 .tint(Color(red: 0.96, green: 0.72, blue: 0.25))
                 .disabled(s.claimed || model.busy == "squad-claim")
                 .changeEffect(.spray(origin: .center) { Image(systemName: "star.fill").foregroundStyle(.yellow) }, value: s.claimed, isEnabled: s.claimed && !reduceMotion)
@@ -210,12 +210,12 @@ struct SquadCard: View {
                 PetFigure(look: m.look, size: 52)
                     .topper(m.topper, size: 52)
                     .frame(width: 64, height: 64)
-                    .background(Palette.chip, in: .circle)
+                    .background(Tone.chip, in: .circle)
                     .opacity(m.pending ? 0.45 : 1)
                     .overlay(Circle().stroke(m.inToday ? Palette.good : .clear, lineWidth: 3))
                     .overlay(alignment: .bottomTrailing) {
-                        if m.me { Circle().fill(Palette.accent).frame(width: 12, height: 12).overlay(Circle().stroke(Palette.card, lineWidth: 2)) }
-                        if m.pending { Image(systemName: "hourglass").font(.caption.weight(.bold)).foregroundStyle(Palette.muted) }
+                        if m.me { Circle().fill(Palette.accent).frame(width: 12, height: 12).overlay(Circle().stroke(Tone.card, lineWidth: 2)) }
+                        if m.pending { Image(systemName: "hourglass").font(.caption.weight(.bold)).foregroundStyle(Tone.muted) }
                     }
                     .transition(.movingParts.pop(Palette.good))
             }
@@ -227,7 +227,7 @@ struct SquadCard: View {
                 } label: {
                     Image(systemName: "plus").font(.title3.weight(.bold))
                         .frame(width: 64, height: 64)
-                        .foregroundStyle(Palette.muted)
+                        .foregroundStyle(Tone.muted)
                         .overlay(Circle().strokeBorder(style: StrokeStyle(lineWidth: 1.5, dash: [5, 4])).foregroundStyle(Palette.faint))
                 }
                 .disabled(free.isEmpty)

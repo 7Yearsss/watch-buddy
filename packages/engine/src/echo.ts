@@ -1,3 +1,4 @@
+import { computeBaseline, sanitize } from "./baseline";
 import type { EngineConfig } from "./config";
 import {
   DAILY_METRICS,
@@ -78,6 +79,17 @@ export function scoreMetrics(
   out.activeDays = clamp((activeCount - s.activeDays.neutral) / s.activeDays.span, -1, 1);
 
   return out;
+}
+
+/**
+ * A day's echoes against the baseline of the days before it. The one place this is composed: the server's settlement
+ * (`processDay`) and the phone's live view during the day (phone.ts, run in JavaScriptCore) both call it.
+ */
+export function dayEchoes(today: DailyHealth, history: DailyHealth[], cfg: EngineConfig): EchoScores {
+  const day = sanitize(today, cfg);
+  const prior = history.filter((d) => d.date < day.date).map((d) => sanitize(d, cfg));
+  const baseline = computeBaseline(prior, day.date, cfg);
+  return echoesFromScores(scoreMetrics(day, prior.filter((d) => d.worn), baseline, cfg), cfg);
 }
 
 /** Weighted echo per type. A type with none of its metrics present today is left out. */
