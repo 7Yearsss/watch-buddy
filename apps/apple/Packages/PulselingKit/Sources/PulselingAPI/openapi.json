@@ -413,6 +413,13 @@
                     "null"
                   ]
                 },
+                "bio": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "A line about it, once caught"
+                },
                 "likes": {
                   "type": [
                     "object",
@@ -455,6 +462,7 @@
                 "shiny",
                 "seenOn",
                 "caughtOn",
+                "bio",
                 "likes"
               ]
             },

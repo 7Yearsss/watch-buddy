@@ -162,7 +162,7 @@ export function petView(s: GameState, locale: Locale = "zh") {
     growth: s.results.slice(-14).map((r) => ({ date: r.date, gain: Math.round(r.gain), worn: r.worn })),
     roster: WILD_ROSTER.map((sp) => {
       const e = s.dex[sp.id];
-      return { id: sp.id, element: sp.type as string, typeName: T(msg(`type.${sp.type}`)), rarity: sp.rarity, rarityStars: RARITIES.indexOf(sp.rarity) + 1, name: e ? T(speciesMsg(sp.id)) : null, seen: !!e, captured: !!e?.captured, shiny: !!e?.shiny, seenOn: e?.seen ?? null, caughtOn: e?.captured ?? null, likes: LIKES[sp.id] ?? null };
+      return { id: sp.id, element: sp.type as string, typeName: T(msg(`type.${sp.type}`)), rarity: sp.rarity, rarityStars: RARITIES.indexOf(sp.rarity) + 1, name: e ? T(speciesMsg(sp.id)) : null, seen: !!e, captured: !!e?.captured, shiny: !!e?.shiny, seenOn: e?.seen ?? null, caughtOn: e?.captured ?? null, likes: LIKES[sp.id] ?? null, bio: e?.captured ? T(msg(`bio.${sp.id}`)) : null };
     }),
     dexNames: Object.fromEntries(Object.keys(s.dex).map((id) => [id, T(speciesMsg(id))])),
     collection: Object.entries(s.collection).map(([id, count]) => ({ id, name: T(itemMsg(id)), count })),

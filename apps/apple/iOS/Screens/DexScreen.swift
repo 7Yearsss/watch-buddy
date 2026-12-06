@@ -98,7 +98,7 @@ struct DexScreen: View {
                     ForEach(shown, id: \.id) { sp in
                         NavigationLink {
                             DexDetail(id: sp.id, name: sp.name, element: sp.element, typeName: sp.typeName, stars: sp.rarityStars, seen: sp.seen, caught: sp.captured, shiny: sp.shiny, seenOn: sp.seenOn, caughtOn: sp.caughtOn,
-                                      likeItems: sp.likes?.items ?? [], likeSpot: sp.likes?.spot, likeWhen: sp.likes?.when)
+                                      bio: sp.bio, likeItems: sp.likes?.items ?? [], likeSpot: sp.likes?.spot, likeWhen: sp.likes?.when)
                                 .navigationTransition(.zoom(sourceID: sp.id, in: zoom))
                         } label: {
                             tile(sp.id, name: sp.name, element: sp.element, stars: sp.rarityStars, seen: sp.seen, caught: sp.captured, shiny: sp.shiny)
@@ -203,6 +203,8 @@ struct DexDetail: View {
     var shiny = false
     var seenOn: String?
     var caughtOn: String?
+    /// A line about it, once caught.
+    var bio: String?
     /// What brings it to the island (docs/design/18): things, a place, a time of day. Shown as pictures while it's uncaught.
     var likeItems: [String] = []
     var likeSpot: String?
@@ -275,6 +277,15 @@ struct DexDetail: View {
                 HStack(spacing: 10) {
                     Pill(text: typeName, color: tint)
                     rarity
+                }
+                if caught, let bio, !bio.isEmpty {
+                    Text(bio)
+                        .font(.system(.callout, design: .serif))
+                        .foregroundStyle(Palette.muted)
+                        .multilineTextAlignment(.center)
+                        .lineSpacing(4)
+                        .padding(.horizontal, 32)
+                        .transition(.opacity)
                 }
                 journey
                     .padding(.top, 4)

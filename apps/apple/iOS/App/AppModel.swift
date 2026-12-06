@@ -262,6 +262,8 @@ final class AppModel {
         morningLine = text
         d.set(date, forKey: "line.morning.date")
         d.set(text ?? "", forKey: "line.morning")
+        let words: String? = text
+        if let words, !words.isEmpty { Diary.add(date: date, text: words) }
     }
 
     /// The pet's own words for a letter (`weekly`, by its date) or a postcard (by when it came home): kept on the phone

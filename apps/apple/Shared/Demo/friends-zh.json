@@ -1,5 +1,5 @@
 {
-  "code": "HYJDXK",
+  "code": "9M2UND",
   "defence": "guard",
   "sparsLeft": 2,
   "tacticNames": {
@@ -9,7 +9,7 @@
   },
   "friends": [
     {
-      "id": "8465c4ad-fe4e-4dde-aff2-3708f6236897",
+      "id": "b8c92eee-cf23-4270-8a38-c02382e81c03",
       "name": "阿跑",
       "title": null,
       "starter": "grass",
@@ -19,10 +19,10 @@
         "grass"
       ],
       "dayNumber": 24,
-      "wins": 1,
-      "losses": 4,
-      "streak": -3,
-      "grudge": 3,
+      "wins": 2,
+      "losses": 3,
+      "streak": -1,
+      "grudge": 1,
       "rival": false,
       "defenceHistory": [
         "ambush",
@@ -39,7 +39,7 @@
       "togetherClaimed": false
     },
     {
-      "id": "17e6d878-6b92-448b-b28f-67ae1710449d",
+      "id": "d45e3339-eaed-49e8-9a9b-b8ad3ae6c0b3",
       "name": "团子",
       "title": null,
       "starter": "fire",
@@ -49,10 +49,10 @@
         "fire"
       ],
       "dayNumber": 24,
-      "wins": 2,
-      "losses": 3,
-      "streak": -2,
-      "grudge": 2,
+      "wins": 3,
+      "losses": 2,
+      "streak": -1,
+      "grudge": 1,
       "rival": false,
       "defenceHistory": [
         "assault",
@@ -70,7 +70,7 @@
       "togetherClaimed": false
     },
     {
-      "id": "056187d7-f47e-416b-bdf4-3b26e5fbc2b3",
+      "id": "b6ce9c44-b2a2-4aaf-a521-ad1fb0d23aaf",
       "name": "小眠",
       "title": null,
       "starter": "grass",
@@ -80,10 +80,10 @@
         "grass"
       ],
       "dayNumber": 24,
-      "wins": 3,
-      "losses": 3,
-      "streak": -2,
-      "grudge": 2,
+      "wins": 0,
+      "losses": 6,
+      "streak": -6,
+      "grudge": 3,
       "rival": false,
       "defenceHistory": [
         "guard",
@@ -103,9 +103,9 @@
   ],
   "recent": [
     {
-      "id": "02638a43-ff10-4fdc-8e06-11b05fb22fbe",
+      "id": "922b9ca6-9a1d-44bc-aa1a-1c663f83a7a4",
       "date": "2026-03-25",
-      "friendId": "056187d7-f47e-416b-bdf4-3b26e5fbc2b3",
+      "friendId": "b6ce9c44-b2a2-4aaf-a521-ad1fb0d23aaf",
       "friendName": "小眠",
       "challenged": true,
       "won": false,
@@ -129,7 +129,7 @@
         "log": [
           {
             "turn": 1,
-            "side": "pet",
+            "side": "boss",
             "skill": "guard",
             "skillName": "护盾",
             "kind": "shield",
@@ -145,7 +145,7 @@
           },
           {
             "turn": 1,
-            "side": "boss",
+            "side": "pet",
             "skill": "guard",
             "skillName": "护盾",
             "kind": "shield",
@@ -165,14 +165,14 @@
             "skill": "tide-push",
             "skillName": "浪推",
             "kind": "attack",
-            "damage": 20,
+            "damage": 22,
             "heal": 0,
             "dodged": false,
             "crit": false,
             "effectiveness": 0.625,
             "hp": [
               135,
-              118
+              116
             ]
           },
           {
@@ -181,30 +181,14 @@
             "skill": "leaf-cut",
             "skillName": "叶刃",
             "kind": "attack",
-            "damage": 29,
+            "damage": 41,
             "heal": 0,
             "dodged": false,
-            "crit": false,
+            "crit": true,
             "effectiveness": 1.6,
             "hp": [
-              106,
-              118
-            ]
-          },
-          {
-            "turn": 3,
-            "side": "pet",
-            "skill": "tide-push",
-            "skillName": "浪推",
-            "kind": "attack",
-            "damage": 18,
-            "heal": 0,
-            "dodged": false,
-            "crit": false,
-            "effectiveness": 0.625,
-            "hp": [
-              110,
-              104
+              94,
+              116
             ]
           },
           {
@@ -213,14 +197,30 @@
             "skill": "leaf-cut",
             "skillName": "叶刃",
             "kind": "attack",
-            "damage": 25,
+            "damage": 27,
             "heal": 0,
             "dodged": false,
             "crit": false,
             "effectiveness": 1.6,
             "hp": [
-              85,
-              104
+              71,
+              120
+            ]
+          },
+          {
+            "turn": 3,
+            "side": "pet",
+            "skill": "tide-push",
+            "skillName": "浪推",
+            "kind": "attack",
+            "damage": 25,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 0.625,
+            "hp": [
+              71,
+              95
             ]
           },
           {
@@ -229,14 +229,14 @@
             "skill": "tidal-crash",
             "skillName": "潮涌",
             "kind": "ultimate",
-            "damage": 78,
+            "damage": 81,
             "heal": 0,
             "dodged": false,
             "crit": false,
             "effectiveness": 0.625,
             "hp": [
-              89,
-              30
+              75,
+              18
             ]
           },
           {
@@ -245,23 +245,23 @@
             "skill": "bloom-storm",
             "skillName": "花暴",
             "kind": "ultimate",
-            "damage": 90,
+            "damage": 81,
             "heal": 0,
             "dodged": false,
             "crit": false,
             "effectiveness": 1.6,
             "hp": [
               0,
-              30
+              18
             ]
           }
         ]
       }
     },
     {
-      "id": "e4d6d90f-6422-4789-8a63-7637aa47e68a",
+      "id": "faf38c03-0a90-47d8-9dab-e4b258eefe6e",
       "date": "2026-03-25",
-      "friendId": "8465c4ad-fe4e-4dde-aff2-3708f6236897",
+      "friendId": "b8c92eee-cf23-4270-8a38-c02382e81c03",
       "friendName": "阿跑",
       "challenged": false,
       "won": false,
@@ -321,14 +321,14 @@
             "skill": "tide-push",
             "skillName": "浪推",
             "kind": "attack",
-            "damage": 16,
+            "damage": 21,
             "heal": 0,
             "dodged": false,
             "crit": false,
             "effectiveness": 0.625,
             "hp": [
               136,
-              123
+              118
             ]
           },
           {
@@ -337,14 +337,14 @@
             "skill": "leaf-cut",
             "skillName": "叶刃",
             "kind": "attack",
-            "damage": 29,
+            "damage": 32,
             "heal": 0,
             "dodged": false,
             "crit": false,
             "effectiveness": 1.6,
             "hp": [
-              107,
-              123
+              104,
+              118
             ]
           },
           {
@@ -359,8 +359,8 @@
             "crit": false,
             "effectiveness": 0.625,
             "hp": [
-              111,
-              107
+              108,
+              102
             ]
           },
           {
@@ -369,14 +369,14 @@
             "skill": "leaf-cut",
             "skillName": "叶刃",
             "kind": "attack",
-            "damage": 27,
+            "damage": 32,
             "heal": 0,
             "dodged": false,
             "crit": false,
             "effectiveness": 1.6,
             "hp": [
-              84,
-              107
+              76,
+              102
             ]
           },
           {
@@ -385,14 +385,14 @@
             "skill": "tidal-crash",
             "skillName": "潮涌",
             "kind": "ultimate",
-            "damage": 94,
+            "damage": 0,
             "heal": 0,
-            "dodged": false,
-            "crit": true,
+            "dodged": true,
+            "crit": false,
             "effectiveness": 0.625,
             "hp": [
-              88,
-              17
+              80,
+              106
             ]
           },
           {
@@ -401,23 +401,23 @@
             "skill": "bloom-storm",
             "skillName": "花暴",
             "kind": "ultimate",
-            "damage": 104,
+            "damage": 101,
             "heal": 0,
             "dodged": false,
             "crit": false,
             "effectiveness": 1.6,
             "hp": [
               0,
-              17
+              106
             ]
           }
         ]
       }
     },
     {
-      "id": "2fd5ce14-99bc-4cc0-80ee-a7fc5c969857",
+      "id": "71ea5df1-97fe-4600-b1f3-4171cc6cdbe2",
       "date": "2026-03-24",
-      "friendId": "17e6d878-6b92-448b-b28f-67ae1710449d",
+      "friendId": "d45e3339-eaed-49e8-9a9b-b8ad3ae6c0b3",
       "friendName": "团子",
       "challenged": true,
       "won": false,
@@ -433,7 +433,7 @@
         "opponentTypeName": "火",
         "matchup": "neutral",
         "won": false,
-        "turns": 4,
+        "turns": 5,
         "maxHp": [
           138,
           131
@@ -477,13 +477,13 @@
             "skill": "ember-bite",
             "skillName": "火咬",
             "kind": "attack",
-            "damage": 29,
+            "damage": 18,
             "heal": 0,
             "dodged": false,
             "crit": false,
             "effectiveness": 0.625,
             "hp": [
-              109,
+              120,
               131
             ]
           },
@@ -493,14 +493,14 @@
             "skill": "tide-push",
             "skillName": "浪推",
             "kind": "attack",
-            "damage": 0,
+            "damage": 24,
             "heal": 0,
-            "dodged": true,
+            "dodged": false,
             "crit": false,
             "effectiveness": 1.6,
             "hp": [
-              109,
-              131
+              120,
+              107
             ]
           },
           {
@@ -509,14 +509,14 @@
             "skill": "ember-bite",
             "skillName": "火咬",
             "kind": "attack",
-            "damage": 21,
+            "damage": 27,
             "heal": 0,
             "dodged": false,
             "crit": false,
             "effectiveness": 0.625,
             "hp": [
-              92,
-              131
+              97,
+              111
             ]
           },
           {
@@ -525,14 +525,14 @@
             "skill": "tide-push",
             "skillName": "浪推",
             "kind": "attack",
-            "damage": 23,
+            "damage": 31,
             "heal": 0,
             "dodged": false,
             "crit": false,
             "effectiveness": 1.6,
             "hp": [
-              92,
-              108
+              97,
+              80
             ]
           },
           {
@@ -541,14 +541,14 @@
             "skill": "tidal-crash",
             "skillName": "潮涌",
             "kind": "ultimate",
-            "damage": 42,
+            "damage": 77,
             "heal": 0,
             "dodged": false,
             "crit": false,
             "effectiveness": 1.6,
             "hp": [
-              96,
-              70
+              101,
+              7
             ]
           },
           {
@@ -557,23 +557,39 @@
             "skill": "blaze-burst",
             "skillName": "爆焰",
             "kind": "ultimate",
-            "damage": 110,
+            "damage": 83,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 0.625,
+            "hp": [
+              18,
+              7
+            ]
+          },
+          {
+            "turn": 5,
+            "side": "boss",
+            "skill": "ember-bite",
+            "skillName": "火咬",
+            "kind": "attack",
+            "damage": 42,
             "heal": 0,
             "dodged": false,
             "crit": false,
             "effectiveness": 0.625,
             "hp": [
               0,
-              70
+              11
             ]
           }
         ]
       }
     },
     {
-      "id": "a3a642be-23f5-4bd0-a94b-f18bd3517589",
+      "id": "26e8b5f2-b392-46c9-b1a6-b15b2dc59ba3",
       "date": "2026-03-24",
-      "friendId": "056187d7-f47e-416b-bdf4-3b26e5fbc2b3",
+      "friendId": "b6ce9c44-b2a2-4aaf-a521-ad1fb0d23aaf",
       "friendName": "小眠",
       "challenged": false,
       "won": false,
@@ -589,6 +605,242 @@
         "opponentTypeName": "草",
         "matchup": "neutral",
         "won": false,
+        "turns": 7,
+        "maxHp": [
+          135,
+          138
+        ],
+        "log": [
+          {
+            "turn": 1,
+            "side": "pet",
+            "skill": "guard",
+            "skillName": "护盾",
+            "kind": "shield",
+            "damage": 0,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 1,
+            "hp": [
+              135,
+              138
+            ]
+          },
+          {
+            "turn": 1,
+            "side": "boss",
+            "skill": "guard",
+            "skillName": "护盾",
+            "kind": "shield",
+            "damage": 0,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 1,
+            "hp": [
+              135,
+              138
+            ]
+          },
+          {
+            "turn": 2,
+            "side": "boss",
+            "skill": "leaf-cut",
+            "skillName": "叶刃",
+            "kind": "attack",
+            "damage": 0,
+            "heal": 0,
+            "dodged": true,
+            "crit": false,
+            "effectiveness": 1.6,
+            "hp": [
+              135,
+              138
+            ]
+          },
+          {
+            "turn": 2,
+            "side": "pet",
+            "skill": "tide-push",
+            "skillName": "浪推",
+            "kind": "attack",
+            "damage": 17,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 0.625,
+            "hp": [
+              135,
+              121
+            ]
+          },
+          {
+            "turn": 3,
+            "side": "boss",
+            "skill": "leaf-cut",
+            "skillName": "叶刃",
+            "kind": "attack",
+            "damage": 0,
+            "heal": 0,
+            "dodged": true,
+            "crit": false,
+            "effectiveness": 1.6,
+            "hp": [
+              135,
+              125
+            ]
+          },
+          {
+            "turn": 3,
+            "side": "pet",
+            "skill": "tide-push",
+            "skillName": "浪推",
+            "kind": "attack",
+            "damage": 17,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 0.625,
+            "hp": [
+              135,
+              108
+            ]
+          },
+          {
+            "turn": 4,
+            "side": "pet",
+            "skill": "tide-push",
+            "skillName": "浪推",
+            "kind": "attack",
+            "damage": 28,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 0.625,
+            "hp": [
+              135,
+              84
+            ]
+          },
+          {
+            "turn": 4,
+            "side": "boss",
+            "skill": "bloom-storm",
+            "skillName": "花暴",
+            "kind": "ultimate",
+            "damage": 45,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 1.6,
+            "hp": [
+              90,
+              84
+            ]
+          },
+          {
+            "turn": 5,
+            "side": "boss",
+            "skill": "leaf-cut",
+            "skillName": "叶刃",
+            "kind": "attack",
+            "damage": 36,
+            "heal": 0,
+            "dodged": false,
+            "crit": true,
+            "effectiveness": 1.6,
+            "hp": [
+              58,
+              88
+            ]
+          },
+          {
+            "turn": 5,
+            "side": "pet",
+            "skill": "tidal-crash",
+            "skillName": "潮涌",
+            "kind": "ultimate",
+            "damage": 63,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 0.625,
+            "hp": [
+              58,
+              25
+            ]
+          },
+          {
+            "turn": 6,
+            "side": "pet",
+            "skill": "tide-push",
+            "skillName": "浪推",
+            "kind": "attack",
+            "damage": 0,
+            "heal": 0,
+            "dodged": true,
+            "crit": false,
+            "effectiveness": 0.625,
+            "hp": [
+              62,
+              29
+            ]
+          },
+          {
+            "turn": 6,
+            "side": "boss",
+            "skill": "leaf-cut",
+            "skillName": "叶刃",
+            "kind": "attack",
+            "damage": 0,
+            "heal": 0,
+            "dodged": true,
+            "crit": false,
+            "effectiveness": 1.6,
+            "hp": [
+              62,
+              29
+            ]
+          },
+          {
+            "turn": 7,
+            "side": "boss",
+            "skill": "bloom-storm",
+            "skillName": "花暴",
+            "kind": "ultimate",
+            "damage": 86,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 1.6,
+            "hp": [
+              0,
+              33
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "2570df07-7c16-4821-b46b-9a50d3d70932",
+      "date": "2026-03-23",
+      "friendId": "b8c92eee-cf23-4270-8a38-c02382e81c03",
+      "friendName": "阿跑",
+      "challenged": true,
+      "won": true,
+      "attack": "assault",
+      "defence": "ambush",
+      "guess": "me",
+      "myReaction": null,
+      "theirReaction": null,
+      "replay": {
+        "date": "2026-03-23",
+        "opponentName": "阿跑",
+        "opponentType": "grass",
+        "opponentTypeName": "草",
+        "matchup": "neutral",
+        "won": true,
         "turns": 5,
         "maxHp": [
           135,
@@ -633,14 +885,14 @@
             "skill": "tide-push",
             "skillName": "浪推",
             "kind": "attack",
-            "damage": 13,
+            "damage": 23,
             "heal": 0,
             "dodged": false,
             "crit": false,
             "effectiveness": 0.625,
             "hp": [
               135,
-              125
+              115
             ]
           },
           {
@@ -649,30 +901,14 @@
             "skill": "leaf-cut",
             "skillName": "叶刃",
             "kind": "attack",
-            "damage": 23,
+            "damage": 27,
             "heal": 0,
             "dodged": false,
             "crit": false,
             "effectiveness": 1.6,
             "hp": [
-              112,
-              125
-            ]
-          },
-          {
-            "turn": 3,
-            "side": "boss",
-            "skill": "leaf-cut",
-            "skillName": "叶刃",
-            "kind": "attack",
-            "damage": 22,
-            "heal": 0,
-            "dodged": false,
-            "crit": false,
-            "effectiveness": 1.6,
-            "hp": [
-              94,
-              129
+              108,
+              115
             ]
           },
           {
@@ -681,14 +917,30 @@
             "skill": "tide-push",
             "skillName": "浪推",
             "kind": "attack",
-            "damage": 16,
+            "damage": 27,
             "heal": 0,
             "dodged": false,
             "crit": false,
             "effectiveness": 0.625,
             "hp": [
-              94,
-              113
+              112,
+              92
+            ]
+          },
+          {
+            "turn": 3,
+            "side": "boss",
+            "skill": "leaf-cut",
+            "skillName": "叶刃",
+            "kind": "attack",
+            "damage": 19,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 1.6,
+            "hp": [
+              93,
+              92
             ]
           },
           {
@@ -697,14 +949,14 @@
             "skill": "tidal-crash",
             "skillName": "潮涌",
             "kind": "ultimate",
-            "damage": 0,
+            "damage": 87,
             "heal": 0,
-            "dodged": true,
+            "dodged": false,
             "crit": false,
             "effectiveness": 0.625,
             "hp": [
-              98,
-              117
+              97,
+              9
             ]
           },
           {
@@ -713,14 +965,14 @@
             "skill": "bloom-storm",
             "skillName": "花暴",
             "kind": "ultimate",
-            "damage": 80,
+            "damage": 74,
             "heal": 0,
             "dodged": false,
             "crit": false,
             "effectiveness": 1.6,
             "hp": [
-              18,
-              117
+              23,
+              9
             ]
           },
           {
@@ -729,182 +981,26 @@
             "skill": "tide-push",
             "skillName": "浪推",
             "kind": "attack",
-            "damage": 36,
+            "damage": 53,
             "heal": 0,
             "dodged": false,
             "crit": false,
             "effectiveness": 0.625,
             "hp": [
-              22,
-              85
-            ]
-          },
-          {
-            "turn": 5,
-            "side": "boss",
-            "skill": "leaf-cut",
-            "skillName": "叶刃",
-            "kind": "attack",
-            "damage": 58,
-            "heal": 0,
-            "dodged": false,
-            "crit": false,
-            "effectiveness": 1.6,
-            "hp": [
-              0,
-              85
+              27,
+              0
             ]
           }
         ]
       }
     },
     {
-      "id": "0f85e2ba-1e33-43fa-b5a6-16e0b775f0f1",
+      "id": "a197f696-0dca-49c4-b3e1-e685d6be8f1c",
       "date": "2026-03-23",
-      "friendId": "8465c4ad-fe4e-4dde-aff2-3708f6236897",
-      "friendName": "阿跑",
-      "challenged": true,
-      "won": false,
-      "attack": "assault",
-      "defence": "ambush",
-      "guess": "me",
-      "myReaction": null,
-      "theirReaction": null,
-      "replay": {
-        "date": "2026-03-23",
-        "opponentName": "阿跑",
-        "opponentType": "grass",
-        "opponentTypeName": "草",
-        "matchup": "neutral",
-        "won": false,
-        "turns": 4,
-        "maxHp": [
-          135,
-          138
-        ],
-        "log": [
-          {
-            "turn": 1,
-            "side": "pet",
-            "skill": "guard",
-            "skillName": "护盾",
-            "kind": "shield",
-            "damage": 0,
-            "heal": 0,
-            "dodged": false,
-            "crit": false,
-            "effectiveness": 1,
-            "hp": [
-              135,
-              138
-            ]
-          },
-          {
-            "turn": 1,
-            "side": "boss",
-            "skill": "guard",
-            "skillName": "护盾",
-            "kind": "shield",
-            "damage": 0,
-            "heal": 0,
-            "dodged": false,
-            "crit": false,
-            "effectiveness": 1,
-            "hp": [
-              135,
-              138
-            ]
-          },
-          {
-            "turn": 2,
-            "side": "pet",
-            "skill": "tide-push",
-            "skillName": "浪推",
-            "kind": "attack",
-            "damage": 22,
-            "heal": 0,
-            "dodged": false,
-            "crit": false,
-            "effectiveness": 0.625,
-            "hp": [
-              135,
-              116
-            ]
-          },
-          {
-            "turn": 2,
-            "side": "boss",
-            "skill": "leaf-cut",
-            "skillName": "叶刃",
-            "kind": "attack",
-            "damage": 29,
-            "heal": 0,
-            "dodged": false,
-            "crit": false,
-            "effectiveness": 1.6,
-            "hp": [
-              106,
-              116
-            ]
-          },
-          {
-            "turn": 3,
-            "side": "pet",
-            "skill": "tide-push",
-            "skillName": "浪推",
-            "kind": "attack",
-            "damage": 16,
-            "heal": 0,
-            "dodged": false,
-            "crit": false,
-            "effectiveness": 0.625,
-            "hp": [
-              110,
-              104
-            ]
-          },
-          {
-            "turn": 3,
-            "side": "boss",
-            "skill": "leaf-cut",
-            "skillName": "叶刃",
-            "kind": "attack",
-            "damage": 23,
-            "heal": 0,
-            "dodged": false,
-            "crit": false,
-            "effectiveness": 1.6,
-            "hp": [
-              87,
-              104
-            ]
-          },
-          {
-            "turn": 4,
-            "side": "boss",
-            "skill": "bloom-storm",
-            "skillName": "花暴",
-            "kind": "ultimate",
-            "damage": 170,
-            "heal": 0,
-            "dodged": false,
-            "crit": true,
-            "effectiveness": 1.6,
-            "hp": [
-              0,
-              108
-            ]
-          }
-        ]
-      }
-    },
-    {
-      "id": "c7a87da4-c55e-40c9-99e4-55f2b3d02149",
-      "date": "2026-03-23",
-      "friendId": "17e6d878-6b92-448b-b28f-67ae1710449d",
+      "friendId": "d45e3339-eaed-49e8-9a9b-b8ad3ae6c0b3",
       "friendName": "团子",
       "challenged": false,
-      "won": false,
+      "won": true,
       "attack": "ambush",
       "defence": "guard",
       "guess": "them",
@@ -916,8 +1012,8 @@
         "opponentType": "fire",
         "opponentTypeName": "火",
         "matchup": "neutral",
-        "won": false,
-        "turns": 4,
+        "won": true,
+        "turns": 5,
         "maxHp": [
           137,
           130
@@ -961,13 +1057,13 @@
             "skill": "ember-bite",
             "skillName": "火咬",
             "kind": "attack",
-            "damage": 24,
+            "damage": 27,
             "heal": 0,
             "dodged": false,
             "crit": false,
             "effectiveness": 0.625,
             "hp": [
-              113,
+              110,
               130
             ]
           },
@@ -977,14 +1073,14 @@
             "skill": "tide-push",
             "skillName": "浪推",
             "kind": "attack",
-            "damage": 29,
+            "damage": 21,
             "heal": 0,
             "dodged": false,
             "crit": false,
             "effectiveness": 1.6,
             "hp": [
-              113,
-              101
+              110,
+              109
             ]
           },
           {
@@ -993,14 +1089,14 @@
             "skill": "ember-bite",
             "skillName": "火咬",
             "kind": "attack",
-            "damage": 32,
+            "damage": 22,
             "heal": 0,
             "dodged": false,
-            "crit": true,
+            "crit": false,
             "effectiveness": 0.625,
             "hp": [
-              85,
-              105
+              92,
+              113
             ]
           },
           {
@@ -1009,42 +1105,74 @@
             "skill": "tide-push",
             "skillName": "浪推",
             "kind": "attack",
-            "damage": 26,
+            "damage": 0,
             "heal": 0,
-            "dodged": false,
+            "dodged": true,
             "crit": false,
             "effectiveness": 1.6,
             "hp": [
-              85,
-              79
+              92,
+              113
             ]
           },
           {
             "turn": 4,
             "side": "boss",
-            "skill": "blaze-burst",
-            "skillName": "爆焰",
-            "kind": "ultimate",
-            "damage": 125,
+            "skill": "ember-bite",
+            "skillName": "火咬",
+            "kind": "attack",
+            "damage": 43,
             "heal": 0,
             "dodged": false,
             "crit": false,
             "effectiveness": 0.625,
             "hp": [
-              0,
-              83
+              53,
+              117
+            ]
+          },
+          {
+            "turn": 4,
+            "side": "pet",
+            "skill": "tidal-crash",
+            "skillName": "潮涌",
+            "kind": "ultimate",
+            "damage": 90,
+            "heal": 0,
+            "dodged": false,
+            "crit": true,
+            "effectiveness": 1.6,
+            "hp": [
+              53,
+              27
+            ]
+          },
+          {
+            "turn": 5,
+            "side": "pet",
+            "skill": "tide-push",
+            "skillName": "浪推",
+            "kind": "attack",
+            "damage": 45,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 1.6,
+            "hp": [
+              57,
+              0
             ]
           }
         ]
       }
     },
     {
-      "id": "b932182d-906b-40d0-8dc5-938fe93a5a3f",
+      "id": "6a886937-ab46-4b67-b756-c7003a4d6504",
       "date": "2026-03-22",
-      "friendId": "056187d7-f47e-416b-bdf4-3b26e5fbc2b3",
+      "friendId": "b6ce9c44-b2a2-4aaf-a521-ad1fb0d23aaf",
       "friendName": "小眠",
       "challenged": true,
-      "won": true,
+      "won": false,
       "attack": "guard",
       "defence": "guard",
       "guess": null,
@@ -1056,7 +1184,7 @@
         "opponentType": "grass",
         "opponentTypeName": "草",
         "matchup": "neutral",
-        "won": true,
+        "won": false,
         "turns": 4,
         "maxHp": [
           125,
@@ -1065,7 +1193,7 @@
         "log": [
           {
             "turn": 1,
-            "side": "boss",
+            "side": "pet",
             "skill": "guard",
             "skillName": "护盾",
             "kind": "shield",
@@ -1081,7 +1209,7 @@
           },
           {
             "turn": 1,
-            "side": "pet",
+            "side": "boss",
             "skill": "guard",
             "skillName": "护盾",
             "kind": "shield",
@@ -1097,38 +1225,22 @@
           },
           {
             "turn": 2,
-            "side": "pet",
-            "skill": "tide-push",
-            "skillName": "浪推",
-            "kind": "attack",
-            "damage": 17,
-            "heal": 0,
-            "dodged": false,
-            "crit": false,
-            "effectiveness": 0.625,
-            "hp": [
-              125,
-              110
-            ]
-          },
-          {
-            "turn": 2,
             "side": "boss",
             "skill": "leaf-cut",
             "skillName": "叶刃",
             "kind": "attack",
-            "damage": 24,
+            "damage": 34,
             "heal": 0,
             "dodged": false,
-            "crit": false,
+            "crit": true,
             "effectiveness": 1.6,
             "hp": [
-              101,
-              110
+              91,
+              127
             ]
           },
           {
-            "turn": 3,
+            "turn": 2,
             "side": "pet",
             "skill": "tide-push",
             "skillName": "浪推",
@@ -1139,8 +1251,24 @@
             "crit": false,
             "effectiveness": 0.625,
             "hp": [
-              105,
-              92
+              91,
+              105
+            ]
+          },
+          {
+            "turn": 3,
+            "side": "pet",
+            "skill": "tide-push",
+            "skillName": "浪推",
+            "kind": "attack",
+            "damage": 24,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 0.625,
+            "hp": [
+              95,
+              85
             ]
           },
           {
@@ -1149,14 +1277,14 @@
             "skill": "leaf-cut",
             "skillName": "叶刃",
             "kind": "attack",
-            "damage": 19,
+            "damage": 21,
             "heal": 0,
             "dodged": false,
             "crit": false,
             "effectiveness": 1.6,
             "hp": [
-              86,
-              92
+              74,
+              85
             ]
           },
           {
@@ -1165,23 +1293,39 @@
             "skill": "tidal-crash",
             "skillName": "潮涌",
             "kind": "ultimate",
-            "damage": 103,
+            "damage": 78,
             "heal": 0,
             "dodged": false,
-            "crit": true,
+            "crit": false,
             "effectiveness": 0.625,
             "hp": [
-              90,
-              0
+              78,
+              11
+            ]
+          },
+          {
+            "turn": 4,
+            "side": "boss",
+            "skill": "bloom-storm",
+            "skillName": "花暴",
+            "kind": "ultimate",
+            "damage": 111,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 1.6,
+            "hp": [
+              0,
+              11
             ]
           }
         ]
       }
     },
     {
-      "id": "c00426cf-509b-4163-91a8-894a246af46d",
+      "id": "507b4faf-dd23-4f25-8252-3b9e0991b30f",
       "date": "2026-03-22",
-      "friendId": "8465c4ad-fe4e-4dde-aff2-3708f6236897",
+      "friendId": "b8c92eee-cf23-4270-8a38-c02382e81c03",
       "friendName": "阿跑",
       "challenged": false,
       "won": false,
@@ -1241,14 +1385,14 @@
             "skill": "tide-push",
             "skillName": "浪推",
             "kind": "attack",
-            "damage": 22,
+            "damage": 32,
             "heal": 0,
             "dodged": false,
             "crit": true,
             "effectiveness": 0.625,
             "hp": [
               135,
-              115
+              105
             ]
           },
           {
@@ -1257,14 +1401,14 @@
             "skill": "leaf-cut",
             "skillName": "叶刃",
             "kind": "attack",
-            "damage": 22,
+            "damage": 29,
             "heal": 0,
             "dodged": false,
             "crit": false,
             "effectiveness": 1.6,
             "hp": [
-              113,
-              115
+              106,
+              105
             ]
           },
           {
@@ -1273,14 +1417,14 @@
             "skill": "tide-push",
             "skillName": "浪推",
             "kind": "attack",
-            "damage": 24,
+            "damage": 17,
             "heal": 0,
             "dodged": false,
             "crit": false,
             "effectiveness": 0.625,
             "hp": [
-              117,
-              95
+              110,
+              92
             ]
           },
           {
@@ -1289,14 +1433,30 @@
             "skill": "leaf-cut",
             "skillName": "叶刃",
             "kind": "attack",
-            "damage": 32,
+            "damage": 22,
             "heal": 0,
             "dodged": false,
             "crit": false,
             "effectiveness": 1.6,
             "hp": [
-              85,
-              95
+              88,
+              92
+            ]
+          },
+          {
+            "turn": 4,
+            "side": "pet",
+            "skill": "tidal-crash",
+            "skillName": "潮涌",
+            "kind": "ultimate",
+            "damage": 60,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 0.625,
+            "hp": [
+              92,
+              36
             ]
           },
           {
@@ -1305,14 +1465,14 @@
             "skill": "bloom-storm",
             "skillName": "花暴",
             "kind": "ultimate",
-            "damage": 114,
+            "damage": 106,
             "heal": 0,
             "dodged": false,
             "crit": false,
             "effectiveness": 1.6,
             "hp": [
               0,
-              99
+              36
             ]
           }
         ]
@@ -1322,25 +1482,33 @@
   "weekGrowth": 24,
   "news": [
     {
-      "key": "17e6d878-6b92-448b-b28f-67ae1710449d:2026-03-24:capture",
-      "friendId": "17e6d878-6b92-448b-b28f-67ae1710449d",
-      "date": "2026-03-24",
-      "text": "收服了 刺背！",
+      "key": "b6ce9c44-b2a2-4aaf-a521-ad1fb0d23aaf:2026-03-25:capture",
+      "friendId": "b6ce9c44-b2a2-4aaf-a521-ad1fb0d23aaf",
+      "date": "2026-03-25",
+      "text": "收服了 珊瑚灵！",
       "kind": "capture",
       "cheered": true
     },
     {
-      "key": "17e6d878-6b92-448b-b28f-67ae1710449d:2026-03-22:capture",
-      "friendId": "17e6d878-6b92-448b-b28f-67ae1710449d",
-      "date": "2026-03-22",
-      "text": "收服了 烬狐！",
+      "key": "b6ce9c44-b2a2-4aaf-a521-ad1fb0d23aaf:2026-03-24:capture",
+      "friendId": "b6ce9c44-b2a2-4aaf-a521-ad1fb0d23aaf",
+      "date": "2026-03-24",
+      "text": "收服了 芽芽！",
       "kind": "capture",
       "cheered": false
     },
     {
-      "key": "056187d7-f47e-416b-bdf4-3b26e5fbc2b3:2026-03-22:evolve",
-      "friendId": "056187d7-f47e-416b-bdf4-3b26e5fbc2b3",
-      "date": "2026-03-22",
+      "key": "b8c92eee-cf23-4270-8a38-c02382e81c03:2026-03-23:capture",
+      "friendId": "b8c92eee-cf23-4270-8a38-c02382e81c03",
+      "date": "2026-03-23",
+      "text": "收服了 影魅！",
+      "kind": "capture",
+      "cheered": false
+    },
+    {
+      "key": "b6ce9c44-b2a2-4aaf-a521-ad1fb0d23aaf:2026-03-23:evolve",
+      "friendId": "b6ce9c44-b2a2-4aaf-a521-ad1fb0d23aaf",
+      "date": "2026-03-23",
       "text": "进化成了成长体！",
       "kind": "evolve",
       "cheered": false
@@ -1348,15 +1516,15 @@
   ],
   "gifts": [
     {
-      "id": "08df4763-adb6-4db1-81bb-edae3cf3ad07",
-      "fromId": "8465c4ad-fe4e-4dde-aff2-3708f6236897",
+      "id": "a70bf420-c093-4fca-bfc6-3fc18570f369",
+      "fromId": "b8c92eee-cf23-4270-8a38-c02382e81c03",
       "fromName": "阿跑",
       "date": "2026-03-25",
       "rare": false
     },
     {
-      "id": "d3aef96b-5240-4ee9-be50-09b5694589d0",
-      "fromId": "17e6d878-6b92-448b-b28f-67ae1710449d",
+      "id": "14cb9f29-2ab5-4feb-9e88-5f7096ea6cae",
+      "fromId": "d45e3339-eaed-49e8-9a9b-b8ad3ae6c0b3",
       "fromName": "团子",
       "date": "2026-03-25",
       "rare": false
