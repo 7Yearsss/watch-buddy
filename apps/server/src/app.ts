@@ -570,6 +570,22 @@ export function createApp(deps: Deps) {
           });
           facts = { 这周: side("thisWeek"), 上周: side("lastWeek") };
         }
+      } else if (scene === "visit") {
+        // a word about the most notable guest of the last settled day (a shiny one, else the closest friend)
+        key = asked ?? "";
+        const v = s.world?.visits;
+        if (v && key === v.date && v.list.length) {
+          const hearts = s.world?.hearts ?? {};
+          const top = [...v.list].sort((a, b) => Number(b.shiny) - Number(a.shiny) || (hearts[b.species] ?? 0) - (hearts[a.species] ?? 0))[0]!;
+          facts = {
+            来访者: t(speciesMsg(top.species), "zh"),
+            闪光: top.shiny,
+            亲近度: `${Math.min(hearts[top.species] ?? 0, 3)}/3`,
+            吃了: top.ate ? t(itemMsg(top.ate), "zh") : null,
+            留下: top.gift ? ("item" in top.gift ? t(itemMsg(top.gift.item), "zh") : `${top.gift.beans}颗豆子`) : null,
+            今天一共来了几位: v.list.length,
+          };
+        }
       } else if (scene === "battle") {
         // a line after the week's boss fight: Plus's, like the long letter
         key = asked ?? "";

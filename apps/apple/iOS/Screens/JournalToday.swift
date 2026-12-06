@@ -19,6 +19,7 @@ struct JournalToday: View {
     @State private var showStory = false
     @State private var openLetter: String?
     @State private var showSteps = false
+    @State private var visitWords: String?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -29,7 +30,9 @@ struct JournalToday: View {
                 if firstDay != FirstDay.over { FirstDayStamps(done: FirstDay.done(firstDay)) }
                 if view.world?.needs != nil { CareCard(model: model, view: view) { boardShown = true } }
                 if let card = view.card { lastNight(card) }
-                if view.world?.visits?.isEmpty == false { visitors }
+                if view.world?.visits?.isEmpty == false {
+                    VStack(spacing: 8) { visitors; visitLine }
+                }
                 tiles
                 if !model.echoesToday.isEmpty { EchoCard(echoes: model.echoesToday, names: typeNames) }
                 if let wish = view.wish { wishCard(kind: wish.kind, target: wish.target, text: wish.text, kept: wish.kept) }
@@ -41,6 +44,11 @@ struct JournalToday: View {
             .padding(.bottom, 24)
         }
         .scrollIndicators(.hidden)
+        .task(id: view.world?.visits?.first?.date) {
+            guard let day = view.world?.visits?.first?.date else { return }
+            let text = await model.line("visit", key: day)
+            withAnimation(Motion.base) { visitWords = text }
+        }
         .sheet(isPresented: $boardShown) {
             OutingSheet(model: model, view: model.view ?? view)
                 .presentationDetents([.large])
@@ -212,6 +220,18 @@ struct JournalToday: View {
         }
         .scrollIndicators(.hidden)
         .paperCard(padding: 10)
+    }
+
+    /// Its word about the guest of the day (kept by the server; nothing shows until it has one).
+    @ViewBuilder private var visitLine: some View {
+        if let words = visitWords {
+            Text(words)
+                .font(.system(.footnote, design: .serif).italic())
+                .foregroundStyle(Paper.ink.opacity(0.7))
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 6)
+                .transition(.opacity.combined(with: .offset(y: 4)))
+        }
     }
 
     /// Steps, sleep and workouts, each against your own usual.

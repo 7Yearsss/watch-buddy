@@ -104,6 +104,13 @@ describe("/v1/line", () => {
     expect(calls).toBe(0);
   });
 
+  it("says a word about yesterday's guest only for that day, once", async () => {
+    let calls = 0;
+    const t = await hatched({ complete: async () => (calls++, "老朋友又来了") });
+    expect((await t.call("POST", "/v1/line", { scene: "visit", key: "2000-01-01" })).body).toEqual({ text: null });
+    expect(calls).toBe(0);
+  });
+
   it("says nothing after a boss fight without Plus or without a fight", async () => {
     let calls = 0;
     const t = await hatched({ complete: async () => (calls++, "打得真痛快") });
