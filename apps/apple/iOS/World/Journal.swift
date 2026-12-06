@@ -37,6 +37,7 @@ struct WorldHome: View {
     /// A first time just happened: its stamp comes down.
     @State private var ceremony: Firsts.Kind?
     @AppStorage("outing.seen") private var backSeen = 0.0
+    @AppStorage("firsts.seeded") private var firstsSeeded = false
     /// The first day's steps done so far (FirstDay); "done" once through, and for everyone from before it.
     @AppStorage(FirstDay.key) private var firstDay = FirstDay.over
     /// A friend's island being visited, the friend list the sign brings up, and the iris between islands (1: open).
@@ -119,6 +120,20 @@ struct WorldHome: View {
             if let kind = ceremony {
                 FirstCeremony(kind: kind) { withAnimation(Motion.base) { ceremony = nil } }
                     .transition(.opacity)
+            }
+        }
+        .onChange(of: Firsts.reached(view), initial: true) { _, now in
+            // What was already true before this feature is stamped quietly; after that, each new first gets its ceremony.
+            if !firstsSeeded {
+                firstsSeeded = true
+                for kind in now { Firsts.claim(kind) }
+                return
+            }
+            let fresh = now.compactMap { Firsts.claim($0) }
+            guard ceremony == nil, let first = fresh.first else { return }
+            Task {
+                try? await Task.sleep(for: .milliseconds(900))
+                withAnimation(Motion.base) { ceremony = first }
             }
         }
         .onChange(of: view.world?.back?.at) { _, at in

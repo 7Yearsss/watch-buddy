@@ -5,7 +5,7 @@ import SwiftUI
 enum Firsts {
     static let key = "firsts"
 
-    enum Kind: String, CaseIterable { case work, grade, find }
+    enum Kind: String, CaseIterable { case work, grade, find, boss, grow, friend }
 
     static func earned(_ raw: String) -> Set<Kind> { Set(raw.split(separator: ",").compactMap { Kind(rawValue: String($0)) }) }
 
@@ -23,11 +23,32 @@ enum Firsts {
         return kind
     }
 
+    /// Claims one first on its own (nil if it was already had).
+    @discardableResult
+    static func claim(_ kind: Kind, defaults: UserDefaults = .standard) -> Kind? {
+        let have = earned(defaults.string(forKey: key) ?? "")
+        guard !have.contains(kind) else { return nil }
+        defaults.set(have.union([kind]).map(.rawValue).sorted().joined(separator: ","), forKey: key)
+        return kind
+    }
+
+    /// The firsts the pet's story already holds: a boss beaten, grown past a baby, a monster befriended.
+    static func reached(_ view: PetView) -> [Kind] {
+        var out: [Kind] = []
+        if view.battle?.won == true { out.append(.boss) }
+        if view.display.stage.rawValue != "baby" { out.append(.grow) }
+        if view.roster.contains(where: .captured) { out.append(.friend) }
+        return out
+    }
+
     @MainActor @ViewBuilder static func glyph(_ kind: Kind, size: CGFloat) -> some View {
         switch kind {
         case .work: art("world-i-letter", size)
         case .grade: Text(verbatim: "A").font(PixelFont.font(size * 0.9)).foregroundStyle(Paper.ink)
         case .find: art("world-i-shell", size)
+        case .boss: art("world-i-star", size)
+        case .grow: art("world-i-seed", size)
+        case .friend: art("world-i-clover", size)
         }
     }
 
@@ -40,6 +61,9 @@ enum Firsts {
         case .work: "第一次打工"
         case .grade: "第一次拿 A"
         case .find: "第一次带回东西"
+        case .boss: "第一次打赢 Boss"
+        case .grow: "第一次长大"
+        case .friend: "第一次交到朋友"
         }
     }
 }
