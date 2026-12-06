@@ -17,6 +17,8 @@ final class PetTalk {
         var id = UUID()
         let mine: Bool
         let text: String
+        /// What it took on for tomorrow, when you asked something of it (Plus, docs/design/24): shown as a slip under the reply.
+        var promise: String? = nil
     }
 
     static let perDay = 3
@@ -52,12 +54,14 @@ final class PetTalk {
         thinking = true
         defer { thinking = false }
         let answer: String
+        var promise: String?
         if let remote, let r = await remote(words), let reply = r.reply {
             answer = reply
+            promise = r.promise
         } else {
             answer = await self.answer(to: words, view: view)
         }
-        lines.append(Line(mine: false, text: answer))
+        lines.append(Line(mine: false, text: answer, promise: promise))
         save()
     }
 

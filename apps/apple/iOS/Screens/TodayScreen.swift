@@ -1142,6 +1142,7 @@ struct ChatSection: View {
         let id: String
         let mine: Bool
         let text: String
+        var promise: String? = nil
     }
 
     var body: some View {
@@ -1173,8 +1174,13 @@ struct ChatSection: View {
                         mineRow(bubble(line.text, mine: true))
                             .transition(arrives(.bottomTrailing))
                     } else {
-                        petRow(face: face == line.id) { PetBubble(text: line.text, write: writing == line.id) }
-                            .transition(arrives(.bottomLeading))
+                        petRow(face: face == line.id) {
+                            VStack(alignment: .leading, spacing: 6) {
+                                PetBubble(text: line.text, write: writing == line.id)
+                                if let promise = line.promise { PromiseSlip(text: promise) }
+                            }
+                        }
+                        .transition(arrives(.bottomLeading))
                     }
                 }
                 if let pending {
@@ -1261,7 +1267,7 @@ extension ChatSection {
         let chat = view.chat.prefix(shown ?? view.chat.count).enumerated().map { i, line in
             Said(id: "c\(i)", mine: line.from == .me, text: line.text)
         }
-        return chat + model.talk.lines.map { Said(id: $0.id.uuidString, mine: $0.mine, text: $0.text) }
+        return chat + model.talk.lines.map { Said(id: $0.id.uuidString, mine: $0.mine, text: $0.text, promise: $0.promise) }
     }
 
     private func bubble(_ text: String, mine: Bool) -> some View {
@@ -1397,6 +1403,29 @@ extension ChatSection {
 }
 
 /// Its line, written out the moment it arrives (already-said lines just show).
+/// What it promised for tomorrow, as a small slip under its words: a tick and the promise.
+private struct PromiseSlip: View {
+    let text: String
+    @State private var on = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        HStack(spacing: 5) {
+            Image(systemName: "checkmark.seal.fill").font(.caption)
+            Text(text).font(.caption.weight(.semibold))
+        }
+        .foregroundStyle(Palette.accent)
+        .padding(.horizontal, 10).padding(.vertical, 5)
+        .background(Palette.accent.opacity(0.12), in: .capsule)
+        .scaleEffect(on || reduceMotion ? 1 : 0.85, anchor: .leading)
+        .opacity(on || reduceMotion ? 1 : 0)
+        .onAppear { withAnimation(Motion.pop.delay(0.5)) { on = true } }
+        .sensoryFeedback(.success, trigger: on) { _, now in now }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(Text("约定：明天 \(text)"))
+    }
+}
+
 private struct PetBubble: View {
     let text: String
     @State private var progress: Double
