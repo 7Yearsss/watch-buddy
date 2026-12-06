@@ -35,6 +35,8 @@ struct WorldHome: View {
     @State private var boardShown = false
     @State private var homeWith: OutingBack?
     @AppStorage("outing.seen") private var backSeen = 0.0
+    /// The first day's steps done so far (FirstDay); "done" once through, and for everyone from before it.
+    @AppStorage(FirstDay.key) private var firstDay = FirstDay.over
     /// A friend's island being visited, the friend list the sign brings up, and the iris between islands (1: open).
     @State private var visit: Visit?
     @State private var picking = false
@@ -48,7 +50,11 @@ struct WorldHome: View {
                 giftsWaiting: model.friends?.gifts.count ?? 0, snacks: view.snacks, feedsLeft: view.feedsLeft,
                 onMailbox: openGifts, onSnack: { Task { await model.feedSnack() } },
                 things: things, todaySteps: model.stepsSoFar ?? 0,
-                onDeed: { deed in Task { await model.world(deed) } },
+                onDeed: { deed in
+                    if deed == .stroke { firstDay = FirstDay.mark(firstDay, .pet) }
+                    if deed == .bathe { firstDay = FirstDay.mark(firstDay, .bathe) }
+                    Task { await model.world(deed) }
+                },
                 onEngine: { engine = $0 },
                 onSign: { if model.friends?.friends.isEmpty == false { picking = true } else { show(.friends) } },
                 onSpot: { lureSpot = LureSpotID(id: $0) },
@@ -124,9 +130,15 @@ struct WorldHome: View {
             .modifier(Moments(model: model, view: view, active: true))
             .onAppear { follow(model.tab); if model.showSettings { show(.settings) } }
             .onChange(of: model.tab) { _, t in follow(t) }
+            .onChange(of: firstDay, initial: true) { _, d in engine?.guide = FirstDay.guide(d) }
+            .onChange(of: engine == nil) { _, _ in engine?.guide = FirstDay.guide(firstDay) }
+            .onChange(of: view.world?.outing != nil) { _, out in if out { firstDay = FirstDay.mark(firstDay, .board) } }
             .onChange(of: stage) { _, s in
+                // Shut again with every stamp on the page: the first day is over.
+                if s == .shut, FirstDay.next(firstDay) == nil { firstDay = FirstDay.over }
                 // The world rests under the open book; the journal plays its own tune.
                 guard s == .open else { return }
+                if FirstDay.next(firstDay) == .book { firstDay = FirstDay.mark(firstDay, .book) }
                 Task { await Task.yield(); engine?.journalMusic() }
             }
             .onChange(of: model.showSettings) { _, on in if on { show(.settings) } }
@@ -265,6 +277,10 @@ struct WorldHome: View {
         }
         .buttonStyle(PressScale())
         .foregroundStyle(Palette.ink)
+        // Last on the first day: the book hops now and then, wanting opening.
+        .phaseAnimator([0.0, -10, 0, 0]) { c, y in
+            c.offset(y: FirstDay.next(firstDay) == .book && !reduceMotion ? y : 0)
+        } animation: { y in y == 0 ? .linear(duration: 1.6) : .spring(duration: 0.3, bounce: 0.4) }
         .opacity(stage == .shut ? 1 : 0)
         .padding(.leading, 20)
         .padding(.bottom, 12)
@@ -426,7 +442,12 @@ struct WorldHome: View {
 enum JournalPage: Hashable, CaseIterable, Identifiable {
     var id: Self { self }
 
-    case today, pet, battle, dex, friends, data, settings
+    /// In the order the pages turn: the five with a bookmark, then the back of the book (what leaves the phone, and
+    /// settings), reached by turning past the last bookmark.
+    case today, pet, dex, friends, keepsakes, data, settings
+
+    /// The pages with a bookmark (docs/design/20).
+    static let marked: [JournalPage] = [.today, .pet, .dex, .friends, .keepsakes]
 
     init?(_ tab: AppModel.Tab) {
         switch tab {
@@ -442,8 +463,8 @@ enum JournalPage: Hashable, CaseIterable, Identifiable {
     var title: LocalizedStringKey {
         switch self {
         case .today: "今天"
-        case .pet: "宠物"
-        case .battle: "对战"
+        case .pet: "它"
+        case .keepsakes: "收藏"
         case .dex: "图鉴"
         case .friends: "好友"
         case .data: "数据"
@@ -455,7 +476,7 @@ enum JournalPage: Hashable, CaseIterable, Identifiable {
         switch self {
         case .today: "sun.max.fill"
         case .pet: "pawprint.fill"
-        case .battle: "bolt.shield.fill"
+        case .keepsakes: "archivebox.fill"
         case .dex: "square.grid.3x3.fill"
         case .friends: "person.2.fill"
         case .data: "heart.text.square.fill"
@@ -467,7 +488,7 @@ enum JournalPage: Hashable, CaseIterable, Identifiable {
         switch self {
         case .today: .orange
         case .pet: .pink
-        case .battle: .orange
+        case .keepsakes: .brown
         case .dex: .teal
         case .friends: .green
         case .data: .red
@@ -476,9 +497,8 @@ enum JournalPage: Hashable, CaseIterable, Identifiable {
     }
 }
 
-/// A page of the journal, on its paper (JournalBook). Pages with a navigation bar get a close button at its leading
-/// edge; the today and pet pages draw their own and settings its own bar (they read `inJournal`), so there is never a
-/// second one.
+/// A page of the journal, on its paper (JournalBook). The way out is the strap the book hangs on every page
+/// (JournalCloseButton); pages leave its corner free.
 struct JournalPageView: View {
     @Bindable var model: AppModel
     let view: PetView
@@ -493,7 +513,7 @@ struct JournalPageView: View {
             NavigationStack {
                 content
                     .safeAreaInset(edge: .top, spacing: 0) {
-                        if page != .today && page != .pet && page != .battle {
+                        if page != .today && page != .pet {
                             JournalScene(page: page, pet: .init(view.display), guest: guest).padding(.horizontal, 14)
                         }
                     }
@@ -502,11 +522,7 @@ struct JournalPageView: View {
                     .foregroundStyle(Paper.ink)
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbar {
-                        if page != .today && page != .pet && page != .battle {
-                            ToolbarItem(placement: .topBarLeading) {
-                                Button(action: close) { Image(systemName: "chevron.down") }
-                                    .accessibilityLabel(Text("合上手账"))
-                            }
+                        if page != .today && page != .pet {
                             // The page's name lettered in the journal's pixel font, in ink.
                             ToolbarItem(placement: .principal) {
                                 Text(page.title).font(PixelFont.font(24)).foregroundStyle(Paper.ink)
@@ -531,9 +547,9 @@ struct JournalPageView: View {
     private var content: some View {
         switch page {
         case .today: JournalToday(model: model, view: view)
-        case .pet: PetScreen(model: model, view: view)
+        case .pet: PetScreen(model: model, view: view, part: .me)
+        case .keepsakes: PetScreen(model: model, view: view, part: .keepsakes)
         case .dex: DexScreen(view: view)
-        case .battle: JournalBattle(model: model, view: view)
         case .friends: FriendsScreen(model: model, view: view)
         case .data: DataScreen(model: model, view: view)
         case .settings: EmptyView()
@@ -546,18 +562,76 @@ extension EnvironmentValues {
     @Entry var inJournal = false
 }
 
-/// Closes the journal: a round glass button, for pages that draw their own top bar.
+/// Closes the journal: a leather strap hanging from the page's top edge, fastened with the wax seal (the kit's
+/// leather and seal). Tap it and it gives a little tug, then the book shuts; or pull it down: it follows the finger,
+/// and past a short way the book shuts (short of that it springs back).
 struct JournalCloseButton: View {
     @Environment(\.closeJournal) private var closer
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// How far the strap is pulled down (points).
+    @State private var pull: CGFloat = 0
+    @State private var closing = false
+
+    /// How far a pull has to go to shut the book.
+    static let reach: CGFloat = 28
+    /// The corner it takes on the page, for headers to leave free.
+    static let width: CGFloat = 40
 
     var body: some View {
-        Button { if let closer { closer.close() } else { dismiss() } } label: {
-            Image(systemName: "chevron.down").font(.body.weight(.semibold)).frame(width: 40, height: 40)
+        VStack(spacing: -7) {
+            strap.frame(width: 12, height: 26 + pull)
+            seal.frame(width: 26, height: 26)
+                .scaleEffect(closing ? 0.9 : 1)
         }
-        .buttonStyle(.plain)
-        .glassCircle()
-        .accessibilityLabel(Text("关闭"))
+        .frame(width: Self.width, alignment: .top)
+        .contentShape(.rect.inset(by: -6))
+        .onTapGesture { shut() }
+        .gesture(
+            DragGesture(minimumDistance: 3)
+                .onChanged { v in pull = max(0, min(Self.reach * 1.6, v.translation.height * 0.7)) }
+                .onEnded { v in
+                    if v.translation.height * 0.7 >= Self.reach { shut() }
+                    else { withAnimation(Motion.pop) { pull = 0 } }
+                }
+        )
+        .sensoryFeedback(.impact(weight: .light), trigger: closing) { _, now in now }
+        .accessibilityElement()
+        .accessibilityAddTraits(.isButton)
+        .accessibilityLabel(Text("合上手账"))
+        .accessibilityAction { shut() }
+    }
+
+    @ViewBuilder private var strap: some View {
+        if let leather = JournalArt.leather {
+            Image(uiImage: leather).interpolation(.none).resizable(resizingMode: .tile)
+                .overlay { Rectangle().strokeBorder(Color(red: 0.27, green: 0.14, blue: 0.09), lineWidth: 2) }
+        } else {
+            Rectangle().fill(Color(red: 0.45, green: 0.24, blue: 0.16))
+        }
+    }
+
+    @ViewBuilder private var seal: some View {
+        if let wax = JournalArt.seal {
+            Image(uiImage: wax).interpolation(.none).resizable()
+        } else {
+            Circle().fill(Color(red: 0.6, green: 0.13, blue: 0.16))
+        }
+    }
+
+    /// A tug, then the book shuts (straight away with reduce motion).
+    private func shut() {
+        guard !closing else { return }
+        closing = true
+        let done = { if let closer { closer.close() } else { dismiss() } }
+        if reduceMotion { done(); return }
+        withAnimation(.spring(duration: 0.18, bounce: 0)) { pull = max(pull, 10) }
+        Task {
+            try? await Task.sleep(for: .milliseconds(140))
+            done()
+            pull = 0
+            closing = false
+        }
     }
 }
 

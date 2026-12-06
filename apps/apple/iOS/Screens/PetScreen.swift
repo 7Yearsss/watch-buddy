@@ -5,8 +5,13 @@ import SwiftUI
 /// 宠物: the pet large on its own sky, where it's heading (adult forms as a carousel you swipe through, each drawn in
 /// its real sprite, a silhouette until its conditions are met), its stats and rarity.
 struct PetScreen: View {
+    /// Out of the journal it's all one page; in it (docs/design/20), "它" is the pet itself (and its fights), and what
+    /// it has collected is the keepsakes page.
+    enum Part { case all, me, keepsakes }
+
     @Bindable var model: AppModel
     let view: PetView
+    var part: Part = .all
     @State private var statsShown = false
     /// The album page tapped (nil: the newest), and a bump each tap so it hops.
     @State private var albumPick: Int?
@@ -23,23 +28,47 @@ struct PetScreen: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 28) {
-                hero
-                evolution.padding(.horizontal, 16)
-                if !view.partnerChoices.isEmpty { partnerEggs.padding(.horizontal, 16) }
-                if view.album.count > 1 || d.stage != .adult { album.padding(.horizontal, 16) }
-                stats.padding(.horizontal, 16)
-                rarity.padding(.horizontal, 16)
-                toppers.padding(.horizontal, 16)
-                badgeGrid.padding(.horizontal, 16)
-                if !view.memories.isEmpty { memories.padding(.horizontal, 16) }
+                if part != .keepsakes {
+                    hero
+                    evolution.padding(.horizontal, 16)
+                    if !view.partnerChoices.isEmpty { partnerEggs.padding(.horizontal, 16) }
+                }
+                if part == .all, view.album.count > 1 || d.stage != .adult { album.padding(.horizontal, 16) }
+                if part != .keepsakes {
+                    stats.padding(.horizontal, 16)
+                    rarity.padding(.horizontal, 16)
+                }
+                if part == .me {
+                    growth.padding(.horizontal, 16)
+                    JournalBattle(model: model, view: view).padding(.horizontal, 16)
+                }
+                if part == .keepsakes {
+                    if !view.album.isEmpty { album.padding(.horizontal, 16) }
+                    if !view.memories.isEmpty { memories.padding(.horizontal, 16) }
+                }
+                if part != .me {
+                    toppers.padding(.horizontal, 16)
+                    badgeGrid.padding(.horizontal, 16)
+                }
+                if part == .all, !view.memories.isEmpty { memories.padding(.horizontal, 16) }
             }
             .padding(.bottom, 32)
         }
         .background(Tone.bg)
         // Out of the journal the sky runs up under the status bar; on the page it stays inside the paper's frame.
         .ignoresSafeArea(.container, edges: inJournal ? [] : .top)
-        .toolbar(.hidden, for: .navigationBar)
+        .toolbar(part == .keepsakes ? .automatic : .hidden, for: .navigationBar)
         .onAppear { withAnimation(.smooth(duration: 0.9).delay(0.15)) { statsShown = true } }
+    }
+
+    /// What the last two weeks grew it by (moved here from the data page: it's the pet's story, not the phone's).
+    private var growth: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            SectionHeader(title: "最近 14 天的成长", trailing: String(localized: "合计 \(view.growth.reduce(0) { $0 + $1.gain })"))
+            GrowthChart(days: view.growth.map { .init(date: $0.date, gain: $0.gain, worn: $0.worn) })
+                .frame(height: 160)
+                .surface()
+        }
     }
 
     private var hero: some View {
@@ -89,10 +118,6 @@ struct PetScreen: View {
                 .glassCircle()
                 .padding(.trailing, 16)
                 .padding(.top, inJournal ? 4 : 58) // out of the journal, below the status bar: the page runs under it
-        }
-        .overlay(alignment: .topLeading) {
-            // level with the share button, opposite it
-            if inJournal { JournalCloseButton().foregroundStyle(Paper.ink).padding(.leading, 16).padding(.top, 4) }
         }
     }
 

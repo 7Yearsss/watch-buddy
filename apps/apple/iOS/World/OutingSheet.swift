@@ -296,8 +296,56 @@ struct OutingSheet: View {
     }
 }
 
+/// Today's page (docs/design/20): how it's doing, and where it is: out (the job, and the time till it's back) or home
+/// (the board's letter, to send it out). The whole card opens the board.
+struct CareCard: View {
+    @Bindable var model: AppModel
+    let view: PetView
+    let openBoard: () -> Void
+
+    var body: some View {
+        let needs = Needs(view.world, demo: model.demo)
+        Button(action: openBoard) {
+            HStack(spacing: 14) {
+                VStack(spacing: 8) {
+                    NeedMeter(art: "world-i-onigiri", symbol: nil, value: needs.full, tint: Color(red: 0.86, green: 0.55, blue: 0.2))
+                    NeedMeter(art: nil, symbol: "drop.fill", value: needs.clean, tint: Color(red: 0.3, green: 0.6, blue: 0.85))
+                    NeedMeter(art: "heart", symbol: nil, value: needs.mood, tint: Color(red: 0.86, green: 0.3, blue: 0.35))
+                }
+                .frame(maxWidth: .infinity)
+                Rectangle().fill(Paper.well).frame(width: 1, height: 54)
+                Group {
+                    if let o = view.world?.outing {
+                        let from = Date(timeIntervalSince1970: o.start / 1000), to = Date(timeIntervalSince1970: max(o.start + 1000, o.end) / 1000)
+                        VStack(spacing: 4) {
+                            if o.kind.rawValue == "work", let ui = UIImage(named: Board.jobArt(o.id)) {
+                                Image(uiImage: ui).interpolation(.none).resizable().frame(width: 24, height: 24)
+                            } else {
+                                Image(systemName: Board.courseSymbol(o.id)).font(.title3)
+                            }
+                            Text(timerInterval: from...to, countsDown: true)
+                                .font(.caption.monospacedDigit().weight(.semibold))
+                                .frame(width: 64)
+                        }
+                    } else if let ui = UIImage(named: "world-i-letter") {
+                        Image(uiImage: ui).interpolation(.none).resizable().frame(width: 28, height: 28)
+                            .phaseAnimator([0.0, -8, 8, 0]) { c, a in c.rotationEffect(.degrees(a)) } animation: { _ in .easeInOut(duration: 0.14).delay(2.4) }
+                    }
+                }
+                .frame(width: 72)
+                .transition(.opacity.combined(with: .scale(scale: 0.9)))
+            }
+            .padding(12)
+            .paperCard(padding: 0)
+            .animation(Motion.base, value: view.world?.outing == nil)
+        }
+        .buttonStyle(PressScale())
+        .accessibilityLabel(Text("布告栏"))
+    }
+}
+
 /// One of the three: its picture, and a bar that fills.
-private struct NeedMeter: View {
+struct NeedMeter: View {
     let art: String?
     let symbol: String?
     let value: Double

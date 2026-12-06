@@ -574,7 +574,6 @@ struct TodayScreen: View {
     /// The day count and settings. Evolution progress lives on the pet page, where you act on it.
     private var hud: some View {
         HStack {
-            if inJournal { JournalCloseButton() }
             // Name and day; when it doesn't fit (big text, long names) the name goes first, then the words.
             ViewThatFits(in: .horizontal) {
                 if let name = view.petName { Text("\(name) · ") + Text("第 \(view.dayNumber) 天") }

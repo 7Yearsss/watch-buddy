@@ -1,19 +1,18 @@
 import PulselingKit
 import SwiftUI
 
-/// The journal's battle page (docs/design/16, "4 对战"): this week's boss (or how the last one went), what it brings
-/// to the fight, the week's challenge, how it holds the ring against friends, and recent spars. Everything that starts
-/// a fight opens the battle screen; the page itself only sets things up. On the journal's paper, in its light inks.
+/// Its fights, on its own page of the journal (docs/design/20: battles happen on the island, the book keeps the record
+/// and the kit): this week's boss (or how the last one went), what it brings to the fight, the week's challenge, how it
+/// holds the ring against friends, and recent spars. Everything that starts a fight opens the battle screen; this only
+/// sets things up. On the journal's paper, in its light inks; it sits inside the page's own scroll.
 struct JournalBattle: View {
     @Bindable var model: AppModel
     let view: PetView
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                header
-                JournalScene(page: .battle, pet: .init(view.display), guest: .wild(id: bossID, caught: true))
+                SectionHeader(title: "对战")
                 bossCard
                 loadout
                 if let c = view.challenge {
@@ -25,23 +24,9 @@ struct JournalBattle: View {
                     if !f.recent.isEmpty { recent(f) }
                 }
             }
-            .padding(.horizontal, 14)
-            .padding(.bottom, 24)
-        }
-        .scrollIndicators(.hidden)
         .foregroundStyle(Paper.ink)
         .environment(\.colorScheme, .light)
-        .toolbar(.hidden, for: .navigationBar)
         .task { if model.friends == nil { await model.loadFriends() } }
-    }
-
-    private var header: some View {
-        HStack(alignment: .center, spacing: 12) {
-            JournalCloseButton()
-            Text("对战").font(PixelFont.font(24))
-            Spacer()
-        }
-        .padding(.top, 8)
     }
 
     // MARK: Boss

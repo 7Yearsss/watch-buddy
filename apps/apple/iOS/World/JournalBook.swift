@@ -141,6 +141,8 @@ struct JournalBook: View {
             .clipped()
             .padding(JournalArt.page == nil ? EdgeInsets() : JournalArt.pageInsets)
             .background { PaperPage().ignoresSafeArea() }
+            // The way out, the same on every page: the strap hanging from the paper's top edge.
+            .overlay(alignment: .topLeading) { JournalCloseButton().padding(.leading, 14) }
             .environment(\.inJournal, true)
             .toggleStyle(SealToggleStyle())
             // It's paper in dark mode too: the pages read in their light inks.
@@ -153,7 +155,7 @@ struct JournalBook: View {
     /// rest tuck behind it. The back layer holds the buttons for all of them, so VoiceOver reads one list.
     private func tabs(front: Bool, x: CGFloat) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            ForEach(JournalPage.allCases) { p in
+            ForEach(JournalPage.marked) { p in
                 let on = p == page
                 if front {
                     tab(p, on: true).opacity(on ? 1 : 0)

@@ -9,6 +9,9 @@ struct JournalToday: View {
     @Bindable var model: AppModel
     let view: PetView
     @AppStorage("storySeen") private var storySeen = ""
+    @AppStorage(FirstDay.key) private var firstDay = FirstDay.over
+    /// The notice board, opened from the care card.
+    @State private var boardShown = false
     @State private var showStory = false
     @State private var openLetter: String?
     @State private var showSteps = false
@@ -19,6 +22,8 @@ struct JournalToday: View {
             VStack(alignment: .leading, spacing: 14) {
                 header
                 JournalScene(page: .today, pet: .init(view.display))
+                if firstDay != FirstDay.over { FirstDayStamps(done: FirstDay.done(firstDay)) }
+                if view.world?.needs != nil { CareCard(model: model, view: view) { boardShown = true } }
                 if let card = view.card { lastNight(card) }
                 if view.world?.visits?.isEmpty == false { visitors }
                 tiles
@@ -32,6 +37,11 @@ struct JournalToday: View {
             .padding(.bottom, 24)
         }
         .scrollIndicators(.hidden)
+        .sheet(isPresented: $boardShown) {
+            OutingSheet(model: model, view: model.view ?? view)
+                .presentationDetents([.large])
+                .presentationBackground(Paper.card)
+        }
         .foregroundStyle(Paper.ink)
         .environment(\.colorScheme, .light)
         .toolbar(.hidden, for: .navigationBar)
@@ -70,8 +80,8 @@ struct JournalToday: View {
 
     private var header: some View {
         HStack(alignment: .center, spacing: 12) {
-            JournalCloseButton()
             Text("今天").font(PixelFont.font(24))
+                .padding(.leading, JournalCloseButton.width)
             Spacer()
             Beans(n: view.world?.beans ?? 0, today: model.beansToday)
         }

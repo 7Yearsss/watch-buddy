@@ -10,6 +10,8 @@ struct DataScreen: View {
     @State private var day: DailyHealth?
     @State private var loading = false
     @State private var nights: [SleepChart.Night] = []
+    /// In the journal the growth chart is on the pet's page.
+    @Environment(\.inJournal) private var inJournal
 
     var body: some View {
         ScrollView {
@@ -28,11 +30,13 @@ struct DataScreen: View {
                         WeekCompare(rows: weeks).surface()
                     }
                 }
+                if !inJournal {
                 VStack(alignment: .leading, spacing: 12) {
                     SectionHeader(title: "最近 14 天的成长", trailing: String(localized: "合计 \(view.growth.reduce(0) { $0 + $1.gain })"))
                     GrowthChart(days: view.growth.map { .init(date: $0.date, gain: $0.gain, worn: $0.worn) })
                         .frame(height: 180)
                         .surface()
+                }
                 }
                 if view.calendar.count >= 14 {
                     VStack(alignment: .leading, spacing: 12) {

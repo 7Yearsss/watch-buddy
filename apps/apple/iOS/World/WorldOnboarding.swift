@@ -146,6 +146,7 @@ struct WorldOnboarding: View {
         withAnimation(Motion.fast) { finishing = true }
         Task {
             if !chosen.isEmpty { await model.setPetName(chosen) }
+            UserDefaults.standard.set("", forKey: FirstDay.key)  // the first day starts
             model.phase = .ready
         }
     }

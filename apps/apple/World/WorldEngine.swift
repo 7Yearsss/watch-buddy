@@ -325,6 +325,13 @@ final class WorldEngine {
     var onSign: (() -> Void)?
     /// The notice board was tapped (the pet has walked up to it).
     var onBoard: (() -> Void)?
+    /// The first day (docs/design/20): what it's showing you next. A twinkle over it now and then, and it trots over
+    /// once and looks (or, for itself, hops and wants a stroke).
+    enum Guide: Equatable { case pet, pond, board }
+    var guide: Guide? {
+        didSet { if guide != oldValue { nextGuide = t + 0.8; guideWalked = false } }
+    }
+    private var nextGuide = 0.0, guideWalked = false
     /// Full, clean and happy, 0–100 (docs/design/19): they only change how it looks.
     var needs: (full: Double, clean: Double, mood: Double) = (80, 80, 80)
     /// Out working or at class: not on the island.
@@ -1064,6 +1071,32 @@ final class WorldEngine {
         }
     }
 
+    // MARK: the first day
+
+    private func updateGuide() {
+        guard let g = guide, !away, !onTheWay, !pet.unborn, pet.mode != .sleep, !visiting, t >= nextGuide else { return }
+        nextGuide = t + 2.6
+        switch g {
+        case .pet:
+            hop(0.45)
+            burst(pet.x, pet.y - 26, 1, .heart)
+        case .pond:
+            let P = map.pond
+            burst(P.cx, P.cy - 2, 3, .spark)
+            if !guideWalked {
+                guideWalked = true
+                walk(to: P.cx + P.rx + 12, P.cy + 2) { [weak self] in self?.faceToward(P.cx); self?.emote("q", 1.4) }
+            }
+        case .board:
+            guard let e = map.things.first(where: { $0.kind == .board }) else { return }
+            burst(e.x, e.y - 40, 3, .spark)
+            if !guideWalked {
+                guideWalked = true
+                walk(to: e.x + 30, e.y + 6) { [weak self] in self?.faceToward(e.x); self?.emote("q", 1.4) }
+            }
+        }
+    }
+
     // MARK: effects
 
     private func burst(_ x: Double, _ y: Double, _ n: Int, _ kind: Effect.Kind) {
@@ -1219,6 +1252,7 @@ final class WorldEngine {
         for d in due { d.run() }
 
         updatePet(dt)
+        updateGuide()
         updateAnimals(dt)
         updateEggs(dt)
 

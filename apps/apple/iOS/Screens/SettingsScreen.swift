@@ -87,12 +87,8 @@ struct SettingsScreen: View {
             .scrollContentBackground(closer == nil ? .automatic : .hidden)
             .containerBackground(closer == nil ? AnyShapeStyle(Palette.bg) : AnyShapeStyle(.clear), for: .navigation)
             .toolbar {
-                if let closer {
-                    // A page of the journal: the way out closes the book.
-                    ToolbarItem(placement: .topBarLeading) {
-                        Button { closer.close() } label: { Image(systemName: "chevron.down") }
-                            .accessibilityLabel(Text("合上手账"))
-                    }
+                if closer != nil {
+                    // A page of the journal: the way out is the book's strap.
                     ToolbarItem(placement: .principal) {
                         Text("设置").font(PixelFont.font(24)).foregroundStyle(Paper.ink).accessibilityAddTraits(.isHeader)
                     }

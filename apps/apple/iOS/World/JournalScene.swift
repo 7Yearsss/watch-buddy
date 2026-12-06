@@ -43,7 +43,7 @@ struct JournalScene: View {
         var list: [Actor]
         switch page {
         case .today: list = [Actor(look: pet, x: w * 0.62)]
-        case .battle: list = [Actor(look: pet, x: w * 0.28)]
+        case .keepsakes: list = [Actor(look: pet, x: w * 0.62, size: 80)]
         case .dex: list = [Actor(look: pet, x: w * 0.3)]
         case .friends: list = [Actor(look: pet, x: w * 0.3)]
         case .data: list = [Actor(look: pet, x: w * 0.6, size: 80)]
@@ -51,7 +51,6 @@ struct JournalScene: View {
         }
         if let guest {
             switch page {
-            case .battle: list.append(Actor(look: guest, x: w * 0.74, size: 112, flip: true))
             case .dex: list.append(Actor(look: guest, x: w * 0.72, size: 72, flip: true))
             case .friends: list.append(Actor(look: guest, x: w * 0.72, flip: true))
             default: break
@@ -97,10 +96,10 @@ enum JournalSceneArt {
             c.draw(WorldArt.tile("world-camp", 4, 0, 3, 3), 4, -8)               // the tent
             c.draw(WorldArt.tile("world-camp", 12, 5, 2, 2), 64, 12)             // the fire ring
             c.draw(WorldArt.tile("world-nature", 0, 11), wd - 22, 26)            // a sunflower
-        case .battle:
-            c.draw(WorldArt.tile("world-element", 11, 2, 3, 2), wd / 2 - 24, 10) // the ring's rail
-            c.draw(WorldArt.tile("world-nature", 15, 9), 6, 26)
-            c.draw(WorldArt.tile("world-nature", 14, 9), wd - 22, 26)
+        case .keepsakes:
+            c.draw(WorldArt.tile("world-element", 8, 7, 2, 2), 10, 10)           // the shelf it keeps things on
+            c.draw(WorldArt.tile("world-element", 0, 7, 1, 2), 44, 10)           // a pot plant
+            c.draw(WorldArt.tile("world-nature", 6, 11), wd - 24, 27)
         case .dex:
             c.draw(WorldArt.tile("world-nature", 6, 8, 2, 2), wd - 36, 8)        // a tree
             c.draw(WorldArt.tile("world-nature", 0, 10), wd * 0.55, 26)

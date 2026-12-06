@@ -46,7 +46,7 @@ struct FriendsScreen: View {
         }
         .navigationTitle("好友")
         .toolbar {
-            ToolbarItem(placement: .topBarLeading) {
+            ToolbarItem(placement: .topBarTrailing) {
                 Button { adding = true } label: { Label("加好友", systemImage: "person.badge.plus") }
             }
         }
