@@ -313,6 +313,8 @@ struct GrowthBar: View {
 /// Inks for the journal's paper (it's paper in dark mode too).
 enum Paper {
     static let ink = Color(red: 0.19, green: 0.13, blue: 0.09)
+    /// The kit's lighter paper (its panel's fill).
+    static let card = Color(red: 0.98, green: 0.94, blue: 0.84)
     static let soft = Color(red: 0.42, green: 0.33, blue: 0.24)
     static let well = Color(red: 0.82, green: 0.70, blue: 0.50)
     static let good = Color(red: 0.20, green: 0.50, blue: 0.22)

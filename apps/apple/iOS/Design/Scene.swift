@@ -85,13 +85,23 @@ struct SectionHeader: View {
     @Environment(\.inJournal) private var inJournal
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline) {
-            Text(title).font(inJournal ? PixelFont.font(16) : .title3.weight(.bold))
-                .foregroundStyle(inJournal ? Paper.ink : Palette.ink)
-            Spacer()
-            if let trailing { Text(trailing).font(.subheadline).foregroundStyle(inJournal ? Paper.soft : Palette.muted) }
+        if inJournal {
+            // Lettered in the pixel font with a dotted rule running out to the margin, like a heading in a notebook.
+            HStack(alignment: .center, spacing: 10) {
+                Text(title).font(PixelFont.font(16)).foregroundStyle(Paper.ink).accessibilityAddTraits(.isHeader)
+                DottedRule()
+                if let trailing { Text(trailing).font(.subheadline.monospacedDigit()).foregroundStyle(Paper.soft) }
+            }
+            .padding(.horizontal, 4)
+        } else {
+            HStack(alignment: .firstTextBaseline) {
+                Text(title).font(.title3.weight(.bold))
+                    .foregroundStyle(Palette.ink)
+                Spacer()
+                if let trailing { Text(trailing).font(.subheadline).foregroundStyle(Palette.muted) }
+            }
+            .padding(.horizontal, 4)
         }
-        .padding(.horizontal, 4)
     }
 }
 

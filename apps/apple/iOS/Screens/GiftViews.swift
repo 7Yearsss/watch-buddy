@@ -169,7 +169,7 @@ private struct GiftBox: View {
                 .scaleEffect(away ? 0.86 : 1)
                 .opacity(away ? 0.35 : 1)
                 .animation(Motion.base, value: away)
-                Text(gift.fromName).font(.caption2.weight(.semibold)).foregroundStyle(Palette.muted).lineLimit(1)
+                Text(gift.fromName).font(.caption2.weight(.semibold)).foregroundStyle(Tone.muted).lineLimit(1)
             }
             .frame(width: 84)
         }
@@ -235,7 +235,7 @@ private struct GiftUnwrap: View {
                     .offset(y: risen || reduceMotion ? 0 : 10)
                 Text(gift.fromName)
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(Palette.muted)
+                    .foregroundStyle(Tone.muted)
                     .opacity(pocketed ? 0 : 1)
             }
             .multilineTextAlignment(.center)

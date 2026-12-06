@@ -374,6 +374,9 @@ final class WorldEngine {
 
     private(set) var t = 0.0
     private var cam = (x: 0.0, y: 0.0)
+    /// The camera moved this frame (the view asks the display for more frames while it does).
+    private(set) var camMoving = false
+    private var camWas = (x: 0.0, y: 0.0)
     private var follow = true
     private var glide: (vx: Double, vy: Double)?
     private var pan: (x: Double, y: Double)?
@@ -1134,6 +1137,9 @@ final class WorldEngine {
             cam.x += (tx - cam.x) * k
             cam.y += (ty - cam.y) * k
         }
+
+        camMoving = abs(cam.x - camWas.x) + abs(cam.y - camWas.y) > 0.002
+        camWas = cam
 
         var fired: [() -> Void] = []
         for i in effects.indices {

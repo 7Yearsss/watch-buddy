@@ -69,6 +69,8 @@ targets:
         # The sky's colour while it opens (iOS/Assets.xcassets), so there's no white flash before Today.
         UILaunchScreen:
           UIColorName: LaunchBackground
+        # The world asks ProMotion screens for 120 frames a second while its camera moves (iOS/World/WorldView.swift).
+        CADisableMinimumFrameDurationOnPhone: true
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         UIBackgroundModes: [remote-notification, fetch]
         BGTaskSchedulerPermittedIdentifiers: [$(PRODUCT_BUNDLE_IDENTIFIER).sync]

@@ -1,5 +1,6 @@
 import PulselingKit
 import SwiftUI
+import UIKit
 
 /// The small world (docs/design/14), full screen: tap the ground and the pet walks there, tap it and it hops, drag
 /// to look around. The light follows the clock, the rain follows the real weather (when Settings allows it). Frames
@@ -42,22 +43,14 @@ struct WorldView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        GeometryReader { geo in
-            TimelineView(.animation(paused: scenePhase != .active || !active)) { context in
-                if let engine, let img = render(engine, context.date, geo.size) {
-                    Image(decorative: img, scale: 1)
-                        .interpolation(.none)
-                        .resizable()
-                        .frame(width: CGFloat(img.width) * WorldEngine.scale, height: CGFloat(img.height) * WorldEngine.scale)
-                        .offset(x: -engine.shift.width, y: -engine.shift.height)
-                        .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
-                        .clipped()
-                } else {
-                    Color(cgColor: WorldMap.Theme(island).grass)
-                }
+        ZStack {
+            Color(cgColor: WorldMap.Theme(island).grass)
+            if let engine {
+                WorldLayer(engine: engine, running: scenePhase == .active && active, render: Self.render)
             }
-            .contentShape(Rectangle())
-            .gesture(
+        }
+        .contentShape(Rectangle())
+        .gesture(
                 DragGesture(minimumDistance: 0)
                     .onChanged { v in
                         if !dragging && hypot(v.translation.width, v.translation.height) <= 8 { engine?.touchDown(); return }
@@ -69,7 +62,6 @@ struct WorldView: View {
                         dragging = false
                     }
             )
-        }
         .ignoresSafeArea()
         .accessibilityElement()
         .accessibilityLabel("小世界")
@@ -135,8 +127,8 @@ struct WorldView: View {
 
     static func growth(_ steps: Double) -> Double { WorldEngine.growth(steps) }
 
-    private func render(_ engine: WorldEngine, _ date: Date, _ size: CGSize) -> CGImage? {
-        engine.time = engine.forcedTime ?? Self.timeOfDay(date)
+    private static func render(_ engine: WorldEngine, _ date: Date, _ size: CGSize) -> CGImage? {
+        engine.time = engine.forcedTime ?? timeOfDay(date)
         return engine.frame(at: date, size: size)
     }
 
@@ -161,4 +153,100 @@ struct WorldThings: Equatable {
     var lure: [String: [String]] = [:]
     var lureOpen: Set<String> = []
     var visitors: [WorldEngine.Visitor] = []
+}
+
+/// The world's picture on a layer, driven by the display: each refresh draws the frame for the moment it will be on
+/// screen and slides it by the part of a pixel the camera is past. SwiftUI isn't in the loop, so frames come evenly;
+/// while the camera moves it asks for the display's fastest rate, at rest 60 a second.
+private struct WorldLayer: UIViewRepresentable {
+    let engine: WorldEngine
+    let running: Bool
+    let render: @MainActor (WorldEngine, Date, CGSize) -> CGImage?
+
+    func makeUIView(context: Context) -> WorldLayerView {
+        let v = WorldLayerView()
+        v.engine = engine
+        v.render = render
+        v.running = running
+        return v
+    }
+
+    func updateUIView(_ v: WorldLayerView, context: Context) {
+        v.engine = engine
+        v.render = render
+        v.running = running
+    }
+
+    static func dismantleUIView(_ v: WorldLayerView, coordinator: ()) { v.stop() }
+}
+
+private final class WorldLayerView: UIView {
+    var engine: WorldEngine?
+    var render: (@MainActor (WorldEngine, Date, CGSize) -> CGImage?)?
+    var running = false { didSet { if running != oldValue { relink() } } }
+    private var link: CADisplayLink?
+    private let picture = CALayer()
+    private var fast = false
+
+    private static let calm = CAFrameRateRange(minimum: 30, maximum: 60, preferred: 60)
+    private static let quick = CAFrameRateRange(minimum: 60, maximum: 120, preferred: 120)
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        isUserInteractionEnabled = false
+        clipsToBounds = true
+        picture.magnificationFilter = .nearest
+        picture.anchorPoint = .zero
+        layer.addSublayer(picture)
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        relink()
+    }
+
+    private func relink() {
+        let on = running && window != nil
+        if on, link == nil {
+            let l = CADisplayLink(target: Tick(self), selector: #selector(Tick.fire(_:)))
+            l.preferredFrameRateRange = Self.calm
+            fast = false
+            l.add(to: .main, forMode: .common)
+            link = l
+        } else if !on {
+            stop()
+        }
+    }
+
+    func stop() {
+        link?.invalidate()
+        link = nil
+    }
+
+    fileprivate func step(_ l: CADisplayLink) {
+        guard let engine, let render, bounds.width > 0, bounds.height > 0 else { return }
+        // The time this frame will be shown, so motion is spaced by the display, not by when the work got done.
+        let date = Date(timeIntervalSinceNow: l.targetTimestamp - CACurrentMediaTime())
+        guard let img = render(engine, date, bounds.size) else { return }
+        if engine.camMoving != fast {
+            fast = engine.camMoving
+            l.preferredFrameRateRange = fast ? Self.quick : Self.calm
+        }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        picture.contents = img
+        picture.frame = CGRect(x: -engine.shift.width, y: -engine.shift.height,
+                               width: CGFloat(img.width) * WorldEngine.scale, height: CGFloat(img.height) * WorldEngine.scale)
+        CATransaction.commit()
+    }
+}
+
+/// The display link holds its target strongly: this holds the view weakly, so the view can go.
+@MainActor
+private final class Tick: NSObject {
+    weak var view: WorldLayerView?
+    init(_ view: WorldLayerView) { self.view = view }
+    @objc func fire(_ l: CADisplayLink) { view?.step(l) }
 }

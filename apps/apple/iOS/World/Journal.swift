@@ -230,11 +230,10 @@ struct WorldHome: View {
 
     private var topBar: some View {
         HStack {
-            Button { show(.pet) } label: {
-                Text(view.petName ?? view.display.stageName).font(.headline).padding(.horizontal, 14).frame(height: 40)
-            }
-            .buttonStyle(.plain)
-            .glassCapsule(interactive: true)
+            // Just its name: the book in the corner is the way into the journal.
+            Text(view.petName ?? view.display.stageName).font(.headline).padding(.horizontal, 14).frame(height: 40)
+                .glassCapsule()
+                .accessibilityAddTraits(.isHeader)
             if bell {
                 Button {
                     Task {

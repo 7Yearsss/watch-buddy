@@ -114,7 +114,7 @@ struct FriendsScreen: View {
                 } label: {
                     HStack(spacing: 6) {
                         Text(view.petName ?? view.display.stageName.localizedCapitalized).font(.title2.weight(.heavy))
-                        Image(systemName: "pencil").font(.footnote.weight(.bold)).foregroundStyle(Palette.muted)
+                        Image(systemName: "pencil").font(.footnote.weight(.bold)).foregroundStyle(Tone.muted)
                     }
                 }
                 .buttonStyle(.plain)
@@ -139,7 +139,7 @@ struct FriendsScreen: View {
             Button { adding = true } label: {
                 Label("加好友", systemImage: "person.badge.plus").frame(maxWidth: .infinity)
             }
-            .primaryButton()
+            .mainButton()
         }
         .padding(.vertical, 12)
         .frame(maxWidth: .infinity)
@@ -283,7 +283,7 @@ private struct CodeTicket: View {
             .accessibilityLabel(Text("分享"))
         }
         .padding(.horizontal, 12).padding(.vertical, 6)
-        .background(Palette.chip, in: .capsule)
+        .background(Tone.chip, in: .capsule)
         .sensoryFeedback(.success, trigger: copied)
     }
 }
@@ -383,7 +383,7 @@ private struct FriendCard: View {
             }
             .buttonStyle(.plain)
             .foregroundStyle(friend.giftedToday ? AnyShapeStyle(Palette.faint) : AnyShapeStyle(Color.pink))
-            .background(Palette.chip, in: .circle)
+            .background(Tone.chip, in: .circle)
             .changeEffect(.spray(origin: .center) { Image(systemName: "heart.fill").foregroundStyle(.pink) }, value: friend.giftedToday, isEnabled: friend.giftedToday && !reduceMotion)
             .disabled(friend.giftedToday)
             .sensoryFeedback(.impact(weight: .light), trigger: friend.giftedToday)
@@ -420,7 +420,7 @@ struct SparRow: View {
                     PetFigure(look: look, size: 44)
                     VStack(alignment: .leading, spacing: 3) {
                         HStack(spacing: 5) {
-                            Image(systemName: spar.challenged ? "arrow.up.right" : "arrow.down.left").font(.caption.weight(.bold)).foregroundStyle(Palette.muted)
+                            Image(systemName: spar.challenged ? "arrow.up.right" : "arrow.down.left").font(.caption.weight(.bold)).foregroundStyle(Tone.muted)
                             Text(spar.friendName).font(.subheadline.weight(.semibold))
                         }
                         HStack(spacing: 6) {
@@ -447,7 +447,7 @@ struct SparRow: View {
                         Button(Self.emoji[e] ?? e) { react(e) }
                     }
                 } label: {
-                    Image(systemName: "face.smiling").font(.title3).foregroundStyle(Palette.muted).frame(width: 36, height: 36)
+                    Image(systemName: "face.smiling").font(.title3).foregroundStyle(Tone.muted).frame(width: 36, height: 36)
                 }
                 .accessibilityLabel(Text("回应"))
             }
@@ -493,7 +493,7 @@ private struct AddFriendSheet: View {
                         Text(ch)
                             .font(.system(.title, design: .monospaced).weight(.bold))
                             .frame(width: 44, height: 56)
-                            .background(Palette.chip, in: .rect(cornerRadius: 12))
+                            .background(Tone.chip, in: .rect(cornerRadius: 12))
                             .overlay {
                                 RoundedRectangle(cornerRadius: 12)
                                     .stroke(i == typed.count && focused ? Palette.accent : .clear, lineWidth: 2)
@@ -612,7 +612,7 @@ private struct SparSheet: View {
                     if model.busy == "spar" { ProgressView().tint(.white).frame(maxWidth: .infinity) }
                     else { Label("开打", systemImage: "bolt.fill").font(.title3.weight(.black)).frame(maxWidth: .infinity) }
                 }
-                .primaryButton()
+                .mainButton()
                 .disabled(attack == nil || stopped != nil)
                 .padding(.horizontal, 24)
                 .padding(.bottom, 16)
@@ -659,7 +659,7 @@ private struct ChargeBar: View {
                 ZStack(alignment: .leading) {
                     Capsule().fill(LinearGradient(colors: [Palette.chip, Color.yellow.opacity(0.85), Palette.chip], startPoint: .leading, endPoint: .trailing))
                         .frame(height: 12)
-                    Capsule().fill(Palette.ink)
+                    Capsule().fill(Tone.ink)
                         .frame(width: 6, height: 28)
                         .offset(x: pos * (g.size.width - 6))
                 }
@@ -766,7 +766,7 @@ private struct NewsRow: View {
                 }
             VStack(alignment: .leading, spacing: 2) {
                 Text(news.text).font(.subheadline.weight(.semibold)).lineLimit(2)
-                Text(news.date.dropFirst(5).replacingOccurrences(of: "-", with: "/")).font(.caption.monospacedDigit()).foregroundStyle(Palette.muted)
+                Text(news.date.dropFirst(5).replacingOccurrences(of: "-", with: "/")).font(.caption.monospacedDigit()).foregroundStyle(Tone.muted)
             }
             Spacer(minLength: 0)
             Button(action: cheer) {
@@ -880,13 +880,13 @@ private struct FriendProfile: View {
                             .background(Color.yellow.opacity(0.22), in: .capsule)
                             .foregroundStyle(.orange)
                     }
-                    Text("第 \(friend.dayNumber) 天").font(.caption.weight(.semibold)).foregroundStyle(Palette.muted)
+                    Text("第 \(friend.dayNumber) 天").font(.caption.weight(.semibold)).foregroundStyle(Tone.muted)
                 }
             }
             HStack(spacing: 22) {
                 stat(Text(verbatim: "\(friend.wins)–\(friend.losses)"), "figure.boxing")
                 ZStack {
-                    Circle().stroke(Palette.chip, lineWidth: 5)
+                    Circle().stroke(Tone.chip, lineWidth: 5)
                     Circle().trim(from: 0, to: shown ? min(1, Double(friend.togetherSteps) / Double(max(1, friend.togetherGoal))) : 0)
                         .stroke(friend.togetherSteps >= friend.togetherGoal ? Color.yellow : Palette.good, style: StrokeStyle(lineWidth: 5, lineCap: .round))
                         .rotationEffect(.degrees(-90))
@@ -906,7 +906,7 @@ private struct FriendProfile: View {
                 }
                 .buttonStyle(.plain)
                 .foregroundStyle(friend.giftedToday ? AnyShapeStyle(Palette.faint) : AnyShapeStyle(Color.pink))
-                .background(Palette.chip, in: .circle)
+                .background(Tone.chip, in: .circle)
                 .disabled(friend.giftedToday)
                 .accessibilityLabel(Text("送礼物"))
                 Button {
@@ -918,14 +918,14 @@ private struct FriendProfile: View {
                 }
                 .buttonStyle(.plain)
                 .foregroundStyle(friend.wavedToday ? AnyShapeStyle(Palette.faint) : AnyShapeStyle(Color.orange))
-                .background(Palette.chip, in: .circle)
+                .background(Tone.chip, in: .circle)
                 .disabled(friend.wavedToday)
                 .sensoryFeedback(.impact(weight: .light), trigger: waved)
                 .accessibilityLabel(Text("打招呼"))
                 Button(action: spar) {
                     Label("切磋", systemImage: "figure.boxing").frame(maxWidth: .infinity)
                 }
-                .primaryButton()
+                .mainButton()
                 .disabled(!canSpar)
                 .opacity(canSpar ? 1 : 0.4)
             }
@@ -1000,7 +1000,7 @@ private struct WeekPodium: View {
                     RoundedRectangle(cornerRadius: 6)
                         .fill(e.id == "me" ? AnyShapeStyle(Palette.accent.gradient) : AnyShapeStyle(Palette.chip))
                         .frame(width: 36, height: shown ? 14 + 70 * Double(e.growth) / Double(top) : 8)
-                    Text(verbatim: "\(e.growth)").font(.caption.weight(.bold).monospacedDigit()).foregroundStyle(Palette.muted)
+                    Text(verbatim: "\(e.growth)").font(.caption.weight(.bold).monospacedDigit()).foregroundStyle(Tone.muted)
                 }
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(e.name.map { Text($0) } ?? Text("我"))

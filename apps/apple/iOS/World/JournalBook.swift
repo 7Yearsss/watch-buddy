@@ -113,8 +113,10 @@ struct JournalBook: View {
     /// Pages are hosted by UIKit (the page curl), which doesn't pass SwiftUI's environment on: what they read goes by hand.
     @Environment(\.festiveTopper) private var festive
 
-    /// How much of a bookmark shows past the page.
-    static let tabReach: CGFloat = 40
+    /// How much of the chosen bookmark shows past the page (the rest is tucked under the page's edge).
+    static let tabReach: CGFloat = 32
+    /// How far a bookmark tucks under the page.
+    private static let tabTuck: CGFloat = 4
 
     var body: some View {
         GeometryReader { geo in
@@ -140,16 +142,17 @@ struct JournalBook: View {
             .padding(JournalArt.page == nil ? EdgeInsets() : JournalArt.pageInsets)
             .background { PaperPage().ignoresSafeArea() }
             .environment(\.inJournal, true)
+            .toggleStyle(SealToggleStyle())
             // It's paper in dark mode too: the pages read in their light inks.
             .environment(\.colorScheme, .light)
             .environment(\.closeJournal, JournalCloser(close: close))
             .environment(\.festiveTopper, festive)
     }
 
-    /// The bookmarks. The chosen one sits in front of the page (drawn in the front layer), the rest tuck behind it.
-    /// The back layer holds the buttons for all of them, so VoiceOver reads one list.
+    /// The bookmarks. The chosen one sits in front of the page (drawn in the front layer) and reaches further; the
+    /// rest tuck behind it. The back layer holds the buttons for all of them, so VoiceOver reads one list.
     private func tabs(front: Bool, x: CGFloat) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 4) {
             ForEach(JournalPage.allCases) { p in
                 let on = p == page
                 if front {
@@ -164,41 +167,41 @@ struct JournalBook: View {
                 }
             }
         }
-        .offset(x: x - 32, y: 132)
+        .offset(x: x - Self.tabTuck, y: 120)
         .allowsHitTesting(!front)
         .accessibilityHidden(front)
         .animation(Motion.fast, value: page)
     }
 
-    /// A bookmark: the kit's gold tab turned on its side, its icon on the part that shows.
+    /// A bookmark: the kit's gold tab, upright, at the page's two points a pixel (its file is the kit's 2x part, so
+    /// one point a file pixel); the chosen one is the longer tab. Its icon sits on the part that shows.
     private func tab(_ p: JournalPage, on: Bool) -> some View {
-        let height: CGFloat = on ? 54 : 42
+        let width: CGFloat = on ? 36 : 28
+        let shows = width - Self.tabTuck
         return ZStack(alignment: .leading) {
             if let art = on ? JournalArt.tabOn : JournalArt.tabOff {
-                Image(uiImage: art).interpolation(.none).resizable()
-                    .frame(width: height, height: 72)
-                    .rotationEffect(.degrees(-90))
-                    .frame(width: 72, height: height)
+                Image(uiImage: art).interpolation(.none).resizable().frame(width: width, height: 48)
             } else {
-                UnevenRoundedRectangle(cornerRadii: .init(bottomTrailing: 8, topTrailing: 8))
+                UnevenRoundedRectangle(cornerRadii: .init(bottomTrailing: 6, topTrailing: 6))
                     .fill(on ? Palette.accent : Palette.muted)
-                    .frame(width: 72, height: height)
+                    .frame(width: width, height: 48)
             }
             Group {
                 // Ninja Adventure's icons (CC0, JournalIcons/), the same pixels as the world.
                 if let icon = UIImage(named: "journal-tab-\(p)") {
-                    Image(uiImage: icon).interpolation(.none).resizable().frame(width: 24, height: 24)
-                        .opacity(on ? 1 : 0.85)
+                    Image(uiImage: icon).interpolation(.none).resizable().frame(width: 16, height: 16)
+                        .opacity(on ? 1 : 0.8)
                 } else {
                     Image(systemName: p.symbol)
-                        .font(.system(size: on ? 17 : 15, weight: .semibold))
+                        .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(Color(red: 0.36, green: 0.22, blue: 0.12))
                 }
             }
-            .frame(width: Self.tabReach, height: height)
-            .offset(x: 32)
+            .frame(width: shows, height: 48)
+            .offset(x: Self.tabTuck - 1)
         }
-        .frame(width: 72, height: height)
+        // The whole strip past the page answers a tap, even beside the shorter tabs.
+        .frame(width: Self.tabReach + Self.tabTuck, height: 48, alignment: .leading)
         .contentShape(.rect)
     }
 }

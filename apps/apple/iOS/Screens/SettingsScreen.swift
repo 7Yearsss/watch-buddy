@@ -25,6 +25,7 @@ struct SettingsScreen: View {
     var body: some View {
         NavigationStack {
             Form {
+                Group {
                 account
 
                 Section {
@@ -77,6 +78,8 @@ struct SettingsScreen: View {
                 }
 
                 Section { AboutRow(look: look ?? .pet(starter: "water", stage: "baby", variant: nil, shiny: false)) }
+                }
+                .paperRows()
             }
             .navigationTitle("设置")
             .navigationBarTitleDisplayMode(.inline)
@@ -113,7 +116,7 @@ struct SettingsScreen: View {
             ZStack {
                 if model.account?.apple == true {
                     Label("已通过 Apple 登录", systemImage: "checkmark.seal.fill")
-                        .foregroundStyle(Palette.ink)
+                        .foregroundStyle(Tone.ink)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .transition(.opacity.combined(with: .scale(scale: 0.96)))
                 } else {
@@ -143,7 +146,7 @@ struct SettingsScreen: View {
                         Image(systemName: "checkmark.circle.fill").foregroundStyle(.green).transition(.scale.combined(with: .opacity))
                     }
                 }
-                .foregroundStyle(Palette.ink)
+                .foregroundStyle(Tone.ink)
             }
             .animation(Motion.pop, value: model.account?.plus)
         }

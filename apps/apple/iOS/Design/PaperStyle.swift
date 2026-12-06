@@ -1,0 +1,231 @@
+import SwiftUI
+import UIKit
+
+// The journal's look for the app's own controls and colours: inside the journal (`inJournal`) they turn to the
+// kit's paper, leather and wax (Pixel Journal, private art, see JournalArt); everywhere else they stay as they were.
+
+extension JournalArt {
+    /// The kit's 2x parts: one point a file pixel, so two points a pixel of the art, like the page.
+    static let button = image("button")
+    static let buttonPressed = image("button-pressed")
+    static let buttonOff = image("button-off")
+    static let slot = image("slot")
+    static let slotOn = image("slot-on")
+    static let seal = image("seal")
+    static let divider = image("divider")
+}
+
+/// A colour that turns to the paper's inks inside the journal.
+struct Tone: ShapeStyle {
+    let plain: Color
+    let paper: Color
+
+    func resolve(in environment: EnvironmentValues) -> Color {
+        environment.inJournal ? paper : plain
+    }
+
+    /// The page behind everything: the paper itself shows through.
+    static let bg = Tone(plain: Palette.bg, paper: .clear)
+    static let card = Tone(plain: Palette.card, paper: Paper.card)
+    static let chip = Tone(plain: Palette.chip, paper: Paper.well.opacity(0.35))
+    static let ink = Tone(plain: Palette.ink, paper: Paper.ink)
+    static let muted = Tone(plain: Palette.muted, paper: Paper.soft)
+}
+
+// MARK: Buttons
+
+/// The kit's leather button, stretched by its middle (the rivets stay in the corners). It sinks when pressed.
+struct LeatherButtonStyle: ButtonStyle {
+    var large = false
+    @Environment(\.isEnabled) private var enabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        let down = configuration.isPressed
+        configuration.label
+            .font(PixelFont.font(16))
+            .foregroundStyle(enabled ? Color(red: 1, green: 0.94, blue: 0.80) : Color.white.opacity(0.75))
+            .lineLimit(1)
+            .padding(.horizontal, 18)
+            .padding(.top, down ? 5 : 2)
+            .padding(.bottom, down ? 3 : 6)
+            .frame(minHeight: large ? 48 : 38)
+            .frame(maxWidth: large ? .infinity : nil)
+            .background {
+                if let art = !enabled ? JournalArt.buttonOff : down ? JournalArt.buttonPressed : JournalArt.button {
+                    Image(uiImage: art).interpolation(.none)
+                        .resizable(capInsets: EdgeInsets(top: 8, leading: 8, bottom: 10, trailing: 8), resizingMode: .tile)
+                } else {
+                    RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color(red: 0.55, green: 0.30, blue: 0.20))
+                }
+            }
+            .contentShape(.rect)
+            .sensoryFeedback(.impact(weight: .light), trigger: down) { _, now in now }
+    }
+}
+
+/// A quieter button on the paper: the kit's paper slot, whose rim turns gold while pressed.
+struct PaperButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        let down = configuration.isPressed
+        configuration.label
+            .font(PixelFont.font(16))
+            .foregroundStyle(Paper.ink)
+            .lineLimit(1)
+            .padding(.horizontal, 16)
+            .frame(minHeight: 38)
+            .background {
+                if let art = down ? JournalArt.slotOn : JournalArt.slot {
+                    Image(uiImage: art).interpolation(.none)
+                        .resizable(capInsets: EdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 8), resizingMode: .tile)
+                } else {
+                    RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Paper.well.opacity(0.5))
+                }
+            }
+            .scaleEffect(down ? 0.97 : 1)
+            .animation(down ? Motion.press : Motion.pop, value: down)
+            .contentShape(.rect)
+    }
+}
+
+private struct JournalButton: ViewModifier {
+    let prominent: Bool
+    let large: Bool
+    @Environment(\.inJournal) private var inJournal
+
+    func body(content: Content) -> some View {
+        if inJournal {
+            if prominent { content.buttonStyle(LeatherButtonStyle(large: large)) } else { content.buttonStyle(PaperButtonStyle()) }
+        } else if prominent {
+            if large { content.primaryButton() } else { content.primaryButtonSmall() }
+        } else {
+            content.secondaryButtonSmall()
+        }
+    }
+}
+
+extension View {
+    /// The main action: glass everywhere, the leather button in the journal.
+    func mainButton() -> some View { modifier(JournalButton(prominent: true, large: true)) }
+    /// A smaller main action.
+    func mainButtonSmall() -> some View { modifier(JournalButton(prominent: true, large: false)) }
+    /// A second action beside a main one.
+    func otherButtonSmall() -> some View { modifier(JournalButton(prominent: false, large: false)) }
+}
+
+// MARK: Switches
+
+/// A switch in the journal: a paper box that the wax seal is stamped into when it's on.
+struct SealToggleStyle: ToggleStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        SealToggle(configuration: configuration)
+    }
+}
+
+private struct SealToggle: View {
+    let configuration: ToggleStyleConfiguration
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.isEnabled) private var enabled
+
+    var body: some View {
+        Button { configuration.isOn.toggle() } label: {
+            HStack(spacing: 12) {
+                configuration.label
+                Spacer(minLength: 8)
+                box
+            }
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .opacity(enabled ? 1 : 0.5)
+        .sensoryFeedback(trigger: configuration.isOn) { _, on in on ? .impact(weight: .medium) : .impact(weight: .light) }
+        .accessibilityRepresentation {
+            Toggle(isOn: configuration.$isOn) { configuration.label }
+        }
+    }
+
+    private var box: some View {
+        ZStack {
+            if let slot = JournalArt.slot {
+                Image(uiImage: slot).interpolation(.none).resizable()
+            } else {
+                RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Paper.well.opacity(0.5))
+            }
+            if configuration.isOn {
+                Group {
+                    if let seal = JournalArt.seal {
+                        Image(uiImage: seal).interpolation(.none).resizable()
+                    } else {
+                        Circle().fill(Color(red: 0.70, green: 0.15, blue: 0.15))
+                    }
+                }
+                .frame(width: 24, height: 24)
+                // Stamped: it comes down from above the box and lands with a little give; lifting it is quicker.
+                .transition(reduceMotion ? .opacity : .asymmetric(
+                    insertion: .scale(scale: 1.7).combined(with: .opacity),
+                    removal: .scale(scale: 0.7).combined(with: .opacity)))
+            }
+        }
+        .frame(width: 36, height: 36)
+        .animation(reduceMotion ? .easeOut(duration: 0.15) : .spring(duration: 0.3, bounce: 0.35), value: configuration.isOn)
+    }
+}
+
+// MARK: Lists
+
+/// A grouped list's rows on the journal's lighter paper, with ink rules between them.
+private struct PaperRows: ViewModifier {
+    @Environment(\.inJournal) private var inJournal
+
+    func body(content: Content) -> some View {
+        content
+            .listRowBackground(inJournal ? Paper.card : nil)
+            .listRowSeparatorTint(inJournal ? Paper.soft.opacity(0.3) : nil)
+    }
+}
+
+extension View {
+    func paperRows() -> some View { modifier(PaperRows()) }
+}
+
+/// A dotted rule, the journal's line under a heading.
+struct DottedRule: View {
+    var body: some View {
+        GeometryReader { geo in
+            Path { p in
+                p.move(to: CGPoint(x: 0, y: 1))
+                p.addLine(to: CGPoint(x: geo.size.width, y: 1))
+            }
+            .stroke(Paper.soft.opacity(0.45), style: StrokeStyle(lineWidth: 2, dash: [2, 2]))
+        }
+        .frame(height: 2)
+        .accessibilityHidden(true)
+    }
+}
+
+/// One line of figures: its name, then its value. In the journal it's a ledger line, the name and the value joined
+/// by a dotted leader; elsewhere the system's labelled row.
+struct LedgerRow: View {
+    let label: String
+    let icon: String
+    let value: String
+    @Environment(\.inJournal) private var inJournal
+
+    var body: some View {
+        if inJournal {
+            HStack(alignment: .lastTextBaseline, spacing: 8) {
+                Label(label, systemImage: icon).foregroundStyle(Paper.soft)
+                DottedRule().alignmentGuide(.lastTextBaseline) { $0[.bottom] + 3 }
+                Text(value).monospacedDigit().foregroundStyle(Paper.ink).fontWeight(.semibold)
+            }
+            .font(.subheadline)
+            .accessibilityElement(children: .combine)
+        } else {
+            LabeledContent {
+                Text(value).monospacedDigit()
+            } label: {
+                Label(label, systemImage: icon)
+            }
+            .font(.subheadline)
+        }
+    }
+}

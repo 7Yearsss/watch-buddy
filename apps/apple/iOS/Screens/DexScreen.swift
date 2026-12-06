@@ -31,7 +31,7 @@ struct DexScreen: View {
             .padding(16)
             .animation(Motion.base, value: page)
         }
-        .background(Palette.bg)
+        .background(Tone.bg)
         .navigationTitle("图鉴")
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
@@ -51,7 +51,7 @@ struct DexScreen: View {
                         .frame(maxWidth: .infinity, minHeight: 36)
                         .foregroundStyle(page == i ? Palette.ink : Palette.muted)
                         .background {
-                            if page == i { Capsule().fill(Palette.card).matchedGeometryEffect(id: "on", in: tabs) }
+                            if page == i { Capsule().fill(Tone.card).matchedGeometryEffect(id: "on", in: tabs) }
                         }
                 }
                 .buttonStyle(.plain)
@@ -60,7 +60,7 @@ struct DexScreen: View {
             }
         }
         .padding(4)
-        .background(Palette.chip, in: .capsule)
+        .background(Tone.chip, in: .capsule)
         .animation(Motion.pop, value: page)
         .sensoryFeedback(.selection, trigger: page)
     }
@@ -78,7 +78,7 @@ struct DexScreen: View {
                         // Read as one: "12 / 30 caught" (the real count, not the one still counting up).
                         .accessibilityLabel(Text(verbatim: "\(captured) ") + Text("/ \(view.roster.count) 已收服"))
                         .changeEffect(.rise(origin: .top) { Image(systemName: "sparkle").foregroundStyle(Palette.good) }, value: filled)
-                    Text("/ \(view.roster.count) 已收服").font(.headline).foregroundStyle(Palette.muted)
+                    Text("/ \(view.roster.count) 已收服").font(.headline).foregroundStyle(Tone.muted)
                         .accessibilityHidden(true)
                     Spacer()
                     let shinies = view.roster.filter(\.shiny).count
@@ -135,7 +135,7 @@ struct DexScreen: View {
         } label: {
             ZStack {
                 if t == nil {
-                    Circle().fill(Palette.chip)
+                    Circle().fill(Tone.chip)
                     Image(systemName: "square.grid.2x2.fill")
                         .font(.caption.weight(.bold))
                         .foregroundStyle(on ? Palette.ink : Palette.muted)
@@ -256,7 +256,7 @@ struct DexDetail: View {
             }
             .padding(.bottom, 32)
         }
-        .background(Palette.bg)
+        .background(Tone.bg)
         .ignoresSafeArea(.container, edges: .top)
         .task { await reveal() }
         .onDisappear { hopTask?.cancel() }
@@ -275,7 +275,7 @@ struct DexDetail: View {
                 .padding(.bottom, 20)
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
-            Hill().fill(Palette.bg).frame(height: 70).accessibilityHidden(true)
+            Hill().fill(Tone.bg).frame(height: 70).accessibilityHidden(true)
             monster.padding(.bottom, 30)
         }
         .frame(height: 360)
@@ -419,7 +419,7 @@ struct DexDetail: View {
                 }
             Text(verbatim: date.map(short) ?? "--/--")
                 .font(.caption.weight(.semibold).monospacedDigit())
-                .foregroundStyle(Palette.muted)
+                .foregroundStyle(Tone.muted)
                 .opacity(date == nil ? 0 : 1)
         }
         .scaleEffect(shown ? 1 : 0.5)
@@ -544,7 +544,7 @@ struct CollectionBook: View {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Text("\(shown ? found : 0)").font(.system(size: 44, weight: .heavy, design: .rounded).monospacedDigit())
                     .contentTransition(.numericText(value: Double(shown ? found : 0)))
-                Text("/ \(view.itemBook.count)").font(.headline).foregroundStyle(Palette.muted)
+                Text("/ \(view.itemBook.count)").font(.headline).foregroundStyle(Tone.muted)
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text(verbatim: "\(found) / \(view.itemBook.count)"))
@@ -597,8 +597,8 @@ private struct ItemTile: View {
                 } else if count > 1 {
                     Text("\(count)").font(.caption2.weight(.heavy).monospacedDigit())
                         .padding(.horizontal, 6).padding(.vertical, 2)
-                        .background(Palette.ink, in: .capsule)
-                        .foregroundStyle(Palette.bg)
+                        .background(Tone.ink, in: .capsule)
+                        .foregroundStyle(Tone.bg)
                         .offset(x: 4, y: -4)
                 }
             }

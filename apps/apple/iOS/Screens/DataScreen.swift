@@ -57,17 +57,12 @@ struct DataScreen: View {
                     VStack(alignment: .leading, spacing: 12) {
                     if let day {
                         ForEach(rows(day), id: \.label) { row in
-                            LabeledContent {
-                                Text(row.value).monospacedDigit()
-                            } label: {
-                                Label(row.label, systemImage: row.icon)
-                            }
-                            .font(.subheadline)
+                            LedgerRow(label: row.label, icon: row.icon, value: row.value)
                         }
                     } else if loading {
                         ProgressView().frame(maxWidth: .infinity)
                     } else {
-                        Text("还没有数据").foregroundStyle(Palette.muted)
+                        Text("还没有数据").foregroundStyle(Tone.muted)
                     }
                     }
                     .surface()
@@ -78,7 +73,7 @@ struct DataScreen: View {
             .padding(.bottom, 32)
             .animation(Motion.base, value: nights.isEmpty)
         }
-        .background(Palette.bg)
+        .background(Tone.bg)
         .navigationTitle("数据")
         .task { await load() }
         .task { await loadSleep() }
@@ -220,7 +215,7 @@ struct SleepChart: View {
                             HStack(spacing: 6) {
                                 if let d = QualityCalendar.parse(night.date) {
                                     Text(d, format: .dateTime.month(.defaultDigits).day())
-                                        .font(.caption2.weight(.semibold)).foregroundStyle(Palette.muted)
+                                        .font(.caption2.weight(.semibold)).foregroundStyle(Tone.muted)
                                 }
                                 if let minutes = night.minutes {
                                     Text(Self.duration(minutes))
@@ -234,7 +229,7 @@ struct SleepChart: View {
                                     }
                                     .labelStyle(.titleAndIcon)
                                     .font(.caption2.weight(.semibold).monospacedDigit())
-                                    .foregroundStyle(Palette.muted)
+                                    .foregroundStyle(Tone.muted)
                                 }
                             }
                             .padding(.horizontal, 8).padding(.vertical, 4)
@@ -400,7 +395,7 @@ struct WeeklyQuality: View {
                         .annotation(position: .top, overflowResolution: .init(x: .fit(to: .chart), y: .disabled)) {
                             HStack(spacing: 6) {
                                 Text(week.start, format: .dateTime.month(.defaultDigits).day())
-                                    .font(.caption2.weight(.semibold)).foregroundStyle(Palette.muted)
+                                    .font(.caption2.weight(.semibold)).foregroundStyle(Tone.muted)
                                 Text(Self.score(week))
                                     .font(.caption.weight(.bold).monospacedDigit())
                             }
@@ -476,7 +471,7 @@ struct QualityCalendar: View {
                         .aspectRatio(1, contentMode: .fit)
                         .overlay {
                             if i % 2 == 0 {
-                                Text(Self.weekdays[i]).font(.caption2.weight(.semibold)).foregroundStyle(Palette.muted)
+                                Text(Self.weekdays[i]).font(.caption2.weight(.semibold)).foregroundStyle(Tone.muted)
                             }
                         }
                 }
@@ -499,7 +494,7 @@ struct QualityCalendar: View {
                             .popover(isPresented: Binding(get: { picked == cell.id }, set: { if !$0 { picked = nil } })) {
                                 VStack(spacing: 2) {
                                     if let d = cell.date.flatMap(Self.parse) {
-                                        Text(d, format: .dateTime.month().day().weekday(.abbreviated)).font(.caption.weight(.semibold)).foregroundStyle(Palette.muted)
+                                        Text(d, format: .dateTime.month().day().weekday(.abbreviated)).font(.caption.weight(.semibold)).foregroundStyle(Tone.muted)
                                     }
                                     Text("\(cell.quality ?? 0)").font(.title2.weight(.heavy)).monospacedDigit().foregroundStyle(tint)
                                 }
@@ -591,7 +586,7 @@ struct WeekCompare: View {
                     }
                     VStack(alignment: .trailing, spacing: 2) {
                         Text(value(r.metric, r.now)).font(.subheadline.weight(.bold).monospacedDigit())
-                        Text(value(r.metric, r.before)).font(.caption.monospacedDigit()).foregroundStyle(Palette.muted)
+                        Text(value(r.metric, r.before)).font(.caption.monospacedDigit()).foregroundStyle(Tone.muted)
                     }
                     .frame(width: 64, alignment: .trailing)
                     Image(systemName: r.now > r.before ? "arrow.up.right" : r.now < r.before ? "arrow.down.right" : "equal")
