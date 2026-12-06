@@ -21,6 +21,7 @@ struct JournalToday: View {
                 JournalScene(page: .today, pet: .init(view.display))
                 if let card = view.card { lastNight(card) }
                 tiles
+                if !model.echoesToday.isEmpty { EchoCard(echoes: model.echoesToday, names: typeNames) }
                 if let wish = view.wish { wishCard(kind: wish.kind, target: wish.target, text: wish.text, kept: wish.kept) }
                 if !view.letters.isEmpty {
                     LettersSection(letters: view.letters.map { .init(date: $0.date, read: $0.read) }) { openLetter = $0 }
@@ -154,6 +155,10 @@ struct JournalToday: View {
         .sensoryFeedback(.success, trigger: kept) { old, new in !old && new }
     }
 
+    private var typeNames: [String: String] {
+        Dictionary(view.roster.map { ($0.element, $0.typeName) }, uniquingKeysWith: { a, _ in a })
+    }
+
     private var walkTarget: Double? {
         guard let w = view.wish, w.kind == "walk" else { return nil }
         return w.target
@@ -211,6 +216,46 @@ struct Tile: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .paperCard(padding: 10)
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// Today so far against your usual, for each of the eight types (the engine's echoes, worked out on the phone): a bar
+/// up in the type's colour where today is above your usual, down and faded where it's below, level at the line.
+struct EchoCard: View {
+    let echoes: [String: Double]
+    let names: [String: String]
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private static let order = ["grass", "water", "shadow", "fire", "fighting", "flying", "electric", "ground"]
+
+    var body: some View {
+        HStack(alignment: .bottom, spacing: 6) {
+            ForEach(Self.order, id: \.self) { type in
+                let v = max(-1, min(1, echoes[type] ?? 0))
+                VStack(spacing: 5) {
+                    GeometryReader { g in
+                        let half = g.size.height / 2
+                        ZStack {
+                            Rectangle().fill(Paper.well).frame(height: 1.5)
+                            RoundedRectangle(cornerRadius: 3)
+                                .fill(Palette.type(type).opacity(v >= 0 ? 1 : 0.4))
+                                .frame(height: max(3, abs(v) * half))
+                                .offset(y: v >= 0 ? -abs(v) * half / 2 : abs(v) * half / 2)
+                        }
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    }
+                    .frame(height: 64)
+                    .opacity(echoes[type] == nil ? 0.3 : 1)
+                    Text(names[type] ?? "").font(.caption2.weight(.bold)).foregroundStyle(Paper.soft).lineLimit(1)
+                }
+                .frame(maxWidth: .infinity)
+                .accessibilityElement()
+                .accessibilityLabel(Text(names[type] ?? type))
+                .accessibilityValue(v > 0.05 ? Text("比平时高") : v < -0.05 ? Text("比平时低") : Text("和平时一样"))
+            }
+        }
+        .animation(reduceMotion ? nil : .spring(duration: 0.5, bounce: 0.2), value: echoes)
+        .paperCard(padding: 12)
     }
 }
 

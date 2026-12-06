@@ -98,6 +98,11 @@ final class AppModel {
     }
     /// Today so far, read on the phone (docs/design/11, "白天这层"); never uploaded.
     var stepsSoFar: Double?
+    /// Today so far against your usual, one echo per type (-1…1), worked out on the phone by the engine itself
+    /// (RulesEngine). Never uploaded.
+    var echoesToday: [String: Double] = [:]
+    /// Finished days read from Health, kept: the days before today don't change.
+    private var pastDays: [String: DailyHealth] = [:]
     /// Today's resting heart rate (Health), for the heartbeat you feel holding the pet.
     var restingHr: Double?
 
@@ -569,6 +574,24 @@ final class AppModel {
         guard !demo, HealthReader.isAvailable, let input = try? await reader.dayInput(for: Self.dayString(.now)) else { return }
         stepsSoFar = input.steps
         if let hr = input.restingHr { restingHr = hr }
+        await refreshEchoes(today: DayRules.day(input))
+    }
+
+    /// The four weeks before today (the engine's baseline window), then today's echoes from them.
+    private func refreshEchoes(today: DailyHealth) async {
+        var history: [DailyHealth] = []
+        let cal = Calendar.current
+        for back in (1...28).reversed() {
+            guard let date = cal.date(byAdding: .day, value: -back, to: .now) else { continue }
+            let key = Self.dayString(date)
+            if let day = pastDays[key] {
+                history.append(day)
+            } else if let day = try? await reader.day(key) {
+                pastDays[key] = day
+                history.append(day)
+            }
+        }
+        echoesToday = RulesEngine.shared.todayEchoes(today, history: history)
     }
 
     private func act(_ id: String, _ work: @escaping () async throws -> PetView?) async {
