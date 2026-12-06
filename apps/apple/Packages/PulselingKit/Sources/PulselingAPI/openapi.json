@@ -1904,6 +1904,110 @@
             ],
             "description": "What the last outing brought back"
           },
+          "trip": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "dest": {
+                "type": "string"
+              },
+              "goal": {
+                "type": "integer",
+                "description": "Steps the whole way takes"
+              },
+              "walked": {
+                "type": "integer",
+                "description": "Road on settled days from the day it left (workout minutes counted). The road so far is max(0, walked + today's live steps − stepsAt)"
+              },
+              "stepsAt": {
+                "type": "integer",
+                "description": "Today's steps when it left (they were walked before it set off)"
+              },
+              "got": {
+                "type": "integer",
+                "description": "Stops that have already written home (of 3)"
+              },
+              "startedAt": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "dest",
+              "goal",
+              "walked",
+              "stepsAt",
+              "got",
+              "startedAt"
+            ],
+            "description": "The trip it is on (docs/design/25): the steps you walk are its road"
+          },
+          "mail": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "dest": {
+                "type": "string"
+              },
+              "stop": {
+                "type": "integer"
+              },
+              "at": {
+                "type": "number"
+              },
+              "beans": {
+                "type": "integer"
+              },
+              "souvenir": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "dest",
+              "stop",
+              "at",
+              "beans",
+              "souvenir"
+            ],
+            "description": "The last card it sent from the road; `stop` 3 is the arrival"
+          },
+          "trips": {
+            "type": "integer",
+            "description": "Trips finished"
+          },
+          "places": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "goal": {
+                  "type": "integer"
+                },
+                "souvenir": {
+                  "type": "string"
+                },
+                "beans": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "id",
+                "goal",
+                "souvenir",
+                "beans"
+              ]
+            },
+            "description": "Where it can go"
+          },
           "board": {
             "type": "object",
             "properties": {
@@ -2128,7 +2232,10 @@
               "bathe",
               "go",
               "recall",
-              "claim"
+              "claim",
+              "travel",
+              "mail",
+              "home"
             ]
           },
           "kind": {
@@ -2155,6 +2262,11 @@
             ],
             "maxLength": 20,
             "description": "A food from the pocket packed for the way (go)"
+          },
+          "dest": {
+            "type": "string",
+            "maxLength": 20,
+            "description": "Where to (travel)"
           },
           "place": {
             "type": "string",
@@ -2192,7 +2304,7 @@
           "todaySteps": {
             "type": "number",
             "minimum": 0,
-            "description": "Steps so far today (plant, harvest, go, recall, claim)"
+            "description": "Steps so far today (plant, harvest, go, recall, claim, travel, mail)"
           }
         },
         "required": [

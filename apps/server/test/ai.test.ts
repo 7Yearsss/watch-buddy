@@ -97,6 +97,28 @@ describe("/v1/line", () => {
     expect(seen).toContain("送信");
   });
 
+  it("sends a card from the road on a trip, and the arrival brings the souvenir", async () => {
+    let seen = "";
+    const t = await hatched({ complete: async (_s, u) => ((seen = u), "走到海边了，风里有咸味") });
+    expect((await t.call("POST", "/v1/world", { action: "travel", dest: "seaside", todaySteps: 0 })).status).toBe(200);
+    expect((await t.call("POST", "/v1/world", { action: "mail", todaySteps: 100 })).status).toBe(409);
+    const first = await t.call("POST", "/v1/world", { action: "mail", todaySteps: 20_000 });
+    expect(first.status).toBe(200);
+    expect(first.body.world.trip).toMatchObject({ dest: "seaside", got: 1, goal: 60000 });
+    expect(first.body.world.mail).toMatchObject({ stop: 1, souvenir: null });
+    const card = await t.call("POST", "/v1/line", { scene: "postcard", key: String(Math.round(first.body.world.mail.at)) });
+    expect(card.body).toEqual({ text: "走到海边了，风里有咸味" });
+    expect(seen).toContain("海边");
+    expect((await t.call("POST", "/v1/world", { action: "go", kind: "work", job: "courier", hours: 1, todaySteps: 0 })).status).toBe(409);
+    const done = await t.call("POST", "/v1/world", { action: "mail", todaySteps: 60_000 });
+    expect(done.status).toBe(200);
+    expect(done.body.world.mail).toMatchObject({ stop: 2 });
+    const end = await t.call("POST", "/v1/world", { action: "mail", todaySteps: 60_000 });
+    expect(end.body.world.mail).toMatchObject({ stop: 3, souvenir: "shell", beans: 30 });
+    expect(end.body.world.trip).toBeNull();
+    expect(end.body.world.trips).toBe(1);
+  });
+
   it("keeps the weekly letter for Plus, and without a letter or Plus says nothing", async () => {
     let calls = 0;
     const t = await hatched({ complete: async () => (calls++, "这一周真好") });

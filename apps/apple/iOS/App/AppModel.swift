@@ -609,6 +609,40 @@ final class AppModel {
         }
     }
 
+    // MARK: Trips (docs/design/25)
+
+    /// Sets out, or is called home. The server's answer is the new state of things.
+    @discardableResult
+    func travel(_ action: WorldAction) async -> Bool {
+        if demo { return false }
+        busy = "trip"
+        defer { busy = nil }
+        do {
+            view = try await service.world(action)
+            var rate: Float = 1
+            if case .home = action { rate = 1.15 }
+            JournalSound.world("swoosh", volume: 0.35, rate: rate)
+            Analytics.event("trip", ["action": Analytics.kind(action)])
+            return true
+        } catch {
+            self.error = Self.describe(error)
+            if let v = try? await service.pet() { view = v }
+            return false
+        }
+    }
+
+    /// The road has reached a stop it hasn't written home from yet: the next card (one at a time, quietly).
+    func collectMail() async {
+        guard !demo, busy == nil else { return }
+        while let t = trip, tripStopsReached > t.got {
+            busy = "trip"
+            defer { busy = nil }
+            guard let v = try? await service.world(.mail(todaySteps: stepsSoFar ?? 0)) else { return }
+            view = v
+            Analytics.event("trip", ["action": "mail"])
+        }
+    }
+
     /// Its time is up: bring it home (the world plays it walking back).
     func homeIfDue() async {
         guard !demo, busy == nil, let o = view?.world?.outing, Date(timeIntervalSince1970: o.end / 1000) <= .now else { return }

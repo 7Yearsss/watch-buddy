@@ -37,6 +37,7 @@ struct WorldHome: View {
     /// A first time just happened: its stamp comes down.
     @State private var ceremony: Firsts.Kind?
     @AppStorage("outing.seen") private var backSeen = 0.0
+    @AppStorage("trip.mailSeen") private var mailSeen = 0.0
     @AppStorage("firsts.seeded") private var firstsSeeded = false
     /// The first day's steps done so far (FirstDay); "done" once through, and for everyone from before it.
     @AppStorage(FirstDay.key) private var firstDay = FirstDay.over
@@ -136,6 +137,14 @@ struct WorldHome: View {
                 withAnimation(Motion.base) { ceremony = first }
             }
         }
+        .onChange(of: view.world?.mail?.at) { _, at in
+            // A card from the road: kept now, its line asked for.
+            guard let at, at > mailSeen, let m = view.world?.mail else { return }
+            mailSeen = at
+            Postcards.add(trip: m.dest, stop: m.stop, at: m.at, beans: m.beans, souvenir: m.souvenir)
+            Task { await model.writePostcard(m.at) }
+        }
+        .onChange(of: model.tripStopsReached) { _, _ in Task { await model.collectMail() } }
         .onChange(of: view.world?.back?.at) { _, at in
             // Home from an outing: once it has walked back up the path, what it brought.
             guard let at, at > backSeen, let back = OutingBack(view.world), view.world?.outing == nil else { return }
@@ -198,6 +207,7 @@ struct WorldHome: View {
                 while !Task.isCancelled {
                     model.refreshVisitors()
                     await model.homeIfDue()
+                    await model.collectMail()
                     try? await Task.sleep(for: .seconds(60))
                 }
             }
@@ -257,7 +267,7 @@ struct WorldHome: View {
             visitors: Dictionary(grouping: model.visitorsToday, by: \.spot).flatMap { spot, list in
                 list.enumerated().map { i, v in WorldEngine.Visitor(species: v.species, spot: spot, shiny: v.shiny, index: i) }
             },
-            out: w.outing != nil,
+            out: w.outing != nil || w.trip != nil,
             full: needs.full, clean: needs.clean, mood: needs.mood
         )
     }

@@ -57,6 +57,9 @@ import {
   studiedToday,
   WORK_HOURS,
   workCost,
+  DESTS,
+  destOf,
+  roadSettled,
 } from "@pulseling/game";
 import { addDays, getSkill, stageThreshold, knownSkills, petStats, petTypes, RARITIES, WILD_ROSTER, LIKES, LURE_SPOTS, SPOT_STAGE, weeklyEnergy, weeklyEnergyFraction } from "@pulseling/engine";
 
@@ -293,6 +296,10 @@ function board(s: GameState) {
     needs: { full: Math.round(n.full), clean: Math.round(n.clean), mood: Math.round(n.mood), at: now, drift: NEED_DRIFT },
     outing: o ? { kind: o.kind, id: o.id, hours: o.hours, start: o.start, end: o.end, lunch: o.lunch ?? null } : null,
     back: s.world.back ?? null,
+    trip: s.world.trip ? { dest: s.world.trip.dest, goal: destOf(s.world.trip.dest)?.goal ?? 0, walked: roadSettled(s, s.world.trip), stepsAt: s.world.trip.stepsAt, got: s.world.trip.got, startedAt: s.world.trip.startedAt } : null,
+    mail: s.world.mail ?? null,
+    trips: s.world.trips ?? 0,
+    places: DESTS.map((d) => ({ id: d.id, goal: d.goal, souvenir: d.souvenir, beans: d.beans })),
     board: {
       jobs: JOBS.map((j) => ({ id: j.id, rate: j.rate, open: jobOpen(s, j.id), needs: Object.entries(j.needs).map(([course, k]) => ({ course, n: k! })) })),
       courses: Object.entries(taken).map(([id, k]) => ({ id, taken: k })),

@@ -6,7 +6,7 @@ import SwiftUI
 enum Firsts {
     static let key = "firsts"
 
-    enum Kind: String, CaseIterable { case work, grade, find, boss, grow, friend }
+    enum Kind: String, CaseIterable { case work, grade, find, boss, grow, friend, trip }
 
     static func earned(_ raw: String) -> Set<Kind> { Set(raw.split(separator: ",").compactMap { Kind(rawValue: String($0)) }) }
 
@@ -39,6 +39,7 @@ enum Firsts {
         if view.battle?.won == true { out.append(.boss) }
         if view.display.stage.rawValue != "baby" { out.append(.grow) }
         if view.roster.contains { $0.captured } { out.append(.friend) }
+        if (view.world?.trips ?? 0) > 0 { out.append(.trip) }
         return out
     }
 
@@ -50,6 +51,7 @@ enum Firsts {
         case .boss: art("world-i-star", size)
         case .grow: art("world-i-seed", size)
         case .friend: art("world-i-clover", size)
+        case .trip: art("world-i-scroll", size)
         }
     }
 
@@ -65,6 +67,7 @@ enum Firsts {
         case .boss: "第一次打赢 Boss"
         case .grow: "第一次长大"
         case .friend: "第一次交到朋友"
+        case .trip: "第一次旅行回来"
         }
     }
 }

@@ -112,13 +112,19 @@ struct OutingSheet: View {
                 if let o = w?.outing {
                     out(kind: o.kind.rawValue, id: o.id, start: o.start, end: o.end)
                         .transition(.opacity.combined(with: .scale(scale: 0.97)))
+                } else if model.trip != nil {
+                    TripCard(model: model)
+                        .transition(.opacity.combined(with: .scale(scale: 0.97)))
                 } else if let w, w.board != nil {
                     work(w)
                     study(w)
+                    if let places = w.places, !places.isEmpty {
+                        TripPicker(model: model, places: places.map { (id: $0.id, goal: $0.goal, souvenir: $0.souvenir, beans: $0.beans) }) { dismiss() }
+                    }
                 }
             }
             .padding(20)
-            .animation(reduceMotion ? nil : Motion.base, value: w?.outing == nil)
+            .animation(reduceMotion ? nil : Motion.base, value: w?.outing == nil && w?.trip == nil)
         }
         .islandPanel()
     }
@@ -344,6 +350,11 @@ struct CareCard: View {
                                 .font(.caption.monospacedDigit().weight(.semibold))
                                 .frame(width: 64)
                         }
+                    } else if let t = model.trip {
+                        VStack(spacing: 6) {
+                            Image(systemName: Trips.symbol(t.dest)).font(.title3)
+                            ProgressView(value: min(1, t.road / max(1, t.goal))).tint(Paper.good).frame(width: 48)
+                        }
                     } else if let ui = UIImage(named: "world-i-letter") {
                         Image(uiImage: ui).interpolation(.none).resizable().frame(width: 28, height: 28)
                             .phaseAnimator([0.0, -8, 8, 0]) { c, a in c.rotationEffect(.degrees(a)) } animation: { _ in .easeInOut(duration: 0.14).delay(2.4) }
@@ -354,7 +365,7 @@ struct CareCard: View {
             }
             .padding(12)
             .paperCard(padding: 0)
-            .animation(Motion.base, value: view.world?.outing == nil)
+            .animation(Motion.base, value: view.world?.outing == nil && view.world?.trip == nil)
         }
         .buttonStyle(PressScale())
         .accessibilityLabel(Text("布告栏"))

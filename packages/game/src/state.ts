@@ -59,6 +59,7 @@ import { activeConfig, eventsOn, flag } from "./config";
 import { speciesMsg, typeMsg } from "./text";
 import { itemIdFromName, itemMsg, ITEMS, pickSurprise, TREASURE_ITEMS, type IdleMove, type Surprise } from "./surprise";
 import { expeditionFor, PLACE_ITEMS, type Expedition } from "./expedition";
+import { collectMail, endTrip, startTrip, type Mail, type Trip } from "./trip";
 import { bump as bumpNeeds, CATCH_MOOD, comeHome, FOOD_FULL, goOut, OutingRefusal, stroke, type Needs, type Outing, type Return } from "./outing";
 import { CHALLENGE_GROWTH, CHALLENGE_ITEMS, stepChallenge, type Challenge } from "./challenge";
 import { badges } from "./badges";
@@ -1074,6 +1075,10 @@ export interface WorldState {
   /** Out working or at class, and what the last outing brought back. */
   outing?: Outing | null;
   back?: Return | null;
+  /** The trip it is on, the last card it sent, and how many trips it has finished (docs/design/25). */
+  trip?: Trip | null;
+  mail?: Mail | null;
+  trips?: number;
   /** Classes taken, by stat; the day of the last one (one a day). */
   courses?: Partial<Record<Stat, number>>;
   studied?: string;
@@ -1181,7 +1186,10 @@ export type WorldAction =
   | { action: "bathe" }
   | { action: "go"; kind: "work" | "study"; id: string; hours: number; todaySteps: number; lunch?: string | null }
   | { action: "recall"; todaySteps: number }
-  | { action: "claim"; todaySteps: number };
+  | { action: "claim"; todaySteps: number }
+  | { action: "travel"; dest: string; todaySteps: number }
+  | { action: "mail"; todaySteps: number }
+  | { action: "home" };
 
 /** One thing done in the world at `now` (ms). Throws WorldRefusal when it can't be (nothing there, pocket empty, not ripe…). */
 export function worldAct(prev: GameState, a: WorldAction, now = Date.now()): GameState {
@@ -1251,11 +1259,24 @@ export function worldAct(prev: GameState, a: WorldAction, now = Date.now()): Gam
     case "claim":
       try {
         if (a.action === "go") {
+          if (w.trip) throw new WorldRefusal("travelling");
           if (a.lunch && !WORLD_FOODS.includes(a.lunch)) throw new WorldRefusal("not_food");
           if (a.lunch && !w.outing) take(a.lunch);
           goOut(s, now, a.kind, a.id, a.hours, a.todaySteps, a.lunch ?? null);
         }
         else comeHome(s, now, a.todaySteps, a.action === "recall");
+      } catch (e) {
+        if (e instanceof OutingRefusal) throw new WorldRefusal(e.code);
+        throw e;
+      }
+      break;
+    case "travel":
+    case "mail":
+    case "home":
+      try {
+        if (a.action === "travel") startTrip(s, now, a.dest, a.todaySteps);
+        else if (a.action === "mail") collectMail(s, now, a.todaySteps);
+        else endTrip(s);
       } catch (e) {
         if (e instanceof OutingRefusal) throw new WorldRefusal(e.code);
         throw e;

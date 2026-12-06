@@ -120,6 +120,28 @@ export const WorldView = z
       .nullable()
       .optional()
       .openapi({ description: "What the last outing brought back" }),
+    trip: z
+      .object({
+        dest: z.string(),
+        goal: z.number().int().openapi({ description: "Steps the whole way takes" }),
+        walked: z.number().int().openapi({ description: "Road on settled days from the day it left (workout minutes counted). The road so far is max(0, walked + today's live steps − stepsAt)" }),
+        stepsAt: z.number().int().openapi({ description: "Today's steps when it left (they were walked before it set off)" }),
+        got: z.number().int().openapi({ description: "Stops that have already written home (of 3)" }),
+        startedAt: z.number(),
+      })
+      .nullable()
+      .optional()
+      .openapi({ description: "The trip it is on (docs/design/25): the steps you walk are its road" }),
+    mail: z
+      .object({ dest: z.string(), stop: z.number().int(), at: z.number(), beans: z.number().int(), souvenir: z.string().nullable() })
+      .nullable()
+      .optional()
+      .openapi({ description: "The last card it sent from the road; `stop` 3 is the arrival" }),
+    trips: z.number().int().optional().openapi({ description: "Trips finished" }),
+    places: z
+      .array(z.object({ id: z.string(), goal: z.number().int(), souvenir: z.string(), beans: z.number().int() }))
+      .optional()
+      .openapi({ description: "Where it can go" }),
     board: z
       .object({
         jobs: z.array(z.object({ id: z.string(), rate: z.number().int(), open: z.boolean(), needs: z.array(z.object({ course: z.string(), n: z.number().int() })) })),
@@ -138,11 +160,12 @@ export const WorldView = z
 
 export const WorldActionBody = z
   .object({
-    action: z.enum(["dig", "place", "pickup", "plant", "harvest", "eat", "set", "unset", "buy", "pet", "bathe", "go", "recall", "claim"]),
+    action: z.enum(["dig", "place", "pickup", "plant", "harvest", "eat", "set", "unset", "buy", "pet", "bathe", "go", "recall", "claim", "travel", "mail", "home"]),
     kind: z.enum(["work", "study"]).optional().openapi({ description: "Going out to work or to a class (go)" }),
     job: z.string().max(20).optional().openapi({ description: "The job or the class (go)" }),
     hours: z.number().int().optional().openapi({ description: "How long a job (go)" }),
     lunch: z.string().max(20).nullable().optional().openapi({ description: "A food from the pocket packed for the way (go)" }),
+    dest: z.string().max(20).optional().openapi({ description: "Where to (travel)" }),
     place: z.enum(["fire", "pond", "garden", "rock"]).optional().openapi({ description: "Where to set something out, or take it from (set, unset)" }),
     index: z.number().int().optional().openapi({ description: "Which of the things at `place` (unset)" }),
     spot: z.number().int().optional(),
@@ -151,7 +174,7 @@ export const WorldActionBody = z
     y: z.number().optional(),
     id: z.number().int().optional(),
     plot: z.number().int().optional(),
-    todaySteps: z.number().min(0).optional().openapi({ description: "Steps so far today (plant, harvest, go, recall, claim)" }),
+    todaySteps: z.number().min(0).optional().openapi({ description: "Steps so far today (plant, harvest, go, recall, claim, travel, mail)" }),
   })
   .openapi("WorldActionBody");
 

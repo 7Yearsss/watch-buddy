@@ -13,6 +13,9 @@ struct Postcard: Codable, Identifiable, Equatable {
     let gain: Int
     let found: String?
     var line: String?
+    /// A card from a trip (docs/design/25): where, and which stop (3 is the arrival). Missing on the outing cards.
+    var dest: String? = nil
+    var stop: Int? = nil
 
     var id: Double { at }
     var date: Date { Date(timeIntervalSince1970: at / 1000) }
@@ -33,6 +36,14 @@ enum Postcards {
         var cards = all(UserDefaults.standard.string(forKey: key) ?? "")
         guard !cards.contains(where: { $0.at == back.at }) else { return }
         cards.insert(Postcard(at: back.at, work: back.work, kind: back.id, grade: back.grade, beans: back.beans, gain: back.gain, found: back.found, line: nil), at: 0)
+        save(Array(cards.prefix(limit)))
+    }
+
+    /// A card from the road: `found` is the souvenir it came home with (the arrival only).
+    static func add(trip dest: String, stop: Int, at: Double, beans: Int, souvenir: String?) {
+        var cards = all(UserDefaults.standard.string(forKey: key) ?? "")
+        guard !cards.contains(where: { $0.at == at }) else { return }
+        cards.insert(Postcard(at: at, work: false, kind: dest, grade: nil, beans: beans, gain: 0, found: souvenir, line: nil, dest: dest, stop: stop), at: 0)
         save(Array(cards.prefix(limit)))
     }
 
@@ -65,7 +76,9 @@ private struct PostcardPicture: View {
     var body: some View {
         ZStack {
             RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Paper.well.opacity(0.45))
-            if card.work, let ui = UIImage(named: Board.jobArt(card.kind)) {
+            if let dest = card.dest {
+                Image(systemName: Trips.symbol(dest)).font(.system(size: 30 * scale)).foregroundStyle(Paper.soft)
+            } else if card.work, let ui = UIImage(named: Board.jobArt(card.kind)) {
                 Image(uiImage: ui).interpolation(.none).resizable().scaledToFit().frame(width: 44 * scale, height: 44 * scale)
             } else {
                 Image(systemName: Board.courseSymbol(card.kind)).font(.system(size: 30 * scale)).foregroundStyle(Paper.soft)
@@ -141,7 +154,14 @@ struct PostcardSheet: View {
             HStack(spacing: 8) {
                 Text(card.date, format: .dateTime.month().day()).font(PixelFont.font(16))
                 Spacer(minLength: 8)
-                if card.work {
+                if let stop = card.stop {
+                    if card.beans > 0 {
+                        BeanIcon(size: 16)
+                        Text(verbatim: "+\(card.beans)").font(.subheadline.monospacedDigit().weight(.semibold))
+                    }
+                    Image(systemName: "flag.fill").font(.caption)
+                    Text(verbatim: "\(stop)/\(Trips.stops)").font(.subheadline.monospacedDigit().weight(.semibold))
+                } else if card.work {
                     BeanIcon(size: 16)
                     Text(verbatim: "+\(card.beans)").font(.subheadline.monospacedDigit().weight(.semibold))
                 } else {

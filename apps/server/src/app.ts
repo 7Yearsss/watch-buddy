@@ -96,6 +96,7 @@ export interface Deps {
 /** Names for the postcards' facts (the phone has its own for the screen). */
 const JOB_NAMES: Record<string, string> = { courier: "送信", shop: "看店", porter: "搬货", guide: "当向导" };
 const COURSE_NAMES: Record<string, string> = { hp: "体力课", attack: "攻击课", defense: "防御课", speed: "速度课", recovery: "恢复课" };
+const DEST_NAMES: Record<string, string> = { meadow: "开满花的草地", forest: "森林", seaside: "海边", mountain: "雪山" };
 const HISTORY_DAYS = 28;
 /** Longest gap we fill with "not worn" days in one upload. */
 const MAX_GAP_DAYS = 90;
@@ -401,6 +402,9 @@ export function createApp(deps: Deps) {
         : b.action === "go" ? { action: "go", kind: need(b.kind), id: need(b.job), hours: b.hours ?? 0, todaySteps: steps, lunch: b.lunch ?? null }
         : b.action === "recall" ? { action: "recall", todaySteps: steps }
         : b.action === "claim" ? { action: "claim", todaySteps: steps }
+        : b.action === "travel" ? { action: "travel", dest: need(b.dest), todaySteps: steps }
+        : b.action === "mail" ? { action: "mail", todaySteps: steps }
+        : b.action === "home" ? { action: "home" }
         : { action: "eat", item: need(b.item) };
       try {
         return c.json(await viewAfter(c.get("locale"), c.get("userId"), (s) => worldAct(s, a, Date.now())), 200);
@@ -629,8 +633,17 @@ export function createApp(deps: Deps) {
       } else {
         // a postcard from an outing: the one it just came home from
         const back = s.world?.back;
+        const mail = s.world?.mail;
         key = asked ?? "";
-        if (back && key === String(Math.round(back.at)))
+        if (mail && key === String(Math.round(mail.at)))
+          facts = {
+            what: "旅行",
+            name: DEST_NAMES[mail.dest] ?? mail.dest,
+            走到了: mail.stop >= 3 ? "终点" : `全程的 ${mail.stop}/3`,
+            beans: mail.beans,
+            found: mail.souvenir ? t(itemMsg(mail.souvenir), "zh") : null,
+          };
+        else if (back && key === String(Math.round(back.at)))
           facts = {
             what: back.kind === "work" ? "打工" : "上课",
             name: (back.kind === "work" ? JOB_NAMES : COURSE_NAMES)[back.id] ?? back.id,

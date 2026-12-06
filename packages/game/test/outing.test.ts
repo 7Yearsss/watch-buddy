@@ -75,3 +75,63 @@ describe("outings", () => {
     expect(() => worldAct(s, { action: "go", kind: "work", id: "courier", hours: 1, todaySteps: 0, lunch: "carrot" }, T0)).toThrow(/not_in_pocket/);
   });
 });
+
+describe("trips (docs/design/25)", () => {
+  const go = (s: GameState, dest = "meadow", steps = 0) => worldAct(s, { action: "travel", dest, todaySteps: steps }, T0);
+
+  it("the road is the steps walked since it left; each third writes a card, the last one arrives with a souvenir", () => {
+    let s = go(game());
+    expect(s.world.trip).toMatchObject({ dest: "meadow", got: 0 });
+    expect(() => worldAct(s, { action: "mail", todaySteps: 7000 }, T0)).toThrow(); // 8000 to the first stop
+    s = worldAct(s, { action: "mail", todaySteps: 8000 }, T0 + 1);
+    expect(s.world.mail).toMatchObject({ dest: "meadow", stop: 1, beans: 0, souvenir: null });
+    expect(s.world.trip!.got).toBe(1);
+    expect(() => worldAct(s, { action: "mail", todaySteps: 8000 }, T0 + 2)).toThrow(); // already got that one
+    // a settled day of 9000 steps (liveDay) and today's 8000 more: 17000 → past the second stop (16000), not the third
+    s = liveDay(s, day(470));
+    s = worldAct(s, { action: "mail", todaySteps: 8000 }, T0 + 3);
+    expect(s.world.mail!.stop).toBe(2);
+    expect(() => worldAct(s, { action: "mail", todaySteps: 8000 }, T0 + 4)).toThrow();
+    const beans = s.world.beans;
+    s = worldAct(s, { action: "mail", todaySteps: 15000 }, T0 + 5);
+    expect(s.world.mail).toMatchObject({ stop: 3, beans: 10, souvenir: "clover" });
+    expect(s.world.trip).toBeNull();
+    expect(s.world.beans).toBe(beans + 10);
+    expect(s.world.pocket.clover).toBe(1);
+    expect(s.world.trips).toBe(1);
+  });
+
+  it("steps walked before it left that day don't count", () => {
+    let s = go(game(), "meadow", 5000);
+    expect(() => worldAct(s, { action: "mail", todaySteps: 12999 }, T0)).toThrow(); // 7999 on the road
+    s = worldAct(s, { action: "mail", todaySteps: 13000 }, T0);
+    expect(s.world.mail!.stop).toBe(1);
+  });
+
+  it("a workout counts as road, 100 steps a minute, 60 minutes at most", () => {
+    let s = go(game());
+    s = liveDay(s, { worn: true, steps: 0, cardioMinutes: 30, sleepMinutes: 470, standHours: 10 });
+    expect(() => worldAct(s, { action: "mail", todaySteps: 4999 }, T0)).toThrow(); // 3000 + 4999 < 8000
+    s = worldAct(s, { action: "mail", todaySteps: 5000 }, T0);
+    expect(s.world.mail!.stop).toBe(1);
+    // 200 minutes in a day counts as 60: 6000
+    let c = liveDay(go(game()), { worn: true, steps: 0, cardioMinutes: 200, sleepMinutes: 470, standHours: 10 });
+    expect(() => worldAct(c, { action: "mail", todaySteps: 1999 }, T0)).toThrow();
+    c = worldAct(c, { action: "mail", todaySteps: 2000 }, T0);
+    expect(c.world.mail!.stop).toBe(1);
+  });
+
+  it("one at a time: no outing on a trip, no trip on an outing; called home it keeps the cards", () => {
+    let s = go(game());
+    expect(() => worldAct(s, { action: "go", kind: "work", id: "courier", hours: 1, todaySteps: 0 }, T0)).toThrow();
+    expect(() => go(s, "forest")).toThrow();
+    expect(() => go(game(), "moon")).toThrow();
+    s = worldAct(s, { action: "mail", todaySteps: 8000 }, T0);
+    s = worldAct(s, { action: "home" }, T0 + 1);
+    expect(s.world.trip).toBeNull();
+    expect(s.world.mail!.stop).toBe(1);
+    expect(() => worldAct(s, { action: "home" }, T0 + 2)).toThrow();
+    const out = worldAct(game(), { action: "go", kind: "work", id: "courier", hours: 1, todaySteps: 0 }, T0);
+    expect(() => go(out)).toThrow();
+  });
+});

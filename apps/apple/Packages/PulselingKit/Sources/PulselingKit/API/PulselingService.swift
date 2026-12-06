@@ -40,6 +40,10 @@ public enum WorldAction: Equatable, Sendable {
     case goOut(kind: String, job: String, hours: Int, todaySteps: Double, lunch: String? = nil)
     case recall(todaySteps: Double)
     case claim(todaySteps: Double)
+    /// A trip (docs/design/25): set out for a place, collect the next card from the road, or be called home.
+    case travel(dest: String, todaySteps: Double)
+    case mail(todaySteps: Double)
+    case home
 
     var name: String {
         switch self {
@@ -48,6 +52,9 @@ public enum WorldAction: Equatable, Sendable {
         case .goOut: "go"
         case .recall: "recall"
         case .claim: "claim"
+        case .travel: "travel"
+        case .mail: "mail"
+        case .home: "home"
         case .setOut: "set"
         case .takeBack: "unset"
         case .buy: "buy"
@@ -545,7 +552,9 @@ public struct PulselingService: Sendable {
         case .goOut(let kind, let job, let hours, let steps, let lunch):
             json["kind"] = kind; json["job"] = job; json["hours"] = hours; json["todaySteps"] = max(0, steps)
             if let lunch { json["lunch"] = lunch }
-        case .recall(let steps), .claim(let steps): json["todaySteps"] = max(0, steps)
+        case .recall(let steps), .claim(let steps), .mail(let steps): json["todaySteps"] = max(0, steps)
+        case .travel(let dest, let steps): json["dest"] = dest; json["todaySteps"] = max(0, steps)
+        case .home: break
         }
         let body: Components.Schemas.WorldActionBody = try Self.decode(JSONSerialization.data(withJSONObject: json))
         switch try await client.worldAction(body: .json(body)) {
