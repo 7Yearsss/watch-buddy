@@ -108,6 +108,9 @@ final class AppModel {
     var beansToday = 0
     /// The pet's own words for this morning (written once a day on the server, kept on the phone); nil when there are none.
     var morningLine: String?
+    /// Plus: what the pet remembers being told (docs/design/24), and the turns left today, as last heard from the server.
+    var talkNotes: [TalkNote] = []
+    var talkLeft: Int?
     /// Finished days read from Health, kept: the days before today don't change.
     private var pastDays: [String: DailyHealth] = [:]
     /// Today's resting heart rate (Health), for the heartbeat you feel holding the pet.
@@ -275,6 +278,28 @@ final class AppModel {
         guard let text = try? await service.petLine(scene, key: key), !text.isEmpty else { return nil }
         d.set(text, forKey: stored)
         return text
+    }
+
+    /// Plus: say something to the pet and hear the server's answer; nil when this isn't Plus, offline, or it didn't catch that.
+    func talkRemote(_ text: String) async -> Talk? {
+        guard !demo, account?.plus == true, let r = try? await service.talk(text) else { return nil }
+        talkLeft = r.left
+        if let note = r.note { talkNotes.append(note) }
+        return r.reply == nil ? nil : r
+    }
+
+    func loadTalkNotes() async {
+        guard !demo, account?.plus == true, let r = try? await service.talkNotes() else { return }
+        talkNotes = r.notes
+        talkLeft = r.left
+    }
+
+    /// Make it forget one thing (gone from the server too).
+    func forget(_ note: TalkNote) async {
+        talkNotes.removeAll { $0 == note }
+        guard !demo, let r = try? await service.forgetTalkNote(note.id) else { return }
+        talkNotes = r.notes
+        talkLeft = r.left
     }
 
     /// The pet's one look at this week against last (kept per Monday): nil until there are two weeks to set side by side.

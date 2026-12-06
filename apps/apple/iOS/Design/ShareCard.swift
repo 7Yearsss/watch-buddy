@@ -198,6 +198,8 @@ struct ShareCard: View {
         case .pet:
             [d.stageName.localizedCapitalized, d.variantName, String(localized: "第 \(view.dayNumber) 天")].compactMap { $0 }.joined(separator: " · ")
         case .boss(let b):
+            // Plus: the pet's own line about this fight, when it has already written one
+            UserDefaults.standard.string(forKey: "line.battle.\(b.date)") ??
             b.log.filter { $0.side.rawValue == "pet" }.max { $0.damage < $1.damage }.map { "\($0.skillName) −\(Int($0.damage.rounded()))" }
         case .dex: name
         }

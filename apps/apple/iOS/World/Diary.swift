@@ -55,3 +55,43 @@ struct DiaryShelf: View {
         }
     }
 }
+
+/// Plus: what it remembers being told (docs/design/24), each one a note on the paper that can be taken back. Kept on
+/// the server, shown here; "forget" deletes it there too.
+struct RememberShelf: View {
+    @Bindable var model: AppModel
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        Group {
+            if model.account?.plus == true, !model.talkNotes.isEmpty {
+            VStack(alignment: .leading, spacing: 12) {
+                SectionHeader(title: "它记得")
+                VStack(spacing: 10) {
+                    ForEach(model.talkNotes) { note in
+                        HStack(alignment: .firstTextBaseline, spacing: 12) {
+                            Image(systemName: "pin.fill").font(.caption).foregroundStyle(Paper.soft)
+                            Text(note.text)
+                                .font(.system(.subheadline, design: .serif))
+                                .lineSpacing(4)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            Button {
+                                JournalSound.paper()
+                                Task { await model.forget(note) }
+                            } label: {
+                                Image(systemName: "xmark").font(.caption.weight(.bold)).foregroundStyle(Paper.soft).frame(width: 28, height: 28)
+                            }
+                            .buttonStyle(PressScale())
+                            .accessibilityLabel(Text("忘掉"))
+                        }
+                        .paperCard(padding: 12)
+                        .transition(.opacity.combined(with: .scale(scale: 0.96)))
+                    }
+                }
+                .animation(reduceMotion ? nil : Motion.base, value: model.talkNotes)
+            }
+            }
+        }
+        .task(id: model.account?.plus) { await model.loadTalkNotes() }
+    }
+}

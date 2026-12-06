@@ -2431,6 +2431,102 @@
           "scene"
         ]
       },
+      "Talk": {
+        "type": "object",
+        "properties": {
+          "reply": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "What it says back; null if it didn't catch that (not counted)"
+          },
+          "heavy": {
+            "type": "boolean",
+            "description": "True when the reply is the fixed, gentle one for heavy words: the model never saw them"
+          },
+          "left": {
+            "type": "integer",
+            "description": "Turns left today"
+          },
+          "note": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "text": {
+                "type": "string"
+              },
+              "at": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "text",
+              "at"
+            ],
+            "description": "Something it kept from this turn"
+          }
+        },
+        "required": [
+          "reply",
+          "heavy",
+          "left",
+          "note"
+        ]
+      },
+      "TalkRequest": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          }
+        },
+        "required": [
+          "text"
+        ]
+      },
+      "TalkNotes": {
+        "type": "object",
+        "properties": {
+          "notes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "text": {
+                  "type": "string"
+                },
+                "at": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "text",
+                "at"
+              ]
+            }
+          },
+          "left": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "notes",
+          "left"
+        ]
+      },
       "Chat": {
         "type": "object",
         "properties": {
@@ -4000,6 +4096,176 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Line"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or unknown token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No pet yet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/talk": {
+      "post": {
+        "operationId": "talk",
+        "summary": "Say something to the pet and hear it back (Plus, 20 a day)",
+        "description": "Typed words, an answer from the model in the pet's voice, checked like every other line. Heavy words never reach the model: the answer is a fixed gentle one (`heavy`), not counted. A model failure gives `reply: null`, not counted. It may keep one note about the owner (at most 20, each deletable).",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TalkRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Its answer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Talk"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or unknown token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Plus only",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No pet yet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "No turns left today",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/talk/notes": {
+      "get": {
+        "operationId": "talkNotes",
+        "summary": "What it remembers being told, and the turns left today",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The notes",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TalkNotes"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or unknown token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No pet yet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/talk/notes/{id}": {
+      "delete": {
+        "operationId": "forgetTalkNote",
+        "summary": "Make it forget one thing it was told",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "What's left",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TalkNotes"
                 }
               }
             }

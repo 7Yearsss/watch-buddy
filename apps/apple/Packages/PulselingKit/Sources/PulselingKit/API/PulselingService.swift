@@ -191,6 +191,35 @@ public struct PulselingService: Sendable {
         }
     }
 
+    /// Say something to the pet (Plus). The answer is nil when it didn't catch that (not counted); `heavy` marks the fixed,
+    /// gentle answer to heavy words, which never reached the model.
+    public func talk(_ text: String) async throws -> Talk {
+        let body: Components.Schemas.TalkRequest = try Self.decode(JSONEncoder().encode(["text": text]))
+        switch try await client.talk(body: .json(body)) {
+        case .ok(let r): return try JSONDecoder().decode(Talk.self, from: JSONEncoder().encode(try r.body.json))
+        case .undocumented(let status, _): throw PulselingError.server(status: status)
+        case let other: throw PulselingError.rejected("(other)")
+        }
+    }
+
+    /// What it remembers being told, and how many turns are left today.
+    public func talkNotes() async throws -> TalkNotes {
+        switch try await client.talkNotes() {
+        case .ok(let r): return try JSONDecoder().decode(TalkNotes.self, from: JSONEncoder().encode(try r.body.json))
+        case .undocumented(let status, _): throw PulselingError.server(status: status)
+        case let other: throw PulselingError.rejected("(other)")
+        }
+    }
+
+    /// Make it forget one thing.
+    public func forgetTalkNote(_ id: String) async throws -> TalkNotes {
+        switch try await client.forgetTalkNote(path: .init(id: id)) {
+        case .ok(let r): return try JSONDecoder().decode(TalkNotes.self, from: JSONEncoder().encode(try r.body.json))
+        case .undocumented(let status, _): throw PulselingError.server(status: status)
+        case let other: throw PulselingError.rejected("(other)")
+        }
+    }
+
     public func readLetter(_ date: String) async throws -> PetView {
         switch try await client.readLetter(path: .init(date: date)) {
         case .ok(let r): return try r.body.json
@@ -606,4 +635,24 @@ struct Headers: ClientMiddleware {
         if let token = tokens.load() { request.headerFields[.authorization] = "Bearer \(token)" }
         return try await next(request, body, baseURL)
     }
+}
+
+/// One thing the pet kept from what it was told.
+public struct TalkNote: Codable, Identifiable, Hashable, Sendable {
+    public let id: String
+    public let text: String
+    public let at: String
+}
+
+public struct TalkNotes: Codable, Sendable {
+    public let notes: [TalkNote]
+    public let left: Int
+}
+
+/// The pet's answer to something typed.
+public struct Talk: Codable, Sendable {
+    public let reply: String?
+    public let heavy: Bool
+    public let left: Int
+    public let note: TalkNote?
 }

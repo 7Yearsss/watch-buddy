@@ -1234,6 +1234,7 @@ struct ChatSection: View {
         .animation(Motion.base, value: view.chatsLeft)
         .sensoryFeedback(.impact(weight: .light), trigger: sent)
         .sensoryFeedback(.impact(weight: .light, intensity: 0.6), trigger: landed)
+        .task(id: model.account?.plus) { model.talk.plus = model.account?.plus == true }
         .task(id: view.chat.count) { await catchUp() }
         .task(id: landed) {
             // The reaction lasts a moment, then it settles.
@@ -1388,7 +1389,10 @@ extension ChatSection {
     private func send() {
         let words = typed
         typed = ""
-        Task { await model.talk.say(words, view: view) }
+        Task {
+            model.talk.plus = model.account?.plus == true
+            await model.talk.say(words, view: view, remote: model.account?.plus == true ? { await model.talkRemote($0) } : nil)
+        }
     }
 }
 

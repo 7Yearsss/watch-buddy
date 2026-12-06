@@ -20,15 +20,20 @@ final class PetTalk {
     }
 
     static let perDay = 3
+    /// Plus talks to the server's model, 20 a day.
+    static let plusPerDay = 20
+    var plus = false
+    private var perDay: Int { plus ? Self.plusPerDay : Self.perDay }
 
     private(set) var lines: [Line] = []
     private(set) var thinking = false
     private var day = ""
 
-    var left: Int { max(0, Self.perDay - lines.filter(\.mine).count) }
+    var left: Int { max(0, perDay - lines.filter(\.mine).count) }
 
     /// The on-device model can talk on this phone (iOS 26, Apple Intelligence on and ready).
     var available: Bool {
+        if plus { return true }
         #if canImport(FoundationModels)
         if #available(iOS 26, *) { return SystemLanguageModel.default.isAvailable }
         #endif
@@ -37,7 +42,8 @@ final class PetTalk {
 
     init() { load() }
 
-    func say(_ text: String, view: PetView) async {
+    /// `remote` is Plus's way: the server's model, with what it remembers; nil answer means fall back to the phone.
+    func say(_ text: String, view: PetView, remote: ((String) async -> Talk?)? = nil) async {
         let words = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !words.isEmpty, left > 0, !thinking else { return }
         load()
@@ -45,7 +51,12 @@ final class PetTalk {
         save()
         thinking = true
         defer { thinking = false }
-        let answer = await answer(to: words, view: view)
+        let answer: String
+        if let remote, let r = await remote(words), let reply = r.reply {
+            answer = reply
+        } else {
+            answer = await self.answer(to: words, view: view)
+        }
         lines.append(Line(mine: false, text: answer))
         save()
     }

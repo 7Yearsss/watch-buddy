@@ -57,7 +57,7 @@ import {
 } from "@pulseling/game";
 import { hashToken, newToken } from "./auth";
 import { AppleProofError, verifyIdentityToken, verifyNotice, verifyTransaction, type AppleKeys, type AppStoreNotice, type AppStoreTransaction } from "./apple";
-import { LineBody, LineView, Account, ApiError, ConfigBody, PublicConfig, Charge, ChatBody, DayResponse, DayUpload, EvolveBody, LoadoutBody, NewGame, PetView, TargetBody, AddFriendBody, DefenceBody, FriendsView, NameBody, ReactBody, SparBody, SparOutcome } from "./schema";
+import { LineBody, LineView, TalkBody, TalkView, TalkNotes, Account, ApiError, ConfigBody, PublicConfig, Charge, ChatBody, DayResponse, DayUpload, EvolveBody, LoadoutBody, NewGame, PetView, TargetBody, AddFriendBody, DefenceBody, FriendsView, NameBody, ReactBody, SparBody, SparOutcome } from "./schema";
 import { friendsView, nameOf, namesOf, TOGETHER_GOAL, togetherKey, weekSteps, record, sparSummary, type StoredSpar } from "./friends";
 import { squadView, SQUAD_MAX } from "./squads";
 import { privacyPage } from "./legal";
@@ -65,7 +65,7 @@ import { AccountInfo, AppleNoticeBody, AppleSignInBody, PlusSyncBody, WorldActio
 import { TopperBody, SkyBody, CatchBody, CatchOutcome, GiftOpened, PartnerBody, SquadInviteBody, SquadJoinBody, SquadView, TitleBody } from "./schema";
 import type { DayRow, Store } from "./store";
 import { petView, weeks } from "./view";
-import { say, type Facts, type Gateway } from "./ai";
+import { say, talk, isHeavy, HEAVY_REPLY, type Facts, type Gateway } from "./ai";
 
 export interface Deps {
   store: Store;
@@ -107,7 +107,7 @@ type Env = { Variables: { userId: string; locale: Locale } };
 
 class ApiFailure extends Error {
   constructor(
-    readonly status: 401 | 404 | 409 | 422 | 429,
+    readonly status: 401 | 403 | 404 | 409 | 422 | 429,
     readonly code: string,
     message: string,
   ) {
@@ -119,7 +119,9 @@ const err = (description: string) => ({ content: { "application/json": { schema:
 const json = <T extends z.ZodType>(schema: T, description: string) => ({ content: { "application/json": { schema } }, description });
 const body = <T extends z.ZodType>(schema: T) => ({ body: { content: { "application/json": { schema } }, required: true } });
 const authed = { security: [{ bearer: [] }] };
-const errors = { 401: err("Missing or unknown token"), 404: err("No pet yet"), 409: err("Conflicts with the current game"), 422: err("Invalid input") };
+const TALKS_PER_DAY = 20;
+const TALK_NOTES_MAX = 20;
+const errors = { 403: err("Plus only"), 401: err("Missing or unknown token"), 404: err("No pet yet"), 409: err("Conflicts with the current game"), 422: err("Invalid input") };
 
 export function createApp(deps: Deps) {
   const { store, dev = false } = deps;
@@ -629,6 +631,76 @@ export function createApp(deps: Deps) {
       const text = await say(deps.gateway, scene, s.pet.personality, facts);
       await store.putLine(userId, key, scene, text ?? "");
       return c.json({ text }, 200);
+    },
+  );
+
+  /** The facts about today it may talk from: the rules' conclusions, never raw readings. */
+  const talkFacts = (s: GameState): Facts => {
+    const card = s.morning ? petView(s, "zh").card : null;
+    return {
+      阶段: petView(s, "zh").display.stageName,
+      昨晚: card?.night.text,
+      昨天: card?.highlights,
+      出门: card?.expedition ? { 地方: card.expedition.placeName, 带回: card.expedition.itemName } : undefined,
+    };
+  };
+  const talksLeft = async (userId: string, today: string) => TALKS_PER_DAY - (await store.talkTurns(userId, today)).filter((t) => t.day === today).length;
+
+  app.openapi(
+    createRoute({
+      method: "post",
+      path: "/v1/talk",
+      operationId: "talk",
+      summary: "Say something to the pet and hear it back (Plus, 20 a day)",
+      description:
+        "Typed words, an answer from the model in the pet's voice, checked like every other line. Heavy words never reach the model: " +
+        "the answer is a fixed gentle one (`heavy`), not counted. A model failure gives `reply: null`, not counted. It may keep one note about the owner (at most 20, each deletable).",
+      ...authed,
+      request: body(TalkBody),
+      responses: { 200: json(TalkView, "Its answer"), 401: errors[401], 403: errors[403], 404: errors[404], 409: err("No turns left today") },
+    }),
+    async (c) => {
+      const userId = c.get("userId");
+      const { text } = c.req.valid("json");
+      const s = (await load(userId)).state;
+      if (s.trial !== "active") throw new ApiFailure(403, "plus_only", "Talking is for Plus");
+      const left = await talksLeft(userId, s.today);
+      if (left <= 0) throw new ApiFailure(409, "no_talks", "No turns left today");
+      if (isHeavy(text)) return c.json({ reply: HEAVY_REPLY, heavy: true, left, note: null }, 200);
+      const turns = (await store.talkTurns(userId, addDays(s.today, -1))).slice(-6).map((t) => ({ you: t.you, it: t.it }));
+      const notes = (await store.talkNotes(userId)).map((n) => n.text);
+      const out = await talk(deps.gateway, s.pet.personality, { text, facts: talkFacts(s), notes, turns });
+      if (!out) return c.json({ reply: null, heavy: false, left, note: null }, 200);
+      await store.addTalkTurn(userId, s.today, text, out.reply, addDays(s.today, -1));
+      const note = out.note && !notes.includes(out.note) ? await store.addTalkNote(userId, out.note, s.today, TALK_NOTES_MAX) : null;
+      return c.json({ reply: out.reply, heavy: false, left: left - 1, note }, 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({ method: "get", path: "/v1/talk/notes", operationId: "talkNotes", summary: "What it remembers being told, and the turns left today", ...authed, responses: { 200: json(TalkNotes, "The notes"), 401: errors[401], 404: errors[404] } }),
+    async (c) => {
+      const userId = c.get("userId");
+      const s = (await load(userId)).state;
+      return c.json({ notes: await store.talkNotes(userId), left: await talksLeft(userId, s.today) }, 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: "delete",
+      path: "/v1/talk/notes/{id}",
+      operationId: "forgetTalkNote",
+      summary: "Make it forget one thing it was told",
+      ...authed,
+      request: { params: z.object({ id: z.string() }) },
+      responses: { 200: json(TalkNotes, "What's left"), 401: errors[401], 404: errors[404] },
+    }),
+    async (c) => {
+      const userId = c.get("userId");
+      await store.deleteTalkNote(userId, c.req.valid("param").id);
+      const s = (await load(userId)).state;
+      return c.json({ notes: await store.talkNotes(userId), left: await talksLeft(userId, s.today) }, 200);
     },
   );
 

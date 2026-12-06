@@ -22,7 +22,10 @@ const zh = page(
 <li><b>好友</b>：你的好友码、好友关系、切磋记录和互送的礼物。好友只看得到你的宠物、宠物名和战绩。</li>
 <li><b>订阅</b>：App Store 签名的订阅记录（商品、到期时间、是否退款），用来判断 Plus 是否开通。我们看不到你的付款信息。</li>
 <li><b>天气</b>：只有"晴、雨、雪"这样的天气种类，用来决定第二天的野怪；不保存位置。</li>
+<li><b>宠物的话</b>：宠物每天说的话（早上的话、明信片、周信、一周的观察）会保存下来，同一天看到的永远是同一句。如果你是 Plus 用户并和宠物打字聊天，还会保存最近两天的对话，以及宠物记住的、你告诉过它的事（最多 20 条，在 App 里能看到，也能逐条删除）。</li>
 </ul>
+<h2>宠物的话是怎么写出来的</h2>
+<p>宠物的话由第三方的 AI 模型服务写出来。写之前，我们只发过去一小段文字：当天的结论（比如"睡了七个多小时""这周走得比上周多"）、游戏里发生的事、宠物的性格；聊天时还有你打的那句话、宠物记得的事和刚才的几句对话。不会发送你的账号标识、姓名、邮箱，也不发送逐分钟的数据。写好的话我们会先检查，不合适的不会显示。</p>
 <h2>我们不做什么</h2>
 <ul><li>不卖数据，不放广告，不做跨 App 追踪。</li><li>健康数据只用来让你的宠物成长，不用于其他目的，不交给第三方。</li></ul>
 <h2>存在哪里</h2>
@@ -45,7 +48,10 @@ const en = page(
 <li><b>Friends</b>: your friend code, friendships, spars and gifts. Friends see only your pet, its name and its record.</li>
 <li><b>Subscriptions</b>: the App Store's signed subscription records (product, expiry, refunds), to know whether Plus is on. We never see payment details.</li>
 <li><b>Weather</b>: only the kind of sky (clear, rain, snow), to choose the next morning's wild monsters. No location is kept.</li>
+<li><b>The pet's words</b>: what the pet says each day (the morning line, postcards, the weekly letter, the week's observation) is kept, so a day always shows the same words. If you're a Plus user and type to your pet, we also keep the last two days of the conversation and what the pet remembers you telling it (at most 20 notes; you can read them in the app and delete each one).</li>
 </ul>
+<h2>How the pet's words are written</h2>
+<p>The pet's words are written by a third-party AI model service. Before writing, we send it only a short piece of text: the day's conclusions (such as "slept a bit over seven hours" or "walked more than last week"), what happened in the game, and the pet's personality; in a chat, also the line you typed, what the pet remembers and the last few exchanges. We never send your account identifier, name or email, or any minute-by-minute data. We check every line before it's shown, and one that doesn't pass is dropped.</p>
 <h2>What we don't do</h2>
 <ul><li>No selling data, no ads, no cross-app tracking.</li><li>Health data is used only to grow your pet, for nothing else, and is never shared with third parties.</li></ul>
 <h2>Where it's stored</h2>

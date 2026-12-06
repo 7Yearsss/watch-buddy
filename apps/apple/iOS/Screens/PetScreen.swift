@@ -68,6 +68,7 @@ struct PetScreen: View {
                     StampShelf().padding(.horizontal, 16)
                     PostcardShelf(model: model).padding(.horizontal, 16)
                     DiaryShelf().padding(.horizontal, 16)
+                    RememberShelf(model: model).padding(.horizontal, 16)
                     if !view.album.isEmpty { album.padding(.horizontal, 16) }
                     if !view.memories.isEmpty { memories.padding(.horizontal, 16) }
                 }

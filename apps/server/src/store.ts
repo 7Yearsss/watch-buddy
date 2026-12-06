@@ -54,6 +54,9 @@ export interface PurchaseRow {
 }
 
 /** Everything the API needs from storage. D1 in production, an in-memory map in tests. */
+export interface TalkTurn { day: string; n: number; you: string; it: string }
+export interface TalkNote { id: string; text: string; at: string }
+
 export interface Store {
   createUser(id: string, tokenHash: string, now: string): Promise<void>;
   userIdForToken(tokenHash: string): Promise<string | null>;
@@ -73,6 +76,14 @@ export interface Store {
   /** The line already written for this day and scene: its text (empty if the try failed), or null if none yet. */
   getLine(userId: string, date: string, scene: string): Promise<string | null>;
   putLine(userId: string, date: string, scene: string, text: string): Promise<void>;
+  /** The last two days of talk (oldest first) and how many turns `day` has used. */
+  talkTurns(userId: string, sinceDay: string): Promise<TalkTurn[]>;
+  /** Adds one turn and drops anything before `keepFrom`. */
+  addTalkTurn(userId: string, day: string, you: string, it: string, keepFrom: string): Promise<void>;
+  talkNotes(userId: string): Promise<TalkNote[]>;
+  /** Keeps `text` (newest last); past `limit` the oldest goes. Returns the note. */
+  addTalkNote(userId: string, text: string, at: string, limit: number): Promise<TalkNote>;
+  deleteTalkNote(userId: string, id: string): Promise<void>;
   getGame(userId: string): Promise<{ state: GameState; rev: number } | null>;
   /** Inserts when `rev` is 0, otherwise updates only if the stored rev still matches. Returns false on a lost race. */
   saveGame(userId: string, state: GameState, rev: number, now: string, days?: DayRow[]): Promise<boolean>;
@@ -193,6 +204,31 @@ export function d1Store(db: D1Database): Store {
     async putLine(userId, date, scene, text) {
       await db.prepare("INSERT OR IGNORE INTO lines (user_id, date, scene, text) VALUES (?, ?, ?, ?)").bind(userId, date, scene, text).run();
     },
+    async talkTurns(userId, sinceDay) {
+      const { results } = await db.prepare("SELECT day, n, you, it FROM talk_turns WHERE user_id = ? AND day >= ? ORDER BY day, n").bind(userId, sinceDay).all<TalkTurn>();
+      return results;
+    },
+    async addTalkTurn(userId, day, you, it, keepFrom) {
+      await db.batch([
+        db.prepare("INSERT INTO talk_turns (user_id, day, n, you, it) SELECT ?, ?, COALESCE(MAX(n), 0) + 1, ?, ? FROM talk_turns WHERE user_id = ? AND day = ?").bind(userId, day, you, it, userId, day),
+        db.prepare("DELETE FROM talk_turns WHERE user_id = ? AND day < ?").bind(userId, keepFrom),
+      ]);
+    },
+    async talkNotes(userId) {
+      const { results } = await db.prepare("SELECT id, text, at FROM talk_notes WHERE user_id = ? ORDER BY at, id").bind(userId).all<TalkNote>();
+      return results;
+    },
+    async addTalkNote(userId, text, at, limit) {
+      const note = { id: crypto.randomUUID().slice(0, 8), text, at };
+      await db.batch([
+        db.prepare("INSERT INTO talk_notes (user_id, id, text, at) VALUES (?, ?, ?, ?)").bind(userId, note.id, text, at),
+        db.prepare("DELETE FROM talk_notes WHERE user_id = ? AND id NOT IN (SELECT id FROM talk_notes WHERE user_id = ? ORDER BY at DESC, id DESC LIMIT ?)").bind(userId, userId, limit),
+      ]);
+      return note;
+    },
+    async deleteTalkNote(userId, id) {
+      await db.prepare("DELETE FROM talk_notes WHERE user_id = ? AND id = ?").bind(userId, id).run();
+    },
     async countStepBand(band) {
       await db.prepare("INSERT INTO step_bands (band, days) VALUES (?, 1) ON CONFLICT(band) DO UPDATE SET days = days + 1").bind(band).run();
     },
@@ -243,6 +279,9 @@ export function d1Store(db: D1Database): Store {
         db.prepare("DELETE FROM gifts WHERE sender = ? OR receiver = ?").bind(userId, userId),
         db.prepare("DELETE FROM friends WHERE user_id = ? OR friend_id = ?").bind(userId, userId),
         db.prepare("DELETE FROM days WHERE user_id = ?").bind(userId),
+        db.prepare("DELETE FROM lines WHERE user_id = ?").bind(userId),
+        db.prepare("DELETE FROM talk_notes WHERE user_id = ?").bind(userId),
+        db.prepare("DELETE FROM talk_turns WHERE user_id = ?").bind(userId),
         db.prepare("DELETE FROM games WHERE user_id = ?").bind(userId),
         db.prepare("DELETE FROM tokens WHERE user_id = ?").bind(userId),
         db.prepare("DELETE FROM purchases WHERE user_id = ?").bind(userId),
@@ -400,6 +439,8 @@ export function memoryStore(): Store {
   const purchases = new Map<string, PurchaseRow>();
   const bands = new Map<number, number>();
   const lines = new Map<string, string>();
+  const turns = new Map<string, TalkTurn[]>();
+  const notes = new Map<string, TalkNote[]>();
   const copy = <T>(x: T): T => structuredClone(x);
   return {
     async createUser(id, tokenHash) {
@@ -429,6 +470,25 @@ export function memoryStore(): Store {
     },
     async putLine(userId, date, scene, text) {
       if (!lines.has(`${userId}|${date}|${scene}`)) lines.set(`${userId}|${date}|${scene}`, text);
+    },
+    async talkTurns(userId, sinceDay) {
+      return (turns.get(userId) ?? []).filter((t) => t.day >= sinceDay).map(copy);
+    },
+    async addTalkTurn(userId, day, you, it, keepFrom) {
+      const mine = (turns.get(userId) ?? []).filter((t) => t.day >= keepFrom);
+      mine.push({ day, n: mine.filter((t) => t.day === day).length + 1, you, it });
+      turns.set(userId, mine);
+    },
+    async talkNotes(userId) {
+      return (notes.get(userId) ?? []).map(copy);
+    },
+    async addTalkNote(userId, text, at, limit) {
+      const note = { id: crypto.randomUUID().slice(0, 8), text, at };
+      notes.set(userId, [...(notes.get(userId) ?? []), note].slice(-limit));
+      return copy(note);
+    },
+    async deleteTalkNote(userId, id) {
+      notes.set(userId, (notes.get(userId) ?? []).filter((n) => n.id !== id));
     },
     async countStepBand(band) {
       bands.set(band, (bands.get(band) ?? 0) + 1);
@@ -465,6 +525,9 @@ export function memoryStore(): Store {
       for (const [k, p] of purchases) if (p.userId === userId) purchases.delete(k);
       games.delete(userId);
       days.delete(userId);
+      turns.delete(userId);
+      notes.delete(userId);
+      for (const k of lines.keys()) if (k.startsWith(`${userId}|`)) lines.delete(k);
       codes.delete(userId);
       friendships.delete(userId);
       for (const m of friendships.values()) m.delete(userId);
