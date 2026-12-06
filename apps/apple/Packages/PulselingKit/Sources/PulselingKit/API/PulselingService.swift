@@ -178,9 +178,12 @@ public struct PulselingService: Sendable {
         }
     }
 
-    /// The pet's own words for today's `scene` ("morning"): written once a day on the server, nil when there's nothing to add.
-    public func petLine(_ scene: String) async throws -> String? {
-        let body: Components.Schemas.LineRequest = try Self.decode(JSONEncoder().encode(["scene": scene]))
+    /// The pet's own words for a `scene`: "morning" (today's), "weekly" (the letter dated `key`, Plus) or "postcard" (the
+    /// outing that came home at `key`). Written once on the server, nil when there's nothing to add.
+    public func petLine(_ scene: String, key: String? = nil) async throws -> String? {
+        var fields = ["scene": scene]
+        if let key { fields["key"] = key }
+        let body: Components.Schemas.LineRequest = try Self.decode(JSONEncoder().encode(fields))
         switch try await client.petLine(body: .json(body)) {
         case .ok(let r): return try r.body.json.text
         case .undocumented(let status, _): throw PulselingError.server(status: status)

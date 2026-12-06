@@ -125,6 +125,9 @@ struct WorldHome: View {
             // Home from an outing: once it has walked back up the path, what it brought.
             guard let at, at > backSeen, let back = OutingBack(view.world), view.world?.outing == nil else { return }
             backSeen = at
+            // The postcard: kept now, its line asked for (the server writes it once, from what really happened).
+            Postcards.add(back)
+            Task { await model.writePostcard(back.at) }
             Task {
                 try? await Task.sleep(for: .seconds(reduceMotion ? 0.3 : 4))
                 withAnimation(Motion.pop) { homeWith = back }

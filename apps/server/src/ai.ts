@@ -37,7 +37,7 @@ export function openAiGateway(url: string, key: string, model: string, fetchImpl
   };
 }
 
-export type Scene = "morning";
+export type Scene = "morning" | "postcard" | "weekly";
 
 /** What happened, as plain values. The model may only use what's here; numbers in its line must come from here. */
 export type Fact = string | number | boolean | null | undefined | string[] | { [key: string]: Fact };
@@ -53,6 +53,11 @@ const PERSONA: Record<string, string> = {
 
 const SCENES: Record<Scene, { ask: string; max: number }> = {
   morning: { ask: "这是早上的第一句话，说一说昨天到今早发生的最值得说的一件事，可以提到梦、来访的小伙伴或出门带回的东西。", max: 40 },
+  postcard: { ask: "这是你出门回来后，写在明信片上的一句话：说说这次做了什么、路上看到了什么、带回了什么。", max: 30 },
+  weekly: {
+    ask: "这是你写给主人的周信。事实里的 letter 是这一周的内容，请用你自己的口吻重新写一遍：保留信里的具体事（睡眠、步数、成长、这一周的对战结果、下周的小目标），3 到 5 句话。",
+    max: 200,
+  },
 };
 
 const BANNED = /医生|医院|诊断|疾病|症状|药|治疗|病|抑郁|焦虑|减肥|胖|瘦|AI|人工智能|模型|语言模型|助手/;
@@ -63,7 +68,7 @@ export function prompt(scene: Scene, personality: string, facts: Facts): { syste
     "你是主人手表和手机里的一只像素小宠物。用第一人称，对主人说一句话。",
     `你的性格：${PERSONA[personality] ?? PERSONA.gentle}。`,
     s.ask,
-    `只说一句，不超过 ${s.max} 个字，不用表情符号，不用引号，不换行。`,
+    scene === "weekly" ? `一段话，不超过 ${s.max} 个字，不用表情符号，不用引号，不换行。` : `只说一句，不超过 ${s.max} 个字，不用表情符号，不用引号，不换行。`,
     "只能根据“事实”里有的内容说；不要编造数字或没发生的事；数字只能用事实里出现的。",
     "不评价主人的身体，不给任何健康、医疗或减肥建议，不催促，不责备；睡得少或没动也要温柔。不要提到你是 AI 或模型。",
   ].join("\n");

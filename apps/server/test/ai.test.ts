@@ -82,4 +82,25 @@ describe("/v1/line", () => {
     const app = createApp({ store: memoryStore() });
     expect((await app.request("/v1/line", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ scene: "morning" }) })).status).toBe(401);
   });
+
+  it("writes a postcard for the outing it just came home from, and no other", async () => {
+    let seen = "";
+    const t = await hatched({ complete: async (_s, u) => ((seen = u), "今天送信很顺利，带回了一枚贝壳") });
+    const go = await t.call("POST", "/v1/world", { action: "go", kind: "work", job: "courier", hours: 1, todaySteps: 0 });
+    expect(go.status).toBe(200);
+    const home = await t.call("POST", "/v1/world", { action: "recall", todaySteps: 0 });
+    expect(home.status).toBe(200);
+    const at = String(Math.round(home.body.world.back.at));
+    expect((await t.call("POST", "/v1/line", { scene: "postcard", key: "12345" })).body).toEqual({ text: null });
+    const card = await t.call("POST", "/v1/line", { scene: "postcard", key: at });
+    expect(card.body).toEqual({ text: "今天送信很顺利，带回了一枚贝壳" });
+    expect(seen).toContain("送信");
+  });
+
+  it("keeps the weekly letter for Plus, and without a letter or Plus says nothing", async () => {
+    let calls = 0;
+    const t = await hatched({ complete: async () => (calls++, "这一周真好") });
+    expect((await t.call("POST", "/v1/line", { scene: "weekly", key: "2027-03-01" })).body).toEqual({ text: null });
+    expect(calls).toBe(0);
+  });
 });

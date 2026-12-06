@@ -285,7 +285,8 @@ struct TodayScreen: View {
         .toolbar(.hidden, for: .navigationBar)
         .sheet(item: $openLetter) { date in
             if let letter = view.letters.first(where: { $0.date == date }) {
-                LetterSheet(date: letter.date, text: letter.text, look: .init(view.display))
+                LetterSheet(date: letter.date, text: letter.text, look: .init(view.display), plus: model.account?.plus == true,
+                            words: model.account?.plus == true ? { await model.line("weekly", key: letter.date) } : nil)
                     .task { await model.readLetter(date) }
             }
         }
@@ -299,7 +300,7 @@ struct TodayScreen: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 28) {
                         if !view.letters.isEmpty {
-                            LettersSection(letters: view.letters.map { .init(date: $0.date, read: $0.read) }) { date in
+                            LettersSection(letters: view.letters.map { .init(date: $0.date, read: $0.read) }, plus: model.account?.plus == true) { date in
                                 showMail = false
                                 openLetter = date
                             }
@@ -715,6 +716,8 @@ struct LettersSection: View {
     }
 
     let letters: [Row]
+    /// Plus letters are sealed in wax; the plain ones are just folded.
+    var plus = false
     let open: (String) -> Void
 
     var body: some View {
@@ -725,7 +728,7 @@ struct LettersSection: View {
                     ForEach(letters.prefix(6), id: \.date) { letter in
                         Button { open(letter.date) } label: {
                             VStack(alignment: .leading, spacing: 10) {
-                                EnvelopeArt(width: 100, flap: letter.read ? 1 : 0, flapBehind: letter.read, sealed: !letter.read, rise: letter.read ? 0.3 : 0)
+                                EnvelopeArt(width: 100, flap: letter.read ? 1 : 0, flapBehind: letter.read, sealed: plus && !letter.read, rise: letter.read ? 0.3 : 0)
                                     .animation(Motion.slow, value: letter.read)
                                 Text("\(Self.monthDay(letter.date)) 的周信").font(.subheadline.weight(.semibold))
                             }
@@ -755,6 +758,10 @@ struct LetterSheet: View {
     let text: String
     /// Who signs it (its sprite at the bottom).
     var look: PetFigure.Look?
+    /// Plus: sealed in wax, and written fresh by the pet (`words` is asked for as it opens; the template `text` stands in).
+    var plus = false
+    var words: (() async -> String?)?
+    @State private var aiText: String?
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Namespace private var paperSpace
@@ -776,7 +783,7 @@ struct LetterSheet: View {
                             .matchedGeometryEffect(id: "paper", in: paperSpace)
                             .transition(.opacity)
                     } else {
-                        EnvelopeArt(width: 240, flap: flapOpen ? 1 : 0, flapBehind: flapBehind, sealed: !sealBroken,
+                        EnvelopeArt(width: 240, flap: flapOpen ? 1 : 0, flapBehind: flapBehind, sealed: plus && !sealBroken,
                                     rise: paperOut ? 1 : 0, space: paperSpace)
                             .padding(.top, 24)
                             .frame(maxWidth: .infinity)
@@ -802,9 +809,11 @@ struct LetterSheet: View {
         .task { await play() }
     }
 
+    private var bodyText: String { aiText ?? text }
+
     private var letter: some View {
         VStack(alignment: .leading, spacing: 20) {
-            Text(text)
+            Text(bodyText)
                 .font(.system(.body, design: .serif))
                 .lineSpacing(8)
                 .foregroundStyle(Tone.ink)
@@ -839,7 +848,10 @@ struct LetterSheet: View {
 
     /// The opening, beat by beat. Reduce Motion: the letter is just there.
     private func play() async {
+        // Its own words are already on the way while the envelope opens (kept on the phone after the first time).
+        let fresh = Task { await words?() }
         guard !reduceMotion else {
+            if let t = await fresh.value { aiText = t }
             // Set as the sheet comes up, without the morph: the letter is simply there.
             written = 1
             sealBroken = true
@@ -857,7 +869,8 @@ struct LetterSheet: View {
         guard await beat(0.55) else { return }
         withAnimation(.spring(duration: 0.6, bounce: 0.12)) { unfolded = true }
         guard await beat(0.45) else { return }
-        let time = min(5, max(1.2, Double(text.count) * 0.03))
+        if let t = await fresh.value, !skipped { aiText = t }
+        let time = min(5, max(1.2, Double(bodyText.count) * 0.03))
         withAnimation(.linear(duration: time)) { written = 1 }
         guard await beat(time) else { return }
         withAnimation(Motion.pop) { signed = true }

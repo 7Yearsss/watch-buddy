@@ -2375,8 +2375,15 @@
           "scene": {
             "type": "string",
             "enum": [
-              "morning"
+              "morning",
+              "postcard",
+              "weekly"
             ]
+          },
+          "key": {
+            "type": "string",
+            "maxLength": 40,
+            "description": "Which one: a postcard's outing (its return time), a weekly letter's date. Morning needs none."
           }
         },
         "required": [

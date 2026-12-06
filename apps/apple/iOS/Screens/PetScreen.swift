@@ -44,6 +44,7 @@ struct PetScreen: View {
                 }
                 if part == .keepsakes {
                     StampShelf().padding(.horizontal, 16)
+                    PostcardShelf(model: model).padding(.horizontal, 16)
                     if !view.album.isEmpty { album.padding(.horizontal, 16) }
                     if !view.memories.isEmpty { memories.padding(.horizontal, 16) }
                 }

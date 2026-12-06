@@ -19,6 +19,8 @@ struct Needs {
 
 /// What the last outing brought back (nil: nothing, as when called back from class).
 struct OutingBack: Equatable {
+    /// When it came home (the server's clock, ms): what a postcard is told apart by.
+    let at: Double
     let work: Bool
     let id: String
     let beans: Int
@@ -30,6 +32,7 @@ struct OutingBack: Equatable {
     init?(_ w: WorldState?) {
         guard let b = w?.back, b.beans > 0 || b.gain > 0 || b.found != nil else { return nil }
         found = b.found ?? nil
+        at = b.at
         work = b.kind.rawValue == "work"
         id = b.id
         beans = b.beans

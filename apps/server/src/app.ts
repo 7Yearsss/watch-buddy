@@ -92,6 +92,9 @@ export interface Deps {
   gateway?: Gateway;
 }
 
+/** Names for the postcards' facts (the phone has its own for the screen). */
+const JOB_NAMES: Record<string, string> = { courier: "送信", shop: "看店", porter: "搬货", guide: "当向导" };
+const COURSE_NAMES: Record<string, string> = { hp: "体力课", attack: "攻击课", defense: "防御课", speed: "速度课", recovery: "恢复课" };
 const HISTORY_DAYS = 28;
 /** Longest gap we fill with "not worn" days in one upload. */
 const MAX_GAP_DAYS = 90;
@@ -532,25 +535,50 @@ export function createApp(deps: Deps) {
     }),
     async (c) => {
       const userId = c.get("userId");
-      const { scene } = c.req.valid("json");
+      const { scene, key: asked } = c.req.valid("json");
       const s = (await load(userId)).state;
-      const kept = await store.getLine(userId, s.today, scene);
+      // what this scene is about, and the facts for it; null when there's nothing to say (or it isn't theirs to have)
+      let key: string;
+      let facts: Facts | null = null;
+      if (scene === "morning") {
+        key = s.today;
+        const card = petView(s, "zh").card;
+        if (s.morning)
+          facts = {
+            sleep: card?.night.icon,
+            sleepText: card?.night.text,
+            highlights: card?.highlights,
+            news: card?.surprise.text,
+            outing: card?.expedition ? { place: card.expedition.placeName, brought: card.expedition.itemName } : undefined,
+            visitors: (s.world?.visits.list ?? []).map((v) => t(speciesMsg(v.species), "zh")),
+            beans: s.world?.beans,
+            returned: s.world?.back ? { job: s.world.back.kind, grade: s.world.back.grade, found: s.world.back.found ?? null, beans: s.world.back.beans } : undefined,
+          };
+      } else if (scene === "weekly") {
+        // the long letter is Plus's: free players keep the template letter
+        key = asked ?? "";
+        const letter = s.letters.find((l) => l.date === key);
+        if (s.trial === "active" && letter) facts = { letter: t(letter.text, "zh") };
+      } else {
+        // a postcard from an outing: the one it just came home from
+        const back = s.world?.back;
+        key = asked ?? "";
+        if (back && key === String(Math.round(back.at)))
+          facts = {
+            what: back.kind === "work" ? "打工" : "上课",
+            name: (back.kind === "work" ? JOB_NAMES : COURSE_NAMES)[back.id] ?? back.id,
+            grade: back.grade ?? null,
+            beans: back.beans,
+            found: back.found ? t(itemMsg(back.found), "zh") : null,
+            calledBack: back.recalled,
+          };
+      }
+      if (!key) return c.json({ text: null }, 200);
+      const kept = await store.getLine(userId, key, scene);
       if (kept !== null) return c.json({ text: kept || null }, 200);
-      if (!deps.gateway || !s.morning) return c.json({ text: null }, 200);
-      const view = petView(s, "zh");
-      const card = view.card;
-      const facts: Facts = {
-        sleep: card?.night.icon,
-        sleepText: card?.night.text,
-        highlights: card?.highlights,
-        news: card?.surprise.text,
-        outing: card?.expedition ? { place: card.expedition.placeName, brought: card.expedition.itemName } : undefined,
-        visitors: (s.world?.visits.list ?? []).map((v) => t(speciesMsg(v.species), "zh")),
-        beans: s.world?.beans,
-        returned: s.world?.back ? { job: s.world.back.kind, grade: s.world.back.grade, found: s.world.back.found ?? null, beans: s.world.back.beans } : undefined,
-      };
+      if (!deps.gateway || !facts) return c.json({ text: null }, 200);
       const text = await say(deps.gateway, scene, s.pet.personality, facts);
-      await store.putLine(userId, s.today, scene, text ?? "");
+      await store.putLine(userId, key, scene, text ?? "");
       return c.json({ text }, 200);
     },
   );

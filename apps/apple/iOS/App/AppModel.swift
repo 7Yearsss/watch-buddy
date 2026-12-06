@@ -264,6 +264,17 @@ final class AppModel {
         d.set(text ?? "", forKey: "line.morning")
     }
 
+    /// The pet's own words for a letter (`weekly`, by its date) or a postcard (by when it came home): kept on the phone
+    /// once the server has written them. Nil when there's none (no gateway, not Plus, offline).
+    func line(_ scene: String, key: String) async -> String? {
+        guard !demo else { return nil }
+        let d = UserDefaults.standard, stored = "line.\(scene).\(key)"
+        if let text = d.string(forKey: stored) { return text }
+        guard let text = try? await service.petLine(scene, key: key), !text.isEmpty else { return nil }
+        d.set(text, forKey: stored)
+        return text
+    }
+
     func readLetter(_ date: String) async {
         guard let v = view, v.letters.contains(where: { $0.date == date && !$0.read }) else { return }
         if demo { return }

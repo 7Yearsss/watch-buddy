@@ -34,7 +34,7 @@ struct JournalToday: View {
                 if !model.echoesToday.isEmpty { EchoCard(echoes: model.echoesToday, names: typeNames) }
                 if let wish = view.wish { wishCard(kind: wish.kind, target: wish.target, text: wish.text, kept: wish.kept) }
                 if !view.letters.isEmpty {
-                    LettersSection(letters: view.letters.map { .init(date: $0.date, read: $0.read) }) { openLetter = $0 }
+                    LettersSection(letters: view.letters.map { .init(date: $0.date, read: $0.read) }, plus: model.account?.plus == true) { openLetter = $0 }
                 }
             }
             .padding(.horizontal, 14)
@@ -57,7 +57,8 @@ struct JournalToday: View {
         }
         .sheet(item: $openLetter) { date in
             if let letter = view.letters.first(where: { $0.date == date }) {
-                LetterSheet(date: letter.date, text: letter.text, look: .init(view.display))
+                LetterSheet(date: letter.date, text: letter.text, look: .init(view.display), plus: model.account?.plus == true,
+                            words: model.account?.plus == true ? { await model.line("weekly", key: letter.date) } : nil)
                     .task { await model.readLetter(date) }
             }
         }
