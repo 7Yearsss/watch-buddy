@@ -256,7 +256,7 @@ struct JournalToday: View {
         let workouts = weeks["workouts"]
         return HStack(spacing: 8) {
             Button { showSteps = true } label: {
-                Tile(icon: "shoeprints.fill", tint: Paper.walk, value: steps.map { Self.short($0) } ?? "—", caption: "今天步数",
+                Tile(icon: "shoeprints.fill", tint: Paper.walk, value: steps.map { Self.short($0) } ?? "—", caption: "步数", scope: "今天",
                      trend: Self.trend(steps, usualSteps))
             }
             .buttonStyle(PressScale())
@@ -264,9 +264,9 @@ struct JournalToday: View {
                 StepChart(target: walkTarget) { await model.stepsByHour() }
                     .presentationCompactAdaptation(.popover)
             }
-            Tile(icon: "moon.fill", tint: Paper.night, value: sleep.map { Self.hours($0.thisWeek) } ?? "—", caption: "这周每晚",
+            Tile(icon: "moon.fill", tint: Paper.night, value: sleep.map { Self.hours($0.thisWeek) } ?? "—", caption: "睡眠", scope: "近 7 晚均值",
                  trend: Self.trend(sleep?.thisWeek, sleep?.lastWeek))
-            Tile(icon: "flame.fill", tint: Paper.fire, value: workouts.map { "\(Int($0.thisWeek.rounded()))" } ?? "—", caption: "这周运动",
+            Tile(icon: "flame.fill", tint: Paper.fire, value: workouts.map { "\(Int($0.thisWeek.rounded()))" } ?? "—", caption: "运动", scope: "本周次数",
                  trend: Self.trend(workouts?.thisWeek, workouts?.lastWeek))
         }
     }
@@ -336,11 +336,17 @@ struct Tile: View {
     let tint: Color
     let value: String
     let caption: LocalizedStringKey
+    /// The span the number covers (today, the week), so three tiles with different spans still read the same way.
+    let scope: LocalizedStringKey
     let trend: Trend?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Image(systemName: icon).font(.subheadline).foregroundStyle(tint)
+            HStack(spacing: 4) {
+                Image(systemName: icon).font(.subheadline).foregroundStyle(tint)
+                Spacer(minLength: 2)
+                Text(scope).font(.caption2.weight(.semibold)).foregroundStyle(Paper.soft).lineLimit(1).minimumScaleFactor(0.7)
+            }
             Text(value).font(.title2.weight(.black).monospacedDigit()).lineLimit(1).minimumScaleFactor(0.6)
                 .contentTransition(.numericText())
             HStack(spacing: 3) {

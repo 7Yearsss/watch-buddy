@@ -196,3 +196,22 @@ private struct RoadBar: View {
         .accessibilityValue(Text("\(got) / \(Trips.stops)"))
     }
 }
+
+/// The road's side of the journal: a card it sent is kept on the phone (and its words asked for), and a stop the road
+/// has reached is collected without anyone pressing anything. A modifier of its own so the journal's body stays small.
+struct TripMail: ViewModifier {
+    @Bindable var model: AppModel
+    let view: PetView
+    @AppStorage("trip.mailSeen") private var mailSeen = 0.0
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: view.world?.mail?.at, initial: true) { _, at in
+                guard let at, at > mailSeen, let m = view.world?.mail else { return }
+                mailSeen = at
+                Postcards.add(trip: m.dest, stop: m.stop, at: m.at, beans: m.beans, souvenir: m.souvenir)
+                Task { await model.writePostcard(m.at) }
+            }
+            .onChange(of: model.tripStopsReached) { _, _ in Task { await model.collectMail() } }
+    }
+}
