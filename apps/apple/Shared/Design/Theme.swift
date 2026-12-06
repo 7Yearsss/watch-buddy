@@ -207,8 +207,8 @@ struct PaperChip<S: InsettableShape>: View {
     let tint: Color?
 
     static var ink: Color { Color(red: 0.24, green: 0.16, blue: 0.1) }
-    private static let paper = Color(red: 0.97, green: 0.92, blue: 0.8)
-    private static let rim = Color(red: 0.36, green: 0.23, blue: 0.14)
+    private static var paper: Color { Color(red: 0.97, green: 0.92, blue: 0.8) }
+    private static var rim: Color { Color(red: 0.36, green: 0.23, blue: 0.14) }
 
     var body: some View {
         shape.fill(Self.paper)
