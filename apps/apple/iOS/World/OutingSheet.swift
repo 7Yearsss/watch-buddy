@@ -141,7 +141,7 @@ struct OutingSheet: View {
             HStack(spacing: 14) {
                 Group {
                     if kind == "work" {
-                        Tile(art: Board.jobArt(id), size: 40)
+                        ArtTile(art: Board.jobArt(id), size: 40)
                     } else {
                         Image(systemName: Board.courseSymbol(id)).font(.title2).frame(width: 60, height: 60)
                             .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Paper.well.opacity(0.45)))
@@ -316,7 +316,7 @@ private struct JobCard: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Tile(art: Board.jobArt(id), size: 24)
+            ArtTile(art: Board.jobArt(id), size: 24)
             VStack(alignment: .leading, spacing: 3) {
                 Text(Board.job(id)).font(PixelFont.font(16))
                 if open {
@@ -368,7 +368,7 @@ private struct SlotBackground: View {
 }
 
 /// An item's world sprite on a small tile.
-private struct Tile: View {
+private struct ArtTile: View {
     let art: String
     var size: CGFloat
 
