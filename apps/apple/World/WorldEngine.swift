@@ -340,6 +340,8 @@ final class WorldEngine {
     var onSign: (() -> Void)?
     /// The notice board was tapped (the pet has walked up to it).
     var onBoard: (() -> Void)?
+    /// The tent was tapped (the pet has walked up to its door): the room inside opens (docs/design/28).
+    var onTent: (() -> Void)?
     /// The first day (docs/design/20): what it's showing you next. A twinkle over it now and then, and it trots over
     /// once and looks (or, for itself, hops and wants a stroke).
     enum Guide: Equatable { case pet, pond, board }
@@ -650,7 +652,14 @@ final class WorldEngine {
             }
         case .fire: hop(0.6)
         case .tent:
-            if time == .night { goToBed() } else { walk(to: map.tent.x - 2, map.tent.y + 14) { [weak self] in self?.hop(0.7) } }
+            // Asleep in it, or out and about: just go in. Otherwise it walks to the door, hops, and the room opens (at
+            // night an awake pet goes to bed first).
+            if away || pet.mode == .sleep { after(0.15) { [weak self] in self?.onTent?() }; return }
+            if time == .night { goToBed(); return }
+            walk(to: map.tent.x - 2, map.tent.y + 14) { [weak self] in
+                self?.hop(0.7)
+                self?.after(0.4) { [weak self] in self?.onTent?() }
+            }
         }
     }
 

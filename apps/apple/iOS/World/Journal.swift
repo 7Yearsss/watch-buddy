@@ -31,6 +31,8 @@ struct WorldHome: View {
     /// The first evening with notifications never asked about: a bell rings by the pet's name.
     @State private var bell = false
     @State private var pocketShown = false
+    /// The tent's inside (Room.swift).
+    @State private var roomShown = false
     /// The notice board (docs/design/19), and what the last outing brought back, shown once when it's home.
     @State private var boardShown = false
     @State private var homeWith: OutingBack?
@@ -74,7 +76,8 @@ struct WorldHome: View {
                 onSign: { if model.friends?.friends.isEmpty == false { picking = true } else { show(.friends) } },
                 onSpot: { lureSpot = LureSpotID(id: $0) },
                 active: visit == nil && stage != .open,  // hidden under the open book: let it rest
-                onBoard: { boardShown = true }
+                onBoard: { boardShown = true },
+                onTent: { roomShown = true }
             )
             if let visit {
                 WorldView(
@@ -137,6 +140,10 @@ struct WorldHome: View {
             }
         }
         .modifier(TripMail(model: model, view: view))
+        .modifier(RoomOverlay(
+            shown: $roomShown, look: PetFigure.Look(view.display), away: view.world?.outing != nil || view.world?.trip != nil,
+            mail: model.friends?.gifts.count ?? 0,
+            board: { boardShown = true }, shelf: { show(.keepsakes) }, kitchen: { pocketShown = true }, post: openGifts))
         .onChange(of: view.world?.back?.at) { _, at in
             // Home from an outing: once it has walked back up the path, what it brought.
             guard let at, at > backSeen, let back = OutingBack(view.world), view.world?.outing == nil else { return }
@@ -156,6 +163,7 @@ struct WorldHome: View {
         .sheet(isPresented: $pocketShown) {
             PocketSheet(items: pocketItems) { item in
                 pocketShown = false
+                roomShown = false  // it takes the food outside
                 use(item)
             }
         }

@@ -36,6 +36,8 @@ struct WorldView: View {
     var active = true
     /// The notice board was tapped (docs/design/19).
     var onBoard: (() -> Void)? = nil
+    /// The tent was tapped: the room inside (Room.swift).
+    var onTent: (() -> Void)? = nil
 
     @State private var engine: WorldEngine?
     /// The world's stage already seen opening (-1: never), so each opening plays once.
@@ -92,6 +94,7 @@ struct WorldView: View {
             engine?.onSign = onSign
             engine?.onSpot = onSpot
             engine?.onBoard = onBoard
+            engine?.onTent = onTent
             engine?.onStageSeen = { seenStage = $0 }
             engine?.quiet = host != nil
             let voice = Self.sheetBase(look)
