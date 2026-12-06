@@ -20,7 +20,9 @@ export function openAiGateway(url: string, key: string, model: string, fetchImpl
           body: JSON.stringify({
             model,
             temperature: 0.9,
-            max_tokens: 120,
+            // a reasoning model spends part of this thinking; keep that short so the line itself fits
+            max_tokens: 500,
+            ...(model.includes("gpt-oss") ? { reasoning_effort: "low" } : {}),
             messages: [{ role: "system", content: system }, { role: "user", content: user }],
           }),
           signal: AbortSignal.timeout(8000),
