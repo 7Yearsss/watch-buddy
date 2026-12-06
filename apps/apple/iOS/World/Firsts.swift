@@ -29,7 +29,7 @@ enum Firsts {
     static func claim(_ kind: Kind, defaults: UserDefaults = .standard) -> Kind? {
         let have = earned(defaults.string(forKey: key) ?? "")
         guard !have.contains(kind) else { return nil }
-        defaults.set(have.union([kind]).map(.rawValue).sorted().joined(separator: ","), forKey: key)
+        defaults.set(have.union([kind]).map { $0.rawValue }.sorted().joined(separator: ","), forKey: key)
         return kind
     }
 
@@ -38,7 +38,7 @@ enum Firsts {
         var out: [Kind] = []
         if view.battle?.won == true { out.append(.boss) }
         if view.display.stage.rawValue != "baby" { out.append(.grow) }
-        if view.roster.contains(where: .captured) { out.append(.friend) }
+        if view.roster.contains { $0.captured } { out.append(.friend) }
         return out
     }
 
