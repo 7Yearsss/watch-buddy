@@ -571,6 +571,7 @@ struct PetScreen: View {
                 PixelBar(value: statsShown ? 1 : 0, color: ItemLook.gold, segments: 20, height: 14)
                     .surface()
             }
+            StepRow(blocks: Int(view.steps.blocks), pity: view.steps.pity, shown: statsShown)
             if d.stage == .juvenile {
                 EvolutionPaths(
                     starter: d.starter.rawValue,

@@ -36,6 +36,14 @@ import {
   rollEncounter,
   runDailyTrial,
   runWeeklyBoss,
+  DUPLICATE_BEANS,
+  echoRanking,
+  giftKind,
+  giftSkill,
+  powerAmount,
+  statFedMost,
+  stepsOf,
+  type GiftKind,
   pickWeakness,
   weaknessFill,
   weekStart,
@@ -103,6 +111,24 @@ export interface MorningReport {
   challengeChest?: { item: string; growth: number };
   /** Why this morning's encounter was different (meteor, kept wish, guest, weather, an event). */
   boosts: Msg[];
+}
+
+/** One gift from a growth step (docs/design/33): what it was, and the habit it followed. */
+export interface GiftReport {
+  date: string;
+  kind: GiftKind;
+  /** The habit that ran highest in the days before it. */
+  echo: EchoType;
+  /** skill: the skill, its stars after this gift, and whether it was new. */
+  skill?: SkillId;
+  stars?: number;
+  learned?: boolean;
+  /** power: the stat and the growth it gained. */
+  stat?: Stat;
+  amount?: number;
+  /** item: the item, and the beans it became when the book already had it. */
+  item?: string;
+  beans?: number;
 }
 
 /** This week's weakness (docs/design/31): the habit that makes the boss easier, and how full its gauge is. */
@@ -200,6 +226,9 @@ export interface GameState {
   petName: string | null;
   /** The weekly boss waits all day for a tap on the watch; unfought by night, it resolves on its own (no charge). */
   bossPending: { date: string; type: EchoType } | null;
+  /** Growth steps (docs/design/33): steps already opened, whether the last gift was an item (the next is then never one), and this morning's gifts. */
+  steps: { done: number; pity: boolean };
+  gifts: GiftReport[];
   /** Daily wishes, newest first. */
   wishes: Wish[];
   /** Effects queued for one specific morning's encounter roll. */
@@ -273,6 +302,8 @@ export function createGame(input: { userId: string; starter: Starter; installDat
     album: [{ stage: "baby", variant: null, date: installDate }],
     topper: null,
     bossPending: null,
+    steps: { done: 0, pity: false },
+    gifts: [],
     wishes: [firstWish(installDate)],
     tomorrow: null,
     treasures: [],
@@ -533,7 +564,65 @@ export function liveDay(prev: GameState, input: DayInput): GameState {
     s.feed.unshift({ date: morning, text: msg("feed.boss.arrived", { type: typeMsg(type) }), kind: "boss" });
   }
 
+  settleSteps(s, morning);
   return s;
+}
+
+/**
+ * Every 30 growth is a step and each step opens a gift (docs/design/33): a skill (new, or one more star), a power gift
+ * for the stat the days fed most, or an item for the book. What it is follows the last seven days; only the kind is
+ * luck. After an item the next one is never an item. Idempotent: it only opens steps not opened yet.
+ */
+function settleSteps(s: GameState, date: string) {
+  s.gifts = [];
+  const due = Math.min(3, stepsOf(s.pet.totalGrowth) - s.steps.done);
+  s.steps.done = stepsOf(s.pet.totalGrowth);
+  const days = s.results.slice(-7).map((r) => r.echoes);
+  const ranking = echoRanking(days);
+  for (let i = 0; i < due; i++) {
+    const roll = (hashStr(`${s.userId}:${date}:step:${s.steps.done - due + i}`) % 10000) / 10000;
+    let kind = giftKind(roll, s.steps.pity);
+    const echo = ranking[0]!;
+    const gift: GiftReport = { date, kind, echo };
+    if (kind === "skill") {
+      const pick = giftSkill(ranking, knownSkills(s.pet, s.learned), s.pet.skillStars ?? {});
+      if (pick) {
+        gift.skill = pick.skill;
+        gift.echo = pick.echo;
+        gift.learned = pick.learn;
+        if (pick.learn) {
+          s.learned.push(pick.skill);
+          gift.stars = 0;
+        } else {
+          const stars = (s.pet.skillStars?.[pick.skill] ?? 0) + 1;
+          s.pet = { ...s.pet, skillStars: { ...s.pet.skillStars, [pick.skill]: stars } };
+          gift.stars = stars;
+        }
+      } else {
+        kind = "power";
+      }
+    }
+    if (kind === "power") {
+      const stat = statFedMost(days, E());
+      const amount = powerAmount(s.pet.stage);
+      s.pet = { ...s.pet, statGrowth: { ...s.pet.statGrowth, [stat]: s.pet.statGrowth[stat] + amount } };
+      Object.assign(gift, { kind, stat, amount });
+    }
+    if (kind === "item") {
+      const pool = ITEMS[echo];
+      const fresh = pool.filter((id) => !s.collection[id]);
+      if (fresh.length) {
+        gift.item = fresh[hashStr(`${s.userId}:${date}:item:${i}`) % fresh.length]!;
+      } else {
+        gift.item = pool[hashStr(`${s.userId}:${date}:item:${i}`) % pool.length]!;
+        gift.beans = DUPLICATE_BEANS;
+        s.world.beans += DUPLICATE_BEANS;
+      }
+      s.collection[gift.item] = (s.collection[gift.item] ?? 0) + 1;
+    }
+    s.steps.pity = kind === "item";
+    s.gifts.push(gift);
+  }
 }
 
 const PLACE_ITEMS_FLAT = new Set(Object.values(PLACE_ITEMS).flat());
@@ -1050,6 +1139,8 @@ export function migrate(s: GameState): GameState {
   s.title ??= null;
   s.petName ??= null;
   s.bossPending ??= null;
+  s.steps ??= { done: stepsOf(s.pet.totalGrowth), pity: false };
+  s.gifts ??= [];
   s.wishes ??= [];
   s.tomorrow ??= null;
   s.treasures ??= [];

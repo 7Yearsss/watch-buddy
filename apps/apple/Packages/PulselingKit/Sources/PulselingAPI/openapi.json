@@ -897,6 +897,100 @@
             ],
             "description": "Getting ready for the weekly boss (docs/design/26): what the days before it add to the fight"
           },
+          "steps": {
+            "type": "object",
+            "properties": {
+              "blocks": {
+                "type": "integer",
+                "description": "How far to the next growth step, 0–9 of 10 blocks"
+              },
+              "togo": {
+                "type": "integer",
+                "description": "Growth still to earn for the next step"
+              },
+              "pity": {
+                "type": "boolean",
+                "description": "The last gift was an item, so the next one is a skill or a power gift for sure"
+              },
+              "opened": {
+                "type": "integer",
+                "description": "Steps opened so far"
+              },
+              "gifts": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "date": {
+                      "type": "string",
+                      "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                      "example": "2026-11-24"
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "skill",
+                        "power",
+                        "item"
+                      ]
+                    },
+                    "echo": {
+                      "type": "string",
+                      "description": "The habit it followed (echo type)"
+                    },
+                    "skill": {
+                      "type": "string"
+                    },
+                    "skillName": {
+                      "type": "string"
+                    },
+                    "stars": {
+                      "type": "integer",
+                      "description": "Stars of the skill after this gift (0 = just learned)"
+                    },
+                    "learned": {
+                      "type": "boolean",
+                      "description": "A skill it did not know before"
+                    },
+                    "stat": {
+                      "type": "string"
+                    },
+                    "statName": {
+                      "type": "string"
+                    },
+                    "amount": {
+                      "type": "integer",
+                      "description": "Growth points the stat gained"
+                    },
+                    "item": {
+                      "type": "string"
+                    },
+                    "itemName": {
+                      "type": "string"
+                    },
+                    "beans": {
+                      "type": "integer",
+                      "description": "Beans, when the book already had the item"
+                    }
+                  },
+                  "required": [
+                    "date",
+                    "kind",
+                    "echo"
+                  ]
+                },
+                "description": "This morning's gifts, oldest first; empty most days"
+              }
+            },
+            "required": [
+              "blocks",
+              "togo",
+              "pity",
+              "opened",
+              "gifts"
+            ],
+            "description": "Growth steps (docs/design/33): every 30 growth opens a gift the next morning"
+          },
           "weakness": {
             "type": "object",
             "properties": {
@@ -1033,6 +1127,7 @@
           "playedToday",
           "bestCatch",
           "calendar",
+          "steps",
           "weakness",
           "moves",
           "petName",

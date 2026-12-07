@@ -117,4 +117,6 @@ export interface PetState {
   progress: number;
   totalGrowth: number;
   statGrowth: Record<Stat, number>;
+  /** Stars of skills met again (gift steps, docs/design/33): each adds a little power. */
+  skillStars?: Partial<Record<string, number>>;
 }

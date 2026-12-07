@@ -11,6 +11,9 @@ struct TodayScreen: View {
     let view: PetView
     @State private var openLetter: String?
     @State private var showStory = false
+    /// The growth gifts being opened (docs/design/33), and the morning they were last opened on.
+    @State private var openingGifts: [GiftLook] = []
+    @AppStorage("giftsOpenedFor") private var giftsOpenedFor = ""
     @State private var showChat = false
     @State private var showMail = false
     @State private var welcomeBack = false
@@ -319,6 +322,11 @@ struct TodayScreen: View {
                 MorningStory(card: card, display: view.display, startPage: model.storyPage, autoplay: model.fixedScreen == nil) { showStory = false }
             }
         }
+        // A growth step's gift opens after the morning story, once for each morning.
+        .fullScreenCover(isPresented: Binding(get: { !openingGifts.isEmpty }, set: { if !$0 { openingGifts = [] } })) {
+            GiftSheet(gifts: openingGifts, display: view.display) { openingGifts = [] }
+        }
+        .task(id: "\(view.today)-\(view.steps.gifts.count)-\(showStory)") { openGifts() }
         // A milestone day: confetti, once.
         .overlay {
             if milestone && celebrated != view.dayNumber {
@@ -2077,5 +2085,17 @@ private struct MeteorStreak: View {
             .opacity(gone ? 0 : 1)
             .allowsHitTesting(false)
             .onAppear { withAnimation(reduceMotion ? .easeOut(duration: 0.4) : .easeIn(duration: 0.9)) { gone = true } }
+    }
+}
+
+extension TodayScreen {
+    /// This morning's gifts, once, and not on top of the morning story.
+    fileprivate func openGifts() {
+        guard !showStory, openingGifts.isEmpty, !view.steps.gifts.isEmpty, giftsOpenedFor != view.today, model.fixedScreen == nil else { return }
+        giftsOpenedFor = view.today
+        openingGifts = view.steps.gifts.enumerated().map { i, g in
+            GiftLook(date: g.date, index: i, kind: g.kind.rawValue, echo: g.echo, skill: g.skill, skillName: g.skillName, stars: g.stars,
+                     learned: g.learned, stat: g.stat, statName: g.statName, amount: g.amount, item: g.item, itemName: g.itemName, beans: g.beans)
+        }
     }
 }

@@ -19,6 +19,12 @@ import {
   runDailyTrial,
   runWeeklyBoss,
   pickWeakness,
+  echoRanking,
+  giftKind,
+  giftSkill,
+  powerAmount,
+  statFedMost,
+  stepsOf,
   weaknessFill,
   SUPER,
   validateLoadout,
@@ -103,6 +109,8 @@ export function simulateUser(user: SimUser, days: number, seed: string, cfg: Eng
   const results: DayResult[] = [];
   const qualities: number[] = [];
   const learned: SkillId[] = [];
+  let steps = 0;
+  let pity = false;
   let daysSinceEncounter = 0;
   let prevEchoes: EchoScores = {};
 
@@ -115,6 +123,28 @@ export function simulateUser(user: SimUser, days: number, seed: string, cfg: Eng
     pet = settled.pet;
     results.push(settled.result);
     if (settled.result.worn) qualities.push(settled.result.quality);
+
+    // Growth steps (docs/design/33): a gift per 30 growth. Items don't touch power, so only skills and stat gifts count here.
+    if (!process.env.NO_GIFT) {
+      const due = stepsOf(pet.totalGrowth) - steps;
+      for (let g = 0; g < due; g++) {
+        const days = results.slice(-7).map((r) => r.echoes);
+        const roll = createRng(`${user.id}:step:${steps + g}`)();
+        let kind = giftKind(roll, pity);
+        if (kind === "skill") {
+          const pick = giftSkill(echoRanking(days), knownSkills(pet, learned), pet.skillStars ?? {});
+          if (!pick) kind = "power";
+          else if (pick.learn) learned.push(pick.skill);
+          else pet = { ...pet, skillStars: { ...pet.skillStars, [pick.skill]: (pet.skillStars?.[pick.skill] ?? 0) + 1 } };
+        }
+        if (kind === "power") {
+          const stat = statFedMost(days, cfg);
+          pet = { ...pet, statGrowth: { ...pet.statGrowth, [stat]: pet.statGrowth[stat] + powerAmount(pet.stage) } };
+        }
+        pity = kind === "item";
+      }
+      steps += due;
+    }
 
     const status = evolutionStatus(pet, recent, day.date, cfg);
     if (status.auto) {

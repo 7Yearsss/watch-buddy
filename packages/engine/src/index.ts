@@ -14,6 +14,7 @@ export * from "./species";
 export * from "./battle";
 export * from "./weekly";
 export * from "./weakness";
+export * from "./gift";
 export * from "./encounter";
 export * from "./opponents";
 export { addDays, daysBetween } from "./util";

@@ -66,7 +66,7 @@ import {
   destOf,
   roadSettled,
 } from "@pulseling/game";
-import { WEAKNESS_BONUS, addDays, getSkill, stageThreshold, knownSkills, petStats, petTypes, RARITIES, WILD_ROSTER, LIKES, LURE_SPOTS, SPOT_STAGE, weeklyEnergy, weeklyEnergyFraction } from "@pulseling/engine";
+import { STEP_GROWTH, WEAKNESS_BONUS, addDays, getSkill, stageThreshold, knownSkills, petStats, petTypes, RARITIES, WILD_ROSTER, LIKES, LURE_SPOTS, SPOT_STAGE, weeklyEnergy, weeklyEnergyFraction } from "@pulseling/engine";
 
 const REPLY_IDS: ReplyId[] = ["pet", "cheer", "sleep-early", "move", "tired"];
 const STAT_IDS = ["hp", "recovery", "attack", "speed", "defense"] as const;
@@ -113,6 +113,32 @@ function weakness(s: GameState) {
     bonus: Math.round(WEAKNESS_BONUS * w.fill * 100),
     max: Math.round(WEAKNESS_BONUS * 100),
     days: w.days.map((d) => Math.round(d * 100)),
+  };
+}
+
+/** Growth steps (docs/design/33): how far to the next gift, and this morning's gifts with their names. */
+function steps(s: GameState, T: (x: Parameters<typeof t>[0]) => string) {
+  const into = Math.max(0, s.pet.totalGrowth) % STEP_GROWTH;
+  return {
+    blocks: Math.floor((into / STEP_GROWTH) * 10),
+    togo: Math.ceil(STEP_GROWTH - into),
+    pity: s.steps.pity,
+    opened: s.steps.done,
+    gifts: s.gifts.map((g) => ({
+      date: g.date,
+      kind: g.kind,
+      echo: g.echo as string,
+      skill: g.skill as string | undefined,
+      skillName: g.skill ? T(skillMsg(g.skill)) : undefined,
+      stars: g.stars,
+      learned: g.learned,
+      stat: g.stat as string | undefined,
+      statName: g.stat ? T(msg(`stat.${g.stat}`)) : undefined,
+      amount: g.amount,
+      item: g.item,
+      itemName: g.item ? T(itemMsg(g.item)) : undefined,
+      beans: g.beans,
+    })),
   };
 }
 
@@ -287,6 +313,7 @@ export function petView(s: GameState, locale: Locale = "zh") {
     prep: { bonus: Math.round((condition(s) - 1) * 100), max: Math.round(activeConfig().engine.condition.max * 100), counted: s.results.filter((r) => r.worn).slice(-activeConfig().engine.condition.days).map((r) => r.date) },
     calendar: s.results.slice(-84).map((r) => ({ date: r.date, quality: r.worn ? Math.round(Math.max(0, Math.min(1, r.quality)) * 100) : -1 })),
     weakness: weakness(s),
+    steps: steps(s, T),
     petName: s.petName,
     defence: s.defence,
     chatsLeft: chatsLeft(s),
