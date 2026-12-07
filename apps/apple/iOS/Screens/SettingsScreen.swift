@@ -31,82 +31,64 @@ struct SettingsScreen: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                Group {
-                account
-
-                Section {
-                    Toggle("早上开奖", isOn: $morning)
-                    Toggle("周 Boss 来了", isOn: $boss)
-                    Toggle("来信", isOn: $letter)
-                    Toggle("好友切磋", isOn: $friends)
-                    Toggle("旅行到站", isOn: $trip)
-                    Toggle("睡前", isOn: $bedtime)
-                        .onChange(of: bedtime) { _, on in
-                            if on, let v = model.view { Task { await BedtimeNudge.update(v) } } else { BedtimeNudge.cancel() }
+            ScrollView {
+                VStack(alignment: .leading, spacing: 24) {
+                    accountGroup
+                    notifyGroup
+                    soundGroup
+                    group("Ring", "图标") { IconPicker() }
+                    group("Heal", "健康数据") {
+                        Button {
+                            if let url = URL(string: "x-apple-health://") { UIApplication.shared.open(url) }
+                        } label: {
+                            Text("在「健康」App 里管理权限").frame(maxWidth: .infinity)
                         }
-                } header: {
-                    Text("通知")
-                }
-
-                Section {
-                    Toggle(isOn: $sound) { Label("音效", systemImage: "speaker.wave.2") }
-                    Toggle(isOn: $voice) { Label("它的声音", systemImage: "bubble.left.and.text.bubble.right") }
-                        .disabled(!sound)
-                    Toggle(isOn: $sky) { Label("真实天气", systemImage: "cloud.sun") }
-                        .onChange(of: sky) { _, on in if on { SkyReader.shared.requestAccess() } }
-                }
-
-                Section("图标") { IconPicker() }
-
-                Section("健康数据") {
-                    Button("在「健康」App 里管理权限") {
-                        if let url = URL(string: "x-apple-health://") { UIApplication.shared.open(url) }
+                        .otherButtonSmall()
                     }
-                }
-
-                if let export {
-                    Section {
+                    if let export {
                         ShareLink(item: export, preview: SharePreview(Text(verbatim: export.name))) {
-                            Label("导出我的数据", systemImage: "square.and.arrow.up")
+                            HStack(spacing: 8) {
+                                PixelIcon(name: "Arrow", size: 20)
+                                Text("导出我的数据")
+                            }
+                            .frame(maxWidth: .infinity)
                         }
+                        .otherButtonSmall()
                     }
-                }
-
-                if devMode {
-                    Section("开发") {
-                        Stepper(value: $previewStage, in: -1...7) {
-                            HStack {
-                                Text(verbatim: "Island stage")
-                                Spacer()
-                                Text(verbatim: previewStage < 0 ? "—" : "\(previewStage)").foregroundStyle(.secondary).monospacedDigit()
+                    if devMode {
+                        group("Hook", "开发") {
+                            Stepper(value: $previewStage, in: -1...7) {
+                                HStack {
+                                    Text(verbatim: "Island stage").foregroundStyle(Paper.ink)
+                                    Spacer()
+                                    Text(verbatim: previewStage < 0 ? "—" : "\(previewStage)").foregroundStyle(Paper.soft).monospacedDigit()
+                                }
                             }
                         }
                     }
-                }
-
-                #if DEBUG
-                if !model.demo {
-                    Section("开发") {
-                        NavigationLink("S2 检查（HealthKit、唤醒、推送）") { CheckView(model: check) }
+                    #if DEBUG
+                    if !model.demo {
+                        group("Hook", "开发") {
+                            NavigationLink("S2 检查（HealthKit、唤醒、推送）") { CheckView(model: check) }
+                        }
                     }
+                    #endif
+                    VStack(alignment: .leading, spacing: 8) {
+                        HoldToDelete(look: look, busy: model.busy == "delete") { confirmDelete = true }
+                            .paperCard()
+                        Text("服务器上你的账号、存档和上传过的每一行都会删除，不能恢复。手机上的健康数据不受影响。")
+                            .font(.footnote).foregroundStyle(Paper.soft)
+                            .padding(.horizontal, 4)
+                    }
+                    AboutRow(look: look ?? .pet(starter: "water", stage: "baby", variant: nil, shiny: false))
+                        .paperCard()
                 }
-                #endif
-
-                Section {
-                    HoldToDelete(look: look, busy: model.busy == "delete") { confirmDelete = true }
-                } footer: {
-                    Text("服务器上你的账号、存档和上传过的每一行都会删除，不能恢复。手机上的健康数据不受影响。")
-                }
-
-                Section { AboutRow(look: look ?? .pet(starter: "water", stage: "baby", variant: nil, shiny: false)) }
-                }
-                .paperRows()
+                .padding(.horizontal, 16)
+                .padding(.vertical, 16)
             }
             .navigationTitle("设置")
             .navigationBarTitleDisplayMode(.inline)
-            // A page of the journal: on its paper, the rows as paper slips.
-            .scrollContentBackground(closer == nil ? .automatic : .hidden)
+            // A page of the journal: on its paper.
             .containerBackground(closer == nil ? AnyShapeStyle(Palette.bg) : AnyShapeStyle(.clear), for: .navigation)
             .toolbar {
                 if closer != nil {
@@ -128,15 +110,65 @@ struct SettingsScreen: View {
         }
     }
 
+    // MARK: Groups
+
+    /// A heading and, under it, a paper card.
+    private func group<Content: View>(_ icon: String, _ title: LocalizedStringKey, @ViewBuilder _ content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            PixelHead(icon: icon, title: Text(title))
+            content().paperCard()
+        }
+    }
+
+    /// One switch: its pixel icon, its name, and the wax seal box.
+    private func switchRow(_ icon: String, _ title: LocalizedStringKey, _ isOn: Binding<Bool>) -> some View {
+        Toggle(isOn: isOn) {
+            HStack(spacing: 10) {
+                PixelIcon(name: icon, size: 26)
+                Text(title).foregroundStyle(Paper.ink)
+            }
+        }
+        .toggleStyle(SealToggleStyle())
+    }
+
+    private var notifyGroup: some View {
+        group("Scroll", "通知") {
+            VStack(spacing: 10) {
+                switchRow("Sun", "早上开奖", $morning)
+                switchRow("Armor", "周 Boss 来了", $boss)
+                switchRow("Scroll", "来信", $letter)
+                switchRow("Punch", "好友切磋", $friends)
+                switchRow("Boot", "旅行到站", $trip)
+                switchRow("Moon", "睡前", $bedtime)
+                    .onChange(of: bedtime) { _, on in
+                        if on, let v = model.view { Task { await BedtimeNudge.update(v) } } else { BedtimeNudge.cancel() }
+                    }
+            }
+        }
+    }
+
+    private var soundGroup: some View {
+        group("Sing", "音效") {
+            VStack(spacing: 10) {
+                switchRow("Sing", "音效", $sound)
+                switchRow("Talk", "它的声音", $voice).disabled(!sound).opacity(sound ? 1 : 0.5)
+                switchRow("Rain", "真实天气", $sky)
+                    .onChange(of: sky) { _, on in if on { SkyReader.shared.requestAccess() } }
+            }
+        }
+    }
+
     /// Sign in with Apple until the save is linked (then just a tick), and Plus.
-    private var account: some View {
-        Section {
+    private var accountGroup: some View {
+        VStack(alignment: .leading, spacing: 12) {
             ZStack {
                 if model.account?.apple == true {
-                    Label("已通过 Apple 登录", systemImage: "checkmark.seal.fill")
-                        .foregroundStyle(Tone.ink)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .transition(.opacity.combined(with: .scale(scale: 0.96)))
+                    HStack(spacing: 8) {
+                        PixelGlyph(kind: .check, color: Paper.good, size: 16)
+                        Text("已通过 Apple 登录").foregroundStyle(Paper.ink)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .transition(.opacity.combined(with: .scale(scale: 0.96)))
                 } else {
                     SignInWithAppleButton(.signIn) { $0.requestedScopes = [] } onCompletion: { result in
                         guard case .success(let auth) = result,
@@ -144,7 +176,7 @@ struct SettingsScreen: View {
                               let data = credential.identityToken, let token = String(data: data, encoding: .utf8) else { return }
                         Task { await model.signInWithApple(identityToken: token) }
                     }
-                    .signInWithAppleButtonStyle(scheme == .dark ? .white : .black)
+                    .signInWithAppleButtonStyle(.black)
                     .frame(height: 48)
                     .opacity(model.busy == "apple" ? 0 : 1)
                     .overlay { if model.busy == "apple" { ProgressView() } }
@@ -156,20 +188,28 @@ struct SettingsScreen: View {
             .animation(Motion.fast, value: model.busy)
             .sensoryFeedback(.success, trigger: model.account?.apple) { old, new in old == false && new == true }
 
+            DottedRule()
+
             Button { if model.account?.plus == true { manageShown = true } else { plusShown = true } } label: {
-                HStack {
-                    Label { Text(verbatim: "Pulseling Plus") } icon: { Image(systemName: "sparkles").foregroundStyle(.orange) }
+                HStack(spacing: 10) {
+                    PixelIcon(name: "Amulet", size: 26)
+                    Text(verbatim: "Pulseling Plus").font(PixelFont.font(16))
                     Spacer()
                     if model.account?.plus == true {
-                        Image(systemName: "checkmark.circle.fill").foregroundStyle(.green).transition(.scale.combined(with: .opacity))
+                        PixelGlyph(kind: .check, color: Paper.good, size: 16).transition(.scale.combined(with: .opacity))
+                    } else {
+                        PixelGlyph(kind: .star, color: ItemLook.gold, size: 16)
                     }
                 }
-                .foregroundStyle(Tone.ink)
+                .foregroundStyle(Paper.ink)
+                .contentShape(.rect)
             }
+            .buttonStyle(PressScale())
             .animation(Motion.pop, value: model.account?.plus)
             .manageSubscriptionsSheet(isPresented: $manageShown)
             .onChange(of: manageShown) { _, open in if !open { Task { await Plus.sync(model) } } }
         }
+        .paperCard()
     }
 
     private var look: PetFigure.Look? { model.view.map { PetFigure.Look($0.display) } }
@@ -216,31 +256,28 @@ private struct HoldToDelete: View {
     private static let steps = 10
 
     var body: some View {
-        HStack(spacing: 12) {
-            ZStack {
-                Circle().stroke(Color.red.opacity(0.18), lineWidth: 3)
-                Circle()
-                    .trim(from: 0, to: progress)
-                    .stroke(Color.red, style: StrokeStyle(lineWidth: 3, lineCap: .round))
-                    .rotationEffect(.degrees(-90))
-                if busy {
-                    ProgressView().controlSize(.small)
-                } else {
-                    Image(systemName: "trash")
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(.red)
-                        .scaleEffect(holding ? 0.82 : 1)
+        VStack(spacing: 10) {
+            HStack(spacing: 12) {
+                ZStack {
+                    if busy {
+                        ProgressView().controlSize(.small)
+                    } else {
+                        PixelIcon(name: "Explosion", size: 28).scaleEffect(holding ? 0.82 : 1)
+                    }
+                }
+                .frame(width: 30, height: 30)
+                Text("删除全部数据").font(PixelFont.font(16)).foregroundStyle(Paper.fire)
+                Spacer(minLength: 0)
+                if let look {
+                    PetFigure(look: look, size: 36, action: holding ? .bored : .idle)
+                        .phaseAnimator([0.0, -14, 12, -10, 8, 0], trigger: waves) { content, angle in
+                            content.rotationEffect(.degrees(angle), anchor: .bottom)
+                        } animation: { _ in .spring(duration: 0.2, bounce: 0.3) }
                 }
             }
-            .frame(width: 30, height: 30)
-            Text("删除全部数据").foregroundStyle(.red)
-            Spacer(minLength: 0)
-            if let look {
-                PetFigure(look: look, size: 36, action: holding ? .bored : .idle)
-                    .phaseAnimator([0.0, -14, 12, -10, 8, 0], trigger: waves) { content, angle in
-                        content.rotationEffect(.degrees(angle), anchor: .bottom)
-                    } animation: { _ in .spring(duration: 0.2, bounce: 0.3) }
-            }
+            // The hold fills the blocks over 1.5 s; let go early and they drain back.
+            PixelBar(value: Double(progress), color: Paper.fire, segments: 15, height: 8)
+                .accessibilityHidden(true)
         }
         .opacity(busy ? 0.5 : 1)
         .animation(Motion.fast, value: holding)
@@ -325,8 +362,8 @@ private struct AboutRow: View {
                 .contentShape(.rect)
                 .onTapGesture { tap() }
             VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: "Pulseling").font(.subheadline.weight(.semibold))
-                Text(verbatim: version).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                Text(verbatim: "Pulseling").font(PixelFont.font(16)).foregroundStyle(Paper.ink)
+                Text(verbatim: version).font(PixelFont.font(12)).monospacedDigit().foregroundStyle(Paper.soft)
             }
             .contentShape(.rect)
             .onLongPressGesture(minimumDuration: 1.2) { devMode.toggle(); devTick += 1 }
@@ -391,7 +428,7 @@ private struct IconPicker: View {
                         .overlay(alignment: .bottom) { PetFigure(look: .pet(starter: o.starter, stage: "baby", variant: nil, shiny: false), size: 120, action: .happy).offset(y: 12) }
                         .clipShape(.rect(cornerRadius: 16, style: .continuous))
                         .padding(4)
-                        .overlay { RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(on ? Color.accentColor : .clear, lineWidth: 3) }
+                        .overlay { NotchRect(notch: 6).stroke(on ? ItemLook.gold : .clear, lineWidth: 3) }
                         .scaleEffect(on ? 1 : 0.92)
                 }
                 .buttonStyle(.plain)
