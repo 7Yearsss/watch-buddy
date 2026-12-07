@@ -180,6 +180,7 @@ struct JournalBattle: View {
                                 .foregroundStyle(Paper.ink)
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.7)
+                            SkillStars(n: view.skillStars?.additionalProperties[skill], size: 7)
                         }
                         .frame(maxWidth: .infinity)
                         .transition(.scale(scale: 0.8).combined(with: .opacity))

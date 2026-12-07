@@ -66,7 +66,7 @@ import {
   destOf,
   roadSettled,
 } from "@pulseling/game";
-import { STEP_GROWTH, WEAKNESS_BONUS, addDays, getSkill, stageThreshold, knownSkills, petStats, petTypes, RARITIES, WILD_ROSTER, LIKES, LURE_SPOTS, SPOT_STAGE, weeklyEnergy, weeklyEnergyFraction } from "@pulseling/engine";
+import { ECHO_TYPES, STEP_GROWTH, TYPE_SKILL, WEAKNESS_BONUS, addDays, getSkill, stageThreshold, knownSkills, petStats, petTypes, RARITIES, WILD_ROSTER, LIKES, LURE_SPOTS, SPOT_STAGE, weeklyEnergy, weeklyEnergyFraction } from "@pulseling/engine";
 
 const REPLY_IDS: ReplyId[] = ["pet", "cheer", "sleep-early", "move", "tired"];
 const STAT_IDS = ["hp", "recovery", "attack", "speed", "defense"] as const;
@@ -234,6 +234,7 @@ export function petView(s: GameState, locale: Locale = "zh") {
     tactic: s.tactic as string,
     knownSkills: knownSkills(s.pet, s.learned) as string[],
     skillNames: Object.fromEntries(knownSkills(s.pet, s.learned).map((id) => [id, T(skillMsg(id))])),
+    skillStars: Object.fromEntries(knownSkills(s.pet, s.learned).filter((id) => (ECHO_TYPES.map((t) => TYPE_SKILL[t]) as string[]).includes(id)).map((id) => [id, s.pet.skillStars?.[id] ?? 0])),
     ownTypeSkills: knownSkills(s.pet, s.learned).filter((id) => { const t = getSkill(id).type; return t !== null && (petTypes(s.pet) as string[]).includes(t); }) as string[],
     tacticNames: Object.fromEntries(TACTICS.map((x) => [x, T(msg(`tactic.${x}`))])),
     challenge: (() => {

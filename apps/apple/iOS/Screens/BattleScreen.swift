@@ -460,10 +460,11 @@ private struct BattlePrep: View {
     }
 }
 
-/// Pick the four skills to bring. Tap a card to equip it: it flies up into the next slot and snaps in; tap a slot to
-/// send it back. A full hand swaps out the oldest pick. The server's rule (four different skills, at least two of the
-/// pet's own type) is shown by the UI, no words: four slots fill up, and while fewer than two own-type skills are in,
-/// those cards glow in the pet's colour and 好 stays off.
+/// Pick the four skills to bring (journal style, docs/design/33 board ㉓). Tap a tile to equip it: it flies up into
+/// the next slot and snaps in; tap a slot to send it back. A full hand swaps out the oldest pick. The server's rule
+/// (four different skills, at least two of the pet's own type) is shown by the UI, no words: four slots fill up, and
+/// while fewer than two own-type skills are in, those tiles glow in the pet's colour and 好 stays off. The type
+/// skills carry their stars; one at five is edged in gold.
 private struct SkillPicker: View {
     let view: PetView
     let edges: [String: Int]
@@ -485,33 +486,26 @@ private struct SkillPicker: View {
     private var tint: Color { Palette.type(view.display.starter.rawValue) }
 
     var body: some View {
-        NavigationStack {
+        VStack(spacing: 0) {
+            header
             ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
+                VStack(spacing: 14) {
                     slots
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 96), spacing: 10)], spacing: 10) {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 92), spacing: 8)], spacing: 16) {
                         ForEach(view.knownSkills, id: \.self) { skill in
                             chip(skill)
                         }
                     }
+                    .padding(.vertical, 14)
+                    .padding(.horizontal, 8)
+                    .pixelBox(fill: Paper.card, border: Paper.ink, notch: 6)
                 }
-                .padding(20)
-            }
-            .navigationTitle("换招式")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("取消") { dismiss() }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("好") {
-                        if chosen != view.loadout { save(chosen) }
-                        dismiss()
-                    }
-                    .disabled(!valid)
-                }
+                .padding(.horizontal, 14)
+                .padding(.bottom, 20)
             }
         }
+        .background(Paper.well.opacity(0.45).ignoresSafeArea())
+        .presentationBackground(Paper.card)
         // Equipping clicks in firmer than taking one out; a hand that's ready to go lands with a success tap.
         .sensoryFeedback(trigger: chosen) { old, new in
             new.count < old.count ? SensoryFeedback.impact(weight: .light, intensity: 0.6) : SensoryFeedback.impact(weight: .medium, intensity: 0.9)
@@ -519,27 +513,46 @@ private struct SkillPicker: View {
         .sensoryFeedback(trigger: valid) { _, now in now ? SensoryFeedback.success : nil }
     }
 
-    /// The same card flies between its place in the list and its slot. With Reduce Motion the ids differ, so it fades.
+    private var header: some View {
+        HStack {
+            Button { dismiss() } label: {
+                PixelGlyph(kind: .cross, color: Paper.ink, size: 14)
+                    .frame(width: 36, height: 36)
+                    .pixelBox(fill: Paper.card, border: Paper.ink, notch: 4)
+            }
+            .buttonStyle(PressScale())
+            .accessibilityLabel(Text("取消"))
+            Spacer()
+            Text("换招式").font(.title3.weight(.heavy)).foregroundStyle(Paper.ink)
+            Spacer()
+            Button("好") {
+                if chosen != view.loadout { save(chosen) }
+                dismiss()
+            }
+            .buttonStyle(PaperButtonStyle())
+            .disabled(!valid)
+            .opacity(valid ? 1 : 0.45)
+            .animation(Motion.fast, value: valid)
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 16)
+        .padding(.bottom, 10)
+    }
+
+    /// The same tile flies between its place in the list and its slot. With Reduce Motion the ids differ, so it fades.
     private func flight(_ skill: String, inSlot: Bool) -> String {
         reduceMotion ? (inSlot ? "slot:" : "list:") + skill : skill
     }
 
-    private func card(_ skill: String, style: SkillCard.Style) -> SkillCard {
-        SkillCard(
+    private func tile(_ skill: String, size: CGFloat) -> SkillTile {
+        SkillTile(
+            skill: skill,
             name: view.skillNames.additionalProperties[skill] ?? skill,
-            own: view.ownTypeSkills.contains(skill),
+            stars: view.skillStars?.additionalProperties[skill],
+            own: view.ownTypeSkills.contains(skill) ? tint : nil,
             edge: edges[skill] ?? 0,
-            tint: tint,
-            style: style
+            size: size
         )
-    }
-
-    /// An empty place a card fits into.
-    private func socket(_ style: some ShapeStyle) -> some View {
-        RoundedRectangle(cornerRadius: 14, style: .continuous)
-            .strokeBorder(style: StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
-            .foregroundStyle(style)
-            .frame(maxWidth: .infinity, minHeight: 52)
     }
 
     /// The hand: four slots, filled in the order picked; an empty one is a dashed outline.
@@ -547,17 +560,21 @@ private struct SkillPicker: View {
         HStack(spacing: 8) {
             ForEach(0..<4, id: \.self) { i in
                 ZStack {
-                    socket(.tertiary)
+                    RoundedRectangle(cornerRadius: 4)
+                        .strokeBorder(Paper.soft.opacity(0.5), style: StrokeStyle(lineWidth: 2, dash: [5, 4]))
+                        .padding(10)
                     if let skill = chosen[safe: i] {
-                        Button { toggle(skill) } label: { card(skill, style: .solid) }
+                        Button { toggle(skill) } label: { tile(skill, size: 46) }
                             .buttonStyle(PressScale())
                             .matchedGeometryEffect(id: flight(skill, inSlot: true), in: hand)
                             .accessibilityAddTraits(.isSelected)
-                            .accessibilityHint(view.ownTypeSkills.contains(skill) ? Text("本属性") : Text(""))
                     }
                 }
+                .frame(maxWidth: .infinity, minHeight: 104)
             }
         }
+        .padding(8)
+        .pixelBox(fill: Paper.card, border: Paper.ink, notch: 6)
     }
 
     private func chip(_ skill: String) -> some View {
@@ -565,22 +582,24 @@ private struct SkillPicker: View {
         // Still short of two own-type skills: the ones that would help glow.
         let wanted = view.ownTypeSkills.contains(skill) && !on && own < 2
         return ZStack {
-            // Where it sits in the list stays marked while it's in the hand, so nothing reflows.
-            socket(.quaternary)
-            if !on {
+            // While it's in the hand its place in the list stays, faded, so nothing reflows.
+            if on {
+                Button { toggle(skill) } label: { tile(skill, size: 54).opacity(0.35) }
+                    .buttonStyle(PressScale())
+                    .accessibilityAddTraits(.isSelected)
+            } else {
                 Button { toggle(skill) } label: {
-                    card(skill, style: .plain)
-                        .conditionalEffect(.repeat(.glow(color: tint, radius: 14), every: 1.6), condition: wanted)
+                    tile(skill, size: 54)
+                        .conditionalEffect(.repeat(.glow(color: tint, radius: 12), every: 1.6), condition: wanted && !reduceMotion)
                 }
                 .buttonStyle(PressScale())
                 .matchedGeometryEffect(id: flight(skill, inSlot: false), in: hand)
-                .accessibilityHint(view.ownTypeSkills.contains(skill) ? Text("本属性") : Text(""))
             }
         }
     }
 
     private func toggle(_ skill: String) {
-        withAnimation(Motion.pop) {
+        withAnimation(reduceMotion ? Motion.fast : Motion.pop) {
             if let i = chosen.firstIndex(of: skill) {
                 chosen.remove(at: i)
             } else {

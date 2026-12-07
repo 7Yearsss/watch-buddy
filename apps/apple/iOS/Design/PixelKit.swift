@@ -315,3 +315,73 @@ enum EchoLook {
         return table[type] ?? "OrbLight"
     }
 }
+
+/// A skill's stars (docs/design/33): five small gold stars, lit up to `n`. Only the type skills can gain them;
+/// `nil` keeps the row's height with nothing in it, so tiles line up.
+struct SkillStars: View {
+    let n: Int?
+    var size: CGFloat = 9
+
+    var body: some View {
+        HStack(spacing: 2) {
+            if let n {
+                ForEach(0..<5, id: \.self) { i in
+                    PixelGlyph(kind: .star, color: i < n ? ItemLook.gold : Paper.soft.opacity(0.28), size: size)
+                }
+            }
+        }
+        .frame(height: size)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(n.map { _ in Text("星级") } ?? Text(""))
+        .accessibilityValue(n.map { Text(verbatim: "\($0)/5") } ?? Text(""))
+        .accessibilityHidden(n == nil)
+    }
+}
+
+/// One skill in the journal (the picker, board ㉓): its book in a pixel box, its name and stars. A square in the
+/// pet's colour when it's of the pet's own type, an up/down mark when its type hits this week's boss hard or
+/// weakly, a gold edge at five stars.
+struct SkillTile: View {
+    let skill: String
+    let name: String
+    let stars: Int?
+    /// The pet's colour when the skill is of its own type.
+    let own: Color?
+    let edge: Int
+    var size: CGFloat = 54
+
+    private var full: Bool { stars == 5 }
+
+    var body: some View {
+        VStack(spacing: 5) {
+            PixelIcon(name: SkillLook.pixel(skill), size: size * 0.6)
+                .frame(width: size, height: size)
+                .pixelBox(fill: Paper.well.opacity(0.35), border: full ? ItemLook.gold : Paper.ink, notch: 4)
+                .shadow(color: full ? ItemLook.gold.opacity(0.7) : .clear, radius: 5)
+                .overlay(alignment: .topLeading) {
+                    if let own {
+                        Color.clear.frame(width: 10, height: 10)
+                            .pixelBox(fill: own, border: Paper.ink, notch: 1)
+                            .offset(x: -5, y: -5)
+                    }
+                }
+                .overlay(alignment: .topTrailing) {
+                    if edge != 0 {
+                        PixelGlyph(kind: edge > 0 ? .up : .down, color: .white, size: 9)
+                            .padding(3)
+                            .pixelBox(fill: edge > 0 ? Paper.good : Paper.fire, border: Paper.ink, notch: 2)
+                            .offset(x: 6, y: -6)
+                    }
+                }
+            Text(name)
+                .font(.caption.weight(.heavy))
+                .foregroundStyle(Paper.ink)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+            SkillStars(n: stars)
+        }
+        .padding(.horizontal, 2)
+        .accessibilityElement(children: .combine)
+        .accessibilityHint(own != nil ? Text("本属性") : Text(""))
+    }
+}

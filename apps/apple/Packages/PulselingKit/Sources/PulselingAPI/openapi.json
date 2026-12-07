@@ -553,6 +553,13 @@
             },
             "description": "Skill id → name, for every known skill"
           },
+          "skillStars": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "description": "Stars (0–5) of the known skills that can gain them (the eight type skills); others are missing"
+          },
           "ownTypeSkills": {
             "type": "array",
             "items": {

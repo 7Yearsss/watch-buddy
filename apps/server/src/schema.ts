@@ -354,6 +354,7 @@ export const PetView = z
     tactic: z.string(),
     knownSkills: z.array(z.string()).openapi({ description: "Skills it can take into a fight (PUT /v1/loadout)" }),
     skillNames: z.record(z.string(), z.string()).openapi({ description: "Skill id → name, for every known skill" }),
+    skillStars: z.record(z.string(), z.number().int()).optional().openapi({ description: "Stars (0–5) of the known skills that can gain them (the eight type skills); others are missing" }),
     ownTypeSkills: z.array(z.string()).openapi({ description: "Known skills of the pet's own type; a loadout needs at least 2" }),
     tacticNames: z.record(z.string(), z.string()).openapi({ description: "aggressive / balanced / cautious → name" }),
     challenge: z
