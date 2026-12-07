@@ -132,7 +132,7 @@ struct JournalBook: View {
             ZStack(alignment: .topLeading) {
                 JournalLeather()
                 tabs(front: false, x: pageWidth)
-                PageCurl(pages: JournalPage.allCases, current: $page, instant: reduceMotion, onHandTurn: { handTurns += 1 }) { p in
+                PageCurl(pages: JournalPage.allCases, current: $page, instant: reduceMotion, onHandTurn: { handTurns += 1 }, onPastStart: close) { p in
                     sheet(p)
                 }
                 .frame(width: pageWidth, height: geo.size.height)
@@ -234,6 +234,8 @@ struct PageCurl<Page: Hashable, Content: View>: UIViewControllerRepresentable {
     let instant: Bool
     /// A turn finished by a finger on the page.
     var onHandTurn: () -> Void = {}
+    /// On the first page, a turn back (a drag to the right) has no page to go to: it closes the book instead.
+    var onPastStart: () -> Void = {}
     @ViewBuilder let content: (Page) -> Content
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
@@ -248,6 +250,9 @@ struct PageCurl<Page: Hashable, Content: View>: UIViewControllerRepresentable {
         pvc.setViewControllers([context.coordinator.host(current)], direction: .forward, animated: false)
         // A tap near an edge would turn the page under a finger that meant a button: only a drag turns.
         for g in pvc.gestureRecognizers where g is UITapGestureRecognizer { g.isEnabled = false }
+        let back = UIPanGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.pastStart(_:)))
+        back.delegate = context.coordinator
+        pvc.view.addGestureRecognizer(back)
         return pvc
     }
 
@@ -277,12 +282,34 @@ struct PageCurl<Page: Hashable, Content: View>: UIViewControllerRepresentable {
     }
 
     @MainActor
-    final class Coordinator: NSObject, UIPageViewControllerDataSource, UIPageViewControllerDelegate {
+    final class Coordinator: NSObject, UIPageViewControllerDataSource, UIPageViewControllerDelegate, UIGestureRecognizerDelegate {
         var parent: PageCurl
         var hosts: [Page: UIHostingController<AnyView>] = [:]
         var turning = false
 
         init(_ parent: PageCurl) { self.parent = parent }
+
+        /// Only on the first page, only a mostly sideways drag to the right.
+        func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
+            guard let pan = g as? UIPanGestureRecognizer, parent.current == parent.pages.first, !turning else { return false }
+            let v = pan.velocity(in: pan.view)
+            guard v.x > 0 && v.x > abs(v.y) * 1.5 else { return false }
+            // Not on something that scrolls sideways itself (a row of cards): that drag is its own.
+            var hit = pan.view?.hitTest(pan.location(in: pan.view), with: nil)
+            while let h = hit {
+                if let sv = h as? UIScrollView, sv.contentSize.width > sv.bounds.width + 1 { return false }
+                hit = h.superview
+            }
+            return true
+        }
+
+        func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
+
+        @objc func pastStart(_ pan: UIPanGestureRecognizer) {
+            guard pan.state == .ended else { return }
+            let t = pan.translation(in: pan.view), v = pan.velocity(in: pan.view)
+            if t.x > 70 || v.x > 600 { parent.onPastStart() }
+        }
 
         func host(_ page: Page) -> UIHostingController<AnyView> {
             if let h = hosts[page] { return h }

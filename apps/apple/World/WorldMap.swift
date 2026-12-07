@@ -307,6 +307,9 @@ struct WorldMap {
         return (1, 1)
     }
 
+    /// The water sheet: its shores are drawn with grass, so in winter a copy with the grass turned to snow.
+    var waterSheet: String { season == .winter && island != .beach ? "world-water-snow" : "world-water" }
+
     @MainActor
     private mutating func paintGround() {
         let cols = Int((width / 16).rounded(.up)), rows = Int((height / 16).rounded(.up))
@@ -346,7 +349,7 @@ struct WorldMap {
                 }
                 if water[y][x] {
                     let (ax, ay) = Self.auto(waterAt, x, y)
-                    pc.draw(WorldArt.tile("world-water", ax, waterRow + ay), px, py)
+                    pc.draw(WorldArt.tile(waterSheet, ax, waterRow + ay), px, py)
                 }
             }
         }
@@ -383,7 +386,7 @@ struct WorldMap {
                 pc2.draw(floor(0, floorRow + 5), px, py)
                 if bigWater[y][x] {
                     let (ax, ay) = Self.auto(bigAt, x, y)
-                    pc2.draw(WorldArt.tile("world-water", ax, waterRow + ay), px, py)
+                    pc2.draw(WorldArt.tile(waterSheet, ax, waterRow + ay), px, py)
                 }
             }
         }

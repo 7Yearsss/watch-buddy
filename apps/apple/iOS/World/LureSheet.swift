@@ -100,9 +100,11 @@ struct LureSheet: View {
 
     // MARK: Pocket
 
+    /// A plain grid, not a sideways scroller: inside the sheet's own scroll and drag, a quick tap on a tile in a
+    /// nested scroller could be taken for the start of a drag and lost, so it seemed to need a long press.
     private var pocketRow: some View {
-        ScrollView(.horizontal) {
-            HStack(spacing: 10) {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 68), spacing: 10)], alignment: .leading, spacing: 10) {
+            Group {
                 ForEach(pocket, id: \.item) { p in
                     Button { act(.setOut(place: spot, item: p.item)) } label: {
                         PocketTile(item: p.item, size: 48, count: p.count)
@@ -114,7 +116,6 @@ struct LureSheet: View {
                 }
             }
         }
-        .scrollIndicators(.hidden)
     }
 
     // MARK: Shop

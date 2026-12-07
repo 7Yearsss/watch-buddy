@@ -1077,7 +1077,7 @@ final class WorldEngine {
                 let px = d.x + Double(col * 16), py = d.y + Double(row * 16)
                 let s = popScale(dockPop + Double(row) * 0.2 + Double(col) * 0.06)
                 c.scaled(about: px + 8, py + 8, s, s) {
-                    c.draw(WorldArt.tile("world-water", col == 0 ? 0 : 2, 12 + row), px, py)
+                    c.draw(WorldArt.tile(map.waterSheet, col == 0 ? 0 : 2, 12 + row), px, py)
                 }
             }
         }

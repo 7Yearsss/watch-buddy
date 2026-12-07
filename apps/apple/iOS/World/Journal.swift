@@ -146,7 +146,8 @@ struct WorldHome: View {
             mail: model.friends?.gifts.count ?? 0, slept: view.card?.night.text,
             keepsakes: (view.world?.pocket ?? []).map(\.item).filter { ["acorn", "clover", "shell", "star"].contains($0) }, fed: roomFed,
             world: view.world, act: { await model.room($0) },
-            board: { boardShown = true }, shelf: { show(.keepsakes) }, kitchen: { pocketShown = true }, post: openGifts))
+            board: { boardShown = true }, shelf: { show(.keepsakes) }, kitchen: { pocketShown = true }, post: openGifts,
+            chrome: EdgeInsets(top: Chrome.top, leading: 0, bottom: Chrome.bottom, trailing: 0)))
         .onChange(of: view.world?.back?.at) { _, at in
             // Home from an outing: once it has walked back up the path, what it brought.
             guard let at, at > backSeen, let back = OutingBack(view.world), view.world?.outing == nil else { return }
@@ -178,6 +179,7 @@ struct WorldHome: View {
         }
             .overlay(alignment: .top) { if visit == nil { topBar.transition(.opacity) } }
             .overlay(alignment: .bottomLeading) { if visit == nil { bookButton.transition(.opacity) } }
+            .chromeOverlapCheck()
             .overlay {
                 ZStack {
                     JournalStage(stage: stage, corner: corner, lift: lift, strip: strip, frame: frame, slide: slide, spread: spread, dim: dim)
@@ -316,6 +318,7 @@ struct WorldHome: View {
             .buttonStyle(.plain)
             .foregroundStyle(Palette.ink)
             .glassCircle()
+            .chrome("pocket", shown: !roomShown)
             .padding(.trailing, 20)
             .padding(.bottom, 12)
             .transition(.scale(scale: 0.6).combined(with: .opacity))
@@ -354,6 +357,7 @@ struct WorldHome: View {
             c.offset(y: FirstDay.next(firstDay) == .book && !reduceMotion ? y : 0)
         } animation: { y in y == 0 ? .linear(duration: 1.6) : .spring(duration: 0.3, bounce: 0.4) }
         .opacity(stage == .shut ? 1 : 0)
+        .chrome("book", shown: stage == .shut)
         .padding(.leading, 20)
         .padding(.bottom, 12)
         .accessibilityLabel(Text("手账"))
@@ -364,6 +368,7 @@ struct WorldHome: View {
             // Just its name: the book in the corner is the way into the journal.
             Text(view.petName ?? view.display.stageName).font(.headline).padding(.horizontal, 14).frame(height: 40)
                 .glassCapsule()
+                .chrome("top.name")
                 .accessibilityAddTraits(.isHeader)
             if bell {
                 Button {
@@ -390,6 +395,7 @@ struct WorldHome: View {
                 .glassCapsule(interactive: true)
                 .animation(Motion.slow, value: steps)
                 .accessibilityLabel(Text("今天 \(Int(steps)) 步"))
+                .chrome("top.steps")
             }
         }
         .foregroundStyle(Palette.ink)

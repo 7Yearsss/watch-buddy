@@ -9,6 +9,8 @@ import SwiftUI
 /// One habit on the wrist: its echo type's icon and colour, what today's row holds of it, and the usual.
 struct WatchHabit: Identifiable {
     let id: String
+    /// What it is, in a word (步数, 睡眠…): the icon alone left people guessing.
+    let label: LocalizedStringKey
     let icon: String
     let color: Color
     let today: Double?
@@ -26,20 +28,20 @@ struct WatchHabit: Identifiable {
         let count = { (v: Double) in Int(v.rounded()).formatted() }
         let minutes = { (v: Double) in "\(Int(v.rounded()))′" }
         return [
-            WatchHabit(id: "grass", icon: "Boot", color: Color(red: 0.35, green: 0.66, blue: 0.35), today: d?.steps, usual: u.steps, format: count),
-            WatchHabit(id: "fire", icon: "Fireball", color: Color(red: 0.88, green: 0.48, blue: 0.17), today: d?.activeEnergyKcal, usual: u.activeEnergyKcal, format: count),
-            WatchHabit(id: "fighting", icon: "Punch", color: Color(red: 0.79, green: 0.29, blue: 0.25), today: d?.strengthMinutes ?? (d == nil ? nil : 0), usual: u.strengthMinutes, format: minutes),
-            WatchHabit(id: "flying", icon: "BookWind", color: Color(red: 0.25, green: 0.66, blue: 0.6), today: d?.cardioMinutes ?? (d == nil ? nil : 0), usual: u.cardioMinutes, format: minutes),
-            WatchHabit(id: "electric", icon: "BookThunder", color: Color(red: 0.91, green: 0.72, blue: 0.29), today: d?.highHrZoneMinutes ?? (d == nil ? nil : 0), usual: u.highHrZoneMinutes, format: minutes),
-            WatchHabit(id: "ground", icon: "RockSpike", color: Color(red: 0.6, green: 0.42, blue: 0.23), today: d?.flightsClimbed, usual: u.flightsClimbed, format: count),
+            WatchHabit(id: "grass", label: "步数", icon: "Boot", color: Color(red: 0.35, green: 0.66, blue: 0.35), today: d?.steps, usual: u.steps, format: count),
+            WatchHabit(id: "fire", label: "能量", icon: "Fireball", color: Color(red: 0.88, green: 0.48, blue: 0.17), today: d?.activeEnergyKcal, usual: u.activeEnergyKcal, format: count),
+            WatchHabit(id: "fighting", label: "力量", icon: "Punch", color: Color(red: 0.79, green: 0.29, blue: 0.25), today: d?.strengthMinutes ?? (d == nil ? nil : 0), usual: u.strengthMinutes, format: minutes),
+            WatchHabit(id: "flying", label: "有氧", icon: "BookWind", color: Color(red: 0.25, green: 0.66, blue: 0.6), today: d?.cardioMinutes ?? (d == nil ? nil : 0), usual: u.cardioMinutes, format: minutes),
+            WatchHabit(id: "electric", label: "高心率", icon: "BookThunder", color: Color(red: 0.91, green: 0.72, blue: 0.29), today: d?.highHrZoneMinutes ?? (d == nil ? nil : 0), usual: u.highHrZoneMinutes, format: minutes),
+            WatchHabit(id: "ground", label: "爬楼", icon: "RockSpike", color: Color(red: 0.6, green: 0.42, blue: 0.23), today: d?.flightsClimbed, usual: u.flightsClimbed, format: count),
         ]
     }
 
     static func night(_ d: DailyHealth?, usual u: PetView.UsualPayload) -> [WatchHabit] {
         let hours = { (v: Double) in "\(Int(v) / 60)h\(String(format: "%02d", Int(v) % 60))′" }
         return [
-            WatchHabit(id: "water", icon: "Moon", color: Color(red: 0.3, green: 0.5, blue: 0.84), today: d?.sleepMinutes, usual: u.sleepMinutes, format: hours),
-            WatchHabit(id: "shadow", icon: "OrbDarkness", color: Color(red: 0.48, green: 0.32, blue: 0.78), today: d?.deepSleepRatio, usual: u.deepSleepRatio, format: { "\(Int(($0 * 100).rounded()))%" }),
+            WatchHabit(id: "water", label: "睡眠", icon: "Moon", color: Color(red: 0.3, green: 0.5, blue: 0.84), today: d?.sleepMinutes, usual: u.sleepMinutes, format: hours),
+            WatchHabit(id: "shadow", label: "深睡", icon: "OrbDarkness", color: Color(red: 0.48, green: 0.32, blue: 0.78), today: d?.deepSleepRatio, usual: u.deepSleepRatio, format: { "\(Int(($0 * 100).rounded()))%" }),
         ]
     }
 }
@@ -85,7 +87,7 @@ struct HabitBar: View {
     }
 }
 
-/// One row: the icon and the bar; tapped, today's number and the usual one above it.
+/// One row: the icon, what it is and today's number, the bar under them; tapped, the usual number too.
 private struct HabitRow: View {
     let habit: WatchHabit
     let open: Bool
@@ -93,26 +95,38 @@ private struct HabitRow: View {
     @Environment(\.isLuminanceReduced) private var dimmed
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 3) {
-            if open, !dimmed, let today = habit.today {
-                HStack {
-                    Text(verbatim: habit.format(today)).foregroundStyle(.white)
-                    Spacer()
-                    Text(verbatim: habit.format(habit.usual)).foregroundStyle(.secondary)
+        HStack(alignment: .center, spacing: 8) {
+            WatchIcon(name: habit.icon, size: 20)
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 4) {
+                    Text(habit.label).foregroundStyle(.secondary)
+                    Spacer(minLength: 2)
+                    if !dimmed {
+                        Text(verbatim: habit.today.map(habit.format) ?? "—").foregroundStyle(.white)
+                    }
                 }
-                .font(.system(size: 13, weight: .semibold, design: .rounded).monospacedDigit())
-                .padding(.leading, 28)
-                .transition(.opacity.combined(with: .move(edge: .bottom)))
-            }
-            HStack(spacing: 8) {
-                WatchIcon(name: habit.icon, size: 20)
+                .font(.system(size: 12, weight: .semibold, design: .rounded).monospacedDigit())
+                .lineLimit(1)
                 HabitBar(fill: shown ? habit.fill : 0, color: habit.color)
+                if open, !dimmed {
+                    HStack(spacing: 4) {
+                        Rectangle().fill(.white).frame(width: 2, height: 9)
+                        Text("平常")
+                        Spacer(minLength: 2)
+                        Text(verbatim: habit.format(habit.usual))
+                    }
+                    .font(.system(size: 11, weight: .medium, design: .rounded).monospacedDigit())
+                    .foregroundStyle(.secondary)
+                    .transition(.opacity.combined(with: .move(edge: .top)))
+                }
             }
         }
-        .padding(open ? 4 : 0)
+        .padding(.vertical, open ? 4 : 0)
+        .padding(.horizontal, open ? 4 : 0)
         .background(RoundedRectangle(cornerRadius: 8).fill(.white.opacity(open && !dimmed ? 0.08 : 0)))
         .contentShape(.rect)
         .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(habit.label))
         .accessibilityValue(Text(verbatim: habit.today.map { "\(habit.format($0)) / \(habit.format(habit.usual))" } ?? "—"))
     }
 }

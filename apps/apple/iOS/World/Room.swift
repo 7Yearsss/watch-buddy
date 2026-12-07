@@ -26,6 +26,8 @@ struct Room: View {
     var onKitchen: () -> Void
     var onPost: () -> Void
     var onLeave: () -> Void
+    /// The bands taken by controls floating over the room (the top bar, the book): its own stay clear of them.
+    var chrome = EdgeInsets()
 
     @State private var walk = RoomWalk(at: RoomPlan.stand(.door))
     @State private var face = 1.0
@@ -559,10 +561,12 @@ struct Room: View {
                 }
                 .buttonStyle(PressScale())
                 .accessibilityLabel(editing ? Text("完成") : Text("摆放"))
+                .chrome("room.edit", shown: !away)
             }
             Spacer()
         }
         .padding(12)
+        .padding(.top, chrome.top)
         .opacity(away ? 0 : 1)
         .allowsHitTesting(!away)
     }
@@ -607,8 +611,9 @@ struct Room: View {
             .padding(10)
             .background(Paper.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
             .overlay { RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(ChipPaper.rim, lineWidth: 2) }
+            .chrome("room.tray")
             .padding(.horizontal, 12)
-            .padding(.bottom, 4)
+            .padding(.bottom, 4 + chrome.bottom)
         }
     }
 
@@ -909,6 +914,7 @@ struct RoomOverlay: ViewModifier {
     let shelf: () -> Void
     let kitchen: () -> Void
     let post: () -> Void
+    var chrome = EdgeInsets()
 
     func body(content: Content) -> some View {
         content
@@ -916,7 +922,7 @@ struct RoomOverlay: ViewModifier {
                 if shown {
                     Room(look: look, away: away, mail: mail, slept: slept, keepsakes: keepsakes, fed: fed, world: world, act: act,
                          onBoard: board, onShelf: shelf, onKitchen: kitchen, onPost: post,
-                         onLeave: { shown = false })
+                         onLeave: { shown = false }, chrome: chrome)
                         .transition(.opacity.combined(with: .scale(scale: 0.97)))
                 }
             }

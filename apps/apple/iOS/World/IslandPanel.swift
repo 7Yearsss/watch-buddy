@@ -10,6 +10,9 @@ extension View {
             .presentationBackground(Paper.card)
             .presentationCornerRadius(28)
             .presentationDragIndicator(.visible)
+            // A tap or a scroll inside goes to what's inside first, not to the sheet's own drag.
+            .presentationContentInteraction(.scrolls)
+            .preferredColorScheme(.light)
     }
 }
 

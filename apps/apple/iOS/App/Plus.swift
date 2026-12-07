@@ -66,6 +66,10 @@ struct PlusSheet: View {
             guard let id = model.account?.userId.flatMap(UUID.init(uuidString:)) else { return [] }
             return [.appAccountToken(id)]
         }
+        // Paper and ink: the sheet itself stays light even when the phone is dark (the store's own controls and the
+        // sheet behind them follow the presentation's scheme, not this view's environment).
+        .presentationBackground { PaperPage() }
+        .preferredColorScheme(.light)
         .environment(\.colorScheme, .light)
         .tint(Color(red: 0.55, green: 0.27, blue: 0.16))
         .onInAppPurchaseCompletion { _, result in
