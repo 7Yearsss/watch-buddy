@@ -165,15 +165,23 @@ struct WorldHome: View {
             }
         }
         .sheet(isPresented: $pocketShown) {
-            PocketSheet(items: pocketItems) { item in
+            PocketSheet(items: pocketItems, canEat: (view.world?.bitesLeft ?? 0) > 0,
+                        spots: (view.world?.spots ?? []).filter(\.open).map { .init(id: $0.spot, room: $0.items.count < 2) }) { action in
                 pocketShown = false
-                if roomShown, PocketSheet.foods.contains(item), (view.world?.bitesLeft ?? 0) > 0 {
+                switch action {
+                case .eat(let item) where roomShown:
                     // fed at the stove, in the room
                     roomFed = RoomFeed(item: item)
                     Task { await model.world(.eat(item: item)) }
-                } else {
-                    roomShown = false  // anything else it takes outside
-                    use(item)
+                case .eat(let item):
+                    engine?.feed(item)
+                case .plant:
+                    roomShown = false
+                    engine?.plantFromPocket()
+                case .setOut(let spot, let item):
+                    Task { await model.lure(.setOut(place: spot, item: item)); JournalSound.world("drop", volume: 0.35) }
+                case .keep:
+                    show(.keepsakes)
                 }
             }
         }
@@ -301,11 +309,12 @@ struct WorldHome: View {
     @ViewBuilder
     private var pocketButton: some View {
         let n = (view.world?.pocket ?? []).reduce(0) { $0 + $1.count }
-        if n > 0 {
+        if view.world != nil {
             Button { pocketShown = true } label: {
                 ZStack(alignment: .topTrailing) {
                     Image(systemName: "bag.fill").font(.title3.weight(.semibold)).frame(width: 52, height: 52)
                         .symbolEffect(.bounce, value: n)
+                    if n > 0 {
                     Text(n, format: .number)
                         .font(.caption2.weight(.bold).monospacedDigit())
                         .contentTransition(.numericText(value: Double(n)))
@@ -313,7 +322,10 @@ struct WorldHome: View {
                         .background(Palette.accent, in: .capsule)
                         .foregroundStyle(.white)
                         .offset(x: 2, y: -2)
+                        .transition(.scale.combined(with: .opacity))
+                    }
                 }
+                .opacity(n > 0 ? 1 : 0.45)
             }
             .buttonStyle(.plain)
             .foregroundStyle(Palette.ink)
@@ -325,14 +337,6 @@ struct WorldHome: View {
             .accessibilityLabel(Text("口袋"))
             .accessibilityValue(Text("\(n)"))
         }
-    }
-
-    /// An item from the pocket: food is eaten, a seed goes into an empty bed, anything else is put down.
-    private func use(_ item: String) {
-        guard let engine else { return }
-        if PocketSheet.foods.contains(item) && (view.world?.bitesLeft ?? 0) > 0 { engine.feed(item); return }
-        if item == "seed" && engine.plantFromPocket() { return }
-        engine.putDown(item)
     }
 
     /// The little book in the corner. It leaves the corner while the journal is open (the open one is the same book).
@@ -395,6 +399,7 @@ struct WorldHome: View {
                 .glassCapsule(interactive: true)
                 .animation(Motion.slow, value: steps)
                 .accessibilityLabel(Text("今天 \(Int(steps)) 步"))
+                .nameTag("今天步数", id: "steps")
                 .chrome("top.steps")
             }
         }
@@ -780,10 +785,18 @@ private struct Moments: ViewModifier {
 /// The pocket: what's been dug up and harvested. Tap one to use it (see WorldHome.use).
 struct PocketSheet: View {
     struct Entry: Hashable { let item: String; let count: Int }
+    struct Spot: Hashable { let id: String; let room: Bool }
+    enum Action { case eat(String), plant, setOut(spot: String, item: String), keep }
     let items: [Entry]
-    let pick: (String) -> Void
+    /// It still has room for a bite today.
+    let canEat: Bool
+    /// The open places, and whether each has room for one more.
+    let spots: [Spot]
+    let act: (Action) -> Void
 
     static let foods: Set<String> = ["carrot", "radish", "beet", "berry"]
+    /// Keepsakes go on the shelf (they count from the pocket).
+    static let keepsakes: Set<String> = ["acorn", "clover", "shell", "star"]
     private static let all = ["seed", "carrot", "radish", "beet", "berry", "onigiri", "fish", "honey", "acorn", "blanket", "stool", "pot", "flute", "mirror", "cup", "star", "clover", "shell"]
     static func order(_ item: String) -> Int { all.firstIndex(of: item) ?? all.count }
 
@@ -814,23 +827,70 @@ struct PocketSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             PanelTitle("口袋")
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 4), spacing: 10) {
-                ForEach(items, id: \.item) { entry in
-                    Button { pick(entry.item) } label: {
-                        PocketTile(item: entry.item, size: 44, count: entry.count)
+            if items.isEmpty {
+                Text("空的").font(.subheadline.weight(.semibold)).foregroundStyle(Paper.soft)
+                    .frame(maxWidth: .infinity, minHeight: 80)
+            }
+            ScrollView {
+                VStack(spacing: 8) {
+                    ForEach(items, id: \.item) { entry in
+                        HStack(spacing: 12) {
+                            PocketTile(item: entry.item, size: 40, count: entry.count)
+                            Text(Self.name(entry.item)).font(.subheadline.weight(.semibold)).lineLimit(1)
+                            Spacer(minLength: 4)
+                            verb(entry.item)
+                        }
+                        .padding(.horizontal, 10).padding(.vertical, 6)
+                        .background(Paper.well.opacity(0.3), in: .rect(cornerRadius: 10))
                     }
-                    .buttonStyle(PressScale())
-                    .accessibilityLabel(Text(Self.name(entry.item)))
-                    .accessibilityValue(Text("\(entry.count)"))
                 }
             }
+            .scrollBounceBehavior(.basedOnSize)
         }
         .padding(.horizontal, 20)
         .padding(.top, 26)
         .frame(maxHeight: .infinity, alignment: .top)
-        .presentationDetents([.height(items.count > 4 ? 290 : 196)])
+        .presentationDetents([.height(min(520, 110 + CGFloat(max(1, items.count)) * 60))])
         .islandPanel()
         .sensoryFeedback(.selection, trigger: items.map(\.count))
+    }
+
+    /// The one thing to do with it, named on its button.
+    @ViewBuilder private func verb(_ item: String) -> some View {
+        if Self.foods.contains(item) {
+            button("Eat", Text("吃"), enabled: canEat) { act(.eat(item)) }
+        } else if item == "seed" {
+            button("Sow", Text("种"), enabled: true) { act(.plant) }
+        } else if Self.keepsakes.contains(item) {
+            button("Keep", Text("收藏"), enabled: true) { act(.keep) }
+        } else {
+            Menu {
+                ForEach(spots, id: \.self) { spot in
+                    Button { act(.setOut(spot: spot.id, item: item)) } label: { Text(LureSheet.title(spot.id)) }
+                        .disabled(!spot.room)
+                }
+            } label: {
+                label("Put", Text("摆到…"), enabled: spots.contains(where: \.room))
+            }
+            .disabled(!spots.contains(where: \.room))
+        }
+    }
+
+    private func button(_ icon: String, _ title: Text, enabled: Bool, run: @escaping () -> Void) -> some View {
+        Button(action: run) { label(icon, title, enabled: enabled) }
+            .buttonStyle(PressScale())
+            .disabled(!enabled)
+    }
+
+    private func label(_ icon: String, _ title: Text, enabled: Bool) -> some View {
+        HStack(spacing: 5) {
+            PixelIcon(name: icon, size: 18)
+            title.font(.caption.weight(.bold))
+        }
+        .foregroundStyle(Paper.ink)
+        .padding(.horizontal, 10).frame(minHeight: 34)
+        .pixelBox(fill: enabled ? Paper.card : Paper.well.opacity(0.3), border: enabled ? Paper.ink : Paper.soft.opacity(0.4), notch: 4)
+        .opacity(enabled ? 1 : 0.5)
     }
 }
 

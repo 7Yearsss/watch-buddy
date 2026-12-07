@@ -35,6 +35,14 @@ struct FriendsScreen: View {
                         WeekPodium(me: .init(view.display), myTopper: view.topper, mine: f.weekGrowth, friends: f.friends)
                         list(f)
                         if !f.news.isEmpty { news(f) }
+                        Button { model.addingFriend = true } label: {
+                            HStack(spacing: 8) {
+                                PixelGlyph(kind: .plus, color: Color(red: 1, green: 0.94, blue: 0.80), size: 14)
+                                Text("加好友")
+                            }
+                            .frame(maxWidth: .infinity)
+                        }
+                        .mainButton()
                     }
                 } else {
                     ProgressView().frame(maxWidth: .infinity, minHeight: 300)
@@ -147,12 +155,14 @@ struct FriendsScreen: View {
 
     private func list(_ f: FriendsView) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            PixelHead(icon: "Talk", title: Text("好友"), right: f.sparsLeft < 3 ? "\(f.sparsLeft)/3" : nil)
+            PixelHead(icon: "Friends", title: Text("好友"), right: "\(f.friends.count)")
             ForEach(f.friends, id: \.id) { friend in
-                FriendCard(friend: friend, names: f.tacticNames.additionalProperties, canSpar: !friend.sparredToday && f.sparsLeft > 0) {
+                FriendCard(friend: friend, names: f.tacticNames.additionalProperties, sparsLeft: f.sparsLeft) {
                     sparring = friend
                 } gift: {
                     Task { await model.sendGift(friend.id) }
+                } wave: {
+                    Task { await model.wave(at: friend.id) }
                 } together: {
                     Task { await model.claimTogether(friend.id) }
                 }
@@ -171,7 +181,7 @@ struct FriendsScreen: View {
     /// Friends' big moments: their pet, what happened, and a heart to cheer.
     private func news(_ f: FriendsView) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            PixelHead(icon: "Scroll", title: Text("动态"))
+            PixelHead(icon: "News", title: Text("动态"))
             VStack(spacing: 0) {
                 ForEach(f.news, id: \.key) { n in
                     NewsRow(news: n, look: look(n.friendId, in: f)) {
@@ -268,7 +278,7 @@ private struct CodeTicket: View {
                 UIPasteboard.general.string = code
                 copied.toggle()
             } label: {
-                PixelIcon(name: "Scroll", size: 20).frame(width: 32, height: 32).contentShape(.rect)
+                PixelIcon(name: "Invite", size: 20).frame(width: 32, height: 32).contentShape(.rect)
             }
             .buttonStyle(PressScale())
             .changeEffect(.rise(origin: .top) { PixelGlyph(kind: .check, color: Paper.good, size: 12) }, value: copied)
@@ -287,100 +297,106 @@ private struct CodeTicket: View {
 private struct FriendCard: View {
     let friend: Friend
     let names: [String: String]
-    let canSpar: Bool
+    /// Spars left today (3 a day across all friends).
+    let sparsLeft: Int
     let spar: () -> Void
     let gift: () -> Void
+    let wave: () -> Void
     let together: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var ringShown = false
     private var ringReady: Bool { friend.togetherSteps >= friend.togetherGoal && !friend.togetherClaimed }
+    private var canSpar: Bool { !friend.sparredToday && sparsLeft > 0 }
 
     private var walked: Double { min(1, Double(friend.togetherSteps) / Double(max(1, friend.togetherGoal))) }
 
     var body: some View {
-        HStack(spacing: 12) {
-            avatar
-            VStack(alignment: .leading, spacing: 5) {
-                HStack(spacing: 6) {
-                    Text(friend.name).font(PixelFont.font(16)).foregroundStyle(Paper.ink).lineLimit(1)
-                    if let title = friend.title {
-                        HStack(spacing: 3) {
-                            PixelGlyph(kind: .star, color: ItemLook.gold, size: 10)
-                            Text(title).font(PixelFont.font(12)).foregroundStyle(Paper.ink).lineLimit(1)
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .top, spacing: 12) {
+                avatar
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(spacing: 6) {
+                        Text(friend.name).font(PixelFont.font(16)).foregroundStyle(Paper.ink).lineLimit(1)
+                        if let title = friend.title {
+                            HStack(spacing: 3) {
+                                PixelGlyph(kind: .star, color: ItemLook.gold, size: 10)
+                                Text(title).font(PixelFont.font(12)).foregroundStyle(Paper.ink).lineLimit(1)
+                            }
+                            .padding(.horizontal, 6).frame(height: 20)
+                            .pixelBox(fill: ItemLook.gold.opacity(0.25), border: Paper.soft.opacity(0.5), notch: 2)
                         }
-                        .padding(.horizontal, 6).frame(height: 20)
-                        .pixelBox(fill: ItemLook.gold.opacity(0.25), border: Paper.soft.opacity(0.5), notch: 2)
                     }
-                }
-                HStack(spacing: 8) {
-                    Text("\(friend.wins)–\(friend.losses)").font(PixelFont.font(16)).monospacedDigit().foregroundStyle(Paper.ink)
-                    if friend.streak >= 2 {
-                        HStack(spacing: 2) {
-                            PixelIcon(name: "Fireball", size: 16)
-                            Text(verbatim: "\(friend.streak)").font(PixelFont.font(12)).foregroundStyle(Paper.fire)
+                    HStack(spacing: 10) {
+                        stat(Text("胜负"), Text(verbatim: "\(friend.wins)–\(friend.losses)"), color: Paper.ink)
+                        if friend.streak >= 2 {
+                            stat(Text("连胜"), Text(verbatim: "\(friend.streak)"), color: Paper.fire)
                         }
-                        .accessibilityElement(children: .combine)
-                    }
-                    if friend.bestCatch > 0 {
-                        HStack(spacing: 2) {
-                            PixelIcon(name: "Harvest", size: 16)
-                            Text(verbatim: "\(friend.bestCatch)").font(PixelFont.font(12)).foregroundStyle(Paper.good)
+                        if friend.bestCatch > 0 {
+                            stat(Text("接果"), Text(verbatim: "\(friend.bestCatch)"), color: Paper.good)
                         }
-                        .accessibilityElement(children: .combine)
+                        if friend.grudge > 0 {
+                            stat(Text("不服"), Text(verbatim: "\(friend.grudge)"), color: Paper.fire)
+                        }
                     }
-                    if friend.grudge > 0 {
-                        HStack(spacing: 1) {
-                            ForEach(0..<friend.grudge, id: \.self) { _ in PixelIcon(name: "Kunai", size: 14) }
+                    // This week's walk together: your steps and theirs filling one bar; gold once it closes.
+                    HStack(spacing: 6) {
+                        Text("一起走").font(.caption2.weight(.semibold)).foregroundStyle(Paper.soft)
+                        PixelBar(value: ringShown ? walked : 0, color: walked >= 1 ? ItemLook.gold : Paper.good, segments: 10, height: 6)
+                    }
+                    .accessibilityHidden(true)
+                    // Their last defences, newest first: the read on what they'll do.
+                    if !friend.defenceHistory.isEmpty {
+                        HStack(spacing: 4) {
+                            Text("守过").font(.caption2.weight(.semibold)).foregroundStyle(Paper.soft)
+                            ForEach(Array(friend.defenceHistory.prefix(5).enumerated()), id: \.offset) { i, t in
+                                PixelIcon(name: TacticLook.pixel(t.rawValue), size: 16)
+                                    .opacity(1 - Double(i) * 0.16)
+                            }
                         }
                         .accessibilityElement(children: .ignore)
-                        .accessibilityLabel(Text("不服气 \(friend.grudge)"))
+                        .accessibilityLabel(Text(friend.defenceHistory.map { names[$0.rawValue] ?? $0.rawValue }.joined(separator: "、")))
                     }
                 }
-                // This week's walk together: your steps and theirs filling one bar; gold once it closes.
-                PixelBar(value: ringShown ? walked : 0, color: walked >= 1 ? ItemLook.gold : Paper.good, segments: 10, height: 6)
-                    .accessibilityHidden(true)
-                // Their last defences, newest first: the read on what they'll do.
-                HStack(spacing: 4) {
-                    ForEach(Array(friend.defenceHistory.prefix(5).enumerated()), id: \.offset) { i, t in
-                        PixelIcon(name: TacticLook.pixel(t.rawValue), size: 16)
-                            .opacity(1 - Double(i) * 0.16)
-                    }
-                }
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(Text(friend.defenceHistory.map { names[$0.rawValue] ?? $0.rawValue }.joined(separator: "、")))
+                Spacer(minLength: 0)
             }
-            Spacer(minLength: 0)
-            // Today's gift: a box that bursts into hearts as it's sent, then sits there ticked.
-            Button(action: gift) {
-                ZStack {
-                    PixelIcon(name: "Bag", size: 26).opacity(friend.giftedToday ? 0.35 : 1)
-                    if friend.giftedToday { PixelGlyph(kind: .check, color: Paper.good, size: 14) }
-                }
-                .frame(width: 44, height: 44)
-                .pixelBox(fill: friend.giftedToday ? Paper.well.opacity(0.25) : Color.pink.opacity(0.22), border: friend.giftedToday ? Paper.soft.opacity(0.35) : Paper.ink, notch: 4)
+            // Today's three: each named; once done it fades and says so.
+            HStack(spacing: 8) {
+                action(icon: "Gift", done: friend.giftedToday, enabled: !friend.giftedToday, tint: Color.pink.opacity(0.22),
+                       title: friend.giftedToday ? Text("已送") : Text("送礼"), run: gift)
+                    .changeEffect(.spray(origin: .center) { PixelGlyph(kind: .heart, color: .pink, size: 12) }, value: friend.giftedToday, isEnabled: friend.giftedToday && !reduceMotion)
+                    .sound(.soft, trigger: friend.giftedToday)
+                action(icon: "Wave", done: friend.wavedToday, enabled: !friend.wavedToday, tint: Paper.walk.opacity(0.22),
+                       title: friend.wavedToday ? Text("挥过") : Text("挥手"), run: wave)
+                action(icon: "Spar", done: friend.sparredToday, enabled: canSpar, tint: Paper.fire.opacity(0.3),
+                       title: friend.sparredToday ? Text("切过") : Text("切磋 \(sparsLeft)/3"), run: spar)
             }
-            .buttonStyle(PressScale())
-            .changeEffect(.spray(origin: .center) { PixelGlyph(kind: .heart, color: .pink, size: 12) }, value: friend.giftedToday, isEnabled: friend.giftedToday && !reduceMotion)
-            .disabled(friend.giftedToday)
-            .sensoryFeedback(.impact(weight: .light), trigger: friend.giftedToday)
-            .sound(.soft, trigger: friend.giftedToday)
-            .accessibilityLabel(Text("送礼物"))
-            Button(action: spar) {
-                ZStack {
-                    if friend.sparredToday {
-                        PixelGlyph(kind: .check, color: Paper.good, size: 16)
-                    } else {
-                        PixelIcon(name: "Punch", size: 28).opacity(canSpar ? 1 : 0.35)
-                    }
-                }
-                .frame(width: 48, height: 48)
-                .pixelBox(fill: canSpar ? Paper.fire.opacity(0.3) : Paper.well.opacity(0.25), border: canSpar ? Paper.ink : Paper.soft.opacity(0.35), notch: 4)
-            }
-            .buttonStyle(PressScale())
-            .disabled(!canSpar)
-            .accessibilityLabel(Text("切磋"))
         }
         .surface(padding: 14)
+    }
+
+    private func stat(_ name: Text, _ value: Text, color: Color) -> some View {
+        HStack(spacing: 3) {
+            name.font(.caption2.weight(.semibold)).foregroundStyle(Paper.soft)
+            value.font(PixelFont.font(14)).monospacedDigit().foregroundStyle(color)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private func action(icon: String, done: Bool, enabled: Bool, tint: Color, title: Text, run: @escaping () -> Void) -> some View {
+        Button(action: run) {
+            HStack(spacing: 5) {
+                PixelIcon(name: icon, size: 20)
+                title.font(.caption.weight(.bold)).lineLimit(1).minimumScaleFactor(0.7).contentTransition(.opacity)
+            }
+            .foregroundStyle(Paper.ink)
+            .frame(maxWidth: .infinity, minHeight: 40)
+            .opacity(enabled ? 1 : 0.45)
+            .pixelBox(fill: enabled ? tint : Paper.well.opacity(0.25), border: enabled ? Paper.ink : Paper.soft.opacity(0.35), notch: 4)
+        }
+        .buttonStyle(PressScale())
+        .disabled(!enabled)
+        .sensoryFeedback(.impact(weight: .light), trigger: done)
+        .animation(Motion.base, value: done)
     }
 
     /// The pet in a box; once the walk together closes and the band is not yet taken the box glows gold: tap it.
@@ -456,7 +472,7 @@ struct SparRow: View {
                 Text(Self.emoji[mine] ?? "").font(.title3).frame(width: 36)
             } else {
                 Button { reacting = true } label: {
-                    PixelIcon(name: "Talk", size: 22).opacity(0.7).frame(width: 36, height: 36)
+                    PixelIcon(name: "Wave", size: 22).opacity(0.7).frame(width: 36, height: 36)
                 }
                 .buttonStyle(PressScale())
                 .accessibilityLabel(Text("回应"))
@@ -778,7 +794,7 @@ private struct NewsRow: View {
         switch news.kind {
         case "evolve": "Upgrade"
         case "capture": "OrbLight"
-        default: "Amulet"
+        default: "News"
         }
     }
 
@@ -921,7 +937,7 @@ private struct FriendProfile: View {
             HStack(spacing: 12) {
                 Button(action: gift) {
                     ZStack {
-                        PixelIcon(name: "Bag", size: 30).opacity(friend.giftedToday ? 0.35 : 1)
+                        PixelIcon(name: "Gift", size: 30).opacity(friend.giftedToday ? 0.35 : 1)
                         if friend.giftedToday { PixelGlyph(kind: .check, color: Paper.good, size: 16) }
                     }
                     .frame(width: 56, height: 56)
@@ -934,7 +950,7 @@ private struct FriendProfile: View {
                     waved += 1
                     wave()
                 } label: {
-                    PixelIcon(name: "Talk", size: 30).opacity(friend.wavedToday ? 0.35 : 1)
+                    PixelIcon(name: "Wave", size: 30).opacity(friend.wavedToday ? 0.35 : 1)
                         .frame(width: 56, height: 56)
                         .pixelBox(fill: friend.wavedToday ? Paper.well.opacity(0.25) : Paper.fire.opacity(0.22), border: friend.wavedToday ? Paper.soft.opacity(0.35) : Paper.ink, notch: 6)
                 }
@@ -1024,12 +1040,14 @@ private struct WeekPodium: View {
             .prefix(5)
         let top = max(1, all.first?.growth ?? 1)
         VStack(alignment: .leading, spacing: 10) {
-            PixelHead(icon: "Amulet")
+            PixelHead(icon: "Trophy", title: Text("本周成长"))
             HStack(alignment: .bottom, spacing: 14) {
             ForEach(Array(all.enumerated()), id: \.element.id) { i, e in
                 VStack(spacing: 4) {
                     if i == 0 { PixelGlyph(kind: .star, color: ItemLook.gold, size: 12) } else { Color.clear.frame(width: 12, height: 12) }
                     PetFigure(look: e.look, size: 40).topper(e.topper, size: 40)
+                    Group { if let n = e.name { Text(verbatim: n) } else { Text("我") } }
+                        .font(.caption2.weight(.semibold)).foregroundStyle(Paper.ink).lineLimit(1).frame(maxWidth: 48)
                     Color.clear
                         .frame(width: 36, height: shown ? 14 + 70 * Double(e.growth) / Double(top) : 8)
                         .pixelBox(fill: e.id == "me" ? Paper.good.opacity(0.75) : Paper.well.opacity(0.6), border: Paper.ink, notch: 2)

@@ -359,6 +359,15 @@ final class WorldEngine {
     /// give them a voice; `quiet` keeps a visited island's pet from muttering.
     private(set) var speech: (text: String, from: Double, until: Double)?
     var onSpeak: ((String) -> Void)?
+    /// A visitor's line: the words, where its head is (world points), and when it came and fades. `onVisitorSpeak`
+    /// gets the words and the visitor's species, for its own voice.
+    private(set) var visitorSpeech: (text: String, x: Double, y: Double, from: Double, until: Double)?
+    var onVisitorSpeak: ((String, String) -> Void)?
+    /// Where, in points on the screen, a visitor's bubble hangs from.
+    var visitorSpeechAnchor: CGPoint? {
+        guard let s = visitorSpeech else { return nil }
+        return CGPoint(x: (s.x - cam.x) * Self.scale, y: (s.y - cam.y) * Self.scale)
+    }
     var quiet = false
     private var nextMurmur = 40.0
     /// One of the four places to set things out was tapped (fire, pond, garden, rock).
@@ -973,6 +982,7 @@ final class WorldEngine {
     /// Every minute or two, when it's up and about and nothing else is going on, it says something.
     private func updateMurmur(_ dt: Double) {
         if let s = speech, t >= s.until { speech = nil }
+        if let s = visitorSpeech, t >= s.until { visitorSpeech = nil }
         nextMurmur -= dt
         guard nextMurmur <= 0 else { return }
         nextMurmur = 75 + Double.random(in: 0..<75)
@@ -1109,6 +1119,13 @@ final class WorldEngine {
             self.emote("heart", 1.4)
             self.burst((self.pet.x + vx) / 2, vy - 22, 1, .heart)
             self.sound.play("boop", volume: 0.3)
+            // The visitor answers, in its own voice.
+            self.after(0.7) { [weak self] in
+                guard let self, !self.quiet, self.visitors.contains(v) else { return }
+                let text = Murmurs.visitor()
+                self.visitorSpeech = (text, vx, vy - 34, self.t, self.t + Murmurs.duration(text))
+                self.onVisitorSpeak?(text, v.species)
+            }
         }
     }
 

@@ -23,8 +23,8 @@ struct PetScreen: View {
         var pixel: String {
             switch self {
             case .look: "OrbLight"
-            case .power: "AttackUpgrade"
-            case .record: "Scroll"
+            case .power: "Power"
+            case .record: "Trophy"
             }
         }
         var name: LocalizedStringKey {
@@ -597,7 +597,7 @@ struct PetScreen: View {
 
     private var stats: some View {
         VStack(alignment: .leading, spacing: 14) {
-            PixelHead(icon: "AttackUpgrade", title: Text("属性"))
+            PixelHead(icon: "Stats", title: Text("属性"))
             VStack(spacing: 14) {
                 StatBars(
                     axes: d.stats.map { StatBars.Axis(id: $0.id, name: $0.name, value: $0.value) },
@@ -620,7 +620,7 @@ struct PetScreen: View {
 
     private var rarity: some View {
         VStack(alignment: .leading, spacing: 14) {
-            PixelHead(icon: "Amulet", title: Text("稀有度"), right: d.rarityName.localizedCapitalized)
+            PixelHead(icon: "Rarity", title: Text("稀有度"), right: d.rarityName.localizedCapitalized)
             VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 6) {
                     ForEach(0..<5, id: \.self) { i in

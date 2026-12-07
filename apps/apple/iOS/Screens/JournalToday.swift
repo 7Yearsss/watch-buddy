@@ -119,6 +119,7 @@ struct JournalToday: View {
                 .padding(.leading, JournalCloseButton.width)
             Spacer()
             Beans(n: view.world?.beans ?? 0, today: model.beansToday)
+                .nameTag("心跳豆", id: "beans")
         }
         .padding(.top, 8)
     }
@@ -250,13 +251,14 @@ struct JournalToday: View {
     private var tiles: some View {
         let weeks = Dictionary(view.weeks.map { ($0.metric.rawValue, $0) }, uniquingKeysWith: { a, _ in a })
         let steps = model.stepsSoFar
-        let usualSteps = weeks["steps"]?.thisWeek
+        let usualSteps = view.usual?.steps ?? weeks["steps"]?.thisWeek
+        let usualSleep = view.usual?.sleepMinutes ?? sleep?.lastWeek
         let sleep = weeks["sleep"]
         let workouts = weeks["workouts"]
         return HStack(spacing: 8) {
             Button { showSteps = true } label: {
                 Tile(icon: "Boot", tint: Paper.walk, value: steps.map { Self.short($0) } ?? "—", caption: "步数", scope: "今天",
-                     trend: Self.trend(steps, usualSteps))
+                     trend: Self.trend(steps, usualSteps), usual: usualSteps.map { Self.short($0) })
             }
             .buttonStyle(PressScale())
             .popover(isPresented: $showSteps) {
@@ -264,9 +266,10 @@ struct JournalToday: View {
                     .presentationCompactAdaptation(.popover)
             }
             Tile(icon: "Moon", tint: Paper.night, value: sleep.map { Self.hours($0.thisWeek) } ?? "—", caption: "睡眠", scope: "近 7 晚均值",
-                 trend: Self.trend(sleep?.thisWeek, sleep?.lastWeek))
-            Tile(icon: "Fireball", tint: Paper.fire, value: workouts.map { "\(Int($0.thisWeek.rounded()))" } ?? "—", caption: "运动", scope: "本周次数",
-                 trend: Self.trend(workouts?.thisWeek, workouts?.lastWeek))
+                 trend: Self.trend(sleep?.thisWeek, usualSleep), usual: usualSleep.map { Self.hours($0) })
+            Tile(icon: "Workout", tint: Paper.fire, value: workouts.map { "\(Int($0.thisWeek.rounded()))" } ?? "—", caption: "运动", scope: "本周次数",
+                 trend: Self.trend(workouts?.thisWeek, workouts?.lastWeek),
+                 usual: workouts.map { "\(Int($0.lastWeek.rounded()))" }, usualName: "上周")
         }
     }
 
@@ -278,7 +281,36 @@ struct JournalToday: View {
             VStack(alignment: .leading, spacing: 8) {
                 Text(text).font(.headline).fixedSize(horizontal: false, vertical: true)
                 if let progress {
+                    let walked = model.stepsSoFar ?? 0
                     PixelBar(value: progress, color: Paper.walk, segments: 20, height: 10)
+                        .overlay(alignment: .leading) {
+                            // Your usual day's steps, as a tick on the bar.
+                            if let usual = view.usual?.steps, usual > 0, usual < target {
+                                GeometryReader { g in
+                                    Rectangle().fill(Paper.ink).frame(width: 2, height: 16)
+                                        .offset(x: g.size.width * usual / target - 1, y: -3)
+                                }
+                            }
+                        }
+                    HStack {
+                        Text(verbatim: "0")
+                        Spacer()
+                        Text(verbatim: Self.short(target))
+                    }
+                    .overlay(alignment: .leading) {
+                        if let usual = view.usual?.steps, usual / target > 0.15, usual / target < 0.85 {
+                            GeometryReader { g in
+                                Text("平常").fixedSize().position(x: g.size.width * usual / target, y: g.size.height / 2)
+                            }
+                        }
+                    }
+                    .font(.caption2.monospacedDigit()).foregroundStyle(Paper.soft)
+                    Group {
+                        if kept { Text("已走 \(Self.short(walked)) 步") }
+                        else { Text("已走 \(Self.short(walked)) 步 · 还差 \(Self.short(max(0, target - walked)))") }
+                    }
+                    .font(.footnote.weight(.semibold).monospacedDigit())
+                    .contentTransition(.numericText())
                 }
             }
             Spacer(minLength: 0)
@@ -338,22 +370,29 @@ struct Tile: View {
     /// The span the number covers (today, the week), so three tiles with different spans still read the same way.
     let scope: LocalizedStringKey
     let trend: Trend?
+    /// The usual it's measured against, and its name (平常, or 上周 when it's last week).
+    var usual: String? = nil
+    var usualName: LocalizedStringKey = "平常"
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 5) {
             HStack(spacing: 4) {
-                PixelIcon(name: icon, size: 22)
-                Spacer(minLength: 2)
-                Text(scope).font(.caption2.weight(.semibold)).foregroundStyle(Paper.soft).lineLimit(1).minimumScaleFactor(0.7)
+                PixelIcon(name: icon, size: 20)
+                Text(caption).font(.caption.weight(.bold)).lineLimit(1)
             }
+            Text(scope).font(.caption2.weight(.semibold)).foregroundStyle(Paper.soft).lineLimit(1).minimumScaleFactor(0.7)
             Text(value).font(PixelFont.font(22).monospacedDigit()).lineLimit(1).minimumScaleFactor(0.6)
                 .contentTransition(.numericText())
             HStack(spacing: 3) {
                 if let trend {
                     PixelGlyph(kind: trend == .up ? .up : trend == .down ? .down : .level, color: trend == .up ? Paper.good : Paper.soft, size: 10)
                 }
-                Text(caption).font(.caption).foregroundStyle(Paper.soft).lineLimit(1)
+                if let usual {
+                    Text(usualName).lineLimit(1)
+                    Text(verbatim: usual).monospacedDigit().lineLimit(1)
+                }
             }
+            .font(.caption2.weight(.semibold)).foregroundStyle(Paper.soft).minimumScaleFactor(0.7)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .paperCard(padding: 10)
@@ -390,6 +429,9 @@ struct EchoCard: View {
                     .opacity(echoes[type] == nil ? 0.3 : 1)
                     PixelIcon(name: EchoLook.pixel(type), size: 20)
                         .opacity(echoes[type] == nil ? 0.4 : 1)
+                    Text(verbatim: names[type] ?? "")
+                        .font(.system(size: 9, weight: .semibold)).foregroundStyle(Paper.soft)
+                        .lineLimit(1).minimumScaleFactor(0.6)
                 }
                 .frame(maxWidth: .infinity)
                 .accessibilityElement()
@@ -397,6 +439,14 @@ struct EchoCard: View {
                 .accessibilityValue(v > 0.05 ? Text("比平时高") : v < -0.05 ? Text("比平时低") : Text("和平时一样"))
             }
         }
+        .overlay(alignment: .topLeading) {
+            // The middle line is your usual; above it is more than usual today.
+            Text("平常").font(.system(size: 9, weight: .semibold)).foregroundStyle(Paper.soft)
+                .fixedSize()
+                .frame(width: 22)
+                .offset(x: -24, y: 27)
+        }
+        .padding(.leading, 24)
         .animation(reduceMotion ? nil : .spring(duration: 0.5, bounce: 0.2), value: echoes)
         .paperCard(padding: 12)
     }

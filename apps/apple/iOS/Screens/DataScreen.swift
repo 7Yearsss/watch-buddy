@@ -9,6 +9,8 @@ struct DataScreen: View {
     let view: PetView
     @State private var day: DailyHealth?
     @State private var loading = false
+    /// Yesterday's raw row: folded away until asked for.
+    @State private var rawShown = false
     @State private var nights: [SleepChart.Night] = []
     /// Its one look at the week, when it has one.
     @State private var insight: String?
@@ -34,6 +36,7 @@ struct DataScreen: View {
                 if !weeks.isEmpty {
                     VStack(alignment: .leading, spacing: 12) {
                         SectionHeader(title: "这周和上周")
+                        WeekStats(rows: weeks)
                         WeekCompare(rows: weeks).surface()
                     }
                 }
@@ -73,8 +76,7 @@ struct DataScreen: View {
                     .transition(.opacity)
                 }
 
-                VStack(alignment: .leading, spacing: 12) {
-                    SectionHeader(title: "昨天上传的一行", trailing: day?.date)
+                DisclosureGroup(isExpanded: $rawShown) {
                     VStack(alignment: .leading, spacing: 12) {
                     if let day {
                         ForEach(rows(day), id: \.label) { row in
@@ -87,8 +89,12 @@ struct DataScreen: View {
                     }
                     }
                     .surface()
+                    .padding(.top, 10)
                     .animation(Motion.base, value: day)
+                } label: {
+                    SectionHeader(title: "昨天上传的一行", trailing: day?.date)
                 }
+                .tint(Tone.muted)
             }
             .padding(.horizontal, 16)
             .padding(.bottom, 32)
@@ -264,11 +270,19 @@ struct SleepChart: View {
                 RuleMark(y: .value("睡眠", average / 60))
                     .foregroundStyle(Palette.muted.opacity(shown ? 0.5 : 0))
                     .lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 4]))
+                    .annotation(position: .top, alignment: .trailing, spacing: 2) {
+                        Text("平均").font(.caption2.weight(.semibold)).foregroundStyle(Tone.muted).opacity(shown ? 1 : 0)
+                    }
                     .accessibilityHidden(true)
             }
         }
         .chartYScale(domain: 0...top)
-        .chartYAxis(.hidden)
+        .chartYAxis {
+            AxisMarks(position: .leading, values: .automatic(desiredCount: 3)) { v in
+                AxisGridLine().foregroundStyle(Palette.muted.opacity(0.15))
+                AxisValueLabel { if let n = v.as(Double.self) ?? v.as(Int.self).map(Double.init) { Text(verbatim: "\(Int(n))h") } }.font(.caption2)
+            }
+        }
         .chartXSelection(value: $selected)
         .chartXAxis {
             AxisMarks { _ in AxisValueLabel().font(.caption2) }
@@ -333,7 +347,12 @@ struct GrowthChart: View {
                     }
             }
         }
-        .chartYAxis(.hidden)
+        .chartYAxis {
+            AxisMarks(position: .leading, values: .automatic(desiredCount: 3)) { v in
+                AxisGridLine().foregroundStyle(Palette.muted.opacity(0.15))
+                AxisValueLabel { if let n = v.as(Double.self) ?? v.as(Int.self).map(Double.init) { Text(verbatim: "\(Int(n))") } }.font(.caption2)
+            }
+        }
         .chartXSelection(value: $selected)
         .chartXAxis {
             AxisMarks { _ in AxisValueLabel().font(.caption2) }
@@ -430,10 +449,18 @@ struct WeeklyQuality: View {
             RuleMark(y: .value("状态", 50))
                 .foregroundStyle(Palette.muted.opacity(0.5))
                 .lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 4]))
+                .annotation(position: .top, alignment: .trailing, spacing: 2) {
+                    Text("平常").font(.caption2.weight(.semibold)).foregroundStyle(Tone.muted)
+                }
                 .accessibilityHidden(true)
         }
         .chartYScale(domain: 0...100)
-        .chartYAxis(.hidden)
+        .chartYAxis {
+            AxisMarks(position: .leading, values: [0, 50, 100]) { _ in
+                AxisGridLine().foregroundStyle(Palette.muted.opacity(0.15))
+                AxisValueLabel().font(.caption2)
+            }
+        }
         .chartXSelection(value: $selected)
         .chartXAxis {
             AxisMarks(values: labelled) { _ in AxisValueLabel().font(.caption2) }
@@ -564,6 +591,47 @@ struct QualityCalendar: View {
 
 /// This week against last, one row per measure: an icon, two bars (this week bold, last week faint) and the change as
 /// an arrow. Up is green except nothing here goes the wrong way when it rises.
+/// The week at a glance: up to four numbers, this week's big, last week's under it, and the change.
+struct WeekStats: View {
+    let rows: [WeekCompare.Row]
+
+    var body: some View {
+        LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
+            ForEach(rows.prefix(4), id: \.self) { r in
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: 6) {
+                        PixelIcon(name: WeekCompare.icon(r.metric), size: 20)
+                        WeekCompare.name(r.metric).font(.caption.weight(.bold))
+                        Spacer(minLength: 0)
+                        change(r)
+                    }
+                    Text(verbatim: WeekCompare.value(r.metric, r.now))
+                        .font(PixelFont.font(22).monospacedDigit()).lineLimit(1).minimumScaleFactor(0.6)
+                    HStack(spacing: 4) {
+                        Text("上周")
+                        Text(verbatim: WeekCompare.value(r.metric, r.before)).monospacedDigit()
+                    }
+                    .font(.caption2.weight(.semibold)).foregroundStyle(Tone.muted)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .surface()
+                .accessibilityElement(children: .combine)
+            }
+        }
+    }
+
+    @ViewBuilder private func change(_ r: WeekCompare.Row) -> some View {
+        if r.before > 0 {
+            let p = Int(((r.now - r.before) / r.before * 100).rounded())
+            HStack(spacing: 2) {
+                PixelGlyph(kind: p > 0 ? .up : p < 0 ? .down : .level, color: p > 0 ? Paper.good : p < 0 ? Paper.fire : Paper.soft, size: 9)
+                Text(verbatim: "\(abs(p))%").font(.caption2.weight(.bold).monospacedDigit())
+                    .foregroundStyle(p > 0 ? Paper.good : p < 0 ? Paper.fire : Paper.soft)
+            }
+        }
+    }
+}
+
 struct WeekCompare: View {
     struct Row: Hashable {
         let metric: String
@@ -574,12 +642,12 @@ struct WeekCompare: View {
     let rows: [Row]
     @State private var shown = false
 
-    private func icon(_ m: String) -> String {
-        ["steps": "Boot", "sleep": "Moon", "workouts": "Fireball", "stand": "Armor"][m] ?? "OrbLight"
+    static func icon(_ m: String) -> String {
+        ["steps": "Boot", "sleep": "Moon", "workouts": "Workout", "stand": "Helmet"][m] ?? "OrbLight"
     }
 
     /// The measure in words, for VoiceOver (on screen it's only the icon).
-    private func name(_ m: String) -> Text {
+    static func name(_ m: String) -> Text {
         switch m {
         case "steps": Text("步数")
         case "sleep": Text("睡眠")
@@ -589,7 +657,7 @@ struct WeekCompare: View {
         }
     }
 
-    private func value(_ m: String, _ v: Double) -> String {
+    static func value(_ m: String, _ v: Double) -> String {
         switch m {
         case "sleep": String(format: "%d:%02d", Int(v) / 60, Int(v) % 60)
         case "steps": Int(v).formatted()
@@ -609,8 +677,8 @@ struct WeekCompare: View {
                 let top = max(r.now, r.before, 1)
                 HStack(spacing: 12) {
                     VStack(spacing: 2) {
-                        PixelIcon(name: icon(r.metric), size: 24)
-                        name(r.metric).font(.caption2.weight(.semibold)).foregroundStyle(Tone.muted)
+                        PixelIcon(name: Self.icon(r.metric), size: 24)
+                        Self.name(r.metric).font(.caption2.weight(.semibold)).foregroundStyle(Tone.muted)
                     }
                     .frame(width: 36)
                     VStack(alignment: .leading, spacing: 4) {
@@ -618,8 +686,8 @@ struct WeekCompare: View {
                         bar(r.before / top, strong: false)
                     }
                     VStack(alignment: .trailing, spacing: 2) {
-                        Text(value(r.metric, r.now)).font(.subheadline.weight(.bold).monospacedDigit())
-                        Text(value(r.metric, r.before)).font(.caption.monospacedDigit()).foregroundStyle(Tone.muted)
+                        Text(Self.value(r.metric, r.now)).font(.subheadline.weight(.bold).monospacedDigit())
+                        Text(Self.value(r.metric, r.before)).font(.caption.monospacedDigit()).foregroundStyle(Tone.muted)
                     }
                     .frame(width: 64, alignment: .trailing)
                     PixelGlyph(kind: r.now > r.before ? .up : r.now < r.before ? .down : .level,
@@ -627,8 +695,8 @@ struct WeekCompare: View {
                         .frame(width: 18)
                 }
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel(name(r.metric))
-                .accessibilityValue(Text("这周 \(value(r.metric, r.now))，上周 \(value(r.metric, r.before))"))
+                .accessibilityLabel(Self.name(r.metric))
+                .accessibilityValue(Text("这周 \(Self.value(r.metric, r.now))，上周 \(Self.value(r.metric, r.before))"))
             }
         }
         .onAppear { withAnimation(.smooth(duration: 0.8).delay(0.1)) { shown = true } }

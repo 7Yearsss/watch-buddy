@@ -132,14 +132,14 @@ struct SettingsScreen: View {
     }
 
     private var notifyGroup: some View {
-        group("Scroll", "通知") {
+        group("Notify", "通知") {
             VStack(spacing: 10) {
                 switchRow("Sun", "早上开奖", $morning)
                 switchRow("Armor", "周 Boss 来了", $boss)
-                switchRow("Scroll", "来信", $letter)
-                switchRow("Punch", "好友切磋", $friends)
-                switchRow("Boot", "旅行到站", $trip)
-                switchRow("Moon", "睡前", $bedtime)
+                switchRow("Mail", "来信", $letter)
+                switchRow("Spar", "好友切磋", $friends)
+                switchRow("Travel", "旅行到站", $trip)
+                switchRow("Bedtime", "睡前", $bedtime)
                     .onChange(of: bedtime) { _, on in
                         if on, let v = model.view { Task { await BedtimeNudge.update(v) } } else { BedtimeNudge.cancel() }
                     }
@@ -151,7 +151,7 @@ struct SettingsScreen: View {
         group("Sing", "音效") {
             VStack(spacing: 10) {
                 switchRow("Sing", "音效", $sound)
-                switchRow("Talk", "它的声音", $voice).disabled(!sound).opacity(sound ? 1 : 0.5)
+                switchRow("Speak", "它的声音", $voice).disabled(!sound).opacity(sound ? 1 : 0.5)
                 switchRow("Rain", "真实天气", $sky)
                     .onChange(of: sky) { _, on in if on { SkyReader.shared.requestAccess() } }
             }
@@ -192,7 +192,7 @@ struct SettingsScreen: View {
 
             Button { if model.account?.plus == true { manageShown = true } else { plusShown = true } } label: {
                 HStack(spacing: 10) {
-                    PixelIcon(name: "Amulet", size: 26)
+                    PixelIcon(name: "Plus", size: 26)
                     Text(verbatim: "Pulseling Plus").font(PixelFont.font(16))
                     Spacer()
                     if model.account?.plus == true {

@@ -125,7 +125,7 @@ struct JournalBattle: View {
     /// Its five stats (the same bars as on its own page); tap one for what grows it.
     private var power: some View {
         VStack(alignment: .leading, spacing: 10) {
-            PixelHead(icon: "AttackUpgrade", title: Text("战力"))
+            PixelHead(icon: "Power", title: Text("战力"))
             StatBars(
                 axes: view.display.stats.map { StatBars.Axis(id: $0.id, name: $0.name, value: $0.value) },
                 color: Palette.type(view.display.starter.rawValue),
@@ -200,7 +200,7 @@ struct JournalBattle: View {
     // MARK: Challenge
 
     private static let challengeIcon: [String: String] = [
-        "steps": "Boot", "stairs": "Arrow", "early": "Sun", "stand": "Armor", "move": "Fireball", "sleep": "Moon",
+        "steps": "Boot", "stairs": "Arrow", "early": "Sun", "stand": "Helmet", "move": "Workout", "sleep": "Moon",
     ]
 
     /// The week's challenge: seven boxes (checked as the days are met, today ringed) and what it pays.
@@ -233,7 +233,7 @@ struct JournalBattle: View {
     /// How it holds the ring when a friend challenges it.
     private func defence(_ f: FriendsView) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            PixelHead(icon: "Armor", title: Text("守擂"))
+            PixelHead(icon: "Defend", title: Text("守擂"))
             PaperTactics(selected: f.defence.rawValue, names: f.tacticNames.additionalProperties, ids: TacticLook.all) { t in
                 Task { await model.setDefence(t) }
             }
@@ -243,7 +243,7 @@ struct JournalBattle: View {
 
     private func recent(_ f: FriendsView) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            PixelHead(icon: "Talk", title: Text("最近切磋"), right: "\(f.recent.count)")
+            PixelHead(icon: "Spar", title: Text("最近切磋"), right: "\(f.recent.count)")
             ForEach(f.recent, id: \.id) { spar in
                 SparRow(spar: spar, look: f.friends.first { $0.id == spar.friendId }.map(\.look) ?? .pet(starter: "grass", stage: "baby", variant: nil, shiny: false)) {
                     model.sparShown = spar
@@ -311,7 +311,7 @@ struct PrepStrip: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            PixelHead(icon: "Scroll", title: Text("战前状态"), right: "+\(bonus)% / \(most)%")
+            PixelHead(icon: "Ready", title: Text("战前状态"), right: "+\(bonus)% / \(most)%")
             HStack(spacing: 6) {
                 ForEach(Array(days.enumerated()), id: \.element.date) { i, day in
                     VStack(spacing: 5) {
@@ -334,7 +334,7 @@ struct PrepStrip: View {
                     .frame(maxWidth: .infinity)
                 }
                 HStack(spacing: 4) {
-                    PixelIcon(name: "AttackUpgrade", size: 20)
+                    PixelIcon(name: "Power", size: 20)
                     Text(verbatim: "+\(bonus)%").font(PixelFont.font(15)).monospacedDigit().contentTransition(.numericText())
                 }
                 .foregroundStyle(bonus > 0 ? Paper.fire : Paper.soft)

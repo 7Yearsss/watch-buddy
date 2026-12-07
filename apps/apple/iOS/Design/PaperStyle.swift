@@ -116,7 +116,7 @@ extension View {
 
 // MARK: Switches
 
-/// A switch in the journal: a paper box that the wax seal is stamped into when it's on.
+/// A switch in the journal: a pixel slide switch, named 开 or 关.
 struct SealToggleStyle: ToggleStyle {
     func makeBody(configuration: Configuration) -> some View {
         SealToggle(configuration: configuration)
@@ -146,30 +146,25 @@ private struct SealToggle: View {
         }
     }
 
+    /// A pixel slide switch: green with the knob at the right and 开 when on, pale with the knob at the left and 关 when off.
     private var box: some View {
-        ZStack {
-            if let slot = JournalArt.slot {
-                Image(uiImage: slot).interpolation(.none).resizable()
-            } else {
-                RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Paper.well.opacity(0.5))
-            }
-            if configuration.isOn {
-                Group {
-                    if let seal = JournalArt.seal {
-                        Image(uiImage: seal).interpolation(.none).resizable()
-                    } else {
-                        Circle().fill(Color(red: 0.70, green: 0.15, blue: 0.15))
-                    }
-                }
-                .frame(width: 24, height: 24)
-                // Stamped: it comes down from above the box and lands with a little give; lifting it is quicker.
-                .transition(reduceMotion ? .opacity : .asymmetric(
-                    insertion: .scale(scale: 1.7).combined(with: .opacity),
-                    removal: .scale(scale: 0.7).combined(with: .opacity)))
-            }
+        let on = configuration.isOn
+        return ZStack(alignment: on ? .trailing : .leading) {
+            Color.clear
+            (on ? Text("开") : Text("关"))
+                .font(PixelFont.font(11))
+                .foregroundStyle(on ? Color.white : Paper.soft)
+                .frame(maxWidth: .infinity, alignment: on ? .leading : .trailing)
+                .padding(.horizontal, 8)
+                .contentTransition(.opacity)
+            Color.clear
+                .frame(width: 20, height: 20)
+                .pixelBox(fill: Paper.card, border: Paper.ink, notch: 4)
+                .padding(4)
         }
-        .frame(width: 36, height: 36)
-        .animation(reduceMotion ? .easeOut(duration: 0.15) : .spring(duration: 0.3, bounce: 0.35), value: configuration.isOn)
+        .frame(width: 58, height: 28)
+        .pixelBox(fill: on ? Paper.good : Paper.well.opacity(0.55), border: Paper.ink, notch: 4)
+        .animation(reduceMotion ? .easeOut(duration: 0.15) : .spring(duration: 0.28, bounce: 0.2), value: on)
     }
 }
 

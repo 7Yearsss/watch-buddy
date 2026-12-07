@@ -338,7 +338,7 @@ private struct GiftUnwrap: View {
         PetFigure(look: look, size: 72, action: lidOff ? .happy : .idle)
             .topper(topper, size: 72)
             .overlay(alignment: .topTrailing) {
-                PixelIcon(name: "Talk", size: 24)
+                PixelIcon(name: "Wave", size: 24)
                     .rotationEffect(.degrees(waves.isMultiple(of: 2) ? 0 : 14))
                     .animation(.spring(duration: 0.3, bounce: 0.5), value: waves)
                     .scaleEffect(waves > 0 ? 1 : 0.3)

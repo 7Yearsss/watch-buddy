@@ -140,9 +140,9 @@ struct GiftSheet: View {
                     }
                     Group {
                         if choosing {
-                            Button(action: confirm) { LeatherLabel(icon: "Kunai", text: Text("就它")) }
+                            Button(action: confirm) { LeatherLabel(text: Text("就它")) }
                         } else {
-                            Button(action: next) { LeatherLabel(icon: "Kunai", text: Text("好")) }
+                            Button(action: next) { LeatherLabel(text: Text("好")) }
                         }
                     }
                     .buttonStyle(PressScale())

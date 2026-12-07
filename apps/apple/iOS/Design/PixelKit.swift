@@ -229,12 +229,12 @@ enum SkillLook {
 
 /// The leather button of the journal in a pixel box (a main action in the book).
 struct LeatherLabel: View {
-    let icon: String
+    var icon: String? = nil
     let text: Text
 
     var body: some View {
         HStack(spacing: 8) {
-            PixelIcon(name: icon, size: 22)
+            if let icon { PixelIcon(name: icon, size: 22) }
             text.font(.subheadline.weight(.heavy))
         }
         .foregroundStyle(Color(red: 1, green: 0.94, blue: 0.8))

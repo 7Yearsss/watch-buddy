@@ -26,7 +26,7 @@ struct SquadCard: View {
                         .frame(width: 60, height: 60)
                         .background(Palette.type(inv.starter).opacity(0.16), in: .circle)
                     Text(inv.fromName).font(.headline).lineLimit(1)
-                    PixelIcon(name: "Talk", size: 22)
+                    PixelIcon(name: "Invite", size: 22)
                     Spacer(minLength: 4)
                     inviteButton(squadID: inv.squadId, join: false)
                     inviteButton(squadID: inv.squadId, join: true)

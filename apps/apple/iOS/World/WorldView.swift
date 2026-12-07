@@ -99,6 +99,7 @@ struct WorldView: View {
             engine?.quiet = host != nil
             let voice = Self.sheetBase(look)
             engine?.onSpeak = { text in Babble.speak(text, seed: voice) }
+            engine?.onVisitorSpeak = { text, species in Babble.speak(text, seed: "wild-\(species)", volume: 0.4) }
             apply(things)
         }
         .onChange(of: things) { _, w in apply(w) }
@@ -364,32 +365,40 @@ private struct SpeechOverlay: View {
         GeometryReader { geo in
             TimelineView(.animation(paused: !running)) { _ in
                 if let s = engine.speech {
-                    let age = engine.t - s.from
-                    let fade = max(0, min(1, (s.until - engine.t) / 0.35))
-                    let pop = reduceMotion ? 1 : 0.8 + 0.2 * min(1, max(0, age / 0.18))
-                    let x = min(max(engine.speechAnchor.x, 70), geo.size.width - 70)
-                    Text(s.text)
-                        .font(.system(.footnote, design: .rounded).weight(.semibold))
-                        .foregroundStyle(Paper.ink)
-                        .multilineTextAlignment(.center)
-                        .padding(.horizontal, 12).padding(.vertical, 7)
-                        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Paper.card))
-                        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(ChipPaper.rim, lineWidth: 1.5))
-                        .overlay(alignment: .bottom) {
-                            Triangle().fill(Paper.card).frame(width: 10, height: 6).offset(x: engine.speechAnchor.x - x, y: 5.5)
-                        }
-                        .fixedSize()
-                        .scaleEffect(pop, anchor: .bottom)
-                        .opacity(min(fade, min(1, age / 0.12)))
-                        // Its bottom edge (and the tail) sits a little above the top of the head, whatever the height.
-                        .frame(width: geo.size.width, height: 160, alignment: .bottom)
-                        .offset(x: x - geo.size.width / 2)
-                        .position(x: geo.size.width / 2, y: engine.speechAnchor.y - 80 - 8)
+                    bubble(s.text, anchor: engine.speechAnchor, from: s.from, until: s.until, in: geo.size)
+                }
+                if let s = engine.visitorSpeech, let anchor = engine.visitorSpeechAnchor {
+                    bubble(s.text, anchor: anchor, from: s.from, until: s.until, in: geo.size)
                 }
             }
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+    }
+
+    @ViewBuilder
+    private func bubble(_ text: String, anchor: CGPoint, from: Double, until: Double, in size: CGSize) -> some View {
+        let age = engine.t - from
+        let fade = max(0, min(1, (until - engine.t) / 0.35))
+        let pop = reduceMotion ? 1 : 0.8 + 0.2 * min(1, max(0, age / 0.18))
+        let x = min(max(anchor.x, 70), size.width - 70)
+        Text(text)
+            .font(.system(.footnote, design: .rounded).weight(.semibold))
+            .foregroundStyle(Paper.ink)
+            .multilineTextAlignment(.center)
+            .padding(.horizontal, 12).padding(.vertical, 7)
+            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Paper.card))
+            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(ChipPaper.rim, lineWidth: 1.5))
+            .overlay(alignment: .bottom) {
+                Triangle().fill(Paper.card).frame(width: 10, height: 6).offset(x: anchor.x - x, y: 5.5)
+            }
+            .fixedSize()
+            .scaleEffect(pop, anchor: .bottom)
+            .opacity(min(fade, min(1, age / 0.12)))
+            // Its bottom edge (and the tail) sits a little above the top of the head, whatever the height.
+            .frame(width: size.width, height: 160, alignment: .bottom)
+            .offset(x: x - size.width / 2)
+            .position(x: size.width / 2, y: anchor.y - 80 - 8)
     }
 
     private struct Triangle: Shape {

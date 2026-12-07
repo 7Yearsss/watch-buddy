@@ -22,6 +22,12 @@ enum Murmurs {
         [String(localized: "嘿嘿"), String(localized: "再摸摸"), String(localized: "好痒"), String(localized: "喜欢")].randomElement()!
     }
 
+    /// A visitor, when the pet comes over to say hello.
+    static func visitor() -> String {
+        [String(localized: "你好呀"), String(localized: "这里真舒服"), String(localized: "谢谢招待"),
+         String(localized: "我还会再来"), String(localized: "好香呀"), String(localized: "嗅嗅…")].randomElement()!
+    }
+
     /// Now and then, by the hour and the weather.
     static func idle(hour: Int, raining: Bool) -> String {
         if raining { return [String(localized: "下雨啦"), String(localized: "雨声好好听"), String(localized: "有点湿…")].randomElement()! }

@@ -1169,7 +1169,7 @@ struct BattleResult: View {
                     .shadow(color: Paper.ink, radius: 0, x: 3, y: 3)
                 VStack(spacing: 10) {
                     if replay.won {
-                        if shown > 1 { row(icon: "Scroll", Text("\(Int(replay.turns)) 回合")) }
+                        if shown > 1 { row(icon: "Turns", Text("\(Int(replay.turns)) 回合")) }
                         if shown > 2, let best = bestHit { row(icon: "Explosion", Text("\(best.name) −\(best.damage)")) }
                     } else {
                         if shown > 1 { damageRow }
@@ -1193,7 +1193,7 @@ struct BattleResult: View {
                     }
                     Button(action: replayAgain) {
                         HStack(spacing: 8) {
-                            PixelIcon(name: "Scroll", size: 22)
+                            PixelIcon(name: "Turns", size: 22)
                             Text("再看一遍").font(.subheadline.weight(.heavy))
                         }
                         .foregroundStyle(Paper.ink)
@@ -1201,7 +1201,7 @@ struct BattleResult: View {
                         .pixelBox(fill: Paper.card, border: Paper.ink, notch: 4)
                     }
                     .buttonStyle(PressScale())
-                    Button(action: close) { LeatherLabel(icon: "Kunai", text: Text("好")) }
+                    Button(action: close) { LeatherLabel(text: Text("好")) }
                         .buttonStyle(PressScale())
                 }
                 .padding(.horizontal, 24)

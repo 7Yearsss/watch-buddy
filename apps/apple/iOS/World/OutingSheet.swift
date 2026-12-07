@@ -101,6 +101,8 @@ struct OutingSheet: View {
     @State private var hours = 4
     @State private var course = "hp"
     @State private var confirmRecall = false
+    /// The ? at the top: the walkthrough again.
+    @State private var guideAgain = false
     /// A food from the pocket packed for the way (nil: none).
     @State private var lunch: String?
     @Environment(\.dismiss) private var dismiss
@@ -113,8 +115,15 @@ struct OutingSheet: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                PanelTitle(title: "布告栏") { Beans(n: w?.beans ?? 0, today: model.beansToday) }
-                meters
+                PanelTitle(title: "布告栏") {
+                    HStack(spacing: 12) {
+                        Beans(n: w?.beans ?? 0, today: model.beansToday).guideAnchor("beans")
+                        Button { guideAgain = true } label: { PixelIcon(name: "Help", size: 24).frame(width: 36, height: 36) }
+                            .buttonStyle(PressScale())
+                            .accessibilityLabel(Text("帮助"))
+                    }
+                }
+                meters.guideAnchor("meters")
                 if let o = w?.outing {
                     out(kind: o.kind.rawValue, id: o.id, start: o.start, end: o.end)
                         .transition(.opacity.combined(with: .scale(scale: 0.97)))
@@ -122,8 +131,8 @@ struct OutingSheet: View {
                     TripCard(model: model)
                         .transition(.opacity.combined(with: .scale(scale: 0.97)))
                 } else if let w, w.board != nil {
-                    work(w)
-                    study(w)
+                    work(w).guideAnchor("work")
+                    study(w).guideAnchor("study")
                     if let places = w.places, !places.isEmpty {
                         TripPicker(model: model, places: places.map { (id: $0.id, goal: $0.goal, souvenir: $0.souvenir, beans: $0.beans) }) { dismiss() }
                     }
@@ -132,6 +141,12 @@ struct OutingSheet: View {
             .padding(20)
             .animation(reduceMotion ? nil : Motion.base, value: w?.outing == nil && w?.trip == nil)
         }
+        .walkthrough([
+            GuideStep(id: "meters", line: "饱、干净、心情：低了就照顾我"),
+            GuideStep(id: "beans", line: "心跳豆：打工赚，商店里花"),
+            GuideStep(id: "work", line: "打工：出门几小时，带豆子回来"),
+            GuideStep(id: "study", line: "上课：练属性，打架更强"),
+        ], key: "board", look: .init(view.display), replay: $guideAgain)
         .islandPanel()
     }
 
