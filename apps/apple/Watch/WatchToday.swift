@@ -22,7 +22,7 @@ struct WatchHabit: Identifiable {
         return min(1, max(0, today / (usual * 2)))
     }
 
-    static func day(_ d: DailyHealth?, usual u: PetView.usualPayload) -> [WatchHabit] {
+    static func day(_ d: DailyHealth?, usual u: PetView.UsualPayload) -> [WatchHabit] {
         let count = { (v: Double) in Int(v.rounded()).formatted() }
         let minutes = { (v: Double) in "\(Int(v.rounded()))′" }
         return [
@@ -35,7 +35,7 @@ struct WatchHabit: Identifiable {
         ]
     }
 
-    static func night(_ d: DailyHealth?, usual u: PetView.usualPayload) -> [WatchHabit] {
+    static func night(_ d: DailyHealth?, usual u: PetView.UsualPayload) -> [WatchHabit] {
         let hours = { (v: Double) in "\(Int(v) / 60)h\(String(format: "%02d", Int(v) % 60))′" }
         return [
             WatchHabit(id: "water", icon: "Moon", color: Color(red: 0.3, green: 0.5, blue: 0.84), today: d?.sleepMinutes, usual: u.sleepMinutes, format: hours),
