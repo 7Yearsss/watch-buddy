@@ -63,12 +63,38 @@ struct BattleScreen: View {
         return json["type"] as? String
     }
 
+    @ViewBuilder
     private var background: some View {
-        let tint = Palette.type(boss.type)
-        return RadialGradient(
-            colors: [tint.mix(with: .black, by: 0.35), tint.mix(with: Color(red: 0.07, green: 0.03, blue: 0.08), by: 0.75), Color(red: 0.05, green: 0.02, blue: 0.05)],
-            center: .init(x: 0.5, y: 0.3), startRadius: 20, endRadius: 640
-        )
+        if stage == .prep {
+            let tint = Palette.type(boss.type)
+            RadialGradient(
+                colors: [tint.mix(with: .black, by: 0.35), tint.mix(with: Color(red: 0.07, green: 0.03, blue: 0.08), by: 0.75), Color(red: 0.05, green: 0.02, blue: 0.05)],
+                center: .init(x: 0.5, y: 0.3), startRadius: 20, endRadius: 640
+            )
+        } else {
+            BattleField(dim: stage == .result)
+        }
+    }
+}
+
+/// Where the fight is played: a flat sky and a field with a dark edge where the grass starts, like the pixel games it
+/// borrows from. Dimmed under the result.
+struct BattleField: View {
+    var dim = false
+
+    var body: some View {
+        GeometryReader { geo in
+            ZStack(alignment: .top) {
+                Color(red: 0.61, green: 0.81, blue: 0.91)
+                VStack(spacing: 0) {
+                    Spacer().frame(height: geo.size.height * 0.4)
+                    Rectangle().fill(Color(red: 0.36, green: 0.56, blue: 0.27)).frame(height: 4)
+                    Color(red: 0.56, green: 0.77, blue: 0.42)
+                }
+                Color(red: 0.19, green: 0.12, blue: 0.09).opacity(dim ? 0.55 : 0)
+            }
+            .animation(.smooth(duration: 0.4), value: dim)
+        }
     }
 }
 
@@ -608,6 +634,7 @@ struct Beat: Equatable {
     let crit: Bool
     let effectiveness: Double
     let hp: [Double]
+    let skill: String
 }
 
 struct BattleReplayView: View {
@@ -648,7 +675,7 @@ struct BattleReplayView: View {
     private var beats: [Beat] {
         replay.log.map {
             Beat(pet: $0.side.rawValue == "pet", skillName: $0.skillName, kind: $0.kind, damage: Int($0.damage.rounded()),
-                 heal: Int($0.heal.rounded()), dodged: $0.dodged, crit: $0.crit, effectiveness: $0.effectiveness, hp: $0.hp)
+                 heal: Int($0.heal.rounded()), dodged: $0.dodged, crit: $0.crit, effectiveness: $0.effectiveness, hp: $0.hp, skill: $0.skill)
         }
     }
 
@@ -666,7 +693,7 @@ struct BattleReplayView: View {
                 // The boss, top right, facing the pet.
                 fighter(boss: true)
                     .position(x: geo.size.width * 0.68, y: geo.size.height * 0.3)
-                hpCard(name: replay.opponentName, value: bossHP, lag: bossLag, max: replay.maxHp.last ?? 1, color: Color(red: 1, green: 0.48, blue: 0.42))
+                hpCard(name: replay.opponentName, value: bossHP, lag: bossLag, max: replay.maxHp.last ?? 1, color: Paper.fire)
                     .position(x: geo.size.width * 0.3, y: geo.size.height * 0.15)
 
                 banner
@@ -675,7 +702,7 @@ struct BattleReplayView: View {
                 // The pet, bottom left.
                 fighter(boss: false)
                     .position(x: geo.size.width * 0.3, y: geo.size.height * 0.66)
-                hpCard(name: display.stageName, value: petHP, lag: petLag, max: replay.maxHp.first ?? 1, color: Color(red: 0.24, green: 0.84, blue: 0.6))
+                hpCard(name: display.stageName, value: petHP, lag: petLag, max: replay.maxHp.first ?? 1, color: Paper.good)
                     .position(x: geo.size.width * 0.7, y: geo.size.height * 0.77)
             }
             // The whole stage jolts on a heavy blow: a short, decaying sideways knock.
@@ -749,8 +776,7 @@ struct BattleReplayView: View {
                     .changeEffect(.jump(height: 36), value: cheer, isEnabled: !boss && !reduceMotion)
                     .transition(reduceMotion ? AnyTransition.opacity : .movingParts.poof)
             }
-            HitSparks(trigger: hitCount, cool: !boss)
-                .frame(width: 220, height: 220)
+            PixelBurst(trigger: hitCount, cool: !boss, size: 200)
         }
         .frame(width: 200, height: 200)
         .overlay(alignment: .top) {
@@ -767,38 +793,34 @@ struct BattleReplayView: View {
             HStack {
                 Text(name).font(.footnote.weight(.heavy)).lineLimit(1)
                 Spacer()
-                Text("\(Int((value * max).rounded()))/\(Int(max))").font(.caption.weight(.bold).monospacedDigit()).opacity(0.75)
+                Text("\(Int((value * max).rounded()))/\(Int(max))").font(PixelFont.font(14)).monospacedDigit()
                     .contentTransition(.numericText(value: value))
             }
-            GeometryReader { g in
-                ZStack(alignment: .leading) {
-                    Capsule().fill(.white.opacity(0.18))
-                    // The ghost: what was just lost, in a pale tint, draining after the real bar.
-                    Capsule().fill(Color(red: 1, green: 0.93, blue: 0.75).opacity(0.75)).frame(width: g.size.width * lag)
-                    // Near the end the bar runs hot.
-                    Capsule().fill(value < 0.3 ? color.mix(with: Color(red: 1, green: 0.3, blue: 0.28), by: 0.75) : color)
-                        .frame(width: g.size.width * value)
-                }
-            }
-            .frame(height: 8)
+            // The ghost (what was just lost) is the paler stretch past the real bar, draining after it. Near the end it runs hot.
+            PixelBar(value: lag, from: value, color: value < 0.3 ? color.mix(with: Paper.fire, by: 0.75) : color, segments: 20, height: 10)
         }
+        .foregroundStyle(Paper.ink)
         .padding(.horizontal, 12).padding(.vertical, 10)
-        .frame(width: 180)
-        .background(.ultraThinMaterial.opacity(0.6), in: .rect(cornerRadius: 16, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(.white.opacity(0.22)))
+        .frame(width: 190)
+        .pixelBox(fill: Paper.card, border: Paper.ink, notch: 4)
     }
 
     @ViewBuilder
     private var banner: some View {
         if let b = current {
             VStack(spacing: 6) {
-                Text(b.skillName + "！").font(.system(size: b.kind == "ultimate" ? 34 : 26, weight: .black, design: .rounded))
-                if b.effectiveness > 1.2, b.damage > 0 {
-                    Tag(text: String(localized: "效果拔群"), color: Color(red: 0.62, green: 0.94, blue: 0.77))
-                } else if b.effectiveness < 0.8, b.damage > 0 {
-                    Tag(text: String(localized: "效果一般"), color: .white.opacity(0.7))
+                HStack(spacing: 8) {
+                    PixelIcon(name: SkillLook.pixel(b.skill), size: b.kind == "ultimate" ? 34 : 26)
+                    Text(b.skillName + "！").font(PixelFont.font(b.kind == "ultimate" ? 28 : 22))
                 }
-                if b.crit { Tag(text: String(localized: "暴击"), color: Color(red: 1, green: 0.85, blue: 0.35)) }
+                .foregroundStyle(Paper.ink)
+                .padding(.horizontal, 14).padding(.vertical, 8)
+                .pixelBox(fill: ItemLook.gold, border: Paper.ink, notch: 4)
+                HStack(spacing: 6) {
+                    if b.effectiveness > 1.2, b.damage > 0 { PixelPill(text: String(localized: "效果拔群"), color: Paper.good) }
+                    else if b.effectiveness < 0.8, b.damage > 0 { PixelPill(text: String(localized: "效果一般"), color: Paper.well) }
+                    if b.crit { PixelPill(text: String(localized: "暴击"), color: ItemLook.gold) }
+                }
             }
             .id(index)
             // A quick scale-in, not Pow's pop: its burst is sized to the banner and filled the stage with a disc.
@@ -807,45 +829,66 @@ struct BattleReplayView: View {
         }
     }
 
+    private func pixelTop<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+        content().foregroundStyle(Paper.ink).pixelBox(fill: Paper.card, border: Paper.ink, notch: 4)
+    }
+
     private var topBar: some View {
         HStack(spacing: 8) {
-            CloseButton(action: close)
+            Button(action: close) {
+                PixelGlyph(kind: .cross, color: Paper.ink, size: 16).frame(width: 40, height: 36)
+            }
+            .buttonStyle(PressScale())
+            .pixelBox(fill: Paper.card, border: Paper.ink, notch: 4)
+            .accessibilityLabel(Text("关闭"))
             Spacer()
             if let b = current {
-                Text("第 \(turn(of: b)) 回合").font(.subheadline.weight(.heavy).monospacedDigit())
-                    .padding(.horizontal, 14).frame(height: 36).glassCapsule()
-                    .contentTransition(.numericText())
+                pixelTop {
+                    Text("第 \(turn(of: b)) 回合").font(PixelFont.font(14)).monospacedDigit()
+                        .padding(.horizontal, 12).frame(height: 36)
+                        .contentTransition(.numericText())
+                }
             }
             Button { withAnimation(Motion.fast) { fast.toggle() } } label: {
-                Text(fast ? "2×" : "1×").font(.subheadline.weight(.black).monospacedDigit()).frame(width: 44, height: 36)
+                Text(fast ? "2×" : "1×").font(PixelFont.font(16)).monospacedDigit().frame(width: 44, height: 36)
                     .contentTransition(.numericText(value: fast ? 2 : 1))
             }
-            .buttonStyle(.plain).glassCapsule()
+            .buttonStyle(PressScale())
+            .pixelBox(fill: fast ? ItemLook.gold : Paper.card, border: Paper.ink, notch: 4)
             // An icon, not a sentence: the bar stays one line on the narrowest phones.
             Button(action: skip) {
-                Image(systemName: "forward.end.fill").font(.subheadline.weight(.heavy)).frame(width: 44, height: 36)
+                PixelGlyph(kind: .skip, color: Paper.ink, size: 16).frame(width: 44, height: 36)
             }
-            .buttonStyle(.plain).glassCapsule()
+            .buttonStyle(PressScale())
+            .pixelBox(fill: Paper.card, border: Paper.ink, notch: 4)
             .accessibilityLabel(Text("跳到结果"))
         }
+        .foregroundStyle(Paper.ink)
         .padding(.horizontal, 16)
         .padding(.top, 8)
         .sensoryFeedback(.selection, trigger: fast)
     }
 
     private var logLine: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            if index > 0 { Text(describe(beats[index - 1])).opacity(0.5) }
-            if let b = current { Text(describe(b)).fontWeight(.heavy) }
+        VStack(alignment: .leading, spacing: 8) {
+            if index > 0 { logRow(beats[index - 1]).opacity(0.5) }
+            if let b = current { logRow(b).fontWeight(.heavy) }
         }
         .font(.subheadline)
+        .foregroundStyle(Paper.ink)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(16)
-        .background(.ultraThinMaterial.opacity(0.6), in: .rect(cornerRadius: 22, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(.white.opacity(0.2)))
+        .padding(14)
+        .pixelBox(fill: Paper.card, border: Paper.ink, notch: 6)
         .padding(.horizontal, 16)
         .padding(.bottom, 12)
         .animation(.smooth(duration: 0.25), value: index)
+    }
+
+    private func logRow(_ b: Beat) -> some View {
+        HStack(spacing: 8) {
+            PixelIcon(name: SkillLook.pixel(b.skill), size: 22)
+            Text(describe(b)).lineLimit(2)
+        }
     }
 
     private func describe(_ b: Beat) -> String {
@@ -1031,17 +1074,17 @@ private struct DamagePop: View {
     private var label: some View {
         let b = item.beat
         if b.dodged {
-            Text("闪开了").font(.headline.weight(.black)).foregroundStyle(.white)
-                .shadow(color: .black.opacity(0.35), radius: 0, y: 2)
+            Text("闪开了").font(PixelFont.font(20)).foregroundStyle(.white)
+                .shadow(color: Paper.ink, radius: 0, y: 2)
         } else if b.heal > 0, b.pet != item.onBoss {
-            Text("+\(b.heal)").font(.system(size: 30, weight: .black, design: .rounded).monospacedDigit())
+            Text("+\(b.heal)").font(PixelFont.font(30).monospacedDigit())
                 .foregroundStyle(Color(red: 0.55, green: 1, blue: 0.7))
-                .shadow(color: .black.opacity(0.35), radius: 0, y: 3)
+                .shadow(color: Paper.ink, radius: 0, y: 3)
         } else {
             Text("-\(b.damage)")
-                .font(.system(size: b.crit ? 44 : 34, weight: .black, design: .rounded).monospacedDigit())
-                .foregroundStyle(b.crit ? Color(red: 1, green: 0.85, blue: 0.35) : .white)
-                .shadow(color: .black.opacity(0.35), radius: 0, y: 3)
+                .font(PixelFont.font(b.crit ? 44 : 34).monospacedDigit())
+                .foregroundStyle(b.crit ? ItemLook.gold : .white)
+                .shadow(color: Paper.ink, radius: 0, y: 3)
         }
     }
 }
@@ -1064,28 +1107,27 @@ struct BattleResult: View {
 
     var body: some View {
         ZStack {
+            BattleField(dim: true).ignoresSafeArea()
             if replay.won {
-                LinearGradient(colors: [Color(red: 1, green: 0.88, blue: 0.54), Color(red: 0.95, green: 0.64, blue: 0.24), Color(red: 0.7, green: 0.33, blue: 0.12)], startPoint: .top, endPoint: .bottom)
-                    .ignoresSafeArea()
                 Fireworks().ignoresSafeArea()
                 ConfettiBurst().ignoresSafeArea()
-            } else {
-                LinearGradient(colors: [Color(red: 0.11, green: 0.14, blue: 0.25), Color(red: 0.17, green: 0.18, blue: 0.37), Color(red: 0.24, green: 0.21, blue: 0.38)], startPoint: .top, endPoint: .bottom)
-                    .ignoresSafeArea()
             }
 
             VStack(spacing: 18) {
                 Spacer(minLength: 20)
-                Text(replay.won ? "赢了！" : "差一点！").font(.system(size: 40, weight: .black, design: .rounded))
                 if shown > 0 {
                     LivePet(look: .init(display), size: 190, mood: replay.won ? .happy : .sleepy)
                         .transition(.movingParts.boing)
                 }
                 Spacer(minLength: 8)
+                Text(replay.won ? "赢了！" : "差一点！")
+                    .font(PixelFont.font(40))
+                    .foregroundStyle(replay.won ? ItemLook.gold : .white)
+                    .shadow(color: Paper.ink, radius: 0, x: 3, y: 3)
                 VStack(spacing: 10) {
                     if replay.won {
-                        if shown > 1 { row(Label("\(Int(replay.turns)) 回合", systemImage: "timer")) }
-                        if shown > 2, let best = bestHit { row(Label("\(best.name) −\(best.damage)", systemImage: "burst.fill")) }
+                        if shown > 1 { row(icon: "Scroll", Text("\(Int(replay.turns)) 回合")) }
+                        if shown > 2, let best = bestHit { row(icon: "Explosion", Text("\(best.name) −\(best.damage)")) }
                     } else {
                         if shown > 1 { damageRow }
                     }
@@ -1095,6 +1137,7 @@ struct BattleResult: View {
                     Text("“\(words)”")
                         .font(.system(.body, design: .serif).italic())
                         .multilineTextAlignment(.center)
+                        .foregroundStyle(.white)
                         .padding(.horizontal, 32)
                         .transition(.opacity.combined(with: .offset(y: 6)))
                 }
@@ -1102,17 +1145,24 @@ struct BattleResult: View {
                     if let share, replay.won {
                         ShareCardButton(view: share, kind: .boss(replay))
                             .frame(width: 52, height: 52)
-                            .glassCircle()
+                            .pixelBox(fill: Paper.card, border: Paper.ink, notch: 4)
                     }
-                    Button(action: replayAgain) { Text("再看一遍").frame(maxWidth: .infinity) }
-                        .secondaryButton()
-                    Button(action: close) { Text("好").frame(maxWidth: .infinity) }
-                        .primaryButton()
+                    Button(action: replayAgain) {
+                        HStack(spacing: 8) {
+                            PixelIcon(name: "Scroll", size: 22)
+                            Text("再看一遍").font(.subheadline.weight(.heavy))
+                        }
+                        .foregroundStyle(Paper.ink)
+                        .frame(maxWidth: .infinity, minHeight: 42)
+                        .pixelBox(fill: Paper.card, border: Paper.ink, notch: 4)
+                    }
+                    .buttonStyle(PressScale())
+                    Button(action: close) { LeatherLabel(icon: "Kunai", text: Text("好")) }
+                        .buttonStyle(PressScale())
                 }
                 .padding(.horizontal, 24)
                 .padding(.bottom, 12)
             }
-            .foregroundStyle(replay.won ? Color(red: 0.23, green: 0.1, blue: 0.02) : .white)
         }
         .sensoryFeedback(replay.won ? .success : .warning, trigger: shown == 1)
         .sound(replay.won ? .win : .soft, trigger: shown == 1)
@@ -1125,12 +1175,16 @@ struct BattleResult: View {
         }
     }
 
-    private func row(_ text: some View) -> some View {
-        text.font(.body.weight(.heavy).monospacedDigit())
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(16)
-            .background(.white.opacity(replay.won ? 0.5 : 0.1), in: .rect(cornerRadius: 20, style: .continuous))
-            .transition(.scale(scale: 0.92).combined(with: .opacity))
+    private func row(icon: String, _ text: Text) -> some View {
+        HStack(spacing: 10) {
+            PixelIcon(name: icon, size: 26)
+            text.font(.body.weight(.heavy).monospacedDigit())
+        }
+        .foregroundStyle(Paper.ink)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(14)
+        .pixelBox(fill: Paper.card, border: Paper.ink, notch: 6)
+        .transition(.scale(scale: 0.92).combined(with: .opacity))
     }
 
     private var damageRow: some View {
@@ -1139,12 +1193,13 @@ struct BattleResult: View {
             HStack {
                 PetFigure(look: foe, size: 34).scaleEffect(x: -1)
                 Spacer()
-                Text(dealt, format: .percent.precision(.fractionLength(0))).font(.body.weight(.black).monospacedDigit())
+                Text(dealt, format: .percent.precision(.fractionLength(0))).font(PixelFont.font(18)).monospacedDigit()
             }
-            ProgressBar(value: dealt, color: Color(red: 0.55, green: 0.71, blue: 1), height: 10)
+            PixelBar(value: dealt, color: Paper.fire, segments: 20, height: 10)
         }
-        .padding(16)
-        .background(.white.opacity(0.1), in: .rect(cornerRadius: 20, style: .continuous))
+        .foregroundStyle(Paper.ink)
+        .padding(14)
+        .pixelBox(fill: Paper.card, border: Paper.ink, notch: 6)
         .transition(.scale(scale: 0.92).combined(with: .opacity))
     }
 

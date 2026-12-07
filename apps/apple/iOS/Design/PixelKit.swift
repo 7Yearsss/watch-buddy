@@ -1,3 +1,4 @@
+import ImageIO
 import SwiftUI
 import UIKit
 
@@ -27,7 +28,7 @@ struct PixelIcon: View {
 /// Small shapes drawn on a pixel grid (a star, a heart, a lock...), in one colour.
 struct PixelGlyph: View {
     enum Kind {
-        case star, heart, lock, check, plus, question, flag
+        case star, heart, lock, check, plus, question, flag, cross, skip
 
         fileprivate var rows: [String] {
             switch self {
@@ -38,6 +39,8 @@ struct PixelGlyph: View {
             case .plus: ["..#..", "..#..", "#####", "..#..", "..#.."]
             case .question: [".###.", "#...#", "....#", "..##.", "..#..", ".....", "..#.."]
             case .flag: ["##.....", "####...", "#####..", "####...", "#......", "#......", "#......"]
+            case .cross: ["##...##", "###.###", ".#####.", "..###..", ".#####.", "###.###", "##...##"]
+            case .skip: ["#....#", "##...#", "###..#", "####.#", "###..#", "##...#", "#....#"]
             }
         }
     }
@@ -195,5 +198,105 @@ struct PixelPill: View {
             .padding(.horizontal, 8)
             .frame(height: 24)
             .pixelBox(fill: color.opacity(0.28), border: Paper.soft.opacity(0.55), notch: 2)
+    }
+}
+
+extension View {
+    /// A card of the journal's own: paper fill, a stepped-corner border.
+    func pixelCard(padding: CGFloat = 12) -> some View {
+        self.padding(padding)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .pixelBox(fill: Paper.card, border: Paper.soft.opacity(0.6), notch: 6)
+    }
+}
+
+/// The pixel icon of a skill (the engine's ids, packages/engine/src/skills.ts).
+enum SkillLook {
+    static func pixel(_ id: String) -> String {
+        let table: [String: String] = [
+            "tackle": "Punch", "guard": "Guard", "rest": "Heal", "chill": "Snow",
+            "leaf-cut": "BookPlant", "tide-push": "OrbWater", "ember-bite": "BookFire", "static-jolt": "BookThunder",
+            "rock-stomp": "BookRock", "iron-fist": "Counter", "gust-dive": "BookWind", "night-fang": "BookDarkness", "wyrm-claw": "Cut",
+            "bloom-storm": "OrbPlant", "tidal-crash": "WaterCanon", "blaze-burst": "OrbFire", "sky-strike": "Arrow",
+            "titan-blow": "Explosion", "dragon-roar": "Fireball", "thunder-dash": "Kunai", "quake": "RockSpike", "eclipse": "OrbDarkness",
+        ]
+        return table[id] ?? "OrbLight"
+    }
+}
+
+/// The leather button of the journal in a pixel box (a main action in the book).
+struct LeatherLabel: View {
+    let icon: String
+    let text: Text
+
+    var body: some View {
+        HStack(spacing: 8) {
+            PixelIcon(name: icon, size: 22)
+            text.font(.subheadline.weight(.heavy))
+        }
+        .foregroundStyle(Color(red: 1, green: 0.94, blue: 0.8))
+        .frame(maxWidth: .infinity, minHeight: 42)
+        .pixelBox(fill: Color(red: 0.55, green: 0.29, blue: 0.2), border: Color(red: 0.29, green: 0.14, blue: 0.09), notch: 4)
+    }
+}
+
+/// A hit's burst, played once each time `trigger` changes: the frames of a CC0 pixel-FX sheet (OpenGameArt, 7×7 cells
+/// of 100 px, Shared/Sprites/fx-burst.png), no smoothing. `cool` turns its warm colours blue (the pet is the one hit).
+struct PixelBurst: View {
+    var trigger: Int
+    var cool = false
+    var size: CGFloat = 190
+    @State private var start: Date?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private static let duration = 0.55
+    /// The sheet's cells 1...45 are the burst; the rest is empty.
+    private static let last = 45
+    /// With Reduce Motion: one still cell, shown for the same moment.
+    private static let still = 14
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: start == nil)) { context in
+            if let start, let image = cellImage(at: context.date.timeIntervalSince(start)) {
+                Image(decorative: image, scale: 1)
+                    .interpolation(.none)
+                    .resizable()
+                    .frame(width: size, height: size)
+                    .hueRotation(.degrees(cool ? 180 : 0))
+            }
+        }
+        .frame(width: size, height: size)
+        .allowsHitTesting(false)
+        .onChange(of: trigger) { start = .now }
+        .task(id: start) {
+            guard start != nil else { return }
+            try? await Task.sleep(for: .seconds(Self.duration + 0.05))
+            start = nil
+        }
+        .accessibilityHidden(true)
+    }
+
+    private func cellImage(at t: Double) -> CGImage? {
+        guard t >= 0, t < Self.duration else { return nil }
+        let n = reduceMotion ? Self.still : 1 + Int(t / Self.duration * Double(Self.last))
+        return BurstSheet.cell(min(n, Self.last))
+    }
+}
+
+/// Loads the burst sheet once and cuts its cells.
+@MainActor
+private enum BurstSheet {
+    private static var sheet: CGImage?
+    private static var cells: [Int: CGImage] = [:]
+
+    static func cell(_ n: Int) -> CGImage? {
+        if let cached = cells[n] { return cached }
+        if sheet == nil, let url = Bundle.main.url(forResource: "fx-burst", withExtension: "png"),
+           let source = CGImageSourceCreateWithURL(url as CFURL, nil) {
+            sheet = CGImageSourceCreateImageAtIndex(source, 0, nil)
+        }
+        guard let cut = sheet?.cropping(to: CGRect(x: (n % 7) * 100, y: (n / 7) * 100, width: 100, height: 100)) else { return nil }
+        cells[n] = cut
+        return cut
     }
 }
