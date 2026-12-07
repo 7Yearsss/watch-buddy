@@ -63,7 +63,7 @@ enum Board {
     }
 
     /// What can be packed for lunch: the garden's crops (the game's WORLD_FOODS).
-    static let foods: Set<String> = ["carrot", "radish", "beet", "berry"]
+    static let foods: Set<String> = ["carrot", "radish", "beet", "berry", "onigiri", "fish", "honey"]
 
     static func course(_ id: String) -> LocalizedStringKey {
         switch id {
@@ -152,7 +152,7 @@ struct OutingSheet: View {
         .walkthrough([
             GuideStep(id: "meters", line: "饱、干净、心情：低了就照顾我"),
             GuideStep(id: "beans", line: "心跳豆：打工赚，商店里花"),
-            GuideStep(id: "work", line: "打工：出门几小时，带豆子回来"),
+            GuideStep(id: "work", line: "打工：它出门时你走路，走越多豆越多"),
             GuideStep(id: "study", line: "上课：练属性，打架更强"),
         ], key: "board", look: .init(view.display), replay: $guideAgain)
         .islandPanel()
@@ -253,6 +253,8 @@ struct OutingSheet: View {
                 }
             }
             .sensoryFeedback(.selection, trigger: job)
+            .opacity(b.workedToday ? 0.45 : 1)
+            .disabled(b.workedToday)
             HStack(spacing: 8) {
                 ForEach(b.work, id: \.hours) { option in
                     Button { hours = option.hours } label: {
@@ -271,8 +273,10 @@ struct OutingSheet: View {
             .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Paper.well.opacity(0.3)))
             .animation(reduceMotion ? nil : Motion.pop, value: hours)
             .sensoryFeedback(.selection, trigger: hours)
+            .opacity(b.workedToday ? 0.45 : 1)
+            .disabled(b.workedToday)
             let cost = b.work.first { $0.hours == hours }
-            go(w, full: cost?.full ?? 0, mood: cost?.mood ?? 0, title: "出发") {
+            go(w, full: cost?.full ?? 0, mood: cost?.mood ?? 0, title: "出发", blocked: b.workedToday) {
                 .goOut(kind: "work", job: job, hours: hours, todaySteps: model.stepsSoFar ?? 0, lunch: lunch)
             }
         }
@@ -449,9 +453,10 @@ private struct JobCard: View {
                 Text(Board.job(id)).font(PixelFont.font(16))
                 if open {
                     HStack(spacing: 3) {
+                        // beans for each thousand steps walked while it's out
                         BeanIcon(size: 12)
                         Text(verbatim: "\(rate)").font(.caption.weight(.heavy).monospacedDigit())
-                        Image(systemName: "clock").font(.caption2).foregroundStyle(Paper.soft)
+                        Text("/千步").font(.caption2).foregroundStyle(Paper.soft)
                     }
                 } else {
                     HStack(spacing: 6) {

@@ -58,12 +58,18 @@ export const FINDS = ["seed", "clover", "shell", "acorn", "star"];
 /** How often it brings something home, with a packed lunch and without. */
 export const FIND_CHANCE = { lunch: 1, none: 0.3 } as const;
 
+/** `rate`: beans for each thousand steps you walk while it's out. Work pays for walking, not for waiting: beans
+ * are meant to say how the week moved, so a shift left to run on its own brings home only `WORK_BASE`. */
 export const JOBS: { id: Job; rate: number; needs: Partial<Record<Course, number>> }[] = [
-  { id: "courier", rate: 2, needs: {} },
-  { id: "shop", rate: 3, needs: { defense: 2 } },
-  { id: "porter", rate: 4, needs: { attack: 3 } },
-  { id: "guide", rate: 5, needs: { speed: 4, hp: 2 } },
+  { id: "courier", rate: 1, needs: {} },
+  { id: "shop", rate: 2, needs: { defense: 2 } },
+  { id: "porter", rate: 2, needs: { attack: 3 } },
+  { id: "guide", rate: 3, needs: { speed: 4, hp: 2 } },
 ];
+/** For coming home at its time. */
+export const WORK_BASE = 1;
+/** The most one shift pays (with the base). */
+export const WORK_MAX = 15;
 export const WORK_HOURS = [1, 4, 8];
 export const COURSE_HOURS = 4;
 export const COURSE_GAIN = { A: 6, B: 4, C: 2 } as const;
@@ -122,6 +128,9 @@ export const jobOpen = (s: GameState, job: Job) => {
   return !!j && Object.entries(j.needs).every(([c, n]) => taken[c as Course] >= n!);
 };
 
+/** A shift was already started today (one a day, like a class; calling it back doesn't give it back). */
+export const workedToday = (s: GameState) => s.world.worked === s.today;
+
 /** A class was already started today (one a day). */
 export const studiedToday = (s: GameState) => s.world.studied === s.today;
 
@@ -149,7 +158,9 @@ export function goOut(s: GameState, now: number, kind: "work" | "study", id: str
     if (!JOBS.some((j) => j.id === id)) throw new OutingRefusal("unknown_job");
     if (!jobOpen(s, id as Job)) throw new OutingRefusal("job_locked");
     if (!WORK_HOURS.includes(hours)) throw new OutingRefusal("bad_hours");
+    if (workedToday(s)) throw new OutingRefusal("worked_today");
     cost = workCost(hours);
+    s.world.worked = s.today;
   } else {
     if (!(STATS as readonly string[]).includes(id)) throw new OutingRefusal("unknown_course");
     if (studiedToday(s)) throw new OutingRefusal("studied_today");
@@ -177,13 +188,9 @@ export function comeHome(s: GameState, now: number, todaySteps: number, early: b
   let gain = 0;
   if (o.kind === "work") {
     const job = JOBS.find((j) => j.id === o.id)!;
-    const hours = recalled ? Math.floor((now - o.start) / HOUR) : o.hours;
-    beans = job.rate * hours;
-    if (!recalled) {
-      // Steps since it left: the same day's count went up by them; past midnight, today's count is all new.
-      const walked = o.day === s.today ? Math.max(0, todaySteps - o.stepsAt) : Math.max(0, todaySteps);
-      beans += Math.min(2 * o.hours, Math.floor(walked / 1000));
-    }
+    // Steps since it left: the same day's count went up by them; past midnight, today's count is all new.
+    const walked = o.day === s.today ? Math.max(0, todaySteps - o.stepsAt) : Math.max(0, todaySteps);
+    beans = Math.min(WORK_MAX, job.rate * Math.floor(walked / 1000) + (recalled ? 0 : WORK_BASE));
     s.world.beans += beans;
   } else if (!recalled) {
     grade = gradeFor(s);

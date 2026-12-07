@@ -183,6 +183,7 @@ export const WorldView = z
         work: z.array(z.object({ hours: z.number().int(), full: z.number().int(), mood: z.number().int() })).openapi({ description: "The lengths a job can be, and what each costs" }),
         course: z.object({ hours: z.number().int(), full: z.number().int(), mood: z.number().int() }),
         studiedToday: z.boolean(),
+        workedToday: z.boolean().openapi({ description: "A shift already set out today (one a day)" }),
         grade: z.enum(["A", "B", "C"]).openapi({ description: "A class today would get this grade (last night's sleep)" }),
         gain: z.object({ A: z.number().int(), B: z.number().int(), C: z.number().int() }),
         moodToGo: z.number().int().openapi({ description: "Kept for older phones: always 0, it never refuses to go" }),

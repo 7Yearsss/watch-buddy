@@ -1221,6 +1221,8 @@ export interface WorldState {
   /** Classes taken, by stat; the day of the last one (one a day). */
   courses?: Partial<Record<Stat, number>>;
   studied?: string;
+  /** The day a shift last set out (one a day). */
+  worked?: string;
   /** The room (docs/design/28): the furniture bought (piece id → how many) and where each piece stands. Missing in saves from before it: the starter room. */
   furniture?: Record<string, number>;
   room?: { id: number; item: string; x: number; y: number }[];
@@ -1235,7 +1237,8 @@ export interface WorldState {
 /** What mounds turn up (seeds twice as often: they're what the garden needs). */
 export const WORLD_FINDS = ["seed", "seed", "star", "clover", "shell", "acorn", "berry"];
 export const CROPS = ["carrot", "radish", "beet"];
-export const WORLD_FOODS = ["carrot", "radish", "beet", "berry"];
+/** What it can eat (and take for lunch): the garden's crops and the shop's meals (the meals also bring visitors). */
+export const WORLD_FOODS = ["carrot", "radish", "beet", "berry", "onigiri", "fish", "honey"];
 export const WORLD_ITEMS = ["seed", "star", "clover", "shell", "acorn", "berry", "carrot", "radish", "beet", ...LURE_ITEMS.map((i) => i.id).filter((i) => !["acorn", "berry", "carrot"].includes(i))];
 /** The shop: what beans buy (seeds, and the things that bring visitors that are sold). */
 export const SHOP: { item: string; price: number }[] = [{ item: "seed", price: 2 }, ...LURE_ITEMS.filter((i) => i.price).map((i) => ({ item: i.id, price: i.price! }))];

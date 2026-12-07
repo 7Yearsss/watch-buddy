@@ -2669,6 +2669,10 @@
               "studiedToday": {
                 "type": "boolean"
               },
+              "workedToday": {
+                "type": "boolean",
+                "description": "A shift already set out today (one a day)"
+              },
               "grade": {
                 "type": "string",
                 "enum": [
@@ -2708,6 +2712,7 @@
               "work",
               "course",
               "studiedToday",
+              "workedToday",
               "grade",
               "gain",
               "moodToGo"

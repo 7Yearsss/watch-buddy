@@ -799,7 +799,9 @@ struct PocketSheet: View {
     let spots: [Spot]
     let act: (Action) -> Void
 
-    static let foods: Set<String> = ["carrot", "radish", "beet", "berry"]
+    static let foods: Set<String> = ["carrot", "radish", "beet", "berry", "onigiri", "fish", "honey"]
+    /// What can also be set out for visitors (the engine's LURE_ITEMS that aren't keepsakes).
+    static let lures: Set<String> = ["onigiri", "berry", "carrot", "fish", "honey", "blanket", "stool", "pot", "flute", "mirror", "cup"]
     /// Keepsakes go on the shelf (they count from the pocket).
     static let keepsakes: Set<String> = ["acorn", "clover", "shell", "star"]
     private static let all = ["seed", "carrot", "radish", "beet", "berry", "onigiri", "fish", "honey", "acorn", "blanket", "stool", "pot", "flute", "mirror", "cup", "star", "clover", "shell"]
@@ -847,6 +849,9 @@ struct PocketSheet: View {
                         }
                         .padding(.horizontal, 10).padding(.vertical, 6)
                         .background(Paper.well.opacity(0.3), in: .rect(cornerRadius: 10))
+                        // the whole row does what its main button says
+                        .contentShape(.rect(cornerRadius: 10))
+                        .onTapGesture { primary(entry.item)?() }
                     }
                 }
             }
@@ -863,22 +868,52 @@ struct PocketSheet: View {
     /// The one thing to do with it, named on its button.
     @ViewBuilder private func verb(_ item: String) -> some View {
         if Self.foods.contains(item) {
-            button("Eat", Text("吃"), enabled: canEat) { act(.eat(item)) }
+            HStack(spacing: 6) {
+                if Self.lures.contains(item) { putMenu(item, compact: true) }
+                if canEat {
+                    button("Eat", Text("吃"), enabled: true) { act(.eat(item)) }
+                } else {
+                    // three today already: says so instead of a grey button
+                    label("Eat", Text("饱了"), enabled: false).accessibilityElement(children: .combine)
+                }
+            }
         } else if item == "seed" {
             button("Sow", Text("种"), enabled: true) { act(.plant) }
         } else if Self.keepsakes.contains(item) {
             button("Keep", Text("收藏"), enabled: true) { act(.keep) }
         } else {
-            Menu {
-                ForEach(spots, id: \.self) { spot in
-                    Button { act(.setOut(spot: spot.id, item: item)) } label: { Text(LureSheet.title(spot.id)) }
-                        .disabled(!spot.room)
-                }
-            } label: {
-                label("Put", Text("摆到…"), enabled: spots.contains(where: \.room))
-            }
-            .disabled(!spots.contains(where: \.room))
+            putMenu(item, compact: false)
         }
+    }
+
+    /// The row's main thing to do when the row itself is tapped (nil: a menu, opened from its button).
+    private func primary(_ item: String) -> (() -> Void)? {
+        if Self.foods.contains(item) { return canEat ? { act(.eat(item)) } : nil }
+        if item == "seed" { return { act(.plant) } }
+        if Self.keepsakes.contains(item) { return { act(.keep) } }
+        return nil
+    }
+
+    /// Set it out at one of the places for visitors; beside 吃 it's just the icon.
+    private func putMenu(_ item: String, compact: Bool) -> some View {
+        let open = spots.contains(where: \.room)
+        return Menu {
+            ForEach(spots, id: \.self) { spot in
+                Button { act(.setOut(spot: spot.id, item: item)) } label: { Text(LureSheet.title(spot.id)) }
+                    .disabled(!spot.room)
+            }
+        } label: {
+            if compact {
+                PixelIcon(name: "Put", size: 18)
+                    .frame(width: 34, height: 34)
+                    .pixelBox(fill: open ? Paper.card : Paper.well.opacity(0.3), border: open ? Paper.ink : Paper.soft.opacity(0.4), notch: 4)
+                    .opacity(open ? 1 : 0.5)
+            } else {
+                label("Put", Text("摆到…"), enabled: open)
+            }
+        }
+        .disabled(!open)
+        .accessibilityLabel(Text("摆到…"))
     }
 
     private func button(_ icon: String, _ title: Text, enabled: Bool, run: @escaping () -> Void) -> some View {
