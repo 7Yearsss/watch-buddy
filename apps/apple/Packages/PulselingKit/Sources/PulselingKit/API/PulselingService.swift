@@ -33,6 +33,10 @@ public enum WorldAction: Equatable, Sendable {
     case takeBack(place: String, index: Int)
     /// Buy in the shop with heartbeat beans.
     case buy(item: String)
+    /// The room inside the tent (docs/design/28): put bought furniture down, move it, or put it away.
+    case furnish(item: String, x: Double, y: Double)
+    case move(id: Int, x: Double, y: Double)
+    case stow(id: Int)
     /// Looking after it (docs/design/19): a stroke, a bath.
     case stroke
     case bathe
@@ -58,6 +62,9 @@ public enum WorldAction: Equatable, Sendable {
         case .setOut: "set"
         case .takeBack: "unset"
         case .buy: "buy"
+        case .furnish: "furnish"
+        case .move: "move"
+        case .stow: "stow"
         case .dig: "dig"
         case .place: "place"
         case .pickup: "pickup"
@@ -542,7 +549,9 @@ public struct PulselingService: Sendable {
         var json: [String: Any] = ["action": action.name]
         switch action {
         case .dig(let spot): json["spot"] = spot
-        case .place(let item, let x, let y): json["item"] = item; json["x"] = x; json["y"] = y
+        case .place(let item, let x, let y), .furnish(let item, let x, let y): json["item"] = item; json["x"] = x; json["y"] = y
+        case .move(let id, let x, let y): json["id"] = id; json["x"] = x; json["y"] = y
+        case .stow(let id): json["id"] = id
         case .pickup(let id): json["id"] = id
         case .plant(let plot, let steps), .harvest(let plot, let steps): json["plot"] = plot; json["todaySteps"] = max(0, steps)
         case .eat(let item), .buy(let item): json["item"] = item

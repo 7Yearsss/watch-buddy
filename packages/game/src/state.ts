@@ -63,6 +63,7 @@ import { collectMail, endTrip, startTrip, type Mail, type Trip } from "./trip";
 import { bump as bumpNeeds, CATCH_MOOD, comeHome, FOOD_FULL, goOut, OutingRefusal, stroke, type Needs, type Outing, type Return } from "./outing";
 import { CHALLENGE_GROWTH, CHALLENGE_ITEMS, stepChallenge, type Challenge } from "./challenge";
 import { badges } from "./badges";
+import { fits, furnitureOf, FURNITURE_EACH_MAX, roomSlots, STARTER_ROOM } from "./room";
 import { firstWish, pickWish, wishKept, wishResultLine, wishReward, WISH_GROWTH, type Wish } from "./wish";
 import { CAPSULE_DAYS, capsuleLetter, CHATS_PER_DAY, mondayLetter, promiseKept, promiseLine, replyLabel, replyLine, weeklyLetter, type PromiseKind, type ReplyId } from "./talk";
 import { asMsg, asMsgOrNull, lines, msg, raw, type Msg } from "./i18n";
@@ -1082,6 +1083,10 @@ export interface WorldState {
   /** Classes taken, by stat; the day of the last one (one a day). */
   courses?: Partial<Record<Stat, number>>;
   studied?: string;
+  /** The room (docs/design/28): the furniture bought (piece id → how many) and where each piece stands. Missing in saves from before it: the starter room. */
+  furniture?: Record<string, number>;
+  room?: { id: number; item: string; x: number; y: number }[];
+  roomNext?: number;
 }
 
 /** What mounds turn up (seeds twice as often: they're what the garden needs). */
@@ -1103,6 +1108,15 @@ const WORLD_H = 560;
 const TODAY_STEPS_MAX = 100_000;
 
 export const newWorld = (): WorldState => ({ pocket: {}, placed: [], plots: Array.from({ length: PLOTS }, () => null), dug: { date: "", spots: [] }, nextId: 1, spots: { pond: ["blanket"] }, beans: 0, hearts: {}, visits: { date: "", list: [] }, outing: null, back: null, courses: {} });
+
+/** The room's furniture and layout, the starter room for a save that never had one. Mutates nothing. */
+export function roomOf(w: WorldState): { furniture: Record<string, number>; room: { id: number; item: string; x: number; y: number }[]; next: number } {
+  if (w.room && w.furniture) return { furniture: w.furniture, room: w.room, next: w.roomNext ?? 1 };
+  const room = STARTER_ROOM.map((p, i) => ({ id: i + 1, ...p }));
+  const furniture: Record<string, number> = {};
+  for (const p of STARTER_ROOM) furniture[p.item] = (furniture[p.item] ?? 0) + 1;
+  return { furniture, room, next: room.length + 1 };
+}
 
 /** The world's stage before today (0 at hatching), from growth steps. */
 export const worldStage = (s: GameState) => STAGE_STEPS.filter((n) => n <= grownBefore(s)).length - 1;
@@ -1182,6 +1196,9 @@ export type WorldAction =
   | { action: "set"; spot: LureSpot; item: string }
   | { action: "unset"; spot: LureSpot; index: number }
   | { action: "buy"; item: string }
+  | { action: "furnish"; item: string; x: number; y: number }
+  | { action: "move"; id: number; x: number; y: number }
+  | { action: "stow"; id: number }
   | { action: "pet" }
   | { action: "bathe" }
   | { action: "go"; kind: "work" | "study"; id: string; hours: number; todaySteps: number; lunch?: string | null }
@@ -1299,7 +1316,51 @@ export function worldAct(prev: GameState, a: WorldAction, now = Date.now()): Gam
       give(item);
       break;
     }
+    case "furnish": {
+      const f = furnitureOf(a.item);
+      if (!f) throw new WorldRefusal("unknown_item");
+      const r = roomOf(w);
+      if (r.room.filter((p) => p.item === a.item).length >= (r.furniture[a.item] ?? 0)) throw new WorldRefusal("not_owned");
+      if (r.room.length >= roomSlots(worldStage(s))) throw new WorldRefusal("room_full");
+      const x = Math.round(a.x), y = Math.round(a.y);
+      if (!fits(f, x, y)) throw new WorldRefusal("blocked");
+      w.furniture = r.furniture;
+      w.room = [...r.room, { id: r.next, item: a.item, x, y }];
+      w.roomNext = r.next + 1;
+      break;
+    }
+    case "move": {
+      const r = roomOf(w);
+      const p = r.room.find((q) => q.id === a.id);
+      if (!p) throw new WorldRefusal("nothing_there");
+      const x = Math.round(a.x), y = Math.round(a.y);
+      if (!fits(furnitureOf(p.item)!, x, y)) throw new WorldRefusal("blocked");
+      w.furniture = r.furniture;
+      w.room = r.room.map((q) => (q.id === a.id ? { ...q, x, y } : q));
+      w.roomNext = r.next;
+      break;
+    }
+    case "stow": {
+      const r = roomOf(w);
+      if (!r.room.some((q) => q.id === a.id)) throw new WorldRefusal("nothing_there");
+      w.furniture = r.furniture;
+      w.room = r.room.filter((q) => q.id !== a.id);
+      w.roomNext = r.next;
+      break;
+    }
     case "buy": {
+      const f = furnitureOf(a.item);
+      if (f) {
+        if (worldStage(s) < f.stage) throw new WorldRefusal("locked");
+        const r = roomOf(w);
+        if ((r.furniture[a.item] ?? 0) >= FURNITURE_EACH_MAX) throw new WorldRefusal("enough");
+        if (w.beans < f.price) throw new WorldRefusal("not_enough_beans");
+        w.beans -= f.price;
+        w.furniture = { ...r.furniture, [a.item]: (r.furniture[a.item] ?? 0) + 1 };
+        w.room = r.room;
+        w.roomNext = r.next;
+        break;
+      }
       const offer = SHOP.find((o) => o.item === a.item);
       if (!offer) throw new WorldRefusal("not_sold");
       if (w.beans < offer.price) throw new WorldRefusal("not_enough_beans");

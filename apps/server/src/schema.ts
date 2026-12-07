@@ -97,6 +97,15 @@ export const WorldView = z
       .optional()
       .openapi({ description: "The last settled day's visitors: when, where, what they ate and left" }),
     shop: z.array(z.object({ item: z.string(), price: z.number().int() })).optional(),
+    room: z
+      .object({
+        pieces: z.array(z.object({ id: z.number().int(), item: z.string(), x: z.number(), y: z.number() })).openapi({ description: "What stands in the room: a floor piece's point is the middle of its base, a wall piece's its middle (room pixels, 128 × 176)" }),
+        owned: z.array(z.object({ item: z.string(), count: z.number().int() })).openapi({ description: "Furniture bought (account-wide), standing or not" }),
+        slots: z.number().int().openapi({ description: "How many pieces the room holds now (it grows with the world)" }),
+        catalog: z.array(z.object({ item: z.string(), price: z.number().int(), stage: z.number().int(), w: z.number().int(), h: z.number().int(), wall: z.boolean(), flat: z.boolean() })).openapi({ description: "Every piece for sale, with its size and the world stage it opens at" }),
+      })
+      .optional()
+      .openapi({ description: "Newer servers only. The room inside the tent: buy furniture with beans and put it where you like" }),
     seed: z.string().optional().openapi({ description: "Seeds the visitor draw (this save's id), so the phone's draw during the day is the server's" }),
     weekly: z.number().optional().openapi({ description: "0…1, this week's energy so far: the phone's visitor draw needs it to match the server's" }),
     shinyOdds: z.number().optional().openapi({ description: "One visitor in this many is shiny today (lower during a shiny event)" }),
@@ -160,7 +169,7 @@ export const WorldView = z
 
 export const WorldActionBody = z
   .object({
-    action: z.enum(["dig", "place", "pickup", "plant", "harvest", "eat", "set", "unset", "buy", "pet", "bathe", "go", "recall", "claim", "travel", "mail", "home"]),
+    action: z.enum(["dig", "place", "pickup", "plant", "harvest", "eat", "set", "unset", "buy", "furnish", "move", "stow", "pet", "bathe", "go", "recall", "claim", "travel", "mail", "home"]),
     kind: z.enum(["work", "study"]).optional().openapi({ description: "Going out to work or to a class (go)" }),
     job: z.string().max(20).optional().openapi({ description: "The job or the class (go)" }),
     hours: z.number().int().optional().openapi({ description: "How long a job (go)" }),

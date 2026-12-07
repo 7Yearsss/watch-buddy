@@ -1795,6 +1795,107 @@
               ]
             }
           },
+          "room": {
+            "type": "object",
+            "properties": {
+              "pieces": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "integer"
+                    },
+                    "item": {
+                      "type": "string"
+                    },
+                    "x": {
+                      "type": "number"
+                    },
+                    "y": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "item",
+                    "x",
+                    "y"
+                  ]
+                },
+                "description": "What stands in the room: a floor piece's point is the middle of its base, a wall piece's its middle (room pixels, 128 × 176)"
+              },
+              "owned": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "item": {
+                      "type": "string"
+                    },
+                    "count": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "item",
+                    "count"
+                  ]
+                },
+                "description": "Furniture bought (account-wide), standing or not"
+              },
+              "slots": {
+                "type": "integer",
+                "description": "How many pieces the room holds now (it grows with the world)"
+              },
+              "catalog": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "item": {
+                      "type": "string"
+                    },
+                    "price": {
+                      "type": "integer"
+                    },
+                    "stage": {
+                      "type": "integer"
+                    },
+                    "w": {
+                      "type": "integer"
+                    },
+                    "h": {
+                      "type": "integer"
+                    },
+                    "wall": {
+                      "type": "boolean"
+                    },
+                    "flat": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "item",
+                    "price",
+                    "stage",
+                    "w",
+                    "h",
+                    "wall",
+                    "flat"
+                  ]
+                },
+                "description": "Every piece for sale, with its size and the world stage it opens at"
+              }
+            },
+            "required": [
+              "pieces",
+              "owned",
+              "slots",
+              "catalog"
+            ],
+            "description": "Newer servers only. The room inside the tent: buy furniture with beans and put it where you like"
+          },
           "seed": {
             "type": "string",
             "description": "Seeds the visitor draw (this save's id), so the phone's draw during the day is the server's"
@@ -2278,6 +2379,9 @@
               "set",
               "unset",
               "buy",
+              "furnish",
+              "move",
+              "stow",
               "pet",
               "bathe",
               "go",
@@ -3874,7 +3978,7 @@
     "/v1/world": {
       "post": {
         "operationId": "worldAction",
-        "summary": "Dig a mound, put something down or pick it up, plant, harvest, eat from the pocket, set something out for visitors or take it back, or buy in the shop",
+        "summary": "Dig a mound, put something down or pick it up, plant, harvest, eat from the pocket, set something out for visitors or take it back, buy in the shop, or buy and move the room's furniture",
         "security": [
           {
             "bearer": []

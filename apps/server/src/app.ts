@@ -376,7 +376,7 @@ export function createApp(deps: Deps) {
       method: "post",
       path: "/v1/world",
       operationId: "worldAction",
-      summary: "Dig a mound, put something down or pick it up, plant, harvest, eat from the pocket, set something out for visitors or take it back, or buy in the shop",
+      summary: "Dig a mound, put something down or pick it up, plant, harvest, eat from the pocket, set something out for visitors or take it back, buy in the shop, or buy and move the room's furniture",
       ...authed,
       request: body(WorldActionBody),
       responses: { 200: json(PetView, "Done"), 401: errors[401], 404: errors[404], 409: err("Can't right now (nothing there, not ripe, full…)"), 422: errors[422] },
@@ -397,6 +397,9 @@ export function createApp(deps: Deps) {
         : b.action === "set" ? { action: "set", spot: need(b.place), item: need(b.item) }
         : b.action === "unset" ? { action: "unset", spot: need(b.place), index: need(b.index) }
         : b.action === "buy" ? { action: "buy", item: need(b.item) }
+        : b.action === "furnish" ? { action: "furnish", item: need(b.item), x: need(b.x), y: need(b.y) }
+        : b.action === "move" ? { action: "move", id: need(b.id), x: need(b.x), y: need(b.y) }
+        : b.action === "stow" ? { action: "stow", id: need(b.id) }
         : b.action === "pet" ? { action: "pet" }
         : b.action === "bathe" ? { action: "bathe" }
         : b.action === "go" ? { action: "go", kind: need(b.kind), id: need(b.job), hours: b.hours ?? 0, todaySteps: steps, lunch: b.lunch ?? null }

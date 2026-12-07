@@ -145,6 +145,7 @@ struct WorldHome: View {
             shown: $roomShown, look: PetFigure.Look(view.display), away: view.world?.outing != nil || view.world?.trip != nil,
             mail: model.friends?.gifts.count ?? 0, slept: view.card?.night.text,
             keepsakes: (view.world?.pocket ?? []).map(\.item).filter { ["acorn", "clover", "shell", "star"].contains($0) }, fed: roomFed,
+            world: view.world, act: { await model.room($0) },
             board: { boardShown = true }, shelf: { show(.keepsakes) }, kitchen: { pocketShown = true }, post: openGifts))
         .onChange(of: view.world?.back?.at) { _, at in
             // Home from an outing: once it has walked back up the path, what it brought.

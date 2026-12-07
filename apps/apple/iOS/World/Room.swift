@@ -18,6 +18,9 @@ struct Room: View {
     var keepsakes: [String] = []
     /// Something from the pocket to eat: it falls from above, the pet hops and a heart rises.
     var fed: RoomFeed?
+    /// The server's world (the room's furniture, the beans) and a way to ask it for something; true if it was done.
+    var world: WorldState?
+    var act: (WorldAction) async -> Bool = { _ in false }
     var onBoard: () -> Void
     var onShelf: () -> Void
     var onKitchen: () -> Void
@@ -41,7 +44,41 @@ struct Room: View {
     @State private var night = WorldEngine.timeOfDay(.now) == .night
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    /// Moving the furniture about (the button in the corner), with the piece in hand and the ones just put down.
+    @State private var editing = false
+    @State private var selected: Int?
+    @State private var drag: RoomDrag?
+    @State private var settle: [Int: RoomSettle] = [:]
+    @State private var born: [Int: Date] = [:]
+    @State private var bumpedPiece: Int?
+    @State private var shopShown = false
+    @State private var selectAfterPut = false
+    @State private var dropTick = 0
+    @State private var fullTick = 0
+
     var body: some View {
+        ZStack {
+            stage
+            if editing { tray.transition(.move(edge: .bottom).combined(with: .opacity)) }
+            editButton
+        }
+        .animation(reduceMotion ? nil : Motion.base, value: editing)
+        .sheet(isPresented: $shopShown) { RoomShop(world: world, act: act) }
+        .sensoryFeedback(.impact(weight: .light), trigger: dropTick)
+        .sensoryFeedback(.warning, trigger: fullTick)
+        .sensoryFeedback(.selection, trigger: drag?.ok)
+        .onChange(of: pieceIDs) { old, new in
+            let fresh = Set(new).subtracting(old)
+            for id in fresh { born[id] = Date() }
+            if selectAfterPut, let id = fresh.first {
+                selectAfterPut = false
+                selected = id
+            }
+        }
+        .onChange(of: away) { _, gone in if gone { editing = false } }
+    }
+
+    private var stage: some View {
         GeometryReader { g in
             let s = max(2, min(g.size.width / RoomPlan.width, g.size.height / RoomPlan.height).rounded(.down))
             ZStack {
@@ -83,10 +120,14 @@ struct Room: View {
                 let here = walk.at(tl.date)
                 furniture(s, pet: here.point, moving: here.moving, now: tl.date)
             }
-            Color.clear.contentShape(Rectangle())
-                .onTapGesture(count: 1, coordinateSpace: .local) { floorTap($0, s) }
-            ForEach(RoomPlan.Piece.allCases.filter(\.tappable), id: \.self) { p in
-                hotspot(p, s)
+            if editing {
+                editLayer(s)
+            } else {
+                Color.clear.contentShape(Rectangle())
+                    .onTapGesture(count: 1, coordinateSpace: .local) { floorTap($0, s) }
+                ForEach(RoomPlan.Piece.allCases.filter(\.tappable), id: \.self) { p in
+                    hotspot(p, s)
+                }
             }
             if sleeping, let slept {
                 let f = RoomPlan.frame(.bed)
@@ -102,6 +143,7 @@ struct Room: View {
                     .allowsHitTesting(false)
             }
         }
+        .coordinateSpace(name: "room")
     }
 
     private func furniture(_ s: CGFloat, pet: CGPoint, moving: Bool, now: Date) -> some View {
@@ -111,6 +153,7 @@ struct Room: View {
         let hop = eating && !reduceMotion && age > 0.35 && age < 0.75 ? sin((age - 0.35) / 0.4 * .pi) * 5 : 0
         return ZStack(alignment: .topLeading) {
             ForEach(RoomPlan.Piece.allCases, id: \.self) { p in piece(p, s) }
+            ForEach(pieces) { p in placed(p, s, now) }
             if !away {
                 let z = RoomPlan.bedZone.contains(pet) ? 131 : Double(pet.y)
                 Ellipse().fill(Color.black.opacity(0.16))
@@ -193,12 +236,25 @@ struct Room: View {
 
     private func floorTap(_ at: CGPoint, _ s: CGFloat) {
         wake()
+        // a tap on a piece of furniture gives it a little bump
+        let spot = CGPoint(x: at.x / s, y: at.y / s)
+        if let hit = pieces.filter({ p in
+            guard let f = RoomFurniture.of(p.item), !f.flat else { return false }
+            return RoomPlan.footprint(f, p.point).contains(spot)
+        }).max(by: { $0.y < $1.y }) {
+            sound.play("boop", volume: 0.3)
+            withAnimation(Motion.pop) { bumpedPiece = hit.id }
+            Task {
+                try? await Task.sleep(for: .milliseconds(180))
+                withAnimation(Motion.pop) { if bumpedPiece == hit.id { bumpedPiece = nil } }
+            }
+        }
         let f = RoomPlan.floor
         goTo(CGPoint(x: min(max(at.x / s, f.minX), f.maxX), y: min(max(at.y / s, f.minY), f.maxY)))
     }
 
     private func tap(_ p: RoomPlan.Piece) {
-        sound.play(p == .door ? "swoosh" : p == .plant || p == .stool ? "boop" : "pop", volume: 0.3)
+        sound.play(p == .door ? "swoosh" : "pop", volume: 0.3)
         withAnimation(Motion.pop) { bumped = p }
         Task {
             try? await Task.sleep(for: .milliseconds(180))
@@ -222,7 +278,7 @@ struct Room: View {
                     looking = false
                 }
             }
-        case .plant, .stool, .frames: break
+        case .frames: break
         }
     }
 
@@ -265,6 +321,275 @@ struct Room: View {
         sleeping = false
         _ = walk.go(to: RoomPlan.stand(.bed), now: Date(), speed: 0)
     }
+
+    // MARK: the furniture (docs/design/28)
+
+    /// What stands in the room: the server's list, or the starter room before it has sent one.
+    private var pieces: [RoomPlan.Placed] {
+        guard let list = world?.room?.pieces else { return RoomPlan.starter }
+        return list.map { RoomPlan.Placed(id: $0.id, item: $0.item, x: $0.x, y: $0.y) }
+    }
+
+    private var pieceIDs: [Int] { pieces.map(\.id) }
+    private var slots: Int { world?.room?.slots ?? 5 }
+
+    /// Bought but not standing: what the tray holds.
+    private var spare: [(item: String, left: Int)] {
+        let standing = Dictionary(grouping: pieces, by: \.item).mapValues(\.count)
+        return (world?.room?.owned ?? []).compactMap { o in
+            let left = o.count - (standing[o.item] ?? 0)
+            return left > 0 ? (item: o.item, left: left) : nil
+        }
+    }
+
+    /// Where a piece is drawn right now: in the hand, settling to where it was let go, or where it stands.
+    private func position(_ p: RoomPlan.Placed, _ now: Date) -> CGPoint {
+        if let d = drag, d.id == p.id { return d.at }
+        if let st = settle[p.id] { return st.at(now) }
+        return p.point
+    }
+
+    @ViewBuilder
+    private func placed(_ p: RoomPlan.Placed, _ s: CGFloat, _ now: Date) -> some View {
+        if let f = RoomFurniture.of(p.item), let img = RoomArt.furniture(p.item) {
+            let at = position(p, now)
+            let lifted = drag?.id == p.id
+            let bad = lifted && drag?.ok == false
+            let age = now.timeIntervalSince(born[p.id] ?? .distantPast)
+            let q = min(1, age / 0.3)
+            let pop: Double = reduceMotion || age > 0.3 ? 1 : 0.75 + 0.25 * q + 0.14 * sin(q * .pi)
+            let scale: Double = lifted || bumpedPiece == p.id ? 1.06 : pop
+            let z: Double = f.flat ? 1 : f.wall ? 2 : lifted ? 500 : Double(at.y)
+            Image(decorative: img, scale: 1).interpolation(.none).resizable()
+                .frame(width: f.size.width * s, height: f.size.height * s)
+                .colorMultiply(bad ? Color(red: 1, green: 0.55, blue: 0.5) : .white)
+                .shadow(color: .black.opacity(lifted ? 0.3 : 0), radius: 0, x: 0, y: lifted ? 3 * s : 0)
+                .scaleEffect(scale, anchor: .bottom)
+                .position(x: at.x * s, y: (f.wall ? at.y : at.y - f.size.height / 2) * s)
+                .zIndex(z)
+        }
+    }
+
+    /// While moving things about: the room dims a little, what can't be built over is marked, and every piece can be dragged.
+    private func editLayer(_ s: CGFloat) -> some View {
+        ZStack(alignment: .topLeading) {
+            Color.black.opacity(0.16)
+                .contentShape(Rectangle())
+                .onTapGesture { selected = nil }
+            ForEach(RoomPlan.blocks.indices, id: \.self) { i in
+                let r = RoomPlan.blocks[i]
+                Rectangle().fill(Color.red.opacity(0.16))
+                    .overlay { Rectangle().strokeBorder(Color.red.opacity(0.5), style: StrokeStyle(lineWidth: 1.5, dash: [5, 4])) }
+                    .frame(width: r.width * s, height: r.height * s)
+                    .position(x: r.midX * s, y: r.midY * s)
+                    .allowsHitTesting(false)
+            }
+            TimelineView(.animation) { tl in
+                ZStack(alignment: .topLeading) {
+                    // the ones in front last, so they are the ones a finger finds
+                    ForEach(byDepth) { p in handle(p, s, tl.date) }
+                    if let sel = pieces.first(where: { $0.id == selected }) { selection(sel, s, tl.date) }
+                }
+            }
+        }
+    }
+
+    private var byDepth: [RoomPlan.Placed] { pieces.sorted { depth($0) < depth($1) } }
+
+    private func depth(_ p: RoomPlan.Placed) -> Double {
+        guard let f = RoomFurniture.of(p.item) else { return 0 }
+        return f.flat ? 1 : f.wall ? 2 : p.y
+    }
+
+    @ViewBuilder
+    private func handle(_ p: RoomPlan.Placed, _ s: CGFloat, _ now: Date) -> some View {
+        if let f = RoomFurniture.of(p.item) {
+            let box = RoomPlan.footprint(f, position(p, now))
+            Color.clear
+                .frame(width: max(box.width * s, 44), height: max(box.height * s, 44))
+                .contentShape(Rectangle())
+                .gesture(dragGesture(p, f, s))
+                .position(x: box.midX * s, y: box.midY * s)
+                .accessibilityLabel(Text("家具"))
+        }
+    }
+
+    @ViewBuilder
+    private func selection(_ p: RoomPlan.Placed, _ s: CGFloat, _ now: Date) -> some View {
+        if let f = RoomFurniture.of(p.item) {
+            let box = RoomPlan.footprint(f, position(p, now))
+            RoundedRectangle(cornerRadius: 3, style: .continuous)
+                .strokeBorder(Color(red: 0.88, green: 0.48, blue: 0.17), style: StrokeStyle(lineWidth: 2, dash: [5, 3]))
+                .frame(width: box.width * s + 8, height: box.height * s + 8)
+                .position(x: box.midX * s, y: box.midY * s)
+                .allowsHitTesting(false)
+            if drag == nil {
+                Button { stow(p) } label: {
+                    Image(systemName: "arrow.down.to.line")
+                        .font(.system(size: 13, weight: .bold)).foregroundStyle(.white)
+                        .frame(width: 30, height: 30)
+                        .background(Circle().fill(Paper.ink))
+                }
+                .buttonStyle(PressScale())
+                .accessibilityLabel(Text("收起"))
+                .position(x: min(max(box.midX * s, 22), RoomPlan.width * s - 22), y: max(box.minY * s - 22, 22))
+                .transition(.scale.combined(with: .opacity))
+            }
+        }
+    }
+
+    private func dragGesture(_ p: RoomPlan.Placed, _ f: RoomFurniture, _ s: CGFloat) -> some Gesture {
+        DragGesture(minimumDistance: 0, coordinateSpace: .named("room"))
+            .onChanged { v in
+                if drag?.id != p.id {
+                    let from = settle[p.id]?.to ?? p.point
+                    settle[p.id] = nil
+                    drag = RoomDrag(id: p.id, from: from, at: from, ok: true)
+                    selected = p.id
+                    sound.play("pop", volume: 0.3)
+                }
+                guard let d = drag else { return }
+                let raw = CGPoint(x: d.from.x + v.translation.width / s, y: d.from.y + v.translation.height / s)
+                let at = RoomPlan.clamp(f, raw)
+                let ok = RoomPlan.fits(f, at)
+                if at != d.at || ok != d.ok {
+                    drag?.at = at
+                    drag?.ok = ok
+                }
+            }
+            .onEnded { _ in drop(p) }
+    }
+
+    /// Let go: where it is allowed it stays (and the server is told), where it is not it slides back.
+    private func drop(_ p: RoomPlan.Placed) {
+        guard let d = drag, d.id == p.id else { return }
+        drag = nil
+        guard hypot(d.at.x - d.from.x, d.at.y - d.from.y) > 1 else { return }
+        let now = Date()
+        if d.ok {
+            settle[p.id] = RoomSettle(from: d.at, to: d.at, start: now)
+            dropTick += 1
+            sound.play("boop", volume: 0.3)
+            Task {
+                _ = await act(.move(id: p.id, x: d.at.x, y: d.at.y))
+                settle[p.id] = nil
+            }
+        } else {
+            settle[p.id] = RoomSettle(from: d.at, to: d.from, start: now)
+            fullTick += 1
+            Task {
+                try? await Task.sleep(for: .milliseconds(220))
+                settle[p.id] = nil
+            }
+        }
+    }
+
+    private func stow(_ p: RoomPlan.Placed) {
+        selected = nil
+        sound.play("pop", volume: 0.3)
+        Task { _ = await act(.stow(id: p.id)) }
+    }
+
+    /// A bought piece from the tray goes down at the free spot nearest the middle, and is the one in hand.
+    private func put(_ item: String) {
+        guard let f = RoomFurniture.of(item), pieces.count < slots, let at = RoomPlan.spot(for: f, among: pieces) else {
+            fullTick += 1
+            return
+        }
+        selectAfterPut = true
+        sound.play("pop", volume: 0.3)
+        Task {
+            let done = await act(.furnish(item: item, x: at.x, y: at.y))
+            if !done { selectAfterPut = false }
+        }
+    }
+
+    // MARK: the controls
+
+    private var editButton: some View {
+        VStack {
+            HStack {
+                Spacer()
+                Button {
+                    editing.toggle()
+                    selected = nil
+                    drag = nil
+                    sound.play("pop", volume: 0.3)
+                } label: {
+                    Image(systemName: editing ? "checkmark" : "sofa")
+                        .font(.system(size: 17, weight: .bold)).foregroundStyle(Paper.ink)
+                        .contentTransition(.symbolEffect(.replace))
+                        .frame(width: 44, height: 44)
+                        .background(Paper.card, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        .overlay { RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(ChipPaper.rim, lineWidth: 2) }
+                }
+                .buttonStyle(PressScale())
+                .accessibilityLabel(editing ? Text("完成") : Text("摆放"))
+            }
+            Spacer()
+        }
+        .padding(12)
+        .opacity(away ? 0 : 1)
+        .allowsHitTesting(!away)
+    }
+
+    /// What was bought and is not standing, the shop, and how many pieces the room holds (the dots).
+    private var tray: some View {
+        VStack {
+            Spacer()
+            HStack(spacing: 10) {
+                ScrollView(.horizontal) {
+                    HStack(spacing: 8) {
+                        ForEach(spare, id: \.item) { t in
+                            Button { put(t.item) } label: { trayTile(t.item, t.left) }
+                                .buttonStyle(PressScale())
+                                .accessibilityLabel(Text("家具"))
+                                .accessibilityHint(Text("摆进屋里"))
+                        }
+                    }
+                    .padding(.vertical, 6)
+                    .padding(.horizontal, 2)
+                }
+                .scrollIndicators(.hidden)
+                Button { shopShown = true } label: {
+                    Image(systemName: "plus")
+                        .font(.system(size: 16, weight: .heavy)).foregroundStyle(Paper.ink)
+                        .frame(width: 44, height: 44)
+                        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Paper.well.opacity(0.45)))
+                }
+                .buttonStyle(PressScale())
+                .accessibilityLabel(Text("小店"))
+                HStack(spacing: 3) {
+                    ForEach(0..<slots, id: \.self) { i in
+                        Circle().fill(i < pieces.count ? Paper.ink : Color.clear)
+                            .overlay { Circle().strokeBorder(Paper.ink, lineWidth: 1.5) }
+                            .frame(width: 7, height: 7)
+                    }
+                }
+                .fixedSize()
+                .accessibilityElement()
+                .accessibilityLabel(Text("\(pieces.count)/\(slots)"))
+            }
+            .padding(10)
+            .background(Paper.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .overlay { RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(ChipPaper.rim, lineWidth: 2) }
+            .padding(.horizontal, 12)
+            .padding(.bottom, 4)
+        }
+    }
+
+    private func trayTile(_ item: String, _ left: Int) -> some View {
+        ZStack(alignment: .topTrailing) {
+            FurnitureTile(item: item, size: 44)
+            if left > 1 {
+                Text(verbatim: "\(left)").font(.caption2.weight(.heavy).monospacedDigit())
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 5).padding(.vertical, 1)
+                    .background(Capsule().fill(Paper.fire))
+                    .offset(x: 4, y: -4)
+            }
+        }
+    }
 }
 
 // MARK: the plan
@@ -274,20 +599,18 @@ enum RoomPlan {
     static let width: CGFloat = 128, height: CGFloat = 176
 
     enum Piece: CaseIterable, Hashable {
-        case frames, shelf, plant, window, post, door, bed, stool, desk, kitchen
+        case frames, shelf, window, post, door, bed, desk, kitchen
 
-        var tappable: Bool { self != .plant && self != .stool && self != .frames }
+        var tappable: Bool { self != .frames }
 
         var label: LocalizedStringKey {
             switch self {
             case .frames: ""
             case .shelf: "架子"
-            case .plant: "盆栽"
             case .window: "窗"
             case .post: "信箱"
             case .door: "门"
             case .bed: "床"
-            case .stool: "凳子"
             case .desk: "书桌"
             case .kitchen: "灶台"
             }
@@ -298,12 +621,10 @@ enum RoomPlan {
         switch p {
         case .frames: CGRect(x: 4, y: 4, width: 120, height: 16)
         case .shelf: CGRect(x: 6, y: 36, width: 32, height: 44)
-        case .plant: CGRect(x: 40, y: 48, width: 16, height: 32)
         case .window: CGRect(x: 58, y: 20, width: 24, height: 28)
         case .post: CGRect(x: 86, y: 66, width: 10, height: 15)
         case .door: CGRect(x: 100, y: 42, width: 20, height: 38)
         case .bed: CGRect(x: 4, y: 110, width: 48, height: 22)
-        case .stool: CGRect(x: 68, y: 126, width: 16, height: 12)
         case .desk: CGRect(x: 90, y: 98, width: 32, height: 40)
         case .kitchen: CGRect(x: 4, y: 140, width: 32, height: 23)
         }
@@ -312,11 +633,10 @@ enum RoomPlan {
     /// The row a piece's base is on: what is lower on the screen is drawn in front.
     static func depth(_ p: Piece) -> Double {
         switch p {
-        case .shelf, .plant, .door: 80
+        case .shelf, .door: 80
         case .window, .frames: 0
         case .post: 81
         case .bed: 130
-        case .stool: 138
         case .desk: 138
         case .kitchen: 163
         }
@@ -327,12 +647,10 @@ enum RoomPlan {
         switch p {
         case .frames: CGPoint(x: 64, y: 94)
         case .shelf: CGPoint(x: 22, y: 96)
-        case .plant: CGPoint(x: 48, y: 96)
         case .window: CGPoint(x: 70, y: 94)
         case .post: CGPoint(x: 92, y: 94)
         case .door: CGPoint(x: 110, y: 92)
         case .bed: CGPoint(x: 28, y: 133)
-        case .stool: CGPoint(x: 76, y: 146)
         case .desk: CGPoint(x: 84, y: 144)
         case .kitchen: CGPoint(x: 22, y: 171)
         }
@@ -343,6 +661,27 @@ enum RoomPlan {
     static let bedZone = CGRect(x: 4, y: 116, width: 48, height: 18)
     static let start = CGPoint(x: 66, y: 150)
     static let floor = CGRect(x: 10, y: 92, width: 108, height: 80)
+}
+
+/// A piece in the hand while the furniture is being moved: where it came from, where it is, and whether it may go there.
+struct RoomDrag {
+    let id: Int
+    let from: CGPoint
+    var at: CGPoint
+    var ok: Bool
+}
+
+/// A piece easing from one spot to another after it was let go.
+struct RoomSettle {
+    let from: CGPoint
+    let to: CGPoint
+    let start: Date
+
+    func at(_ now: Date) -> CGPoint {
+        let q = min(1, max(0, now.timeIntervalSince(start) / 0.18))
+        let e = 1 - pow(1 - q, 3)
+        return CGPoint(x: from.x + (to.x - from.x) * e, y: from.y + (to.y - from.y) * e)
+    }
 }
 
 /// Moves a point in a straight line at a steady pace; read at any time, so the picture follows the display.
@@ -427,10 +766,6 @@ enum RoomArt {
                 let w = sheet.width, h = sheet.height
                 c.draw(WorldArt.cut("world-i-\(name)", CGRect(x: 0, y: 0, width: w, height: h)), Double(3 + i * 15), Double(12 - h))
             }
-        case .plant:
-            c.draw(el(0, 112, 16, 32), 0, 0)
-        case .stool:
-            c.draw(el(80, 119, 16, 12), 0, 0)
         case .post:
             c.draw(el(212, 1, 10, 15), 0, 0)
         case .kitchen:
@@ -504,7 +839,6 @@ enum RoomArt {
             for x in stride(from: off + 14, to: w, by: 40) { c.rect(x, y - 11, 1, 11, .hex("#c58f52")) }
             row += 1
         }
-        c.draw(WorldArt.cut("world-element", CGRect(x: 208, y: 64, width: 47, height: 48)), 44, 120)
         let edge = CGColor.hex("#4a2f1d")
         c.rect(0, 0, w, 4, edge)
         c.rect(0, 0, 3, h, edge)
@@ -530,6 +864,8 @@ struct RoomOverlay: ViewModifier {
     var slept: String?
     var keepsakes: [String] = []
     var fed: RoomFeed?
+    var world: WorldState?
+    var act: (WorldAction) async -> Bool = { _ in false }
     let board: () -> Void
     let shelf: () -> Void
     let kitchen: () -> Void
@@ -539,7 +875,7 @@ struct RoomOverlay: ViewModifier {
         content
             .overlay {
                 if shown {
-                    Room(look: look, away: away, mail: mail, slept: slept, keepsakes: keepsakes, fed: fed,
+                    Room(look: look, away: away, mail: mail, slept: slept, keepsakes: keepsakes, fed: fed, world: world, act: act,
                          onBoard: board, onShelf: shelf, onKitchen: kitchen, onPost: post,
                          onLeave: { shown = false })
                         .transition(.opacity.combined(with: .scale(scale: 0.97)))

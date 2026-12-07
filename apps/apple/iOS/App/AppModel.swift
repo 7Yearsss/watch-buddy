@@ -562,6 +562,21 @@ final class AppModel {
         }
     }
 
+    /// Something done in the room inside the tent: buy furniture, put it down, move it, put it away (docs/design/28).
+    /// True if it was done; if not, the room goes back to what the server has.
+    func room(_ action: WorldAction) async -> Bool {
+        if demo { return false }
+        do {
+            view = try await service.world(action)
+            Analytics.event("room", ["action": Analytics.kind(action)])
+            return true
+        } catch {
+            Analytics.event("room_failed", ["action": Analytics.kind(action)])
+            if let v = try? await service.pet() { view = v }
+            return false
+        }
+    }
+
     /// Something done in the world (the engine has played it); the server's answer is the new state of things.
     /// Refused (nothing there any more, full…): the world goes back to what the server has.
     func world(_ deed: WorldEngine.Deed) async {
