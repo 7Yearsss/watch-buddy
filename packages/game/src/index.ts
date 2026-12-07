@@ -7,6 +7,7 @@ export * from "./surprise";
 export * from "./expedition";
 export * from "./outing";
 export * from "./trip";
+export * from "./lands";
 export * from "./challenge";
 export * from "./badges";
 export * from "./wish";

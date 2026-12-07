@@ -409,6 +409,8 @@ export function createApp(deps: Deps) {
         : b.action === "travel" ? { action: "travel", dest: need(b.dest), todaySteps: steps }
         : b.action === "mail" ? { action: "mail", todaySteps: steps }
         : b.action === "home" ? { action: "home" }
+        : b.action === "greet" ? { action: "greet", land: need(b.dest), species: need(b.item) }
+        : b.action === "gather" ? { action: "gather", land: need(b.dest) }
         : { action: "eat", item: need(b.item) };
       try {
         return c.json(await viewAfter(c.get("locale"), c.get("userId"), (s) => worldAct(s, a, Date.now())), 200);

@@ -67,8 +67,15 @@ import {
   DESTS,
   destOf,
   roadSettled,
+  gatheredToday,
+  greetedToday,
+  LAND_RESIDENTS,
+  landItem,
+  landOf,
+  landOpen,
+  LANDS,
 } from "@pulseling/game";
-import { adultForm, ADULT_FORMS, computeBaseline, ECHO_TYPES, STEP_GROWTH, TYPE_SKILL, WEAKNESS_BONUS, addDays, getSkill, stageThreshold, knownSkills, petStats, petTypes, RARITIES, WILD_ROSTER, LIKES, LURE_SPOTS, SPOT_STAGE, weeklyEnergy, weeklyEnergyFraction } from "@pulseling/engine";
+import { adultForm, ADULT_FORMS, computeBaseline, ECHO_TYPES, STEP_GROWTH, TYPE_SKILL, WEAKNESS_BONUS, addDays, getSkill, stageThreshold, knownSkills, petStats, petTypes, RARITIES, ALL_WILD, LIKES, LURE_SPOTS, SPOT_STAGE, weeklyEnergy, weeklyEnergyFraction } from "@pulseling/engine";
 
 const REPLY_IDS: ReplyId[] = ["pet", "cheer", "sleep-early", "move", "tired"];
 const STAT_IDS = ["hp", "recovery", "attack", "speed", "defense"] as const;
@@ -239,9 +246,9 @@ export function petView(s: GameState, locale: Locale = "zh") {
     memories: s.memories.map((m) => ({ date: m.date, text: T(m.text) })),
     dex: s.dex as Record<string, unknown>,
     growth: s.results.slice(-14).map((r) => ({ date: r.date, gain: Math.round(r.gain), worn: r.worn })),
-    roster: WILD_ROSTER.map((sp) => {
+    roster: ALL_WILD.map((sp) => {
       const e = s.dex[sp.id];
-      return { id: sp.id, element: sp.type as string, typeName: T(msg(`type.${sp.type}`)), rarity: sp.rarity, rarityStars: RARITIES.indexOf(sp.rarity) + 1, name: e ? T(speciesMsg(sp.id)) : null, seen: !!e, captured: !!e?.captured, shiny: !!e?.shiny, seenOn: e?.seen ?? null, caughtOn: e?.captured ?? null, likes: LIKES[sp.id] ?? null, bio: e?.captured ? T(msg(`bio.${sp.id}`)) : null };
+      return { id: sp.id, element: sp.type as string, typeName: T(msg(`type.${sp.type}`)), rarity: sp.rarity, rarityStars: RARITIES.indexOf(sp.rarity) + 1, name: e ? T(speciesMsg(sp.id)) : null, seen: !!e, captured: !!e?.captured, shiny: !!e?.shiny, seenOn: e?.seen ?? null, caughtOn: e?.captured ?? null, likes: LIKES[sp.id] ?? null, land: landOf(sp.id) ?? null, bio: e?.captured ? T(msg(`bio.${sp.id}`)) : null };
     }),
     dexNames: Object.fromEntries(Object.keys(s.dex).map((id) => [id, T(speciesMsg(id))])),
     collection: Object.entries(s.collection).map(([id, count]) => ({ id, name: T(itemMsg(id)), count })),
@@ -334,7 +341,7 @@ export function petView(s: GameState, locale: Locale = "zh") {
       seed: s.userId,
       weekly: weeklyEnergyFraction(weeklyEnergy(s.results, s.today), activeConfig().engine),
       shinyOdds: Math.max(4, activeConfig().engine.encounter.shinyOdds / eventsOn(s.today).reduce((m, e) => m * Math.max(1, e.effect.shinyBoost ?? 1), 1)),
-      ...board(s),
+      ...board(s, T),
     },
     playedToday: s.played === s.today,
     bestCatch: s.bestCatch ?? 0,
@@ -378,7 +385,7 @@ export function weeks(history: { worn: boolean; steps?: number; sleepMinutes?: n
 }
 
 /** The needs as of now, the outing, and the notice board (docs/design/19). */
-function board(s: GameState) {
+function board(s: GameState, T: (x: Parameters<typeof t>[0]) => string) {
   const now = Date.now();
   const drift = needDrift(s);
   const n = needsAt(s.world.needs ?? freshNeeds(now), now, drift);
@@ -393,6 +400,19 @@ function board(s: GameState) {
     mail: s.world.mail ?? null,
     trips: s.world.trips ?? 0,
     places: DESTS.map((d) => ({ id: d.id, goal: d.goal, souvenir: d.souvenir, beans: d.beans })),
+    lands: LANDS.map((l) => ({
+      id: l,
+      open: landOpen(s, l),
+      item: landItem(l),
+      gathered: gatheredToday(s, l),
+      residents: LAND_RESIDENTS[l].map((sp) => ({
+        species: sp,
+        name: s.dex[sp] ? T(speciesMsg(sp)) : null,
+        hearts: s.world.hearts[sp] ?? 0,
+        greeted: greetedToday(s, sp),
+        captured: !!s.dex[sp]?.captured,
+      })),
+    })),
     board: {
       jobs: JOBS.map((j) => ({ id: j.id, rate: j.rate, open: jobOpen(s, j.id), needs: Object.entries(j.needs).map(([course, k]) => ({ course, n: k! })) })),
       courses: Object.entries(taken).map(([id, k]) => ({ id, taken: k })),

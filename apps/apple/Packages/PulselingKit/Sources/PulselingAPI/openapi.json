@@ -450,6 +450,13 @@
                     "when"
                   ],
                   "description": "What brings it to the island: things, a place (null: anywhere) and a time of day"
+                },
+                "land": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The place it lives in (met there, not lured home)"
                 }
               },
               "required": [
@@ -2489,6 +2496,72 @@
             },
             "description": "Where it can go"
           },
+          "lands": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "open": {
+                  "type": "boolean",
+                  "description": "A trip has arrived here: the boat goes any time"
+                },
+                "item": {
+                  "type": "string",
+                  "description": "The keepsake to pick up here once a day"
+                },
+                "gathered": {
+                  "type": "boolean",
+                  "description": "Today's is picked up"
+                },
+                "residents": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "species": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "description": "Null until met"
+                      },
+                      "hearts": {
+                        "type": "integer"
+                      },
+                      "greeted": {
+                        "type": "boolean",
+                        "description": "Greeted today (a heart a day)"
+                      },
+                      "captured": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "species",
+                      "name",
+                      "hearts",
+                      "greeted",
+                      "captured"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "open",
+                "item",
+                "gathered",
+                "residents"
+              ]
+            },
+            "description": "The places to walk around in (docs/design/35): trip destinations, opened by arriving"
+          },
           "board": {
             "type": "object",
             "properties": {
@@ -2719,7 +2792,9 @@
               "claim",
               "travel",
               "mail",
-              "home"
+              "home",
+              "greet",
+              "gather"
             ]
           },
           "kind": {
@@ -2750,7 +2825,7 @@
           "dest": {
             "type": "string",
             "maxLength": 20,
-            "description": "Where to (travel)"
+            "description": "Where to (travel), or the place you're in (greet, gather)"
           },
           "place": {
             "type": "string",
@@ -2771,7 +2846,8 @@
           },
           "item": {
             "type": "string",
-            "maxLength": 20
+            "maxLength": 20,
+            "description": "The item; the resident's species (greet)"
           },
           "x": {
             "type": "number"

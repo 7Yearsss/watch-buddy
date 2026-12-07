@@ -78,6 +78,9 @@ export function collectMail(s: GameState, now: number, todaySteps: number) {
   // two cards at the same millisecond would share a name
   const at = Math.max(now, (s.world.mail?.at ?? 0) + 1);
   if (arrived) {
+    // Its place opens (lands.ts; saves from before: as many as trips finished, in order).
+    const open = s.world.lands ?? DESTS.slice(0, Math.min(DESTS.length, s.world.trips ?? 0)).map((x) => x.id);
+    s.world.lands = open.includes(t.dest) ? open : [...open, t.dest];
     s.world.pocket[d.souvenir] = (s.world.pocket[d.souvenir] ?? 0) + 1;
     s.world.beans += d.beans;
     s.world.trip = null;

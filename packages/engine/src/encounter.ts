@@ -44,6 +44,29 @@ export const WILD_ROSTER: WildSpecies[] = [
   wild("elderwyrm", "dragon", "epic", { hp: 55, recovery: 50, attack: 55, speed: 45, defense: 45 }),
 ];
 
+/**
+ * Who lives in the four places a trip can reach (docs/design/35, boards ㊳–㊶): met by going there, not lured
+ * home. Some share a picture with an adult form (leafcat, tit, capybara, squirrel, moth): the same creature.
+ */
+export const RESIDENTS: WildSpecies[] = [
+  wild("leafcat", "grass", "common", { hp: 50, recovery: 50, attack: 50, speed: 55, defense: 45 }),
+  wild("sproutbug", "grass", "common", { hp: 55, recovery: 55, attack: 40, speed: 45, defense: 55 }),
+  wild("tit", "flying", "common", { hp: 45, recovery: 50, attack: 45, speed: 65, defense: 45 }),
+  wild("capybara", "water", "common", { hp: 65, recovery: 60, attack: 40, speed: 35, defense: 50 }),
+  wild("squirrel", "fire", "common", { hp: 45, recovery: 45, attack: 55, speed: 65, defense: 40 }),
+  wild("startapir", "shadow", "rare", { hp: 60, recovery: 60, attack: 45, speed: 40, defense: 45 }),
+  wild("dolphin", "water", "common", { hp: 50, recovery: 55, attack: 45, speed: 60, defense: 40 }),
+  wild("emberrat", "fire", "common", { hp: 45, recovery: 40, attack: 60, speed: 60, defense: 45 }),
+  wild("wavedolphin", "water", "rare", { hp: 55, recovery: 55, attack: 50, speed: 55, defense: 35 }),
+  wild("frostdeer", "water", "common", { hp: 55, recovery: 55, attack: 45, speed: 50, defense: 45 }),
+  wild("snowfox", "shadow", "common", { hp: 45, recovery: 50, attack: 55, speed: 60, defense: 40 }),
+  wild("moth", "flying", "rare", { hp: 45, recovery: 55, attack: 50, speed: 60, defense: 40 }),
+];
+
+/** Every species there is: lured home, or living out in the places. */
+export const ALL_WILD: WildSpecies[] = [...WILD_ROSTER, ...RESIDENTS];
+export const wildSpecies = (id: string) => ALL_WILD.find((sp) => sp.id === id);
+
 export interface EncounterInput {
   userId: string;
   date: string;

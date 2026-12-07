@@ -156,6 +156,26 @@ export const WorldView = z
       .array(z.object({ id: z.string(), goal: z.number().int(), souvenir: z.string(), beans: z.number().int() }))
       .optional()
       .openapi({ description: "Where it can go" }),
+    lands: z
+      .array(
+        z.object({
+          id: z.string(),
+          open: z.boolean().openapi({ description: "A trip has arrived here: the boat goes any time" }),
+          item: z.string().openapi({ description: "The keepsake to pick up here once a day" }),
+          gathered: z.boolean().openapi({ description: "Today's is picked up" }),
+          residents: z.array(
+            z.object({
+              species: z.string(),
+              name: z.string().nullable().openapi({ description: "Null until met" }),
+              hearts: z.number().int(),
+              greeted: z.boolean().openapi({ description: "Greeted today (a heart a day)" }),
+              captured: z.boolean(),
+            }),
+          ),
+        }),
+      )
+      .optional()
+      .openapi({ description: "The places to walk around in (docs/design/35): trip destinations, opened by arriving" }),
     board: z
       .object({
         jobs: z.array(z.object({ id: z.string(), rate: z.number().int(), open: z.boolean(), needs: z.array(z.object({ course: z.string(), n: z.number().int() })) })),
@@ -174,16 +194,16 @@ export const WorldView = z
 
 export const WorldActionBody = z
   .object({
-    action: z.enum(["dig", "place", "pickup", "plant", "harvest", "eat", "set", "unset", "buy", "furnish", "move", "stow", "pet", "bathe", "go", "recall", "claim", "travel", "mail", "home"]),
+    action: z.enum(["dig", "place", "pickup", "plant", "harvest", "eat", "set", "unset", "buy", "furnish", "move", "stow", "pet", "bathe", "go", "recall", "claim", "travel", "mail", "home", "greet", "gather"]),
     kind: z.enum(["work", "study"]).optional().openapi({ description: "Going out to work or to a class (go)" }),
     job: z.string().max(20).optional().openapi({ description: "The job or the class (go)" }),
     hours: z.number().int().optional().openapi({ description: "How long a job (go)" }),
     lunch: z.string().max(20).nullable().optional().openapi({ description: "A food from the pocket packed for the way (go)" }),
-    dest: z.string().max(20).optional().openapi({ description: "Where to (travel)" }),
+    dest: z.string().max(20).optional().openapi({ description: "Where to (travel), or the place you're in (greet, gather)" }),
     place: z.enum(["fire", "pond", "garden", "rock"]).optional().openapi({ description: "Where to set something out, or take it from (set, unset)" }),
     index: z.number().int().optional().openapi({ description: "Which of the things at `place` (unset)" }),
     spot: z.number().int().optional(),
-    item: z.string().max(20).optional(),
+    item: z.string().max(20).optional().openapi({ description: "The item; the resident's species (greet)" }),
     x: z.number().optional(),
     y: z.number().optional(),
     id: z.number().int().optional(),
@@ -349,7 +369,7 @@ export const PetView = z
     dex: z.record(z.string(), z.unknown()),
     growth: z.array(z.object({ date, gain: z.number().int(), worn: z.boolean() })).openapi({ description: "The last 14 settled days, oldest first" }),
     roster: z
-      .array(z.object({ id: z.string(), element: z.string(), typeName: z.string(), rarity: z.string(), rarityStars: z.number().int(), name: z.string().nullable(), seen: z.boolean(), captured: z.boolean(), shiny: z.boolean(), seenOn: z.string().nullable(), caughtOn: z.string().nullable(), bio: z.string().nullable().openapi({ description: "A line about it, once caught" }), likes: z.object({ items: z.array(z.string()), spot: z.string().nullable(), when: z.string() }).nullable().openapi({ description: "What brings it to the island: things, a place (null: anywhere) and a time of day" }) }))
+      .array(z.object({ id: z.string(), element: z.string(), typeName: z.string(), rarity: z.string(), rarityStars: z.number().int(), name: z.string().nullable(), seen: z.boolean(), captured: z.boolean(), shiny: z.boolean(), seenOn: z.string().nullable(), caughtOn: z.string().nullable(), bio: z.string().nullable().openapi({ description: "A line about it, once caught" }), likes: z.object({ items: z.array(z.string()), spot: z.string().nullable(), when: z.string() }).nullable().openapi({ description: "What brings it to the island: things, a place (null: anywhere) and a time of day" }), land: z.string().nullable().optional().openapi({ description: "The place it lives in (met there, not lured home)" }) }))
       .openapi({ description: "Every wild species in dex order; name is null until first seen" }),
     dexNames: z.record(z.string(), z.string()).openapi({ description: "Species id → name" }),
     collection: z.array(z.object({ id: z.string(), name: z.string(), count: z.number().int() })),

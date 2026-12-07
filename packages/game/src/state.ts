@@ -50,6 +50,7 @@ import {
   weeklyEnergy,
   weeklyEnergyFraction,
   WILD_ROSTER,
+  wildSpecies,
   type AdultVariant,
   type BattleResult,
   type DailyHealth,
@@ -69,7 +70,8 @@ import { activeConfig, eventsOn, flag } from "./config";
 import { speciesMsg, typeMsg } from "./text";
 import { itemIdFromName, itemMsg, ITEMS, pickSurprise, TREASURE_ITEMS, type IdleMove, type Surprise } from "./surprise";
 import { expeditionFor, PLACE_ITEMS, type Expedition } from "./expedition";
-import { collectMail, endTrip, startTrip, type Mail, type Trip } from "./trip";
+import { collectMail, endTrip, startTrip, type Dest, type Mail, type Trip } from "./trip";
+import { gatheredToday, greetedToday, LAND_RESIDENTS, landItem, landOpen } from "./lands";
 import { bump as bumpNeeds, CATCH_MOOD, comeHome, FOOD_FULL, goOut, OutingRefusal, stroke, type Needs, type Outing, type Return } from "./outing";
 import { CHALLENGE_GROWTH, CHALLENGE_ITEMS, stepChallenge, type Challenge } from "./challenge";
 import { badges } from "./badges";
@@ -1223,6 +1225,11 @@ export interface WorldState {
   furniture?: Record<string, number>;
   room?: { id: number; item: string; x: number; y: number }[];
   roomNext?: number;
+  /** The places open to walk in (lands.ts), oldest first; missing in saves from before them. */
+  lands?: Dest[];
+  /** Residents greeted today, and places today's keepsake was picked up from. */
+  greeted?: { date: string; ids: string[] };
+  gathered?: { date: string; lands: string[] };
 }
 
 /** What mounds turn up (seeds twice as often: they're what the garden needs). */
@@ -1271,17 +1278,21 @@ function settleVisits(s: GameState, list: Visit[], date: string, morning: string
     }
     const entry = (s.dex[v.species] ??= { seen: date });
     w.hearts[v.species] = Math.min(HEARTS_TO_CAPTURE + 2, (w.hearts[v.species] ?? 0) + 1);
-    if (w.hearts[v.species]! >= HEARTS_TO_CAPTURE && !entry.captured) {
-      entry.captured = morning;
-      const sp = WILD_ROSTER.find((x) => x.id === v.species);
-      if (sp && !s.learned.includes(sp.teaches)) s.learned.push(sp.teaches);
-      s.feed.unshift({ date: morning, text: msg("feed.capture", { name: speciesMsg(v.species) }), kind: "capture" });
-    }
+    if (w.hearts[v.species]! >= HEARTS_TO_CAPTURE && !entry.captured) befriend(s, v.species, morning);
     if (v.shiny && entry.captured) entry.shiny = true;
     if (v.gift && "beans" in v.gift) w.beans += v.gift.beans;
     if (v.gift && "item" in v.gift) w.pocket[v.gift.item] = (w.pocket[v.gift.item] ?? 0) + 1;
   }
   w.visits = { date, list };
+}
+
+/** Three hearts: in the dex for good, its skill learned, a line in the feed. */
+function befriend(s: GameState, species: string, date: string) {
+  const entry = (s.dex[species] ??= { seen: date });
+  entry.captured = date;
+  const sp = wildSpecies(species);
+  if (sp && !s.learned.includes(sp.teaches)) s.learned.push(sp.teaches);
+  s.feed.unshift({ date, text: msg("feed.capture", { name: speciesMsg(species) }), kind: "capture" });
 }
 
 export class WorldRefusal extends Error {
@@ -1344,7 +1355,9 @@ export type WorldAction =
   | { action: "claim"; todaySteps: number }
   | { action: "travel"; dest: string; todaySteps: number }
   | { action: "mail"; todaySteps: number }
-  | { action: "home" };
+  | { action: "home" }
+  | { action: "greet"; land: string; species: string }
+  | { action: "gather"; land: string };
 
 /** One thing done in the world at `now` (ms). Throws WorldRefusal when it can't be (nothing there, pocket empty, not ripe…). */
 export function worldAct(prev: GameState, a: WorldAction, now = Date.now()): GameState {
@@ -1437,6 +1450,24 @@ export function worldAct(prev: GameState, a: WorldAction, now = Date.now()): Gam
         throw e;
       }
       break;
+    case "greet": {
+      // A resident out in one of the places (lands.ts): a heart a day, three befriend it.
+      if (!landOpen(s, a.land)) throw new WorldRefusal("land_closed");
+      if (!(LAND_RESIDENTS[a.land as Dest] ?? []).includes(a.species)) throw new WorldRefusal("not_here");
+      if (greetedToday(s, a.species)) throw new WorldRefusal("greeted");
+      w.greeted = { date: s.today, ids: [...(w.greeted?.date === s.today ? w.greeted.ids : []), a.species] };
+      s.dex[a.species] ??= { seen: s.today };
+      w.hearts[a.species] = Math.min(HEARTS_TO_CAPTURE + 2, (w.hearts[a.species] ?? 0) + 1);
+      if (w.hearts[a.species]! >= HEARTS_TO_CAPTURE && !s.dex[a.species]!.captured) befriend(s, a.species, s.today);
+      break;
+    }
+    case "gather": {
+      if (!landOpen(s, a.land)) throw new WorldRefusal("land_closed");
+      if (gatheredToday(s, a.land)) throw new WorldRefusal("gathered");
+      w.gathered = { date: s.today, lands: [...(w.gathered?.date === s.today ? w.gathered.lands : []), a.land] };
+      give(landItem(a.land as Dest));
+      break;
+    }
     case "set": {
       if (!LURE_SPOTS.includes(a.spot) || worldStage(s) < SPOT_STAGE[a.spot]) throw new WorldRefusal("spot_locked");
       if (!lureItem(a.item)) throw new WorldRefusal("unknown_item");
