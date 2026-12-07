@@ -1299,6 +1299,23 @@
                 "type": "number",
                 "description": "0–1 toward the next stage"
               },
+              "points": {
+                "type": "integer",
+                "description": "Growth points in this stage"
+              },
+              "threshold": {
+                "type": "integer",
+                "description": "Growth points the next stage needs; 0 when there is none"
+              },
+              "rarityProgress": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "minimum": 0,
+                "maximum": 1,
+                "description": "0–1 toward the rarity tier the next evolution could earn; null when none is left"
+              },
               "barFull": {
                 "type": "boolean"
               },
@@ -1393,6 +1410,9 @@
               "nextStage",
               "nextStageName",
               "progress",
+              "points",
+              "threshold",
+              "rarityProgress",
               "barFull",
               "ready",
               "daysInStage",

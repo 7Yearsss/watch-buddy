@@ -186,3 +186,24 @@ describe("evolution path progress", () => {
     }
   });
 });
+
+describe("rarity progress", () => {
+  it("is how near the next evolution is to earning a tier, 1 only when it would", () => {
+    const hatched = (days: DailyHealth[], rarity: PetState["rarity"] = "common") => ({ ...hatch({ id: "rp", starter: "grass", date: addDays(START, 28), history: [] }, cfg).pet, rarity, hatchRarity: rarity });
+    const runs = series(28 + 14, runner);
+    const lazy = series(28 + 14, () => ({}));
+    const last = (d: DailyHealth[]) => d[d.length - 1]!.date;
+    const baby = hatched(runs);
+    expect(evolutionStatus(baby, runs, last(runs), cfg).rarityProgress).toBe(1);
+    const part = evolutionStatus(baby, lazy, last(lazy), cfg).rarityProgress!;
+    expect(part).toBeGreaterThanOrEqual(0);
+    expect(part).toBeLessThan(1);
+    // juvenile: the nearest non-pure form
+    const juvenile: PetState = { ...baby, stage: "juvenile" };
+    const j = evolutionStatus(juvenile, runs, last(runs), cfg);
+    expect(j.rarityProgress).toBe(Math.max(...j.options.filter((o) => o.variant !== "pure").map((o) => o.progress)));
+    // nothing left to earn: an epic pet, and an adult
+    expect(evolutionStatus(hatched(runs, "epic"), runs, last(runs), cfg).rarityProgress).toBeNull();
+    expect(evolutionStatus({ ...baby, stage: "adult", adultVariant: "pure" }, runs, last(runs), cfg).rarityProgress).toBeNull();
+  });
+});

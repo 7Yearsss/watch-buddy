@@ -1,6 +1,6 @@
 import { affinityFromParts, lifestyleAffinity, lifestyleParts, type Affinity, type AffinityFeed, type AffinityParts } from "./affinity";
 import type { EngineConfig } from "./config";
-import { upgradeRarity } from "./rarity";
+import { nextEarnedRarity, upgradeRarity } from "./rarity";
 import type { AdultVariant, DailyHealth, EchoType, PetState, Stage } from "./types";
 import { daysBetween, lastDays } from "./util";
 
@@ -40,6 +40,12 @@ export interface EvolutionStatus {
   auto: "juvenile" | AdultVariant | null;
   /** For the first evolution: whether a real habit was kept, which raises rarity one tier. */
   earnsRarityUpgrade: boolean;
+  /**
+   * 0–1 toward the rarity tier this evolution could still earn, 1 exactly when it would be earned; null when no
+   * evolution is left or the pet is at the earned cap. Baby: the best exercise habit toward its bar. Juvenile: the
+   * nearest non-pure form.
+   */
+  rarityProgress: number | null;
 }
 
 export function stageThreshold(stage: Stage, cfg: EngineConfig): { threshold: number; minDays: number } | null {
@@ -108,7 +114,7 @@ export function evolutionStatus(pet: PetState, history: DailyHealth[], today: st
   const t = stageThreshold(pet.stage, cfg);
   const daysInStage = daysBetween(pet.stageStartedOn, today);
   if (!t) {
-    return { stage: pet.stage, nextStage: null, progress: 0, threshold: 0, daysInStage, minDays: 0, barFull: false, ready: false, options: [], auto: null, earnsRarityUpgrade: false };
+    return { stage: pet.stage, nextStage: null, progress: 0, threshold: 0, daysInStage, minDays: 0, barFull: false, ready: false, options: [], auto: null, earnsRarityUpgrade: false, rarityProgress: null };
   }
 
   const barFull = pet.progress >= t.threshold;
@@ -117,7 +123,9 @@ export function evolutionStatus(pet: PetState, history: DailyHealth[], today: st
   if (pet.stage === "baby") {
     const recent = lifestyleAffinity(lastDays(history, today, cfg.evolution.juvenileUpgrade.windowDays), cfg);
     const earnsRarityUpgrade = cfg.evolution.juvenileUpgrade.types.some((t) => recent[t] >= cfg.evolution.minAffinity);
-    return { stage: "baby", nextStage: "juvenile", progress: pet.progress, threshold: t.threshold, daysInStage, minDays: t.minDays, barFull, ready, options: [], auto: ready ? "juvenile" : null, earnsRarityUpgrade };
+    const canRise = nextEarnedRarity(pet.rarity, pet.hatchRarity) !== null;
+    const rarityProgress = !canRise ? null : earnsRarityUpgrade ? 1 : Math.max(0, Math.min(0.999, Math.max(...cfg.evolution.juvenileUpgrade.types.map((t) => recent[t] / cfg.evolution.minAffinity))));
+    return { stage: "baby", nextStage: "juvenile", progress: pet.progress, threshold: t.threshold, daysInStage, minDays: t.minDays, barFull, ready, options: [], auto: ready ? "juvenile" : null, earnsRarityUpgrade, rarityProgress };
   }
 
   const main = lifestyleParts(lastDays(history, today, cfg.evolution.windowDays), cfg);
@@ -137,6 +145,7 @@ export function evolutionStatus(pet: PetState, history: DailyHealth[], today: st
     options,
     auto: ready && target?.met ? target.variant : null,
     earnsRarityUpgrade: false,
+    rarityProgress: nextEarnedRarity(pet.rarity, pet.hatchRarity) === null ? null : Math.max(...options.filter((o) => o.variant !== "pure").map((o) => o.progress)),
   };
 }
 

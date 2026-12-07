@@ -548,6 +548,14 @@ struct PetScreen: View {
                         ProgressBar(value: statsShown ? e.progress : 0, color: Palette.good, height: 10)
                             .conditionalEffect(.repeat(.glow(color: Palette.good, radius: 12), every: 1.8), condition: e.ready)
                         DayDots(days: e.daysInStage, needed: e.minDays, shown: statsShown)
+                        HStack(spacing: 6) {
+                            Text(verbatim: "\(e.points) / \(e.threshold)").contentTransition(.numericText())
+                            Spacer(minLength: 0)
+                            Image(systemName: "calendar")
+                            Text(verbatim: "\(e.daysInStage) / \(e.minDays)")
+                        }
+                        .font(.caption.weight(.semibold).monospacedDigit())
+                        .foregroundStyle(Palette.muted)
                     }
                     if let goal {
                         GoalMark(starter: d.starter.rawValue, variant: goal.variant, met: goal.met)
@@ -568,7 +576,7 @@ struct PetScreen: View {
                 EvolutionPaths(
                     starter: d.starter.rawValue,
                     routes: e.options.map {
-                        EvolutionPaths.Route(variant: $0.variant, name: $0.name, met: $0.met, raisesRarity: $0.raisesRarity)
+                        EvolutionPaths.Route(variant: $0.variant, name: $0.name, met: $0.met, raisesRarity: $0.raisesRarity, progress: $0.progress, feeds: $0.feeds.map { .init(key: $0.key.rawValue, progress: $0.progress) })
                     },
                     target: e.target,
                     ready: e.ready,
@@ -613,10 +621,20 @@ struct PetScreen: View {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 6) {
                     ForEach(0..<5, id: \.self) { i in
-                        Image(systemName: i < d.rarityStars ? "star.fill" : "star")
-                            .font(.title3)
-                            .foregroundStyle(i < d.rarityStars ? .yellow : Palette.faint)
-                            .symbolEffect(.bounce, options: .nonRepeating, value: statsShown)
+                        if i == d.rarityStars, let next = d.evolution.rarityProgress {
+                            NextStar(progress: next, shown: statsShown)
+                        } else {
+                            Image(systemName: i < d.rarityStars ? "star.fill" : "star")
+                                .font(.title3)
+                                .foregroundStyle(i < d.rarityStars ? .yellow : Palette.faint)
+                                .symbolEffect(.bounce, options: .nonRepeating, value: statsShown)
+                        }
+                    }
+                    if let next = d.evolution.rarityProgress {
+                        Text(verbatim: "\(Int((next * 100).rounded()))%")
+                            .font(.caption.weight(.bold).monospacedDigit())
+                            .foregroundStyle(Palette.muted)
+                            .padding(.leading, 4)
                     }
                 }
                 .accessibilityElement()
@@ -624,6 +642,30 @@ struct PetScreen: View {
             }
             .surface()
         }
+    }
+}
+
+/// The star the next evolution could earn: grey, filled with yellow from the bottom as far as that evolution is from
+/// earning it, and glowing once it would.
+private struct NextStar: View {
+    let progress: Double
+    let shown: Bool
+
+    var body: some View {
+        Image(systemName: "star.fill")
+            .font(.title3)
+            .foregroundStyle(Palette.faint)
+            .overlay(alignment: .bottom) {
+                Image(systemName: "star.fill")
+                    .font(.title3)
+                    .foregroundStyle(.yellow)
+                    .mask(alignment: .bottom) {
+                        Rectangle().frame(height: shown ? 24 * progress : 0)
+                    }
+                    .animation(.smooth(duration: 0.7), value: shown)
+            }
+            .frame(width: 24, height: 24)
+            .conditionalEffect(.repeat(.glow(color: .yellow, radius: 10), every: 1.8), condition: progress >= 1)
     }
 }
 
@@ -635,7 +677,15 @@ private struct EvolutionPaths: View {
         let name: String
         let met: Bool
         let raisesRarity: Bool
+        /// 0–1 toward this form's conditions, and toward each input that drives it.
+        let progress: Double
+        let feeds: [Feed]
         var id: String { variant }
+    }
+
+    struct Feed: Hashable {
+        let key: String
+        let progress: Double
     }
 
     let starter: String
@@ -705,6 +755,16 @@ private struct EvolutionPaths: View {
         }
     }
 
+    /// The picture for one health input the server names.
+    static func feedSymbol(_ key: String) -> String {
+        [
+            "steps": "figure.walk", "stand": "figure.stand", "sleep": "moon.zzz.fill", "bedtime": "alarm.fill",
+            "deepSleep": "moon.zzz.fill", "activeEnergy": "flame.fill", "vigorous": "figure.highintensity.intervaltraining",
+            "strength": "dumbbell.fill", "cardio": "figure.run", "distance": "map.fill", "highHeartRate": "bolt.heart.fill",
+            "activeDays": "calendar", "floors": "figure.stairs",
+        ][key] ?? "sparkles"
+    }
+
     /// What feeds each path, as the same pictures the dex uses (engine affinity inputs, strongest first).
     static func feeds(_ variant: String, starter: String) -> [String] {
         switch variant == "pure" ? starter : variant {
@@ -743,13 +803,31 @@ private struct FormCard: View {
     private var tint: Color { EvolutionPaths.tint(route.variant, starter: starter) }
     private var card: RoundedRectangle { RoundedRectangle(cornerRadius: 24, style: .continuous) }
 
+    /// One ring per input: as full as that input is, all full once the form is met. Pure has none, so it keeps its picture.
+    private var feedItems: [FeedRings.Item] {
+        if route.feeds.isEmpty {
+            return EvolutionPaths.feeds(route.variant, starter: starter).map { .init(symbol: $0, progress: route.met ? 1 : 0) }
+        }
+        return route.feeds.map { .init(symbol: EvolutionPaths.feedSymbol($0.key), progress: route.met ? 1 : $0.progress) }
+    }
+
     var body: some View {
         VStack(spacing: 10) {
             PetFigure(look: .pet(starter: starter, stage: "adult", variant: route.variant, shiny: false), size: 104, dim: !route.met)
                 .padding(.top, 8)
             Text(route.name).font(.headline).lineLimit(1).minimumScaleFactor(0.8)
-            FeedRings(symbols: EvolutionPaths.feeds(route.variant, starter: starter), met: route.met, tint: tint, shown: shown)
+            FeedRings(items: feedItems, tint: tint, shown: shown)
                 .accessibilityHidden(true)
+            if !route.met && !route.feeds.isEmpty {
+                HStack(spacing: 6) {
+                    ProgressBar(value: shown ? route.progress : 0, color: tint, height: 6)
+                    Text(verbatim: "\(Int((route.progress * 100).rounded()))%")
+                        .font(.caption2.weight(.bold).monospacedDigit())
+                        .foregroundStyle(Palette.muted)
+                }
+                .padding(.horizontal, 6)
+                .accessibilityHidden(true)
+            }
             Image(systemName: route.met ? "checkmark.circle.fill" : "circle.dotted")
                 .font(.body.weight(.semibold))
                 .foregroundStyle(route.met ? Palette.good : Palette.muted)
@@ -832,24 +910,29 @@ private struct GoalRibbon: View {
 
 /// What feeds a path: one small icon per input in a ring, drawn full in the path's colour once its conditions are met.
 private struct FeedRings: View {
-    let symbols: [String]
-    let met: Bool
+    struct Item {
+        let symbol: String
+        /// 0–1: how far that input is toward its bar.
+        let progress: Double
+    }
+
+    let items: [Item]
     let tint: Color
     let shown: Bool
 
     var body: some View {
         HStack(spacing: 6) {
-            ForEach(Array(symbols.enumerated()), id: \.offset) { i, symbol in
+            ForEach(Array(items.enumerated()), id: \.offset) { i, item in
                 ZStack {
                     Circle().stroke(Palette.faint.opacity(0.5), lineWidth: 2.5)
                     Circle()
-                        .trim(from: 0, to: met && shown ? 1 : 0)
+                        .trim(from: 0, to: shown ? item.progress : 0)
                         .stroke(tint, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
                         .rotationEffect(.degrees(-90))
-                        .animation(.smooth(duration: 0.6).delay(0.2 + Double(i) * 0.08), value: met && shown)
-                    Image(systemName: symbol)
+                        .animation(.smooth(duration: 0.6).delay(0.2 + Double(i) * 0.08), value: shown)
+                    Image(systemName: item.symbol)
                         .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(met ? tint : Palette.muted)
+                        .foregroundStyle(item.progress >= 1 ? tint : Palette.muted)
                 }
                 .frame(width: 26, height: 26)
             }
