@@ -12,6 +12,10 @@ struct Room: View {
     var away = false
     /// Friends' gifts waiting in the letter box.
     var mail = 0
+    /// How it slept last night (the morning card's line), shown over the bed while it sleeps there.
+    var slept: String?
+    /// The souvenirs it has brought back from trips (up to two stand on top of the shelf).
+    var keepsakes: [String] = []
     var onBoard: () -> Void
     var onShelf: () -> Void
     var onKitchen: () -> Void
@@ -42,6 +46,7 @@ struct Room: View {
         .ignoresSafeArea()
         .task { await arrive() }
         .task { sky = await SkyReader.shared.kind() }
+        .animation(reduceMotion ? nil : Motion.pop, value: sleeping)
         .accessibilityElement(children: .contain)
         .accessibilityAction(.escape) { onLeave() }
     }
@@ -61,6 +66,19 @@ struct Room: View {
                 .onTapGesture(count: 1, coordinateSpace: .local) { floorTap($0, s) }
             ForEach(RoomPlan.Piece.allCases.filter(\.tappable), id: \.self) { p in
                 hotspot(p, s)
+            }
+            if sleeping, let slept {
+                let f = RoomPlan.frame(.bed)
+                Label(slept, systemImage: "moon.zzz.fill")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(Paper.ink)
+                    .padding(.horizontal, 10).padding(.vertical, 5)
+                    .background(Paper.card, in: .capsule)
+                    .overlay { Capsule().strokeBorder(ChipPaper.rim, lineWidth: 1.5) }
+                    .fixedSize()
+                    .position(x: max(70, f.midX * s), y: (f.minY - 12) * s)
+                    .transition(.scale(scale: 0.8, anchor: .bottom).combined(with: .opacity))
+                    .allowsHitTesting(false)
             }
         }
     }
@@ -99,7 +117,7 @@ struct Room: View {
     @ViewBuilder
     private func piece(_ p: RoomPlan.Piece, _ s: CGFloat) -> some View {
         let f = RoomPlan.frame(p)
-        if let img = RoomArt.image(p, night: night, sky: sky) {
+        if let img = RoomArt.image(p, night: night, sky: sky, extra: p == .shelf ? keepsakes.prefix(2).joined(separator: ",") : "") {
             Image(decorative: img, scale: 1).interpolation(.none).resizable()
                 .frame(width: f.width * s, height: f.height * s)
                 .scaleEffect(bumped == p ? 1.06 : 1, anchor: .bottom)
@@ -219,7 +237,7 @@ enum RoomPlan {
 
     static func frame(_ p: Piece) -> CGRect {
         switch p {
-        case .shelf: CGRect(x: 6, y: 48, width: 32, height: 32)
+        case .shelf: CGRect(x: 6, y: 36, width: 32, height: 44)
         case .plant: CGRect(x: 40, y: 48, width: 16, height: 32)
         case .window: CGRect(x: 58, y: 20, width: 24, height: 28)
         case .post: CGRect(x: 86, y: 66, width: 10, height: 15)
@@ -302,7 +320,7 @@ final class RoomWalk {
 /// CC0) and a few rectangles of its own.
 @MainActor
 enum RoomArt {
-    private struct Key: Hashable { let piece: RoomPlan.Piece; let night: Bool; let weather: String }
+    private struct Key: Hashable { let piece: RoomPlan.Piece; let night: Bool; let weather: String; let extra: String }
     private static var made: [Key: CGImage] = [:]
     private static var back: CGImage?
 
@@ -311,9 +329,9 @@ enum RoomArt {
         Double(WorldArt.footY(WorldEngine.sheetBase(look) + "-idle"))
     }
 
-    static func image(_ p: RoomPlan.Piece, night: Bool, sky: String?) -> CGImage? {
+    static func image(_ p: RoomPlan.Piece, night: Bool, sky: String?, extra: String = "") -> CGImage? {
         let window = p == .window
-        let key = Key(piece: p, night: window && night, weather: window ? (sky ?? "") : "")
+        let key = Key(piece: p, night: window && night, weather: window ? (sky ?? "") : "", extra: extra)
         if let img = made[key] { return img }
         let f = RoomPlan.frame(p)
         guard let c = PixelCanvas(width: Int(f.width), height: Int(f.height)) else { return nil }
@@ -323,7 +341,13 @@ enum RoomArt {
         }
         switch p {
         case .shelf:
-            c.draw(el(128, 112, 32, 32), 0, 0)
+            c.draw(el(128, 112, 32, 32), 0, 12)
+            // what it has brought back, standing on top
+            for (i, name) in extra.split(separator: ",").enumerated() {
+                guard let sheet = WorldArt.sheet("world-i-\(name)") else { continue }
+                let w = sheet.width, h = sheet.height
+                c.draw(WorldArt.cut("world-i-\(name)", CGRect(x: 0, y: 0, width: w, height: h)), Double(3 + i * 15), Double(12 - h))
+            }
         case .plant:
             c.draw(el(0, 112, 16, 32), 0, 0)
         case .stool:
@@ -418,6 +442,8 @@ struct RoomOverlay: ViewModifier {
     let look: PetFigure.Look
     let away: Bool
     let mail: Int
+    var slept: String?
+    var keepsakes: [String] = []
     let board: () -> Void
     let shelf: () -> Void
     let kitchen: () -> Void
@@ -427,7 +453,7 @@ struct RoomOverlay: ViewModifier {
         content
             .overlay {
                 if shown {
-                    Room(look: look, away: away, mail: mail,
+                    Room(look: look, away: away, mail: mail, slept: slept, keepsakes: keepsakes,
                          onBoard: board, onShelf: shelf, onKitchen: kitchen, onPost: post,
                          onLeave: { shown = false })
                         .transition(.opacity.combined(with: .scale(scale: 0.97)))

@@ -16,7 +16,20 @@ struct StatBars: View {
 
     @State private var open: String?
     @State private var peek: String?
+    /// What each stat was when the page was last looked at ("hp=40;attack=35"): the bars start from there and grow
+    /// to now, and the ones that rose carry an arrow until the page has been seen.
+    @AppStorage("stats.seen") private var seen = ""
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private func before(_ id: String) -> Int? {
+        for pair in seen.split(separator: ";") {
+            let kv = pair.split(separator: "=")
+            if kv.count == 2, kv[0] == id { return Int(kv[1]) }
+        }
+        return nil
+    }
+
+    private func rose(_ axis: Axis) -> Bool { shown && (before(axis.id).map { $0 < axis.value } ?? false) }
 
     private var best: String? {
         guard let top = axes.max(by: { $0.value < $1.value }), top.value > 0 else { return nil }
@@ -40,6 +53,12 @@ struct StatBars: View {
             }
         }
         .animation(reduceMotion ? nil : Motion.base, value: open)
+        .task(id: shown) {
+            // seen for a moment: from now on that is the "before"
+            guard shown else { return }
+            try? await Task.sleep(for: .seconds(2.6))
+            withAnimation(Motion.exit) { seen = axes.map { "\($0.id)=\($0.value)" }.joined(separator: ";") }
+        }
     }
 
     private var summary: some View {
@@ -76,12 +95,13 @@ struct StatBars: View {
                     .frame(width: 26)
                 HStack(spacing: 3) {
                     ForEach(0..<5, id: \.self) { s in
-                        let part = min(1, max(0, (Double(axis.value) - Double(s) * Self.tier) / Self.tier))
+                        let level = shown || reduceMotion ? axis.value : (before(axis.id) ?? 0)
+                        let part = min(1, max(0, (Double(level) - Double(s) * Self.tier) / Self.tier))
                         Capsule().fill(Palette.line.opacity(0.5))
                             .overlay(alignment: .leading) {
                                 GeometryReader { g in
                                     Capsule().fill(tone)
-                                        .frame(width: g.size.width * (shown || reduceMotion ? part : 0))
+                                        .frame(width: g.size.width * part)
                                         .animation(reduceMotion ? nil : .smooth(duration: 0.6).delay(0.1 + Double(index) * 0.06 + Double(s) * 0.05), value: shown)
                                 }
                             }
@@ -93,6 +113,11 @@ struct StatBars: View {
                     if tier == 5 {
                         Image(systemName: "sparkles").foregroundStyle(.yellow)
                             .symbolEffect(.bounce, options: .nonRepeating, value: shown)
+                    }
+                    if rose(axis) && peek != axis.id {
+                        Image(systemName: "arrow.up").font(.caption.weight(.heavy)).foregroundStyle(Palette.good)
+                            .symbolEffect(.bounce, options: .nonRepeating, value: shown)
+                            .transition(.scale.combined(with: .opacity))
                     }
                     if peek == axis.id {
                         Text("\(axis.value)")
