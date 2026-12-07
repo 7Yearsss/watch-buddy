@@ -2095,7 +2095,7 @@ extension TodayScreen {
         giftsOpenedFor = view.today
         openingGifts = view.steps.gifts.enumerated().map { i, g in
             GiftLook(date: g.date, index: i, kind: g.kind.rawValue, echo: g.echo, skill: g.skill, skillName: g.skillName, stars: g.stars,
-                     learned: g.learned, stat: g.stat, statName: g.statName, amount: g.amount, item: g.item, itemName: g.itemName, beans: g.beans)
+                     learned: g.learned, item: g.item, itemName: g.itemName, beans: g.beans)
         }
     }
 }

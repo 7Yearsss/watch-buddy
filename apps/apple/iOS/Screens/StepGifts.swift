@@ -8,7 +8,7 @@ import SwiftUI
 /// the generated types.
 struct GiftLook: Identifiable, Equatable {
     let id: String
-    /// "skill", "power" or "item".
+    /// "skill" or "item".
     let kind: String
     /// The habit it followed (an echo type).
     let echo: String
@@ -17,12 +17,12 @@ struct GiftLook: Identifiable, Equatable {
     /// Skill stars after this gift (0 for a skill just learned).
     let stars: Int?
     let isNew: Bool
-    /// "+6" for a power gift, "+5" for beans.
+    /// "+5" for beans.
     let plus: String?
     let plusIcon: String?
 
     init(date: String, index: Int, kind: String, echo: String, skill: String?, skillName: String?, stars: Int?, learned: Bool?,
-         stat: String?, statName: String?, amount: Int?, item: String?, itemName: String?, beans: Int?) {
+         item: String?, itemName: String?, beans: Int?) {
         id = "\(date)-\(index)"
         self.kind = kind
         self.echo = echo
@@ -33,14 +33,6 @@ struct GiftLook: Identifiable, Equatable {
             self.stars = stars
             isNew = learned ?? false
             plus = nil
-            plusIcon = nil
-        case "power":
-            let table: [String: String] = ["hp": "Heal", "recovery": "Potion", "attack": "AttackUpgrade", "speed": "Boot", "defense": "DefenseUpgrade"]
-            icon = table[stat ?? ""] ?? "OrbLight"
-            name = statName ?? ""
-            self.stars = nil
-            isNew = false
-            plus = amount.map { "+\($0)" }
             plusIcon = nil
         default:
             icon = ItemLook.pixel(item ?? "", kind: echo)
@@ -54,7 +46,7 @@ struct GiftLook: Identifiable, Equatable {
 }
 
 /// The page's row: the blocks to the next gift, and the "settling in" block when the last gift was only an item
-/// (the next one is a sure skill or power gift).
+/// (the next one is a sure skill).
 struct StepRow: View {
     let blocks: Int
     let pity: Bool
@@ -81,7 +73,7 @@ struct StepRow: View {
     }
 }
 
-/// A gift being opened: the pet, the thing in a tile, its stars or amount, and the habit it followed.
+/// A gift being opened: the pet, the thing in a tile, its stars or beans, and the habit it followed.
 struct GiftSheet: View {
     let gifts: [GiftLook]
     let display: PetDisplay
@@ -148,7 +140,7 @@ struct GiftSheet: View {
         }
     }
 
-    /// What it did, in marks: stars for a skill, a plus for a power gift or beans, a "new" star.
+    /// What it did, in marks: stars for a skill, a plus for beans, a "new" star.
     @ViewBuilder
     private var detail: some View {
         if let stars = gift.stars {

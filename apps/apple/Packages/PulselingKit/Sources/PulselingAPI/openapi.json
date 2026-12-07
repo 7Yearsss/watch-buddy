@@ -910,7 +910,7 @@
               },
               "pity": {
                 "type": "boolean",
-                "description": "The last gift was an item, so the next one is a skill or a power gift for sure"
+                "description": "The last gift was an item, so the next one is a skill for sure"
               },
               "opened": {
                 "type": "integer",
@@ -930,7 +930,6 @@
                       "type": "string",
                       "enum": [
                         "skill",
-                        "power",
                         "item"
                       ]
                     },
@@ -951,16 +950,6 @@
                     "learned": {
                       "type": "boolean",
                       "description": "A skill it did not know before"
-                    },
-                    "stat": {
-                      "type": "string"
-                    },
-                    "statName": {
-                      "type": "string"
-                    },
-                    "amount": {
-                      "type": "integer",
-                      "description": "Growth points the stat gained"
                     },
                     "item": {
                       "type": "string"

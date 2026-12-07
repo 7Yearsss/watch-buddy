@@ -32,7 +32,6 @@ describe("growth steps and gifts (docs/design/33)", () => {
   it("each gift carries what it gave", () => {
     for (const g of gifts) {
       if (g.kind === "skill") expect(g.skill).toBeTruthy();
-      if (g.kind === "power") expect(g.amount).toBeGreaterThan(0);
       if (g.kind === "item") expect(g.item).toBeTruthy();
     }
   });

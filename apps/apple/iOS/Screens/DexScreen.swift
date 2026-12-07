@@ -760,6 +760,14 @@ enum ItemLook {
             "static-fluff": "Counter", "thunder-bead": "Upgrade", "lightning-feather": "Kunai",
             "trail-badge": "Boot", "summit-flag": "DefenseUpgrade", "night-cap": "BookDarkness",
             "sun-dial": "BookLight", "medal": "Amulet", "pillow-star": "Sing",
+            "tea-leaf": "i-TeaLeaf", "herb": "i-Grass", "sprout": "i-Plant", "twig": "i-Branch", "hazelnut": "i-Nut",
+            "little-fish": "i-Fish", "shrimp": "i-Shrimp", "octopus": "i-Octopus", "calamari": "i-Calamari", "spring-water": "i-Water",
+            "crescent": "i-Moon", "amethyst": "i-GemPurple", "dusk-berry": "i-Nut2", "night-eye": "i-Vision", "dream-letter": "i-Letter3",
+            "ruby": "i-GemRed", "skewer": "i-Yakitori", "roast-meat": "i-Meat", "egg-pan": "i-Cook", "hot-noodle": "i-Noodle",
+            "iron-bar": "i-BarIron", "copper-bar": "i-BarCopper", "silver-cup": "i-SilverCup", "gold-bar": "i-BarGold", "power-steak": "i-Beaf",
+            "little-tune": "i-Note", "sunbeam": "i-Sun", "faraway-letter": "i-Letter", "wind-feather": "i-Feather", "fortune-cookie": "i-FortuneCookie",
+            "topaz": "i-GemYellow", "mithril": "i-BarMithril", "silver-bar": "i-BarSilver", "spark-coin": "i-Coin2", "tangerine": "i-Seed1",
+            "rock": "i-Rock", "log": "i-Log", "emerald": "i-GemGreen", "clay-pot": "i-Pot", "gold-nugget": "i-Money",
             "map-piece": "Scroll", "golden-acorn": "Money", "rainbow-shell": "Potion", "star-sand": "Alchemy", "glowing-stone": "OrbLight",
         ]
         return table[id] ?? kindIcon(kind)

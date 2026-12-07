@@ -6,10 +6,8 @@ import {
   giftSkill,
   hatch,
   petCombatant,
-  powerAmount,
   STAR_MAX,
   starMultiplier,
-  statFedMost,
   stepsOf,
   STEP_GROWTH,
   TYPE_SKILL,
@@ -26,14 +24,12 @@ describe("growth steps and gifts (docs/design/33)", () => {
     expect(stepsOf(STEP_GROWTH * 3 + 5)).toBe(3);
   });
 
-  it("kinds follow 30/30/40, and after an item it is never an item", () => {
+  it("kinds follow 40/60, and after an item the next is always a skill", () => {
     const n = 10000;
-    const count = { skill: 0, power: 0, item: 0 };
-    for (let i = 0; i < n; i++) count[giftKind(i / n, false)]++;
-    expect(count.skill / n).toBeCloseTo(0.3, 2);
-    expect(count.power / n).toBeCloseTo(0.3, 2);
-    expect(count.item / n).toBeCloseTo(0.4, 2);
-    for (let i = 0; i < n; i++) expect(giftKind(i / n, true)).not.toBe("item");
+    let skills = 0;
+    for (let i = 0; i < n; i++) if (giftKind(i / n, false) === "skill") skills++;
+    expect(skills / n).toBeCloseTo(0.4, 2);
+    for (let i = 0; i < n; i++) expect(giftKind(i / n, true)).toBe("skill");
   });
 
   it("a skill gift follows the habit that ran highest: learns it, then stars, never past five", () => {
@@ -48,13 +44,6 @@ describe("growth steps and gifts (docs/design/33)", () => {
     // maxed top skill: the next one gets the star
     expect(giftSkill(ranking, all, { [TYPE_SKILL.flying]: STAR_MAX })?.echo).toBe("fire");
     expect(giftSkill(ranking, all, Object.fromEntries(all.map((s) => [s, STAR_MAX])))).toBeNull();
-  });
-
-  it("a power gift goes to the stat the days fed most, and gives less to adults", () => {
-    expect(statFedMost(days({ fire: 0.9 }), cfg)).toBe("attack");
-    expect(statFedMost(days({ grass: 0.9 }), cfg)).toBe("hp");
-    expect(powerAmount("baby")).toBe(6);
-    expect(powerAmount("adult")).toBe(3);
   });
 
   it("stars add 2% power each, five at most, and only to a pet's own skills in a fight", () => {

@@ -40,8 +40,6 @@ import {
   echoRanking,
   giftKind,
   giftSkill,
-  powerAmount,
-  statFedMost,
   stepsOf,
   type GiftKind,
   pickWeakness,
@@ -123,9 +121,6 @@ export interface GiftReport {
   skill?: SkillId;
   stars?: number;
   learned?: boolean;
-  /** power: the stat and the growth it gained. */
-  stat?: Stat;
-  amount?: number;
   /** item: the item, and the beans it became when the book already had it. */
   item?: string;
   beans?: number;
@@ -569,8 +564,8 @@ export function liveDay(prev: GameState, input: DayInput): GameState {
 }
 
 /**
- * Every 30 growth is a step and each step opens a gift (docs/design/33): a skill (new, or one more star), a power gift
- * for the stat the days fed most, or an item for the book. What it is follows the last seven days; only the kind is
+ * Every 30 growth is a step and each step opens a gift (docs/design/33): a skill (new, or one more star) or an item
+ * for the book. What it is follows the last seven days; only the kind is
  * luck. After an item the next one is never an item. Idempotent: it only opens steps not opened yet.
  */
 function settleSteps(s: GameState, date: string) {
@@ -599,14 +594,9 @@ function settleSteps(s: GameState, date: string) {
           gift.stars = stars;
         }
       } else {
-        kind = "power";
+        kind = "item";
+        gift.kind = "item";
       }
-    }
-    if (kind === "power") {
-      const stat = statFedMost(days, E());
-      const amount = powerAmount(s.pet.stage);
-      s.pet = { ...s.pet, statGrowth: { ...s.pet.statGrowth, [stat]: s.pet.statGrowth[stat] + amount } };
-      Object.assign(gift, { kind, stat, amount });
     }
     if (kind === "item") {
       const pool = ITEMS[echo];

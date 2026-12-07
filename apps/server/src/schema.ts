@@ -411,21 +411,18 @@ export const PetView = z
       .object({
         blocks: z.number().int().openapi({ description: "How far to the next growth step, 0–9 of 10 blocks" }),
         togo: z.number().int().openapi({ description: "Growth still to earn for the next step" }),
-        pity: z.boolean().openapi({ description: "The last gift was an item, so the next one is a skill or a power gift for sure" }),
+        pity: z.boolean().openapi({ description: "The last gift was an item, so the next one is a skill for sure" }),
         opened: z.number().int().openapi({ description: "Steps opened so far" }),
         gifts: z
           .array(
             z.object({
               date,
-              kind: z.enum(["skill", "power", "item"]),
+              kind: z.enum(["skill", "item"]),
               echo: z.string().openapi({ description: "The habit it followed (echo type)" }),
               skill: z.string().optional(),
               skillName: z.string().optional(),
               stars: z.number().int().optional().openapi({ description: "Stars of the skill after this gift (0 = just learned)" }),
               learned: z.boolean().optional().openapi({ description: "A skill it did not know before" }),
-              stat: z.string().optional(),
-              statName: z.string().optional(),
-              amount: z.number().int().optional().openapi({ description: "Growth points the stat gained" }),
               item: z.string().optional(),
               itemName: z.string().optional(),
               beans: z.number().int().optional().openapi({ description: "Beans, when the book already had the item" }),

@@ -22,8 +22,6 @@ import {
   echoRanking,
   giftKind,
   giftSkill,
-  powerAmount,
-  statFedMost,
   stepsOf,
   weaknessFill,
   SUPER,
@@ -124,7 +122,7 @@ export function simulateUser(user: SimUser, days: number, seed: string, cfg: Eng
     results.push(settled.result);
     if (settled.result.worn) qualities.push(settled.result.quality);
 
-    // Growth steps (docs/design/33): a gift per 30 growth. Items don't touch power, so only skills and stat gifts count here.
+    // Growth steps (docs/design/33): a gift per 30 growth. Items don't touch power, so only skills count here.
     if (!process.env.NO_GIFT) {
       const due = stepsOf(pet.totalGrowth) - steps;
       for (let g = 0; g < due; g++) {
@@ -133,13 +131,9 @@ export function simulateUser(user: SimUser, days: number, seed: string, cfg: Eng
         let kind = giftKind(roll, pity);
         if (kind === "skill") {
           const pick = giftSkill(echoRanking(days), knownSkills(pet, learned), pet.skillStars ?? {});
-          if (!pick) kind = "power";
+          if (!pick) kind = "item";
           else if (pick.learn) learned.push(pick.skill);
           else pet = { ...pet, skillStars: { ...pet.skillStars, [pick.skill]: (pet.skillStars?.[pick.skill] ?? 0) + 1 } };
-        }
-        if (kind === "power") {
-          const stat = statFedMost(days, cfg);
-          pet = { ...pet, statGrowth: { ...pet.statGrowth, [stat]: pet.statGrowth[stat] + powerAmount(pet.stage) } };
         }
         pity = kind === "item";
       }
