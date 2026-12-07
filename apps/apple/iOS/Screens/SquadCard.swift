@@ -50,11 +50,10 @@ struct SquadCard: View {
     /// The decline (a cross) or join (a tick) button of an invite. Its own function so the body stays quick to type-check.
     private func inviteButton(squadID: String, join: Bool) -> some View {
         Button { Task { if join { await model.joinSquad(squadID) } else { await model.declineSquad(squadID) } } } label: {
-            PixelGlyph(kind: join ? .check : .cross, color: join ? Color.white : Tone.muted, size: 16).frame(width: 44, height: 44)
+            PixelGlyph(kind: join ? .check : .cross, color: join ? Color.white : Palette.muted, size: 16).frame(width: 44, height: 44)
         }
         .buttonStyle(.plain)
-        .foregroundStyle(join ? Color.white : Tone.muted)
-        .background(join ? AnyShapeStyle(Palette.good.gradient) : AnyShapeStyle(Tone.chip), in: .circle)
+        .background { Circle().fill(join ? AnyShapeStyle(Palette.good.gradient) : AnyShapeStyle(Tone.chip)) }
         .accessibilityLabel(join ? Text("加入") : Text("不了"))
     }
 
@@ -221,7 +220,7 @@ struct SquadCard: View {
                     .overlay(Circle().stroke(m.inToday ? Palette.good : .clear, lineWidth: 3))
                     .overlay(alignment: .bottomTrailing) {
                         if m.me { Circle().fill(Palette.accent).frame(width: 12, height: 12).overlay(Circle().stroke(Tone.card, lineWidth: 2)) }
-                        if m.pending { PixelGlyph(kind: .question, color: Tone.muted, size: 12) }
+                        if m.pending { PixelGlyph(kind: .question, color: Palette.muted, size: 12) }
                     }
                     .transition(.movingParts.pop(Palette.good))
             }
@@ -231,7 +230,7 @@ struct SquadCard: View {
                         Button(f.name) { Task { await model.inviteToSquad(f.id) } }
                     }
                 } label: {
-                    PixelGlyph(kind: .plus, color: Tone.muted, size: 20)
+                    PixelGlyph(kind: .plus, color: Palette.muted, size: 20)
                         .frame(width: 64, height: 64)
                         .foregroundStyle(Tone.muted)
                         .overlay(Circle().strokeBorder(style: StrokeStyle(lineWidth: 1.5, dash: [5, 4])).foregroundStyle(Palette.faint))
