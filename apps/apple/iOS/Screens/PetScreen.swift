@@ -74,7 +74,7 @@ struct PetScreen: View {
             .coordinateSpace(name: "petScroll")
             .onPreferenceChange(FacetTops.self) { tops in
                 // the last part whose top has come up under the chips
-                let now = Facet.allCases.enumerated().last { tops[$0.offset].map { $0 < 150 } ?? false }?.element ?? .look
+                let now = Array(Facet.allCases.enumerated()).last { tops[$0.offset].map { $0 < 150 } ?? false }?.element ?? .look
                 if now != facet { withAnimation(reduceMotion ? nil : Motion.fast) { facet = now } }
             }
             .background(Tone.bg)
