@@ -2063,11 +2063,12 @@ final class WorldEngine {
         let pop = reduceMotion ? 0 : (max(0, sin(min(1, age / 0.5) * .pi)) * 10).rounded()
         if age < 0.6 && !reduceMotion { c.setAlpha(min(1, age / 0.3)) }
         shadow(c, x, y, 9, 3)
-        let foot = Double(WorldArt.footY(name))
-        c.draw(WorldArt.frame(name, reduceMotion ? 0 : Int(t * 4), width: 48), x - 24, y - foot + 1 - pop, flip: x > (map.lureSpot(v.spot)?.x ?? x))
+        let foot = Double(WorldArt.footY(name)), cell = WorldArt.cell(name), k = WorldArt.scale(name)
+        c.draw(WorldArt.frame(name, reduceMotion ? 0 : Int(t * 4), width: cell), x - Double(cell) * k / 2, y - foot + 1 - pop,
+               flip: x > (map.lureSpot(v.spot)?.x ?? x), scale: k)
         c.setAlpha(1)
         if v.shiny && !reduceMotion {
-            c.draw(WorldArt.frame("world-spark", Int(t * 8), width: 10), x + 6, y - 30)
+            c.draw(WorldArt.frame("world-spark", Int(t * 8), width: 10), x + 6, Double(WorldArt.topY(name)) - foot + y - 4)
         }
     }
 

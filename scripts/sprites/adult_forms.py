@@ -206,6 +206,34 @@ def build(form):
             sheet(fr).save(os.path.join(OUT, 'pet-%s-adult-%s-%s.png' % (starter, form, act)), optimize=True)
 
 
+# The places' residents (docs/design/35, boards ㊳–㊶): `wild-<id>.png`, four idle frames in the same 128 px cells,
+# in their own colours, facing right like the other wild sheets.
+RESIDENTS = {
+    'leafcat': ('m', 1, True), 'sproutbug': ('m', 15, True), 'tit': ('m', 5, True),
+    'capybara': ('m', 4, True), 'startapir': ('m', 10, True), 'squirrel': ('a', 19, True),
+    'dolphin': ('m', 12, True), 'emberrat': ('m', 7, True), 'wavedolphin': ('m', 13, True),
+    'frostdeer': ('m', 6, True), 'snowfox': ('a', 26, True), 'moth': ('a', 25, False),
+}
+
+
+def build_resident(rid):
+    FORMS[rid] = RESIDENTS[rid]  # `source` reads FORMS
+    front, idle, _ = source(rid)
+    flip = RESIDENTS[rid][2]
+    if idle:
+        box = union(idle)
+        s = scale_for(box[3] - box[1], box[2] - box[0])
+        frames = place(idle, flip, s, box)
+    else:
+        box = front.getbbox()
+        s = scale_for(box[3] - box[1], box[2] - box[0])
+        base = place([front], flip, s, box)[0]
+        frames = [base, base, shifted(base, 0, 1), shifted(base, 0, 1)]
+    sheet(frames).save(os.path.join(OUT, 'wild-%s.png' % rid), optimize=True)
+
+
 if __name__ == '__main__':
-    for form in FORMS: build(form)
-    print('ok', len(FORMS) * len(HUES) * len(ACTIONS), 'sheets')
+    forms = [f for f in FORMS]
+    for form in forms: build(form)
+    for rid in RESIDENTS: build_resident(rid)
+    print('ok', len(forms) * len(HUES) * len(ACTIONS), 'pet sheets,', len(RESIDENTS), 'resident sheets')
