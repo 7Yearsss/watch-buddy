@@ -218,8 +218,8 @@ enum SkillLook {
     static func pixel(_ id: String) -> String {
         let table: [String: String] = [
             "tackle": "Punch", "guard": "Guard", "rest": "Heal", "chill": "Snow",
-            "leaf-cut": "BookPlant", "tide-push": "OrbWater", "ember-bite": "BookFire", "static-jolt": "BookThunder",
-            "rock-stomp": "BookRock", "iron-fist": "Counter", "gust-dive": "BookWind", "night-fang": "BookDarkness", "wyrm-claw": "Cut",
+            "leaf-cut": "BookPlant", "tide-push": "BookWater", "ember-bite": "BookFire", "static-jolt": "BookThunder",
+            "rock-stomp": "BookRock", "iron-fist": "BookFighting", "gust-dive": "BookGust", "night-fang": "BookDarkness", "wyrm-claw": "Cut",
             "bloom-storm": "OrbPlant", "tidal-crash": "WaterCanon", "blaze-burst": "OrbFire", "sky-strike": "Arrow",
             "titan-blow": "Explosion", "dragon-roar": "Fireball", "thunder-dash": "Kunai", "quake": "RockSpike", "eclipse": "OrbDarkness",
         ]

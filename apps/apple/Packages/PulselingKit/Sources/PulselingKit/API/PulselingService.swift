@@ -294,6 +294,17 @@ public struct PulselingService: Sendable {
         }
     }
 
+    /// Choose one of this morning's skill gift options (docs/design/33).
+    @discardableResult
+    public func pickGift(_ skill: String) async throws -> PetView {
+        let body: Components.Schemas.GiftPick = try Self.decode(JSONEncoder().encode(["skill": skill]))
+        switch try await client.pickGift(body: .json(body)) {
+        case .ok(let r): return try r.body.json
+        case .undocumented(let status, _): throw PulselingError.server(status: status)
+        case let other: throw PulselingError.rejected("\(other)")
+        }
+    }
+
     /// The sky where you are (clear, cloudy, rain, snow, storm), for the next morning's wild monsters.
     @discardableResult
     public func setSky(_ kind: String) async throws -> PetView {

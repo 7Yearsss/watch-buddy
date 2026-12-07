@@ -324,7 +324,7 @@ struct TodayScreen: View {
         }
         // A growth step's gift opens after the morning story, once for each morning.
         .fullScreenCover(isPresented: Binding(get: { !openingGifts.isEmpty }, set: { if !$0 { openingGifts = [] } })) {
-            GiftSheet(gifts: openingGifts, display: view.display) { openingGifts = [] }
+            GiftSheet(gifts: openingGifts, display: view.display, pick: { skill in Task { await model.pickGift(skill) } }) { openingGifts = [] }
         }
         .task(id: "\(view.today)-\(view.steps.gifts.count)-\(showStory)") { openGifts() }
         // A milestone day: confetti, once.
@@ -2091,11 +2091,18 @@ private struct MeteorStreak: View {
 extension TodayScreen {
     /// This morning's gifts, once, and not on top of the morning story.
     fileprivate func openGifts() {
-        guard !showStory, openingGifts.isEmpty, !view.steps.gifts.isEmpty, giftsOpenedFor != view.today, model.fixedScreen == nil else { return }
+        // A choice left open (the app closed on it) comes back on its own until it's made or the next morning takes it.
+        let waiting = view.steps.gifts.contains { ($0.options?.count ?? 0) > 1 }
+        guard !showStory, openingGifts.isEmpty, !view.steps.gifts.isEmpty, giftsOpenedFor != view.today || waiting, model.fixedScreen == nil else { return }
+        let again = giftsOpenedFor == view.today
         giftsOpenedFor = view.today
-        openingGifts = view.steps.gifts.enumerated().map { i, g in
-            GiftLook(date: g.date, index: i, kind: g.kind.rawValue, echo: g.echo, skill: g.skill, skillName: g.skillName, stars: g.stars,
-                     learned: g.learned, item: g.item, itemName: g.itemName, beans: g.beans)
+        openingGifts = view.steps.gifts.enumerated().compactMap { i, g in
+            let options = (g.options ?? []).map {
+                GiftOption(skill: $0.skill, name: $0.skillName, echo: $0.echo, learn: $0.learn, stars: Int($0.stars))
+            }
+            if again && options.count < 2 { return nil }
+            return GiftLook(date: g.date, index: i, kind: g.kind.rawValue, echo: g.echo, skill: g.skill, skillName: g.skillName, stars: g.stars,
+                            learned: g.learned, item: g.item, itemName: g.itemName, beans: g.beans, options: options)
         }
     }
 }

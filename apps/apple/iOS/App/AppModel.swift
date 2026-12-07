@@ -483,6 +483,12 @@ final class AppModel {
         await act("name") { try await self.service.setPetName(name) }
     }
 
+    /// Take one of a skill gift's two options.
+    func pickGift(_ skill: String) async {
+        if demo { return }
+        await act("gift-pick") { try await self.service.pickGift(skill) }
+    }
+
     /// Wear a badge as a title, or take it off (tap the worn one again).
     /// Put a topper on (or take it off: the worn one again).
     func setTopper(_ id: String?) async {
