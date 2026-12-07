@@ -35,6 +35,8 @@ struct Room: View {
     @State private var sound = WorldSound()
     @State private var biteItem: String?
     @State private var biteAt = Date.distantPast
+    /// The stamps it has earned (Firsts), hung on the wall.
+    @AppStorage(Firsts.key) private var firsts = ""
     @State private var sky: String?
     @State private var night = WorldEngine.timeOfDay(.now) == .night
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -156,7 +158,7 @@ struct Room: View {
     @ViewBuilder
     private func piece(_ p: RoomPlan.Piece, _ s: CGFloat) -> some View {
         let f = RoomPlan.frame(p)
-        if let img = RoomArt.image(p, night: night, sky: sky, extra: p == .shelf ? keepsakes.prefix(2).joined(separator: ",") : "") {
+        if let img = RoomArt.image(p, night: night, sky: sky, extra: p == .shelf ? keepsakes.prefix(2).joined(separator: ",") : p == .frames ? framed : "") {
             Image(decorative: img, scale: 1).interpolation(.none).resizable()
                 .frame(width: f.width * s, height: f.height * s)
                 .scaleEffect(bumped == p ? 1.06 : 1, anchor: .bottom)
@@ -174,6 +176,12 @@ struct Room: View {
         .buttonStyle(.plain)
         .accessibilityLabel(p.label)
         .position(x: f.midX * s, y: f.midY * s)
+    }
+
+    /// The earned firsts, in the order they are on the stamp shelf.
+    private var framed: String {
+        let have = Firsts.earned(firsts)
+        return Firsts.Kind.allCases.filter(have.contains).map(\.rawValue).joined(separator: ",")
     }
 
     // MARK: what it does
@@ -214,7 +222,7 @@ struct Room: View {
                     looking = false
                 }
             }
-        case .plant, .stool: break
+        case .plant, .stool, .frames: break
         }
     }
 
@@ -266,12 +274,13 @@ enum RoomPlan {
     static let width: CGFloat = 128, height: CGFloat = 176
 
     enum Piece: CaseIterable, Hashable {
-        case shelf, plant, window, post, door, bed, stool, desk, kitchen
+        case frames, shelf, plant, window, post, door, bed, stool, desk, kitchen
 
-        var tappable: Bool { self != .plant && self != .stool }
+        var tappable: Bool { self != .plant && self != .stool && self != .frames }
 
         var label: LocalizedStringKey {
             switch self {
+            case .frames: ""
             case .shelf: "架子"
             case .plant: "盆栽"
             case .window: "窗"
@@ -287,6 +296,7 @@ enum RoomPlan {
 
     static func frame(_ p: Piece) -> CGRect {
         switch p {
+        case .frames: CGRect(x: 4, y: 4, width: 120, height: 16)
         case .shelf: CGRect(x: 6, y: 36, width: 32, height: 44)
         case .plant: CGRect(x: 40, y: 48, width: 16, height: 32)
         case .window: CGRect(x: 58, y: 20, width: 24, height: 28)
@@ -303,7 +313,7 @@ enum RoomPlan {
     static func depth(_ p: Piece) -> Double {
         switch p {
         case .shelf, .plant, .door: 80
-        case .window: 0
+        case .window, .frames: 0
         case .post: 81
         case .bed: 130
         case .stool: 138
@@ -315,6 +325,7 @@ enum RoomPlan {
     /// Where the pet's feet go to use a piece.
     static func stand(_ p: Piece) -> CGPoint {
         switch p {
+        case .frames: CGPoint(x: 64, y: 94)
         case .shelf: CGPoint(x: 22, y: 96)
         case .plant: CGPoint(x: 48, y: 96)
         case .window: CGPoint(x: 70, y: 94)
@@ -390,6 +401,24 @@ enum RoomArt {
             WorldArt.cut("world-element", CGRect(x: x, y: y, width: w, height: h))
         }
         switch p {
+        case .frames:
+            let ink2 = CGColor.hex("#4a2f1d")
+            let art = [Firsts.Kind.work.rawValue: "letter", Firsts.Kind.find.rawValue: "shell", Firsts.Kind.boss.rawValue: "star",
+                       Firsts.Kind.grow.rawValue: "seed", Firsts.Kind.friend.rawValue: "clover", Firsts.Kind.trip.rawValue: "scroll"]
+            for (i, kind) in extra.split(separator: ",").enumerated() {
+                let x = Double(i * 17)
+                c.rect(x, 0, 16, 16, ink2)
+                c.rect(x + 1, 1, 14, 14, .hex("#fdf3dc"))
+                if let name = art[String(kind)], let sheet = WorldArt.sheet("world-i-\(name)") {
+                    c.draw(WorldArt.cut("world-i-\(name)", CGRect(x: 0, y: 0, width: sheet.width, height: sheet.height)), x + 2, 2, width: 12, height: 12)
+                } else {
+                    // the A of a first grade, in pixels
+                    let red = CGColor.hex("#d9534f")
+                    for (r, row) in ["010", "101", "111", "101", "101"].enumerated() {
+                        for (q, ch) in row.enumerated() where ch == "1" { c.rect(x + 5 + Double(q) * 2, 3 + Double(r) * 2, 2, 2, red) }
+                    }
+                }
+            }
         case .shelf:
             c.draw(el(128, 112, 32, 32), 0, 12)
             // what it has brought back, standing on top
