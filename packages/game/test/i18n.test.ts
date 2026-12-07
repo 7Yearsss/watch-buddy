@@ -62,8 +62,11 @@ describe("game copy", () => {
   it("has the same keys in every language, and no params the code doesn't pass", () => {
     const zhKeys = Object.keys(CATALOGS.zh).sort();
     for (const locale of Object.keys(CATALOGS) as Locale[]) {
-      expect(Object.keys(CATALOGS[locale]).sort(), locale).toEqual(zhKeys);
-      for (const k of zhKeys) for (const p of params(CATALOGS[locale][k]!)) expect(params(CATALOGS.zh[k]!), `${locale} ${k} {${p}}`).toContain(p);
+      const keys = Object.keys(CATALOGS[locale]).sort();
+      // Japanese and Korean are being translated: they may lack keys (English fills in), never have extra ones.
+      if (locale === "ja" || locale === "ko") for (const k of keys) expect(zhKeys, `${locale} ${k}`).toContain(k);
+      else expect(keys, locale).toEqual(zhKeys);
+      for (const k of keys) for (const p of params(CATALOGS[locale][k]!)) expect(params(CATALOGS.zh[k]!), `${locale} ${k} {${p}}`).toContain(p);
     }
   });
 
@@ -120,7 +123,7 @@ describe("game copy", () => {
     expect(pickLocale("en-US,en;q=0.9,zh;q=0.8")).toBe("en");
     expect(pickLocale("zh-Hans-CN,zh;q=0.9")).toBe("zh");
     expect(pickLocale("fr-FR,en;q=0.5")).toBe("en");
-    expect(pickLocale("ja-JP")).toBe("zh");
+    expect(pickLocale("fr-FR")).toBe("zh");
     expect(pickLocale(undefined)).toBe("zh");
     // Chinese: Traditional for a Hant script or a Taiwan / Hong Kong / Macau region, Simplified otherwise.
     for (const tag of ["zh-TW", "zh-HK", "zh-MO", "zh-Hant", "zh-Hant-TW", "zh-hant-hk", "zh-TW,zh;q=0.9,en;q=0.8"]) expect(pickLocale(tag), tag).toBe("zh-Hant");
@@ -130,6 +133,11 @@ describe("game copy", () => {
 
   it("Traditional copy is zh.ts through OpenCC s2twp, with the same keys, and up to date", () => {
     expect(Object.keys(CATALOGS["zh-Hant"]).sort()).toEqual(Object.keys(CATALOGS.zh).sort());
+    // Japanese and Korean are picked from the header; until a key is translated they read as English, never Chinese.
+    expect(pickLocale("ja-JP,ja;q=0.9")).toBe("ja");
+    expect(pickLocale("ko-KR")).toBe("ko");
+    expect(t(msg("type.electric"), "ja")).toBe(t(msg("type.electric"), "en"));
+    expect(t(msg("type.electric"), "ko")).toBe(t(msg("type.electric"), "en"));
     expect(t(msg("type.electric"), "zh-Hant")).toBe("電");
     expect(t(msg("reply.move"), "zh")).toBe("我明天去运动");
     expect(t(msg("reply.move"), "zh-Hant")).toBe("我明天去運動");

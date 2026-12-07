@@ -2,6 +2,8 @@ import { activeConfig } from "./config";
 import { zh } from "./copy/zh";
 import { en } from "./copy/en";
 import { zhHant } from "./copy/zh-hant";
+import { ja } from "./copy/ja";
+import { ko } from "./copy/ko";
 
 /**
  * Game text is stored as message keys + params (decision 6, option B): saves never hold finished sentences, so the
@@ -9,8 +11,8 @@ import { zhHant } from "./copy/zh-hant";
  * through remote config without an app release. Fixed UI words (buttons, titles) stay in each app's own catalog.
  */
 /** zh = Simplified Chinese (the source), zh-Hant = Traditional (Taiwan), generated from zh by OpenCC. */
-export type Locale = "zh" | "zh-Hant" | "en";
-export const LOCALES: Locale[] = ["zh", "zh-Hant", "en"];
+export type Locale = "zh" | "zh-Hant" | "en" | "ja" | "ko";
+export const LOCALES: Locale[] = ["zh", "zh-Hant", "en", "ja", "ko"];
 export const DEFAULT_LOCALE: Locale = "zh";
 
 /** A param: plain text (a friend's name, never translated), a number (formatted per locale), a nested message, or a list. */
@@ -32,7 +34,7 @@ export const firstClause = (text: Msg): Msg => ({ k: "$first", p: { text } });
 /** Hours + minutes, without "0 分". */
 export const duration = (min: number): Msg => (min % 60 ? msg("fmt.hm", { h: Math.floor(min / 60), m: min % 60 }) : msg("fmt.h", { h: Math.floor(min / 60) }));
 
-export const CATALOGS: Record<Locale, Record<string, string>> = { zh, "zh-Hant": zhHant, en };
+export const CATALOGS: Record<Locale, Record<string, string>> = { zh, "zh-Hant": zhHant, en, ja, ko };
 
 /**
  * First supported language in an Accept-Language header (or a bare "en"/"zh-Hans"/"zh-Hant"), else Chinese. Chinese
@@ -54,6 +56,8 @@ export function pickLocale(header?: string | null): Locale {
     const [base, ...rest] = tag.split("-");
     if (base === "zh") return rest.includes("hant") || (!rest.includes("hans") && rest.some((x) => x === "tw" || x === "hk" || x === "mo")) ? "zh-Hant" : "zh";
     if (base === "en") return "en";
+    if (base === "ja") return "ja";
+    if (base === "ko") return "ko";
   }
   return DEFAULT_LOCALE;
 }
@@ -63,13 +67,15 @@ const isMsg = (x: unknown): x is Msg => !!x && typeof x === "object" && !Array.i
 /** The template for a key: remote override first, then this locale, then Chinese, then the key itself (so a gap shows). */
 export function template(k: string, locale: Locale): string {
   const copy = activeConfig().copy;
-  return copy?.[locale]?.[k] ?? CATALOGS[locale][k] ?? copy?.zh?.[k] ?? zh[k] ?? k;
+  // A language still being translated (ja, ko) falls back to English before Chinese, so a gap reads as English.
+  const partial = locale === "ja" || locale === "ko";
+  return copy?.[locale]?.[k] ?? CATALOGS[locale][k] ?? (partial ? copy?.en?.[k] ?? en[k] : undefined) ?? copy?.zh?.[k] ?? zh[k] ?? k;
 }
 
 const numberFormat: Partial<Record<Locale, Intl.NumberFormat>> = {};
-const fmtNumber = (n: number, locale: Locale) => (numberFormat[locale] ??= new Intl.NumberFormat(locale === "zh" ? "zh-CN" : locale === "zh-Hant" ? "zh-TW" : "en-US")).format(n);
+const fmtNumber = (n: number, locale: Locale) => (numberFormat[locale] ??= new Intl.NumberFormat(locale === "zh" ? "zh-CN" : locale === "zh-Hant" ? "zh-TW" : locale === "ja" ? "ja-JP" : locale === "ko" ? "ko-KR" : "en-US")).format(n);
 
-const FIRST_MAX: Record<Locale, number> = { zh: 12, "zh-Hant": 12, en: 22 };
+const FIRST_MAX: Record<Locale, number> = { zh: 12, "zh-Hant": 12, en: 22, ja: 14, ko: 14 };
 
 /** Render a message (or anything a message param can be) as text in one language. */
 export function t(x: Arg | null | undefined, locale: Locale = DEFAULT_LOCALE): string {

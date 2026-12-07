@@ -1187,7 +1187,7 @@ export function createApp(deps: Deps) {
     const locale = pickLocale(c.req.header("accept-language"));
     const name = g ? nameOf(migrate(g.state), locale) : "Pulseling";
     const esc = (x: string) => x.replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
-    const open = locale === "zh" ? "打开 Pulseling" : locale === "zh-Hant" ? "打開 Pulseling" : "Open Pulseling";
+    const open = locale === "zh" ? "打开 Pulseling" : locale === "zh-Hant" ? "打開 Pulseling" : locale === "ja" ? "Pulseling を開く" : locale === "ko" ? "Pulseling 열기" : "Open Pulseling";
     const html = `<!doctype html><html lang="${locale === "zh" ? "zh-Hans" : locale}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(name)} · Pulseling</title>
 <style>body{margin:0;min-height:100vh;display:grid;place-items:center;font-family:-apple-system,system-ui,sans-serif;background:linear-gradient(#bfdcff,#f4f2ee);color:#1f1d1a;text-align:center}
