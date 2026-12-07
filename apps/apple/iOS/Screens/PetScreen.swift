@@ -20,6 +20,13 @@ struct PetScreen: View {
             case .record: "flag.2.crossed.fill"
             }
         }
+        var pixel: String {
+            switch self {
+            case .look: "OrbLight"
+            case .power: "AttackUpgrade"
+            case .record: "Scroll"
+            }
+        }
         var name: LocalizedStringKey {
             switch self {
             case .look: "外貌"
@@ -192,12 +199,12 @@ struct PetScreen: View {
                 Text(view.petName ?? title).font(inJournal ? PixelFont.font(32) : .largeTitle.weight(.bold))
                 HStack(spacing: 6) {
                     ForEach(Array(d.typeNames.enumerated()), id: \.offset) { i, name in
-                        Pill(text: name, color: Palette.type(d.types[i]))
+                        PixelPill(text: name, color: Palette.type(d.types[i]))
                     }
-                    if view.petName != nil { Pill(text: title) }
-                    Pill(text: d.personalityName.localizedCapitalized)
-                    Pill(text: String(localized: "第 \(d.activeDays) 天"))
-                    if d.shiny { Pill(text: String(localized: "闪光"), color: .orange) }
+                    if view.petName != nil { PixelPill(text: title) }
+                    PixelPill(text: d.personalityName.localizedCapitalized)
+                    PixelPill(text: String(localized: "第 \(d.activeDays) 天"))
+                    if d.shiny { PixelPill(text: String(localized: "闪光"), color: ItemLook.gold) }
                 }
             }
             .padding(.bottom, 4)
@@ -243,30 +250,27 @@ struct PetScreen: View {
                     let worn = view.title == b.id
                     VStack(spacing: 6) {
                         ZStack {
-                            Circle().stroke(Palette.faint.opacity(0.35), style: StrokeStyle(lineWidth: secret ? 2 : 4, dash: secret ? [4, 5] : []))
-                            Circle().trim(from: 0, to: statsShown ? b.progress : 0)
-                                .stroke(earned ? Color.yellow : Palette.accent, style: StrokeStyle(lineWidth: 4, lineCap: .round))
-                                .rotationEffect(.degrees(-90))
-                            Image(systemName: secret ? "questionmark" : BadgeLook.symbol(b.id))
-                                .font(.system(size: 22, weight: .bold))
-                                .foregroundStyle(earned ? AnyShapeStyle(.white) : AnyShapeStyle(Palette.faint))
-                                .frame(width: 50, height: 50)
-                                .background { if earned { Circle().fill(Color.orange.gradient) } }
-                                .symbolEffect(.bounce, options: .nonRepeating, value: statsShown && earned)
-                                .shimmer(b.hidden == true && earned)
+                            if secret {
+                                PixelGlyph(kind: .question, color: Paper.soft.opacity(0.5), size: 18)
+                            } else {
+                                PixelIcon(name: BadgeLook.pixel(b.id), size: 34).opacity(earned ? 1 : 0.35)
+                            }
                         }
-                        .frame(width: 62, height: 62)
-                        .animation(.smooth(duration: 0.9), value: statsShown)
-                        // Worn as a title: a little crown on top.
+                        .frame(width: 58, height: 58)
+                        .pixelBox(fill: earned ? ItemLook.gold.opacity(0.28) : Paper.well.opacity(0.25), border: earned ? Paper.ink : Paper.soft.opacity(0.35), notch: 6)
+                        .shimmer(b.hidden == true && earned)
+                        // Worn as a title: a little star on top.
                         .overlay(alignment: .top) {
                             if worn {
-                                Image(systemName: "crown.fill").font(.caption.weight(.bold)).foregroundStyle(.yellow)
-                                    .offset(y: -10)
+                                PixelGlyph(kind: .star, color: ItemLook.gold, size: 14)
+                                    .offset(y: -9)
                                     .transition(.scale.combined(with: .opacity))
                             }
                         }
-                        Text(secret ? "？？？" : b.name).font(.caption2.weight(.semibold)).foregroundStyle(earned ? Palette.ink : Palette.muted).lineLimit(1).minimumScaleFactor(0.8)
-                        if !earned && !secret { Text("\(b.have)/\(b.need)").font(.caption2.monospacedDigit()).foregroundStyle(Palette.faint) }
+                        Text(secret ? "？？？" : b.name).font(.caption2.weight(.semibold)).foregroundStyle(earned ? Paper.ink : Paper.soft).lineLimit(1).minimumScaleFactor(0.8)
+                        if !earned && !secret {
+                            PixelBar(value: statsShown ? b.progress : 0, segments: 6, height: 5).frame(width: 52)
+                        }
                     }
                     .accessibilityElement(children: .combine)
                     .contentShape(.rect)
@@ -381,29 +385,23 @@ struct PetScreen: View {
     @ViewBuilder
     private func unlockMark(away: Int, nearest: (id: String, name: String, progress: Double)?) -> some View {
         if away <= 1, let b = nearest {
-            ZStack {
-                Circle().fill(Tone.card)
-                Circle().stroke(Palette.faint.opacity(0.35), lineWidth: 2.5)
-                Circle().trim(from: 0, to: statsShown ? b.progress : 0)
-                    .stroke(Palette.accent, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
-                    .rotationEffect(.degrees(-90))
-                    .animation(.smooth(duration: 0.9), value: statsShown)
-                Image(systemName: BadgeLook.symbol(b.id))
-                    .font(.system(size: 10, weight: .bold))
-                    .foregroundStyle(Tone.muted)
+            VStack(spacing: 2) {
+                PixelIcon(name: BadgeLook.pixel(b.id), size: 16)
+                    .frame(width: 24, height: 24)
+                    .pixelBox(fill: Paper.card, border: Paper.soft.opacity(0.5), notch: 2)
+                PixelBar(value: statsShown ? b.progress : 0, segments: 4, height: 3).frame(width: 24)
             }
-            .frame(width: 26, height: 26)
+            .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text(b.name))
         } else {
-            HStack(spacing: 1) {
-                Image(systemName: "rosette").font(.system(size: 9, weight: .bold))
-                Text(max(1, away), format: .number).font(.system(size: 10, weight: .bold).monospacedDigit())
+            HStack(spacing: 2) {
+                PixelGlyph(kind: .lock, color: Paper.soft, size: 10)
+                Text(max(1, away), format: .number).font(PixelFont.font(12)).monospacedDigit()
             }
-            .foregroundStyle(Tone.muted)
+            .foregroundStyle(Paper.soft)
             .padding(.horizontal, 5)
             .frame(height: 20)
-            .background(Tone.card, in: .capsule)
-            .overlay { Capsule().strokeBorder(Palette.line, lineWidth: 1) }
+            .pixelBox(fill: Paper.card, border: Paper.soft.opacity(0.4), notch: 2)
         }
     }
 
@@ -541,22 +539,22 @@ struct PetScreen: View {
         // The form being aimed at (juvenile only): its silhouette waits at the end of the bar.
         let goal = d.stage == .juvenile ? e.options.first(where: { $0.variant == e.target }) : nil
         VStack(alignment: .leading, spacing: 14) {
-            SectionHeader(title: "进化", trailing: e.nextStageName.map { "→ \($0.localizedCapitalized)" })
+            PixelHead(icon: "Upgrade", title: Text("进化"), right: e.nextStageName.map { "→ \($0.localizedCapitalized)" })
             if e.nextStage != nil {
                 // Two things to fill, no words: the bar (growth) and one dot per day it has to spend in this stage.
                 HStack(spacing: 14) {
                     VStack(alignment: .leading, spacing: 10) {
-                        ProgressBar(value: statsShown ? e.progress : 0, color: Palette.good, height: 10)
+                        PixelBar(value: statsShown ? e.progress : 0, color: Paper.good, segments: 20, height: 14)
                             .conditionalEffect(.repeat(.glow(color: Palette.good, radius: 12), every: 1.8), condition: e.ready)
                         DayDots(days: e.daysInStage, needed: e.minDays, shown: statsShown)
                         HStack(spacing: 6) {
                             Text(verbatim: "\(e.points) / \(e.threshold)").contentTransition(.numericText())
                             Spacer(minLength: 0)
-                            Image(systemName: "calendar")
+                            PixelIcon(name: "Sun", size: 16)
                             Text(verbatim: "\(e.daysInStage) / \(e.minDays)")
                         }
-                        .font(.caption.weight(.semibold).monospacedDigit())
-                        .foregroundStyle(Palette.muted)
+                        .font(PixelFont.font(12)).monospacedDigit()
+                        .foregroundStyle(Paper.soft)
                     }
                     if let goal {
                         GoalMark(starter: d.starter.rawValue, variant: goal.variant, met: goal.met)
@@ -570,7 +568,7 @@ struct PetScreen: View {
                 .accessibilityLabel(Text("\(Int((e.progress * 100).rounded()))%，\(e.daysInStage)/\(e.minDays) 天"))
                 .accessibilityValue(Text(verbatim: goal?.name ?? ""))
             } else {
-                ProgressBar(value: statsShown ? 1 : 0, color: .yellow, height: 10)
+                PixelBar(value: statsShown ? 1 : 0, color: ItemLook.gold, segments: 20, height: 14)
                     .surface()
             }
             if d.stage == .juvenile {
@@ -598,7 +596,7 @@ struct PetScreen: View {
 
     private var stats: some View {
         VStack(alignment: .leading, spacing: 14) {
-            SectionHeader(title: "属性")
+            PixelHead(icon: "AttackUpgrade", title: Text("属性"))
             VStack(spacing: 14) {
                 StatBars(
                     axes: d.stats.map { StatBars.Axis(id: $0.id, name: $0.name, value: $0.value) },
@@ -606,9 +604,12 @@ struct PetScreen: View {
                     shown: statsShown
                 )
                 if view.condition > 1.001 {
-                    Label("×\(view.condition.formatted(.number.precision(.fractionLength(2))))", systemImage: "arrow.up.right")
-                        .font(.caption.weight(.semibold).monospacedDigit())
-                        .foregroundStyle(Palette.good)
+                    HStack(spacing: 4) {
+                        PixelIcon(name: "Upgrade", size: 16)
+                        Text(verbatim: "×\(view.condition.formatted(.number.precision(.fractionLength(2))))")
+                    }
+                        .font(PixelFont.font(12)).monospacedDigit()
+                        .foregroundStyle(Paper.good)
                         .frame(maxWidth: .infinity, alignment: .trailing)
                 }
             }
@@ -618,23 +619,20 @@ struct PetScreen: View {
 
     private var rarity: some View {
         VStack(alignment: .leading, spacing: 14) {
-            SectionHeader(title: "稀有度", trailing: d.rarityName.localizedCapitalized)
+            PixelHead(icon: "Amulet", title: Text("稀有度"), right: d.rarityName.localizedCapitalized)
             VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 6) {
                     ForEach(0..<5, id: \.self) { i in
                         if i == d.rarityStars, let next = d.evolution.rarityProgress {
                             NextStar(progress: next, shown: statsShown)
                         } else {
-                            Image(systemName: i < d.rarityStars ? "star.fill" : "star")
-                                .font(.title3)
-                                .foregroundStyle(i < d.rarityStars ? .yellow : Palette.faint)
-                                .symbolEffect(.bounce, options: .nonRepeating, value: statsShown)
+                            PixelGlyph(kind: .star, color: i < d.rarityStars ? ItemLook.gold : Paper.soft.opacity(0.45), filled: i < d.rarityStars, size: 24)
                         }
                     }
                     if let next = d.evolution.rarityProgress {
                         Text(verbatim: "\(Int((next * 100).rounded()))%")
-                            .font(.caption.weight(.bold).monospacedDigit())
-                            .foregroundStyle(Palette.muted)
+                            .font(PixelFont.font(12)).monospacedDigit()
+                            .foregroundStyle(Paper.soft)
                             .padding(.leading, 4)
                     }
                 }
@@ -653,13 +651,9 @@ private struct NextStar: View {
     let shown: Bool
 
     var body: some View {
-        Image(systemName: "star.fill")
-            .font(.title3)
-            .foregroundStyle(Palette.faint)
+        PixelGlyph(kind: .star, color: Paper.soft.opacity(0.3), size: 24)
             .overlay(alignment: .bottom) {
-                Image(systemName: "star.fill")
-                    .font(.title3)
-                    .foregroundStyle(.yellow)
+                PixelGlyph(kind: .star, color: ItemLook.gold, size: 24)
                     .mask(alignment: .bottom) {
                         Rectangle().frame(height: shown ? 24 * progress : 0)
                     }
@@ -756,29 +750,30 @@ private struct EvolutionPaths: View {
         }
     }
 
-    /// The picture for one health input the server names.
+    /// The pixel icon for one health input the server names.
     static func feedSymbol(_ key: String) -> String {
-        [
-            "steps": "figure.walk", "stand": "figure.stand", "sleep": "moon.zzz.fill", "bedtime": "alarm.fill",
-            "deepSleep": "moon.zzz.fill", "activeEnergy": "flame.fill", "vigorous": "figure.highintensity.intervaltraining",
-            "strength": "dumbbell.fill", "cardio": "figure.run", "distance": "map.fill", "highHeartRate": "bolt.heart.fill",
-            "activeDays": "calendar", "floors": "figure.stairs",
-        ][key] ?? "sparkles"
+        let table: [String: String] = [
+            "steps": "Boot", "stand": "Helmet", "sleep": "Moon", "bedtime": "BookDarkness",
+            "deepSleep": "OrbDarkness", "activeEnergy": "Fireball", "vigorous": "Explosion",
+            "strength": "AttackUpgrade", "cardio": "BookWind", "distance": "Scroll", "highHeartRate": "Heal",
+            "activeDays": "Sun", "floors": "DefenseUpgrade",
+        ]
+        return table[key] ?? "OrbLight"
     }
 
     /// What feeds each path, as the same pictures the dex uses (engine affinity inputs, strongest first).
     static func feeds(_ variant: String, starter: String) -> [String] {
         switch variant == "pure" ? starter : variant {
-        case "grass": ["figure.walk", "figure.stand"]
-        case "water": ["bed.double.fill", "alarm.fill"]
-        case "shadow": ["moon.zzz.fill"]
-        case "fire": ["flame.fill", "figure.highintensity.intervaltraining"]
-        case "fighting": ["dumbbell.fill"]
-        case "flying": ["figure.run", "map.fill"]
-        case "electric": ["bolt.heart.fill"]
-        case "ground": ["calendar", "figure.stairs"]
-        case "dragon": ["flame.fill", "dumbbell.fill", "figure.run", "bolt.heart.fill"]
-        default: ["sparkles"]
+        case "grass": ["Boot", "Helmet"]
+        case "water": ["Potion", "BookDarkness"]
+        case "shadow": ["Moon"]
+        case "fire": ["Fireball", "Explosion"]
+        case "fighting": ["AttackUpgrade"]
+        case "flying": ["BookWind", "Scroll"]
+        case "electric": ["Heal"]
+        case "ground": ["Sun", "DefenseUpgrade"]
+        case "dragon": ["Fireball", "AttackUpgrade", "BookWind", "Heal"]
+        default: ["OrbLight"]
         }
     }
 
@@ -807,32 +802,30 @@ private struct FormCard: View {
     /// One ring per input: as full as that input is, all full once the form is met. Pure has none, so it keeps its picture.
     private var feedItems: [FeedRings.Item] {
         if route.feeds.isEmpty {
-            return EvolutionPaths.feeds(route.variant, starter: starter).map { .init(symbol: $0, progress: route.met ? 1 : 0) }
+            return EvolutionPaths.feeds(route.variant, starter: starter).map { .init(icon: $0, progress: route.met ? 1 : 0) }
         }
-        return route.feeds.map { .init(symbol: EvolutionPaths.feedSymbol($0.key), progress: route.met ? 1 : $0.progress) }
+        return route.feeds.map { .init(icon: EvolutionPaths.feedSymbol($0.key), progress: route.met ? 1 : $0.progress) }
     }
 
     var body: some View {
         VStack(spacing: 10) {
             PetFigure(look: .pet(starter: starter, stage: "adult", variant: route.variant, shiny: false), size: 104, dim: !route.met)
                 .padding(.top, 8)
-            Text(route.name).font(.headline).lineLimit(1).minimumScaleFactor(0.8)
+            Text(route.name).font(PixelFont.font(16)).foregroundStyle(Paper.ink).lineLimit(1).minimumScaleFactor(0.8)
             FeedRings(items: feedItems, tint: tint, shown: shown)
                 .accessibilityHidden(true)
             if !route.met && !route.feeds.isEmpty {
                 HStack(spacing: 6) {
-                    ProgressBar(value: shown ? route.progress : 0, color: tint, height: 6)
+                    PixelBar(value: shown ? route.progress : 0, color: tint, segments: 10, height: 6)
                     Text(verbatim: "\(Int((route.progress * 100).rounded()))%")
-                        .font(.caption2.weight(.bold).monospacedDigit())
-                        .foregroundStyle(Palette.muted)
+                        .font(PixelFont.font(12)).monospacedDigit()
+                        .foregroundStyle(Paper.soft)
                 }
                 .padding(.horizontal, 6)
                 .accessibilityHidden(true)
             }
-            Image(systemName: route.met ? "checkmark.circle.fill" : "circle.dotted")
-                .font(.body.weight(.semibold))
-                .foregroundStyle(route.met ? Palette.good : Palette.muted)
-                .symbolEffect(.bounce, value: route.met)
+            PixelGlyph(kind: route.met ? .check : .lock, color: route.met ? Paper.good : Paper.soft.opacity(0.6), size: 16)
+                .accessibilityElement(children: .ignore)
                 .accessibilityLabel(route.met ? Text("已达标") : Text("还没达标"))
             if canEvolve {
                 Button("现在进化", action: evolve).mainButtonSmall().disabled(busy)
@@ -841,8 +834,10 @@ private struct FormCard: View {
                 Button {
                     setTarget(!isTarget)
                 } label: {
-                    Label(isTarget ? LocalizedStringKey("目标") : LocalizedStringKey("设为目标"), systemImage: isTarget ? "scope" : "plus")
-                        .contentTransition(.symbolEffect(.replace))
+                    HStack(spacing: 6) {
+                        PixelGlyph(kind: isTarget ? .flag : .plus, color: isTarget ? tint : Paper.ink, size: 12)
+                        Text(isTarget ? LocalizedStringKey("目标") : LocalizedStringKey("设为目标"))
+                    }
                 }
                 .otherButtonSmall()
                 .tint(isTarget ? tint : nil)
@@ -851,20 +846,13 @@ private struct FormCard: View {
         }
         .padding(14)
         .frame(maxWidth: .infinity)
-        .background {
-            card
-                .fill(isTarget ? tint.opacity(0.14) : Palette.card)
-                .overlay {
-                    if isTarget { card.strokeBorder(tint, lineWidth: 2) }
-                }
-        }
+        .pixelBox(fill: isTarget ? tint.opacity(0.2) : Paper.card, border: isTarget ? tint : Paper.soft.opacity(0.45), notch: 8)
         // A form that would raise rarity carries a star in its corner.
         .overlay(alignment: .topLeading) {
             if route.raisesRarity {
-                Image(systemName: "star.fill")
-                    .font(.caption.weight(.bold))
-                    .foregroundStyle(.yellow)
+                PixelGlyph(kind: .star, color: ItemLook.gold, size: 14)
                     .padding(12)
+                    .accessibilityElement(children: .ignore)
                     .accessibilityLabel(Text("稀有度"))
             }
         }
@@ -882,7 +870,7 @@ private struct FormCard: View {
         }
         .shadow(color: tint.opacity(isTarget ? 0.35 : 0), radius: 16, y: 8)
         .offset(y: isTarget && !reduceMotion ? -8 : 0)
-        .changeEffect(.spray(origin: .top) { Image(systemName: "sparkle").foregroundStyle(tint) }, value: isTarget, isEnabled: isTarget && !reduceMotion)
+        .changeEffect(.spray(origin: .top) { PixelGlyph(kind: .star, color: tint, size: 12) }, value: isTarget, isEnabled: isTarget && !reduceMotion)
         .changeEffect(.ping(shape: card, count: 2), value: isTarget, isEnabled: isTarget && !reduceMotion)
     }
 }
@@ -901,9 +889,7 @@ private struct GoalRibbon: View {
     }
 
     private var mark: some View {
-        Image(systemName: "bookmark.fill")
-            .font(.title2)
-            .foregroundStyle(tint)
+        PixelGlyph(kind: .flag, color: tint, size: 24)
             .shadow(color: tint.opacity(0.45), radius: 4, y: 2)
             .accessibilityHidden(true)
     }
@@ -912,7 +898,7 @@ private struct GoalRibbon: View {
 /// What feeds a path: one small icon per input in a ring, drawn full in the path's colour once its conditions are met.
 private struct FeedRings: View {
     struct Item {
-        let symbol: String
+        let icon: String
         /// 0–1: how far that input is toward its bar.
         let progress: Double
     }
@@ -924,18 +910,14 @@ private struct FeedRings: View {
     var body: some View {
         HStack(spacing: 6) {
             ForEach(Array(items.enumerated()), id: \.offset) { i, item in
-                ZStack {
-                    Circle().stroke(Palette.faint.opacity(0.5), lineWidth: 2.5)
-                    Circle()
-                        .trim(from: 0, to: shown ? item.progress : 0)
-                        .stroke(tint, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
-                        .rotationEffect(.degrees(-90))
+                VStack(spacing: 3) {
+                    PixelIcon(name: item.icon, size: 18)
+                        .opacity(item.progress >= 1 ? 1 : 0.55)
+                        .frame(width: 28, height: 28)
+                        .pixelBox(fill: item.progress >= 1 ? tint.opacity(0.3) : Paper.well.opacity(0.25), border: item.progress >= 1 ? Paper.ink : Paper.soft.opacity(0.4), notch: 2)
+                    PixelBar(value: shown ? item.progress : 0, color: tint, segments: 4, height: 3).frame(width: 28)
                         .animation(.smooth(duration: 0.6).delay(0.2 + Double(i) * 0.08), value: shown)
-                    Image(systemName: item.symbol)
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(item.progress >= 1 ? tint : Palette.muted)
                 }
-                .frame(width: 26, height: 26)
             }
         }
     }
@@ -951,13 +933,10 @@ private struct GoalMark: View {
         let tint = EvolutionPaths.tint(variant, starter: starter)
         PetFigure(look: .pet(starter: starter, stage: "adult", variant: variant, shiny: false), size: 40, dim: !met)
             .frame(width: 52, height: 52)
-            .background(tint.opacity(0.14), in: .circle)
-            .overlay { Circle().strokeBorder(tint.opacity(0.6), lineWidth: 1.5) }
+            .pixelBox(fill: tint.opacity(0.22), border: Paper.ink, notch: 6)
             .overlay(alignment: .topTrailing) {
-                Image(systemName: "bookmark.fill")
-                    .font(.caption2)
-                    .foregroundStyle(tint)
-                    .offset(x: 2, y: -4)
+                PixelGlyph(kind: .flag, color: tint, size: 12)
+                    .offset(x: 3, y: -5)
             }
     }
 }
@@ -982,8 +961,8 @@ private struct DayDots: View {
     var body: some View {
         HStack(spacing: needed > 20 ? 2 : 4) {
             ForEach(0..<max(1, needed), id: \.self) { i in
-                Capsule()
-                    .fill(shown && i < days ? Palette.good : Palette.faint.opacity(0.5))
+                Rectangle()
+                    .fill(shown && i < days ? Paper.good : Paper.well.opacity(0.55))
                     .frame(maxWidth: 14, minHeight: 6, maxHeight: 6)
                     .animation(.smooth(duration: 0.3).delay(Double(i) * 0.02), value: shown)
             }
@@ -993,6 +972,20 @@ private struct DayDots: View {
 }
 
 enum BadgeLook {
+    /// The pixel icon of a badge (see PixelIcon).
+    static func pixel(_ id: String) -> String {
+        let table: [String: String] = [
+            "place.wind-hill": "Mist", "place.rock-camp": "Mine", "place.thunder-peak": "Explosion",
+            "treasure": "Money", "challenges": "Ring", "dex": "Scroll", "boss": "Armor",
+            "spar": "Punch", "squad": "Talk", "active": "Sun", "adult": "Upgrade",
+            "climber": "DefenseUpgrade", "half-marathon": "Boot", "twenty-k": "Boot",
+            "good-sleep-week": "Moon", "stand-tall": "Helmet", "fruit": "Harvest",
+            "keepsakes": "Bag", "early-bird": "Potion", "weekend-walker": "Plant",
+            "shiny-hunter": "Vision",
+        ]
+        return table[id] ?? "Amulet"
+    }
+
     static func symbol(_ id: String) -> String {
         [
             "place.wind-hill": "wind", "place.rock-camp": "tent.fill", "place.thunder-peak": "cloud.bolt.fill",
@@ -1031,14 +1024,13 @@ private struct FacetPicker: View {
                     onPick(f)
                 } label: {
                     HStack(spacing: 6) {
-                        Image(systemName: f.symbol).font(.subheadline.weight(.bold))
+                        PixelIcon(name: f.pixel, size: 20).opacity(on ? 1 : 0.55)
                         Text(f.name).font(PixelFont.font(14))
                     }
                     .foregroundStyle(on ? Paper.ink : Paper.soft)
                     .frame(maxWidth: .infinity, minHeight: 40)
-                    .background(on ? Paper.well.opacity(0.55) : .clear, in: .capsule)
-                    .overlay { Capsule().strokeBorder(Paper.soft.opacity(on ? 0 : 0.35), lineWidth: 1.5) }
-                    .contentShape(.capsule)
+                    .pixelBox(fill: on ? Paper.well.opacity(0.55) : Paper.card.opacity(0.5), border: on ? Paper.ink : Paper.soft.opacity(0.35), notch: 4)
+                    .contentShape(.rect)
                 }
                 .buttonStyle(PressScale())
                 .accessibilityAddTraits(on ? .isSelected : [])

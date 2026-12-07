@@ -78,10 +78,10 @@ struct StatBars: View {
         return HStack(alignment: .firstTextBaseline, spacing: 6) {
             Spacer()
             Text("合计 \(total)")
-                .font(.subheadline.weight(.bold).monospacedDigit())
+                .font(PixelFont.font(16)).monospacedDigit().foregroundStyle(Paper.ink)
                 .contentTransition(.numericText())
             if up > 0 {
-                Text(verbatim: "+\(up)").font(.caption.weight(.bold).monospacedDigit()).foregroundStyle(Palette.good)
+                Text(verbatim: "+\(up)").font(PixelFont.font(12)).monospacedDigit().foregroundStyle(Paper.good)
             }
         }
         .animation(reduceMotion ? nil : Motion.base, value: total)
@@ -92,25 +92,23 @@ struct StatBars: View {
         let now = shown || reduceMotion ? axis.value : (values(seen)[axis.id] ?? 0)
         return VStack(spacing: 6) {
             HStack(spacing: 10) {
-                Image(systemName: StatRadar.symbol(axis.id))
-                    .font(.body.weight(.bold))
-                    .foregroundStyle(color)
+                PixelIcon(name: Self.pixel(axis.id), size: 24)
                     .frame(width: 26)
                 StatBar(color: color, now: now, solid: min(now, max(0, axis.value - up)), glow: axis.id == best, index: index, reduceMotion: reduceMotion)
                 HStack(spacing: 4) {
-                    Text("\(axis.value)").font(.subheadline.weight(.bold).monospacedDigit()).contentTransition(.numericText())
-                    Text(verbatim: up > 0 ? "+\(up)" : " ").font(.caption2.weight(.bold).monospacedDigit()).foregroundStyle(Palette.good)
+                    Text("\(axis.value)").font(PixelFont.font(16)).monospacedDigit().foregroundStyle(Paper.ink).contentTransition(.numericText())
+                    Text(verbatim: up > 0 ? "+\(up)" : " ").font(PixelFont.font(12)).monospacedDigit().foregroundStyle(Paper.good)
                 }
                 .frame(width: 64, alignment: .trailing)
             }
             if open == axis.id {
                 HStack(spacing: 14) {
                     ForEach(Self.sources[axis.id] ?? [], id: \.self) { name in
-                        Image(systemName: name).font(.callout.weight(.semibold)).foregroundStyle(Palette.ink)
+                        PixelIcon(name: name, size: 22)
                     }
                     if up > 0 {
                         Spacer()
-                        Text(verbatim: "\(axis.value - up) → \(axis.value)").font(.caption.weight(.semibold).monospacedDigit()).foregroundStyle(Palette.muted)
+                        Text(verbatim: "\(axis.value - up) → \(axis.value)").font(PixelFont.font(12)).monospacedDigit().foregroundStyle(Paper.soft)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -124,13 +122,19 @@ struct StatBars: View {
         .accessibilityLabel(Text("\(axis.name) \(axis.value)"))
     }
 
-    /// The everyday things that grow each stat (see docs/design/27).
+    /// The pixel icon of a stat.
+    private static func pixel(_ id: String) -> String {
+        let table: [String: String] = ["hp": "Heal", "recovery": "Potion", "attack": "AttackUpgrade", "speed": "Boot", "defense": "DefenseUpgrade"]
+        return table[id] ?? "OrbLight"
+    }
+
+    /// The everyday things that grow each stat (see docs/design/27), as pixel icons.
     private static let sources: [String: [String]] = [
-        "hp": ["figure.walk"],
-        "recovery": ["moon.zzz.fill", "waveform.path.ecg"],
-        "attack": ["flame.fill", "dumbbell.fill"],
-        "speed": ["figure.run", "bolt.heart.fill"],
-        "defense": ["calendar", "figure.stairs"],
+        "hp": ["Boot"],
+        "recovery": ["Moon", "Heal"],
+        "attack": ["Fireball", "AttackUpgrade"],
+        "speed": ["BookWind", "Explosion"],
+        "defense": ["Sun", "DefenseUpgrade"],
     ]
 }
 
@@ -150,12 +154,11 @@ private struct StatBar: View {
         GeometryReader { geo in
             let w = geo.size.width
             ZStack(alignment: .leading) {
-                Rectangle().fill(Palette.line.opacity(0.5))
+                Rectangle().fill(Paper.well.opacity(0.55))
                 Rectangle().fill(color).frame(width: w * share(solid))
                 gainStretch(width: w * (share(now) - share(solid))).offset(x: w * share(solid))
                 marks(width: w)
             }
-            .clipShape(Capsule())
             .animation(reduceMotion ? nil : .smooth(duration: 0.7).delay(0.1 + Double(index) * 0.06), value: now)
         }
         .frame(height: 14)
@@ -172,7 +175,7 @@ private struct StatBar: View {
     private func marks(width: CGFloat) -> some View {
         ZStack(alignment: .leading) {
             ForEach(1..<5, id: \.self) { k in
-                Rectangle().fill(Palette.ink.opacity(0.18)).frame(width: 1).offset(x: width * CGFloat(k) / 5 - 0.5)
+                Rectangle().fill(Paper.ink.opacity(0.25)).frame(width: 2).offset(x: width * CGFloat(k) / 5 - 0.5)
             }
         }
         .allowsHitTesting(false)
