@@ -133,11 +133,11 @@ describe("game copy", () => {
 
   it("Traditional copy is zh.ts through OpenCC s2twp, with the same keys, and up to date", () => {
     expect(Object.keys(CATALOGS["zh-Hant"]).sort()).toEqual(Object.keys(CATALOGS.zh).sort());
-    // Japanese and Korean are picked from the header; until a key is translated they read as English, never Chinese.
+    // Japanese and Korean are picked from the header and have their own copy; a key missing there would read as English.
     expect(pickLocale("ja-JP,ja;q=0.9")).toBe("ja");
     expect(pickLocale("ko-KR")).toBe("ko");
-    expect(t(msg("type.electric"), "ja")).toBe(t(msg("type.electric"), "en"));
-    expect(t(msg("type.electric"), "ko")).toBe(t(msg("type.electric"), "en"));
+    expect(t(msg("type.electric"), "ja")).toBe("でんき");
+    expect(t(msg("type.electric"), "ko")).toBe("전기");
     expect(t(msg("type.electric"), "zh-Hant")).toBe("電");
     expect(t(msg("reply.move"), "zh")).toBe("我明天去运动");
     expect(t(msg("reply.move"), "zh-Hant")).toBe("我明天去運動");
