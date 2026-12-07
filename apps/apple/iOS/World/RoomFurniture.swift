@@ -157,6 +157,43 @@ struct FurnitureTile: View {
     }
 }
 
+/// What a piece does standing in the room (docs/design/28, board ㉔), as the need's own icon: full (rice ball), clean
+/// (water), mood (heart), finds (the bag: one more mound a day).
+struct CareIcon: View {
+    let kind: String
+    var size: CGFloat = 16
+
+    var body: some View {
+        Group {
+            switch kind {
+            case "full": art("world-i-onigiri")
+            case "mood": art("heart")
+            case "clean": PixelIcon(name: "Water", size: size)
+            default: PixelIcon(name: "Bag", size: size)
+            }
+        }
+        .frame(width: size, height: size)
+    }
+
+    private func art(_ name: String) -> some View {
+        Group {
+            if let ui = UIImage(named: name) { Image(uiImage: ui).interpolation(.none).resizable() } else { Color.clear }
+        }
+    }
+}
+
+/// A piece that does something wears its kind on the corner (the shop, the tray).
+struct CareBadge: View {
+    let kind: String
+
+    var body: some View {
+        CareIcon(kind: kind, size: 14)
+            .padding(4)
+            .pixelBox(fill: Paper.card, border: Paper.ink, notch: 2)
+            .accessibilityHidden(true)
+    }
+}
+
 // MARK: the shop
 
 /// The room's shop: furniture for beans. Owned pieces are ticked, pieces the world has not grown to are locked.
@@ -169,8 +206,8 @@ struct RoomShop: View {
 
     private var beans: Int { world?.beans ?? 0 }
     private var stage: Int { max(0, (world?.stageSteps ?? []).filter { $0 <= (world?.grown ?? 0) }.count - 1) }
-    private var offers: [(item: String, price: Int, stage: Int)] {
-        let all = (world?.room?.catalog ?? []).map { (item: $0.item, price: $0.price, stage: $0.stage) }
+    private var offers: [(item: String, price: Int, stage: Int, care: String?)] {
+        let all = (world?.room?.catalog ?? []).map { (item: $0.item, price: $0.price, stage: $0.stage, care: $0.care?.rawValue) }
         return all.sorted { ($0.stage, $0.price) < ($1.stage, $1.price) }
     }
     private var owned: [String: Int] { Dictionary((world?.room?.owned ?? []).map { ($0.item, $0.count) }, uniquingKeysWith: +) }
@@ -181,7 +218,7 @@ struct RoomShop: View {
                 PanelTitle(title: "小店") { Beans(n: beans) }
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3), spacing: 10) {
                     ForEach(offers, id: \.item) { c in
-                        tile(item: c.item, price: c.price, stage: c.stage)
+                        tile(item: c.item, price: c.price, stage: c.stage, care: c.care)
                     }
                 }
             }
@@ -192,7 +229,7 @@ struct RoomShop: View {
         .animation(reduceMotion ? nil : Motion.pop, value: beans)
     }
 
-    private func tile(item: String, price: Int, stage open: Int) -> some View {
+    private func tile(item: String, price: Int, stage open: Int, care: String?) -> some View {
         let have = owned[item] ?? 0
         let locked = stage < open
         let afford = beans >= price
@@ -210,6 +247,9 @@ struct RoomShop: View {
             VStack(spacing: 6) {
                 ZStack(alignment: .topTrailing) {
                     FurnitureTile(item: item, size: 64)
+                        .overlay(alignment: .topLeading) {
+                            if let care { CareBadge(kind: care).offset(x: -6, y: -6) }
+                        }
                     if have > 0 {
                         HStack(spacing: 2) {
                             Image(systemName: "checkmark").font(.system(size: 9, weight: .heavy))

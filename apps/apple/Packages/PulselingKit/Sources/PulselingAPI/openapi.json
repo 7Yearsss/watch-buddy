@@ -2057,6 +2057,20 @@
                     },
                     "flat": {
                       "type": "boolean"
+                    },
+                    "care": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "full",
+                        "clean",
+                        "mood",
+                        "find",
+                        null
+                      ],
+                      "description": "What it does standing in the room (docs/design/28): slows that need's drop, or (find) one more mound a day; null: only looks nice"
                     }
                   },
                   "required": [
@@ -2126,7 +2140,43 @@
                   "clean",
                   "mood"
                 ],
-                "description": "How much each drops an hour"
+                "description": "How much each drops an hour (the room's furniture slows some)"
+              },
+              "care": {
+                "type": "object",
+                "properties": {
+                  "full": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "clean": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "mood": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "find": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "required": [
+                  "full",
+                  "clean",
+                  "mood",
+                  "find"
+                ],
+                "description": "The pieces standing that help with each (at most two count): the first three slow that need, find adds a mound a day"
               }
             },
             "required": [

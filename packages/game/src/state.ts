@@ -73,7 +73,7 @@ import { collectMail, endTrip, startTrip, type Mail, type Trip } from "./trip";
 import { bump as bumpNeeds, CATCH_MOOD, comeHome, FOOD_FULL, goOut, OutingRefusal, stroke, type Needs, type Outing, type Return } from "./outing";
 import { CHALLENGE_GROWTH, CHALLENGE_ITEMS, stepChallenge, type Challenge } from "./challenge";
 import { badges } from "./badges";
-import { fits, furnitureOf, FURNITURE_EACH_MAX, roomSlots, STARTER_ROOM } from "./room";
+import { fits, furnitureOf, FURNITURE_EACH_MAX, roomCare, roomSlots, STARTER_ROOM } from "./room";
 import { firstWish, pickWish, wishKept, wishResultLine, wishReward, WISH_GROWTH, type Wish } from "./wish";
 import { CAPSULE_DAYS, capsuleLetter, CHATS_PER_DAY, mondayLetter, promiseKept, promiseLine, replyLabel, replyLine, weeklyLetter, type PromiseKind, type ReplyId } from "./talk";
 import { asMsg, asMsgOrNull, lines, msg, raw, type Msg } from "./i18n";
@@ -1293,9 +1293,11 @@ export class WorldRefusal extends Error {
 /** Today's mounds: where along the path (`u`, 0 the bottom edge … 1 the camp), which side, and what's under each. */
 export function digSpots(s: GameState): { i: number; u: number; side: 1 | -1; item: string; dug: boolean }[] {
   const dug = s.world.dug.date === s.today ? s.world.dug.spots : [];
-  return Array.from({ length: DIGS_PER_DAY }, (_, i) => {
+  // Storage pieces in the room turn up one more each (docs/design/28, board ㉔).
+  const n = DIGS_PER_DAY + roomCare(roomOf(s.world).room).find.length;
+  return Array.from({ length: n }, (_, i) => {
     const h = hashStr(`${s.userId}:${s.today}:dig:${i}`);
-    return { i, u: 0.06 + ((i + (h % 1000) / 1000) / DIGS_PER_DAY) * 0.86, side: (h >>> 10) & 1 ? 1 : -1, item: WORLD_FINDS[(h >>> 12) % WORLD_FINDS.length]!, dug: dug.includes(i) };
+    return { i, u: 0.06 + ((i + (h % 1000) / 1000) / n) * 0.86, side: (h >>> 10) & 1 ? 1 : -1, item: WORLD_FINDS[(h >>> 12) % WORLD_FINDS.length]!, dug: dug.includes(i) };
   });
 }
 
@@ -1453,6 +1455,7 @@ export function worldAct(prev: GameState, a: WorldAction, now = Date.now()): Gam
       break;
     }
     case "furnish": {
+      if (w.needs) bumpNeeds(s, now, {}); // the needs so far drop at the old room's rate
       const f = furnitureOf(a.item);
       if (!f) throw new WorldRefusal("unknown_item");
       const r = roomOf(w);
@@ -1477,6 +1480,7 @@ export function worldAct(prev: GameState, a: WorldAction, now = Date.now()): Gam
       break;
     }
     case "stow": {
+      if (w.needs) bumpNeeds(s, now, {}); // the needs so far drop at the old room's rate
       const r = roomOf(w);
       if (!r.room.some((q) => q.id === a.id)) throw new WorldRefusal("nothing_there");
       w.furniture = r.furniture;

@@ -103,7 +103,7 @@ export const WorldView = z
         pieces: z.array(z.object({ id: z.number().int(), item: z.string(), x: z.number(), y: z.number() })).openapi({ description: "What stands in the room: a floor piece's point is the middle of its base, a wall piece's its middle (room pixels, 128 × 176)" }),
         owned: z.array(z.object({ item: z.string(), count: z.number().int() })).openapi({ description: "Furniture bought (account-wide), standing or not" }),
         slots: z.number().int().openapi({ description: "How many pieces the room holds now (it grows with the world)" }),
-        catalog: z.array(z.object({ item: z.string(), price: z.number().int(), stage: z.number().int(), w: z.number().int(), h: z.number().int(), wall: z.boolean(), flat: z.boolean() })).openapi({ description: "Every piece for sale, with its size and the world stage it opens at" }),
+        catalog: z.array(z.object({ item: z.string(), price: z.number().int(), stage: z.number().int(), w: z.number().int(), h: z.number().int(), wall: z.boolean(), flat: z.boolean(), care: z.enum(["full", "clean", "mood", "find"]).nullable().optional().openapi({ description: "What it does standing in the room (docs/design/28): slows that need's drop, or (find) one more mound a day; null: only looks nice" }) })).openapi({ description: "Every piece for sale, with its size and the world stage it opens at" }),
       })
       .optional()
       .openapi({ description: "Newer servers only. The room inside the tent: buy furniture with beans and put it where you like" }),
@@ -116,7 +116,11 @@ export const WorldView = z
         clean: z.number(),
         mood: z.number(),
         at: z.number().openapi({ description: "ms since the epoch: the values are as of then" }),
-        drift: z.object({ full: z.number(), clean: z.number(), mood: z.number() }).openapi({ description: "How much each drops an hour" }),
+        drift: z.object({ full: z.number(), clean: z.number(), mood: z.number() }).openapi({ description: "How much each drops an hour (the room's furniture slows some)" }),
+        care: z
+          .object({ full: z.array(z.string()), clean: z.array(z.string()), mood: z.array(z.string()), find: z.array(z.string()) })
+          .optional()
+          .openapi({ description: "The pieces standing that help with each (at most two count): the first three slow that need, find adds a mound a day" }),
       })
       .optional()
       .openapi({ description: "Newer servers only (docs/design/19). Full, clean and happy, 0–100; they only change how it looks" }),

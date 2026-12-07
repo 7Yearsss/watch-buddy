@@ -57,7 +57,9 @@ import {
   gradeFor,
   JOBS,
   jobOpen,
-  NEED_DRIFT,
+  needDrift,
+  roomCare,
+  FURNITURE_CARE,
   needsAt,
   studiedToday,
   WORK_HOURS,
@@ -304,7 +306,7 @@ export function petView(s: GameState, locale: Locale = "zh") {
           pieces: r.room,
           owned: Object.entries(r.furniture).map(([item, count]) => ({ item, count })),
           slots: roomSlots(worldStage(s)),
-          catalog: FURNITURE.map((f) => ({ item: f.id, price: f.price, stage: f.stage, w: f.w, h: f.h, wall: !!f.wall, flat: !!f.flat })),
+          catalog: FURNITURE.map((f) => ({ item: f.id, price: f.price, stage: f.stage, w: f.w, h: f.h, wall: !!f.wall, flat: !!f.flat, care: FURNITURE_CARE[f.id] ?? null })),
         };
       })(),
       seed: s.userId,
@@ -355,11 +357,13 @@ export function weeks(history: { worn: boolean; steps?: number; sleepMinutes?: n
 /** The needs as of now, the outing, and the notice board (docs/design/19). */
 function board(s: GameState) {
   const now = Date.now();
-  const n = needsAt(s.world.needs ?? freshNeeds(now), now);
+  const drift = needDrift(s);
+  const n = needsAt(s.world.needs ?? freshNeeds(now), now, drift);
+  const care = roomCare(roomOf(s.world).room);
   const taken = coursesTaken(s);
   const o = s.world.outing;
   return {
-    needs: { full: Math.round(n.full), clean: Math.round(n.clean), mood: Math.round(n.mood), at: now, drift: NEED_DRIFT },
+    needs: { full: Math.round(n.full), clean: Math.round(n.clean), mood: Math.round(n.mood), at: now, drift, care },
     outing: o ? { kind: o.kind, id: o.id, hours: o.hours, start: o.start, end: o.end, lunch: o.lunch ?? null } : null,
     back: s.world.back ?? null,
     trip: s.world.trip ? { dest: s.world.trip.dest, goal: destOf(s.world.trip.dest)?.goal ?? 0, walked: roadSettled(s, s.world.trip), stepsAt: s.world.trip.stepsAt, got: s.world.trip.got, startedAt: s.world.trip.startedAt } : null,

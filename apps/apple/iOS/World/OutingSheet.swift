@@ -139,11 +139,11 @@ struct OutingSheet: View {
 
     private var meters: some View {
         HStack(spacing: 14) {
-            NeedMeter(art: "world-i-onigiri", symbol: nil, value: needs.full, tint: Color(red: 0.86, green: 0.55, blue: 0.2))
+            NeedMeter(art: "world-i-onigiri", symbol: nil, value: needs.full, tint: Color(red: 0.86, green: 0.55, blue: 0.2), helper: careHelper(w, "full"))
                 .accessibilityLabel(Text("饱"))
-            NeedMeter(art: nil, symbol: "Water", value: needs.clean, tint: Color(red: 0.3, green: 0.6, blue: 0.85))
+            NeedMeter(art: nil, symbol: "Water", value: needs.clean, tint: Color(red: 0.3, green: 0.6, blue: 0.85), helper: careHelper(w, "clean"))
                 .accessibilityLabel(Text("干净"))
-            NeedMeter(art: "heart", symbol: nil, value: needs.mood, tint: Color(red: 0.86, green: 0.3, blue: 0.35))
+            NeedMeter(art: "heart", symbol: nil, value: needs.mood, tint: Color(red: 0.86, green: 0.3, blue: 0.35), helper: careHelper(w, "mood"))
                 .accessibilityLabel(Text("心情"))
         }
         .frame(maxWidth: .infinity)
@@ -337,9 +337,9 @@ struct CareCard: View {
         Button(action: openBoard) {
             HStack(spacing: 14) {
                 VStack(spacing: 8) {
-                    NeedMeter(art: "world-i-onigiri", symbol: nil, value: needs.full, tint: Color(red: 0.86, green: 0.55, blue: 0.2))
-                    NeedMeter(art: nil, symbol: "Water", value: needs.clean, tint: Color(red: 0.3, green: 0.6, blue: 0.85))
-                    NeedMeter(art: "heart", symbol: nil, value: needs.mood, tint: Color(red: 0.86, green: 0.3, blue: 0.35))
+                    NeedMeter(art: "world-i-onigiri", symbol: nil, value: needs.full, tint: Color(red: 0.86, green: 0.55, blue: 0.2), helper: careHelper(view.world, "full"))
+                    NeedMeter(art: nil, symbol: "Water", value: needs.clean, tint: Color(red: 0.3, green: 0.6, blue: 0.85), helper: careHelper(view.world, "clean"))
+                    NeedMeter(art: "heart", symbol: nil, value: needs.mood, tint: Color(red: 0.86, green: 0.3, blue: 0.35), helper: careHelper(view.world, "mood"))
                 }
                 .frame(maxWidth: .infinity)
                 Rectangle().fill(Paper.well).frame(width: 1, height: 54)
@@ -384,6 +384,8 @@ struct NeedMeter: View {
     let symbol: String?
     let value: Double
     let tint: Color
+    /// The piece in the room that's looking after this need (board ㉔), in a dashed gold box at the end.
+    var helper: String? = nil
 
     var body: some View {
         HStack(spacing: 6) {
@@ -394,7 +396,15 @@ struct NeedMeter: View {
             }
             PixelBar(value: value / 100, color: value < 30 ? Paper.fire : tint, segments: 10, height: 8)
                 .animation(Motion.slow, value: value)
+            if let helper, let img = RoomArt.furniture(helper) {
+                Image(decorative: img, scale: 1).interpolation(.none).resizable().scaledToFit()
+                    .frame(width: 18, height: 18)
+                    .padding(2)
+                    .overlay { RoundedRectangle(cornerRadius: 3).strokeBorder(ItemLook.gold, style: StrokeStyle(lineWidth: 1.5, dash: [3, 2])) }
+                    .transition(.scale(scale: 0.6).combined(with: .opacity))
+            }
         }
+        .animation(Motion.pop, value: helper)
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .ignore)
         .accessibilityValue(Text("\(Int(value))"))
@@ -573,5 +583,16 @@ struct HomeWith: View {
         .foregroundStyle(Palette.ink)
         .sensoryFeedback(.success, trigger: back)
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// The first piece standing in the room that looks after `need` (docs/design/28, board ㉔), if any.
+func careHelper(_ w: WorldState?, _ need: String) -> String? {
+    guard let care = w?.needs?.care else { return nil }
+    switch need {
+    case "full": return care.full.first
+    case "clean": return care.clean.first
+    case "mood": return care.mood.first
+    default: return care.find.first
     }
 }

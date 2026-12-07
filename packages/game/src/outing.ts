@@ -5,6 +5,7 @@
  */
 import { STATS, type Stat } from "@pulseling/engine";
 import type { GameState } from "./state";
+import { CARE_SLOW, roomCare, STARTER_ROOM } from "./room";
 
 export interface Needs {
   /** 0–100 each, as they were at `at` (ms since the epoch); they drift down from there. */
@@ -81,13 +82,20 @@ function hash(str: string): number {
 
 const clamp = (v: number) => Math.max(0, Math.min(100, v));
 
-/** The needs as they are at `now`. */
-export function needsAt(n: Needs, now: number): Needs {
+/** How much each need drops an hour in this world: the room's furniture slows some (docs/design/28, board ㉔). */
+export function needDrift(s: GameState): { full: number; clean: number; mood: number } {
+  const care = roomCare(s.world.room && s.world.furniture ? s.world.room : STARTER_ROOM); // as roomOf
+  const slow = (k: "full" | "clean" | "mood") => Math.round(NEED_DRIFT[k] * (1 - CARE_SLOW * care[k].length) * 1000) / 1000;
+  return { full: slow("full"), clean: slow("clean"), mood: slow("mood") };
+}
+
+/** The needs as they are at `now`, dropping at `drift` an hour (the room's, `needDrift`). */
+export function needsAt(n: Needs, now: number, drift: { full: number; clean: number; mood: number } = NEED_DRIFT): Needs {
   const h = Math.max(0, now - n.at) / HOUR;
   return {
-    full: clamp(n.full - NEED_DRIFT.full * h),
-    clean: clamp(n.clean - NEED_DRIFT.clean * h),
-    mood: clamp(n.mood - NEED_DRIFT.mood * h),
+    full: clamp(n.full - drift.full * h),
+    clean: clamp(n.clean - drift.clean * h),
+    mood: clamp(n.mood - drift.mood * h),
     at: Math.max(n.at, now),
     petted: n.petted,
   };
@@ -95,7 +103,7 @@ export function needsAt(n: Needs, now: number): Needs {
 
 /** Changes the needs as of `now` (rounded, so the save stays small). */
 export function bump(s: GameState, now: number, d: Partial<Record<"full" | "clean" | "mood", number>>) {
-  const n = needsAt(s.world.needs ?? freshNeeds(now), now);
+  const n = needsAt(s.world.needs ?? freshNeeds(now), now, needDrift(s));
   s.world.needs = {
     full: Math.round(clamp(n.full + (d.full ?? 0))),
     clean: Math.round(clamp(n.clean + (d.clean ?? 0))),
@@ -135,7 +143,7 @@ export class OutingRefusal extends Error {
  * tummy and it comes home with something. The lunch is taken from the pocket by the caller. */
 export function goOut(s: GameState, now: number, kind: "work" | "study", id: string, hours: number, todaySteps: number, lunch: string | null = null) {
   if (s.world.outing) throw new OutingRefusal("already_out");
-  const n = needsAt(s.world.needs ?? freshNeeds(now), now);
+  const n = needsAt(s.world.needs ?? freshNeeds(now), now, needDrift(s));
   let cost: { full: number; mood: number };
   if (kind === "work") {
     if (!JOBS.some((j) => j.id === id)) throw new OutingRefusal("unknown_job");

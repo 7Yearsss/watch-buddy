@@ -97,3 +97,30 @@ export function fits(f: Furniture, x: number, y: number): boolean {
   if (r.x < ROOM_FLOOR.minX || r.x + r.w > ROOM_FLOOR.maxX || y < ROOM_FLOOR.minY || y > ROOM_FLOOR.maxY) return false;
   return !ROOM_BLOCKS.some((b) => touches(r, b));
 }
+
+/**
+ * What some pieces do (docs/design/28, board ㉔): only mood, needs and finds, never power. The pet uses them on its own.
+ * Soft pieces keep its mood up, green ones keep it clean, the table and cabinet keep it fed (each slows that need's
+ * drop), and storage pieces turn up one more mound to dig each day. The rest only look nice. Of one kind only the
+ * first two standing count.
+ */
+export type CareKind = "full" | "clean" | "mood" | "find";
+export const FURNITURE_CARE: Partial<Record<string, CareKind>> = {
+  f_sofa: "mood", f_armchair: "mood", f_pouf: "mood", f_lamp: "mood",
+  f_plant: "clean", f_screen: "clean", f_dresser: "clean",
+  f_table: "full", f_cabinet: "full",
+  f_chest: "find", f_crate: "find", f_bookcase: "find", f_shelves: "find",
+};
+export const CARE_COUNTS = 2;
+/** Each counting piece slows its need's drop by this much (two: 30%). */
+export const CARE_SLOW = 0.15;
+
+/** For each kind, the pieces standing that count (at most two), in the order they were put down. */
+export function roomCare(room: { item: string }[]): Record<CareKind, string[]> {
+  const out: Record<CareKind, string[]> = { full: [], clean: [], mood: [], find: [] };
+  for (const p of room) {
+    const k = FURNITURE_CARE[p.item];
+    if (k && out[k].length < CARE_COUNTS) out[k].push(p.item);
+  }
+  return out;
+}

@@ -55,6 +55,8 @@ struct Room: View {
     @State private var selectAfterPut = false
     @State private var dropTick = 0
     @State private var fullTick = 0
+    /// Using a piece that looks after a low need (board ㉔): that need's icon floats over it for a moment.
+    @State private var caring: String?
 
     var body: some View {
         ZStack {
@@ -164,6 +166,15 @@ struct Room: View {
                     .scaleEffect(x: face, y: 1)
                     .position(x: pet.x * s, y: (pet.y - RoomArt.foot(look) + 24 - hop) * s)
                     .zIndex(z)
+                if let caring, !moving {
+                    CareIcon(kind: caring, size: 7 * s)
+                        .padding(1.5 * s)
+                        .pixelBox(fill: Paper.card, border: Paper.ink, notch: s)
+                        .position(x: pet.x * s, y: (pet.y - 50) * s)
+                        .transition(.scale(scale: 0.4, anchor: .bottom).combined(with: .opacity))
+                        .zIndex(z + 0.2)
+                        .accessibilityHidden(true)
+                }
                 if eating, let item = biteItem, let sheet = WorldArt.sheet("world-i-\(item)") {
                     if age < 0.35 {
                         let q = reduceMotion ? 1 : age / 0.35
@@ -231,7 +242,29 @@ struct Room: View {
 
     private func arrive() async {
         guard !away else { return }
-        if night { toBed() } else { goTo(RoomPlan.start) }
+        if night { toBed() } else if !useCare() { goTo(RoomPlan.start) }
+    }
+
+    /// Low on something a piece in the room looks after (docs/design/28, board ㉔): it goes to that piece on its own
+    /// and stays by it a moment with the need's icon over its head. The lowest need first; false if nothing to do.
+    private func useCare() -> Bool {
+        guard let w = world else { return false }
+        let n = Needs(w)
+        let low = [("mood", n.mood), ("clean", n.clean), ("full", n.full)].filter { $0.1 < 50 }.sorted { $0.1 < $1.1 }
+        for (kind, _) in low {
+            guard let item = careHelper(w, kind), let p = pieces.first(where: { $0.item == item }) else { continue }
+            let f = RoomPlan.floor
+            let spot = CGPoint(x: min(max(p.x + 12, f.minX), f.maxX), y: min(max(p.y + 3, f.minY), f.maxY))
+            goTo(spot) {
+                withAnimation(reduceMotion ? Motion.fast : Motion.pop) { caring = kind }
+                Task {
+                    try? await Task.sleep(for: .seconds(2.6))
+                    withAnimation(Motion.exit) { if caring == kind { caring = nil } }
+                }
+            }
+            return true
+        }
+        return false
     }
 
     private func floorTap(_ at: CGPoint, _ s: CGFloat) {
@@ -285,6 +318,7 @@ struct Room: View {
     /// Walks to `point` (at once, with reduce motion) and then does `then`, unless something newer was asked first.
     private func goTo(_ point: CGPoint, then: @escaping () -> Void = {}) {
         errand += 1
+        if caring != nil { withAnimation(Motion.exit) { caring = nil } }
         let mine = errand
         guard !away else { then(); return }
         let now = Date()
@@ -581,6 +615,11 @@ struct Room: View {
     private func trayTile(_ item: String, _ left: Int) -> some View {
         ZStack(alignment: .topTrailing) {
             FurnitureTile(item: item, size: 44)
+                .overlay(alignment: .topLeading) {
+                    if let care = world?.room?.catalog.first(where: { $0.item == item })?.care?.rawValue {
+                        CareBadge(kind: care).scaleEffect(0.85).offset(x: -6, y: -6)
+                    }
+                }
             if left > 1 {
                 Text(verbatim: "\(left)").font(.caption2.weight(.heavy).monospacedDigit())
                     .foregroundStyle(.white)
