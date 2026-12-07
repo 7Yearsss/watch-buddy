@@ -65,7 +65,7 @@ import { AccountInfo, AppleNoticeBody, AppleSignInBody, PlusSyncBody, WorldActio
 import { TopperBody, SkyBody, CatchBody, CatchOutcome, GiftOpened, PartnerBody, SquadInviteBody, SquadJoinBody, SquadView, TitleBody } from "./schema";
 import type { DayRow, Store } from "./store";
 import { petView, weeks } from "./view";
-import { say, talk, isHeavy, HEAVY_REPLY, type Facts, type Gateway, type Promise_ } from "./ai";
+import { say, talk, isHeavy, heavyReply, type Facts, type Gateway, type Promise_ } from "./ai";
 
 export interface Deps {
   store: Store;
@@ -657,7 +657,7 @@ export function createApp(deps: Deps) {
       const kept = await store.getLine(userId, key, scene);
       if (kept !== null) return c.json({ text: kept || null }, 200);
       if (!deps.gateway || !facts) return c.json({ text: null }, 200);
-      const text = await say(deps.gateway, scene, s.pet.personality, facts);
+      const text = await say(deps.gateway, scene, s.pet.personality, facts, c.get("locale"));
       await store.putLine(userId, key, scene, text ?? "");
       return c.json({ text }, 200);
     },
@@ -695,10 +695,10 @@ export function createApp(deps: Deps) {
       if (s.trial !== "active") throw new ApiFailure(403, "plus_only", "Talking is for Plus");
       const left = await talksLeft(userId, s.today);
       if (left <= 0) throw new ApiFailure(409, "no_talks", "No turns left today");
-      if (isHeavy(text)) return c.json({ reply: HEAVY_REPLY, heavy: true, left, note: null, promise: null }, 200);
+      if (isHeavy(text)) return c.json({ reply: heavyReply(c.get("locale")), heavy: true, left, note: null, promise: null }, 200);
       const turns = (await store.talkTurns(userId, addDays(s.today, -1))).slice(-6).map((t) => ({ you: t.you, it: t.it }));
       const notes = (await store.talkNotes(userId)).map((n) => n.text);
-      const out = await talk(deps.gateway, s.pet.personality, { text, facts: talkFacts(s), notes, turns });
+      const out = await talk(deps.gateway, s.pet.personality, { text, facts: talkFacts(s), notes, turns }, c.get("locale"));
       if (!out) return c.json({ reply: null, heavy: false, left, note: null, promise: null }, 200);
       await store.addTalkTurn(userId, s.today, text, out.reply, addDays(s.today, -1));
       const note = out.note && !notes.includes(out.note) ? await store.addTalkNote(userId, out.note, s.today, TALK_NOTES_MAX) : null;

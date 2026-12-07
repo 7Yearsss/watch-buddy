@@ -37,6 +37,18 @@ export function openAiGateway(url: string, key: string, model: string, fetchImpl
   };
 }
 
+/** Which language it answers in. The instructions stay Chinese; one line says how to reply. */
+export type Lang = "zh" | "zh-Hant" | "en" | "ja" | "ko";
+const REPLY_IN: Record<Lang, string> = {
+  zh: "",
+  "zh-Hant": "請用繁體中文回答，其餘要求不變。",
+  en: "Reply in natural, warm English (the length limit below is counted in characters, so aim for about a quarter of it in words).",
+  ja: "日本語で、やさしい話し言葉で答えてください。ほかの条件は同じです。",
+  ko: "한국어로, 부드러운 말투로 답하세요. 나머지 조건은 같습니다.",
+};
+/** A line in English runs about three times as long as the same line in Chinese; Japanese and Korean about one and a half. */
+const ROOM: Record<Lang, number> = { zh: 1, "zh-Hant": 1, en: 3.5, ja: 1.6, ko: 1.6 };
+
 export type Scene = "morning" | "postcard" | "weekly" | "insight" | "battle" | "visit" | "talk";
 
 /** What happened, as plain values. The model may only use what's here; numbers in its line must come from here. */
@@ -67,38 +79,52 @@ const SCENES: Record<Scene, { ask: string; max: number }> = {
   },
 };
 
-const BANNED = /医生|医院|诊断|疾病|症状|药|治疗|病|抑郁|焦虑|减肥|胖|瘦|AI|人工智能|模型|语言模型|助手/;
+/** Words a line must not contain, in every language it may be written in (the Latin ones match whole words, any case). */
+const BANNED = new RegExp(
+  [
+    "医生|医院|诊断|疾病|症状|药|治疗|病|抑郁|焦虑|减肥|胖|瘦|人工智能|模型|语言模型|助手",
+    "醫生|醫院|診斷|症狀|藥|治療|憂鬱|焦慮|減肥|人工智慧|語言模型",
+    "医者|病院|診断|病気|薬|治療|うつ病|うつ状態|ダイエット|太っ|やせた|やせて|やせる|痩せ|人工知能|言語モデル|アシスタント",
+    "의사(?!소통)|병원|진단|질병|증상|약물|복용|치료|우울증|다이어트|비만|인공지능|언어 모델|어시스턴트",
+    "\\bAI\\b",
+  ].join("|"),
+);
+const BANNED_EN = /\b(doctor|hospital|diagnos\w*|disease|symptom\w*|medicat\w*|medicine|therap\w*|depress\w*|anxiety|diet|weight loss|overweight|artificial intelligence|language model|assistant|chatbot)\b/i;
+const banned = (line: string) => BANNED.test(line) || BANNED_EN.test(line);
 
-export function prompt(scene: Scene, personality: string, facts: Facts): { system: string; user: string } {
+export function prompt(scene: Scene, personality: string, facts: Facts, lang: Lang = "zh"): { system: string; user: string } {
   const s = SCENES[scene];
   const system = [
     "你是主人手表和手机里的一只像素小宠物。用第一人称，对主人说一句话。",
     `你的性格：${PERSONA[personality] ?? PERSONA.gentle}。`,
     s.ask,
     scene === "weekly" ? `一段话，不超过 ${s.max} 个字，不用表情符号，不用引号，不换行。` : `只说一句，不超过 ${s.max} 个字，不用表情符号，不用引号，不换行。`,
+    REPLY_IN[lang],
     "只能根据“事实”里有的内容说；不要编造数字或没发生的事；数字只能用事实里出现的。",
     "不评价主人的身体，不给任何健康、医疗或减肥建议，不催促，不责备；睡得少或没动也要温柔。不要提到你是 AI 或模型。",
-  ].join("\n");
+  ]
+    .filter(Boolean)
+    .join("\n");
   return { system, user: `事实：${JSON.stringify(facts)}` };
 }
 
 /** The line if it's fit to show, otherwise null. */
-export function check(scene: Scene, text: string | null, facts: Facts): string | null {
+export function check(scene: Scene, text: string | null, facts: Facts, lang: Lang = "zh"): string | null {
   if (!text) return null;
   const line = text.replace(/^["“”'「」\s]+|["“”'「」\s]+$/g, "").replace(/\s*\n\s*/g, " ");
-  if (!line || [...line].length > SCENES[scene].max + 10) return null;
-  if (BANNED.test(line)) return null;
+  if (!line || [...line].length > Math.round(SCENES[scene].max * ROOM[lang]) + 10) return null;
+  if (banned(line)) return null;
   // every number it says has to be one it was given
   const given = new Set(JSON.stringify(facts).match(/\d+/g) ?? []);
   for (const n of line.match(/\d+/g) ?? []) if (!given.has(n)) return null;
   return line;
 }
 
-export async function say(gateway: Gateway | undefined, scene: Scene, personality: string, facts: Facts): Promise<string | null> {
+export async function say(gateway: Gateway | undefined, scene: Scene, personality: string, facts: Facts, lang: Lang = "zh"): Promise<string | null> {
   if (!gateway) return null;
-  const { system, user } = prompt(scene, personality, facts);
+  const { system, user } = prompt(scene, personality, facts, lang);
   for (let i = 0; i < 2; i++) {
-    const line = check(scene, await gateway.complete(system, user), facts);
+    const line = check(scene, await gateway.complete(system, user), facts, lang);
     if (line) return line;
   }
   return null;
@@ -107,9 +133,25 @@ export async function say(gateway: Gateway | undefined, scene: Scene, personalit
 // ---- Talking with the pet (docs/design/24) ----
 
 /** Words about not wanting to go on. These never reach the model: the answer is fixed, gentle, and points to people. */
-const HEAVY = /自杀|轻生|不想活|想死|去死|活不下去|结束(自己的)?生命|了结(自己|生命)|自残|伤害自己|割腕|跳楼|没有活下去/;
-export const isHeavy = (text: string) => HEAVY.test(text);
+const HEAVY = new RegExp(
+  [
+    "自杀|轻生|不想活|想死|去死|活不下去|结束(自己的)?生命|了结(自己|生命)|自残|伤害自己|割腕|跳楼|没有活下去",
+    "自殺|輕生|結束(自己的)?生命|了結(自己|生命)|自殘|傷害自己|沒有活下去",
+    "死にたい|消えたい|生きていたくない|生きたくない|自傷|リストカット|飛び降り|命を絶",
+    "자살|죽고 ?싶|죽을래|살고 ?싶지 ?않|자해|손목을 ?긋|뛰어내리",
+  ].join("|"),
+);
+const HEAVY_EN = /\b(suicid\w*|kill(ing)? myself|end(ing)? my life|want(ed)? to die|wanna die|(don'?t|do not) want to (live|be alive)|self[- ]?harm|hurt(ing)? myself|cut(ting)? myself)\b/i;
+export const isHeavy = (text: string) => HEAVY.test(text) || HEAVY_EN.test(text);
 export const HEAVY_REPLY = "我在这儿陪着你。这些话好重，找一个你信得过的人说说吧，身边的人，或者当地的求助电话，好吗？";
+const HEAVY_REPLIES: Record<Lang, string> = {
+  zh: HEAVY_REPLY,
+  "zh-Hant": "我在這兒陪著你。這些話好重，找一個你信得過的人說說吧，身邊的人，或者當地的求助電話，好嗎？",
+  en: "I'm right here with you. Those words feel so heavy. Please tell someone you trust, a person close to you or a local helpline, okay?",
+  ja: "ここにいるよ。その言葉、とても重いね。信じられる人や、お住まいの地域の相談窓口に話してみてくれないかな。",
+  ko: "여기 있을게요. 그 말은 너무 무거워요. 믿을 수 있는 사람이나 지역의 상담 전화에 이야기해 보면 좋겠어요.",
+};
+export const heavyReply = (lang: Lang) => HEAVY_REPLIES[lang];
 
 export interface TalkInput {
   text: string;
@@ -145,7 +187,7 @@ export function sanePromise(raw: unknown): Promise_ | null {
   return null;
 }
 
-export function talkPrompt(personality: string, input: TalkInput): { system: string; user: string } {
+export function talkPrompt(personality: string, input: TalkInput, lang: Lang = "zh"): { system: string; user: string } {
   const system = [
     "你是主人手表和手机里的一只像素小宠物，正在和主人聊天。用第一人称，口语，一到两句，不超过 60 个字，不用表情符号，不用引号，不换行。",
     `你的性格：${PERSONA[personality] ?? PERSONA.gentle}。`,
@@ -155,7 +197,10 @@ export function talkPrompt(personality: string, input: TalkInput): { system: str
     "如果主人说了一件关于自己的、值得记住的事（在做什么、喜欢什么、家里有谁），在 note 里用“主人……”写成一句不超过 20 个字的话；普通闲聊、情绪、一次性的事，note 填 null。",
     "如果主人答应了“明天”要做的一件事，而且能用数据看出来（走多少步、睡多久、运动一次），在 promise 里写：走路 {\"kind\":\"steps\",\"target\":步数}，睡觉 {\"kind\":\"sleep\",\"target\":分钟数}，运动 {\"kind\":\"workout\",\"target\":1}；没有就填 null。你只是记下来，不要催，不要要求。",
     '只输出一个 JSON：{"reply":"……","note":"……或null","promise":null}。',
-  ].join("\n");
+    lang === "zh" ? "" : `${REPLY_IN[lang]} note 也用同一种语言写，但以“主人”或同义的称呼开头；JSON 的键不变。`,
+  ]
+    .filter(Boolean)
+    .join("\n");
   const user = [`事实：${JSON.stringify(input.facts)}`, `记得：${JSON.stringify(input.notes)}`, `刚才：${JSON.stringify(input.turns)}`, `主人说：${JSON.stringify(input.text)}`].join("\n");
   return { system, user };
 }
@@ -176,16 +221,16 @@ export function readTalk(raw: string | null): { reply: string; note: string | nu
   return { reply: raw, note: null, promise: null };
 }
 
-export async function talk(gateway: Gateway | undefined, personality: string, input: TalkInput): Promise<TalkOut | null> {
+export async function talk(gateway: Gateway | undefined, personality: string, input: TalkInput, lang: Lang = "zh"): Promise<TalkOut | null> {
   if (!gateway) return null;
-  const { system, user } = talkPrompt(personality, input);
+  const { system, user } = talkPrompt(personality, input, lang);
   // numbers it may say: the ones in the facts, in what it remembers, and in what the owner just said
   const given: Facts = { ...input.facts, 记得: input.notes, 刚才: input.turns.map((t) => `${t.you} ${t.it}`), 主人说: input.text };
   for (let i = 0; i < 2; i++) {
     const out = readTalk(await gateway.complete(system, user));
-    const reply = out && check("talk", out.reply, given);
+    const reply = out && check("talk", out.reply, given, lang);
     if (!reply) continue;
-    const note = out.note ? check("talk", out.note, given) : null;
+    const note = out.note ? check("talk", out.note, given, lang) : null;
     return { reply, note: note && [...note].length <= 30 ? note : null, promise: out.promise };
   }
   return null;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { check, say, type Gateway } from "../src/ai";
+import { check, heavyReply, isHeavy, prompt, say, type Gateway } from "../src/ai";
 import { createApp } from "../src/app";
 import { memoryStore } from "../src/store";
 
@@ -19,6 +19,30 @@ describe("checking a line", () => {
     expect(check("morning", "好".repeat(80), facts)).toBeNull();
     expect(check("morning", "", facts)).toBeNull();
     expect(check("morning", null, facts)).toBeNull();
+  });
+});
+
+describe("other languages", () => {
+  it("asks for the language, and gives English room to be longer", () => {
+    expect(prompt("morning", "genki", facts, "ja").system).toContain("日本語");
+    expect(prompt("morning", "genki", facts, "zh").system).not.toContain("English");
+    const line = "I slept so well last night and the little fox came to visit again, what a lovely morning";
+    expect(check("morning", line, facts)).toBeNull();
+    expect(check("morning", line, facts, "en")).toBe(line);
+  });
+  it("keeps medical and AI talk out in every language, without catching ordinary words", () => {
+    expect(check("morning", "You should see a doctor", facts, "en")).toBeNull();
+    expect(check("morning", "As an AI, I think you did great", facts, "en")).toBeNull();
+    expect(check("morning", "病院に行ったほうがいいよ", facts, "ja")).toBeNull();
+    expect(check("morning", "병원에 가 보세요", facts, "ko")).toBeNull();
+    expect(check("morning", "I said I would wait again", facts, "en")).toBe("I said I would wait again");
+    expect(check("morning", "うつくしい朝だね", facts, "ja")).toBe("うつくしい朝だね");
+    expect(check("morning", "약속 지켜 줘서 고마워요", facts, "ko")).toBe("약속 지켜 줘서 고마워요");
+  });
+  it("catches heavy words in every language and answers in the same one", () => {
+    for (const text of ["我不想活了", "I want to die", "死にたい", "죽고 싶어"]) expect(isHeavy(text), text).toBe(true);
+    for (const text of ["今天好累", "I'm tired, want to sleep", "疲れたなあ", "피곤해요"]) expect(isHeavy(text), text).toBe(false);
+    expect(heavyReply("ja")).toContain("ここにいるよ");
   });
 });
 
