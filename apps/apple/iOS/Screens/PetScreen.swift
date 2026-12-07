@@ -47,10 +47,70 @@ struct PetScreen: View {
     private var d: PetDisplay { view.display }
 
     var body: some View {
+        if part == .me { meBody } else { page }
+    }
+
+    /// "它" in the journal (docs/design/27): one page that scrolls, its three parts one under another, and the chips
+    /// that name them stay at the top once the picture has gone by; tap one to go there, and the one you are in is lit.
+    private var meBody: some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                LazyVStack(spacing: 28, pinnedViews: [.sectionHeaders]) {
+                    hero
+                    Section {
+                        facetBlock(.look)
+                        facetBlock(.power)
+                        facetBlock(.record)
+                    } header: {
+                        FacetPicker(facet: $facet) { f in
+                            withAnimation(reduceMotion ? nil : Motion.slow) { proxy.scrollTo(f, anchor: UnitPoint(x: 0.5, y: 0.09)) }
+                        }
+                        .padding(.horizontal, 16).padding(.vertical, 8)
+                        .background(Tone.bg)
+                    }
+                }
+                .padding(.bottom, 32)
+            }
+            .coordinateSpace(name: "petScroll")
+            .onPreferenceChange(FacetTops.self) { tops in
+                // the last part whose top has come up under the chips
+                let now = Facet.allCases.enumerated().last { tops[$0.offset].map { $0 < 150 } ?? false }?.element ?? .look
+                if now != facet { withAnimation(reduceMotion ? nil : Motion.fast) { facet = now } }
+            }
+            .background(Tone.bg)
+            .ignoresSafeArea(.container, edges: inJournal ? [] : .top)
+            .toolbar(.hidden, for: .navigationBar)
+            .onAppear { withAnimation(.smooth(duration: 0.9).delay(0.15)) { statsShown = true } }
+        }
+    }
+
+    @ViewBuilder
+    private func facetBlock(_ f: Facet) -> some View {
+        VStack(spacing: 28) {
+            switch f {
+            case .look:
+                evolution.padding(.horizontal, 16)
+                if !view.partnerChoices.isEmpty { partnerEggs.padding(.horizontal, 16) }
+                rarity.padding(.horizontal, 16)
+            case .power:
+                stats.padding(.horizontal, 16)
+                growth.padding(.horizontal, 16)
+            case .record:
+                JournalBattle(model: model, view: view).padding(.horizontal, 16)
+            }
+        }
+        .id(f)
+        .background {
+            GeometryReader { g in
+                Color.clear.preference(key: FacetTops.self, value: [Facet.allCases.firstIndex(of: f) ?? 0: g.frame(in: .named("petScroll")).minY])
+            }
+        }
+    }
+
+    private var page: some View {
         ScrollView {
             VStack(spacing: 28) {
                 if part != .keepsakes { hero }
-                if part == .me { FacetPicker(facet: $facet).padding(.horizontal, 16) }
                 if part != .keepsakes && shows(.look) {
                     evolution.padding(.horizontal, 16).transition(.opacity)
                     if !view.partnerChoices.isEmpty { partnerEggs.padding(.horizontal, 16).transition(.opacity) }
@@ -530,8 +590,8 @@ struct PetScreen: View {
         VStack(alignment: .leading, spacing: 14) {
             SectionHeader(title: "属性")
             VStack(spacing: 14) {
-                StatRadar(
-                    axes: d.stats.map { StatRadar.Axis(id: $0.id, name: $0.name, value: $0.value) },
+                StatBars(
+                    axes: d.stats.map { StatBars.Axis(id: $0.id, name: $0.name, value: $0.value) },
                     color: Palette.type(d.starter.rawValue),
                     shown: statsShown
                 )
@@ -863,8 +923,17 @@ enum BadgeLook {
 }
 
 /// The three facets of "它" as paper chips under its picture.
+private struct FacetTops: PreferenceKey {
+    static var defaultValue: [Int: CGFloat] = [:]
+    static func reduce(value: inout [Int: CGFloat], nextValue: () -> [Int: CGFloat]) {
+        value.merge(nextValue()) { $1 }
+    }
+}
+
 private struct FacetPicker: View {
     @Binding var facet: PetScreen.Facet
+    /// A chip was tapped: go to that part.
+    var onPick: (PetScreen.Facet) -> Void = { _ in }
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -872,9 +941,10 @@ private struct FacetPicker: View {
             ForEach(PetScreen.Facet.allCases, id: \.self) { f in
                 let on = facet == f
                 Button {
-                    guard !on else { return }
+                    if on { onPick(f); return }
                     JournalSound.paper()
                     withAnimation(reduceMotion ? nil : Motion.base) { facet = f }
+                    onPick(f)
                 } label: {
                     HStack(spacing: 6) {
                         Image(systemName: f.symbol).font(.subheadline.weight(.bold))
