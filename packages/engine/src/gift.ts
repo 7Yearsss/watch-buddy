@@ -32,22 +32,33 @@ export function echoRanking(days: EchoScores[]): EchoType[] {
   return [...ECHO_TYPES].sort((a, b) => score(b) - score(a) || ECHO_TYPES.indexOf(a) - ECHO_TYPES.indexOf(b));
 }
 
-/**
- * The skill a skill gift gives: the type skill of the habit that ran highest. A skill not known yet is learned; one
- * already known gains a star; at five stars the next habit down is tried. `null` when everything is maxed.
- */
-export function giftSkill(
-  ranking: EchoType[],
-  known: SkillId[],
-  stars: Partial<Record<string, number>>,
-): { skill: SkillId; echo: EchoType; learn: boolean } | null {
-  for (const echo of ranking) {
-    const skill = TYPE_SKILL[echo];
-    if (!known.includes(skill)) return { skill, echo, learn: true };
-  }
-  for (const echo of ranking) {
-    const skill = TYPE_SKILL[echo];
-    if ((stars[skill] ?? 0) < STAR_MAX) return { skill, echo, learn: false };
-  }
-  return null;
+export interface SkillOption {
+  skill: SkillId;
+  echo: EchoType;
+  /** Not known yet (learned), else one more star. */
+  learn: boolean;
 }
+
+/**
+ * What a skill gift offers (docs/design/33): up to two type skills of the habits that ran highest, one to choose.
+ * The first is the highest not known yet (else the highest that can still gain a star); the second is the other
+ * way round — a star on a known one beside a new one — so there is a real choice between new and stronger. At five
+ * stars a skill is left out. Empty when everything is maxed.
+ */
+export function giftSkills(ranking: EchoType[], known: SkillId[], stars: Partial<Record<string, number>>): SkillOption[] {
+  const fresh: SkillOption[] = [];
+  const grow: SkillOption[] = [];
+  for (const echo of ranking) {
+    const skill = TYPE_SKILL[echo];
+    if (!known.includes(skill)) fresh.push({ skill, echo, learn: true });
+    else if ((stars[skill] ?? 0) < STAR_MAX) grow.push({ skill, echo, learn: false });
+  }
+  const first = fresh[0] ?? grow[0];
+  if (!first) return [];
+  const second = first.learn ? (grow[0] ?? fresh[1]) : grow[1];
+  return second ? [first, second] : [first];
+}
+
+/** The skill a skill gift gives when nobody chooses: the first option. `null` when everything is maxed. */
+export const giftSkill = (ranking: EchoType[], known: SkillId[], stars: Partial<Record<string, number>>): SkillOption | null =>
+  giftSkills(ranking, known, stars)[0] ?? null;

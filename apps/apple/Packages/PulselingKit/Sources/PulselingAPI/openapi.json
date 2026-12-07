@@ -960,6 +960,40 @@
                     "beans": {
                       "type": "integer",
                       "description": "Beans, when the book already had the item"
+                    },
+                    "options": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "skill": {
+                            "type": "string"
+                          },
+                          "skillName": {
+                            "type": "string"
+                          },
+                          "echo": {
+                            "type": "string",
+                            "description": "The habit it follows (echo type)"
+                          },
+                          "learn": {
+                            "type": "boolean",
+                            "description": "Not known yet (learned), else one more star"
+                          },
+                          "stars": {
+                            "type": "integer",
+                            "description": "Stars it has now (before this gift)"
+                          }
+                        },
+                        "required": [
+                          "skill",
+                          "skillName",
+                          "echo",
+                          "learn",
+                          "stars"
+                        ]
+                      },
+                      "description": "A skill gift still to choose (pick one with POST /v1/gift/pick); present until chosen. The first is taken when the next morning comes unchosen"
                     }
                   },
                   "required": [
@@ -3227,6 +3261,18 @@
           "name"
         ]
       },
+      "GiftPick": {
+        "type": "object",
+        "properties": {
+          "skill": {
+            "type": "string",
+            "maxLength": 40
+          }
+        },
+        "required": [
+          "skill"
+        ]
+      },
       "FriendsView": {
         "type": "object",
         "properties": {
@@ -5479,6 +5525,59 @@
         "responses": {
           "200": {
             "description": "Named",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PetView"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or unknown token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No pet yet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/gift/pick": {
+      "post": {
+        "operationId": "pickGift",
+        "summary": "Choose one of this morning's skill gift options (nothing changes when it is not on offer)",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GiftPick"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Chosen",
             "content": {
               "application/json": {
                 "schema": {

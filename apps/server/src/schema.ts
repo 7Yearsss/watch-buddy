@@ -70,7 +70,8 @@ export const EvolveBody = z.object({ variant }).openapi("Evolve");
 // assault beats ambush beats guard beats assault. Registered without a description: a described $ref becomes an allOf wrapper in the Swift client.
 export const SparTactic = z.enum(["assault", "ambush", "guard"]).openapi("SparTactic");
 export const NameBody = z.object({ name: z.string().max(40) }).openapi("PetName");
-export const DefenceBody = z.object({ tactic: SparTactic }).openapi("Defence");
+export const GiftPickBody = z.object({ skill: z.string().max(40) }).openapi("GiftPick");
+export const DefenceBody =z.object({ tactic: SparTactic }).openapi("Defence");
 export const AddFriendBody = z.object({ code: z.string().min(4).max(12) }).openapi("AddFriend");
 export const SparBody = z.object({ attack: SparTactic, charge: z.number().min(0).max(1) }).openapi("Spar");
 export const ReactBody = z.object({ emoji: z.enum(["grr", "respect", "lol"]) }).openapi("React");
@@ -426,6 +427,18 @@ export const PetView = z
               item: z.string().optional(),
               itemName: z.string().optional(),
               beans: z.number().int().optional().openapi({ description: "Beans, when the book already had the item" }),
+              options: z
+                .array(
+                  z.object({
+                    skill: z.string(),
+                    skillName: z.string(),
+                    echo: z.string().openapi({ description: "The habit it follows (echo type)" }),
+                    learn: z.boolean().openapi({ description: "Not known yet (learned), else one more star" }),
+                    stars: z.number().int().openapi({ description: "Stars it has now (before this gift)" }),
+                  }),
+                )
+                .optional()
+                .openapi({ description: "A skill gift still to choose (pick one with POST /v1/gift/pick); present until chosen. The first is taken when the next morning comes unchosen" }),
             }),
           )
           .openapi({ description: "This morning's gifts, oldest first; empty most days" }),

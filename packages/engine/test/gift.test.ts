@@ -4,6 +4,7 @@ import {
   echoRanking,
   giftKind,
   giftSkill,
+  giftSkills,
   hatch,
   petCombatant,
   STAR_MAX,
@@ -44,6 +45,27 @@ describe("growth steps and gifts (docs/design/33)", () => {
     // maxed top skill: the next one gets the star
     expect(giftSkill(ranking, all, { [TYPE_SKILL.flying]: STAR_MAX })?.echo).toBe("fire");
     expect(giftSkill(ranking, all, Object.fromEntries(all.map((s) => [s, STAR_MAX])))).toBeNull();
+  });
+
+  it("a skill gift offers two: a new skill beside a star on a known one, never a maxed one", () => {
+    const ranking = echoRanking(days({ flying: 0.8, fire: 0.3 }));
+    const only = (n: number) => ranking.slice(0, n).map((t) => TYPE_SKILL[t]);
+    // nothing known yet: two new ones
+    expect(giftSkills(ranking, ["tackle"], {}).map((o) => o.learn)).toEqual([true, true]);
+    // top known: the next new one first, the star on the known one beside it
+    const o = giftSkills(ranking, ["tackle", ...only(1)], {});
+    expect(o).toEqual([
+      { skill: TYPE_SKILL.fire, echo: "fire", learn: true },
+      { skill: TYPE_SKILL.flying, echo: "flying", learn: false },
+    ]);
+    // all known: two stars, the second habit down for the second
+    const all = ranking.map((t) => TYPE_SKILL[t]);
+    expect(giftSkills(ranking, all, {}).map((x) => x.echo)).toEqual([ranking[0], ranking[1]]);
+    // one thing left: one option; nothing left: none
+    const maxed = Object.fromEntries(all.map((s) => [s, STAR_MAX]));
+    expect(giftSkills(ranking, all, { ...maxed, [TYPE_SKILL.fire]: 0 })).toHaveLength(1);
+    expect(giftSkills(ranking, all, maxed)).toEqual([]);
+    for (const x of giftSkills(ranking, all, { [TYPE_SKILL.flying]: STAR_MAX })) expect(x.skill).not.toBe(TYPE_SKILL.flying);
   });
 
   it("stars add 2% power each, five at most, and only to a pet's own skills in a fight", () => {

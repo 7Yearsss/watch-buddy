@@ -28,6 +28,7 @@ import {
   setTarget,
   setDefence,
   setPetName,
+  pickGift,
   worldAct,
   WorldRefusal,
   type WorldAction,
@@ -57,7 +58,7 @@ import {
 } from "@pulseling/game";
 import { hashToken, newToken } from "./auth";
 import { AppleProofError, verifyIdentityToken, verifyNotice, verifyTransaction, type AppleKeys, type AppStoreNotice, type AppStoreTransaction } from "./apple";
-import { LineBody, LineView, TalkBody, TalkView, TalkNotes, Account, ApiError, ConfigBody, PublicConfig, Charge, ChatBody, DayResponse, DayUpload, EvolveBody, LoadoutBody, NewGame, PetView, TargetBody, AddFriendBody, DefenceBody, FriendsView, NameBody, ReactBody, SparBody, SparOutcome } from "./schema";
+import { LineBody, LineView, TalkBody, TalkView, TalkNotes, Account, ApiError, ConfigBody, PublicConfig, Charge, ChatBody, DayResponse, DayUpload, EvolveBody, LoadoutBody, NewGame, PetView, TargetBody, AddFriendBody, DefenceBody, GiftPickBody, FriendsView, NameBody, ReactBody, SparBody, SparOutcome } from "./schema";
 import { friendsView, nameOf, namesOf, TOGETHER_GOAL, togetherKey, weekSteps, record, sparSummary, type StoredSpar } from "./friends";
 import { squadView, SQUAD_MAX } from "./squads";
 import { privacyPage } from "./legal";
@@ -905,6 +906,14 @@ export function createApp(deps: Deps) {
     async (c) => {
       const { name } = c.req.valid("json");
       return c.json(await viewAfter(c.get("locale"), c.get("userId"), (s) => setPetName(s, name)), 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({ method: "post", path: "/v1/gift/pick", operationId: "pickGift", summary: "Choose one of this morning's skill gift options (nothing changes when it is not on offer)", ...authed, request: body(GiftPickBody), responses: { 200: json(PetView, "Chosen"), 401: errors[401], 404: errors[404] } }),
+    async (c) => {
+      const { skill } = c.req.valid("json");
+      return c.json(await viewAfter(c.get("locale"), c.get("userId"), (s) => pickGift(s, skill)), 200);
     },
   );
 

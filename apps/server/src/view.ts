@@ -135,6 +135,13 @@ function steps(s: GameState, T: (x: Parameters<typeof t>[0]) => string) {
       item: g.item,
       itemName: g.item ? T(itemMsg(g.item)) : undefined,
       beans: g.beans,
+      options: g.options?.map((o) => ({
+        skill: o.skill as string,
+        skillName: T(skillMsg(o.skill)),
+        echo: o.echo as string,
+        learn: o.learn,
+        stars: s.pet.skillStars?.[o.skill] ?? 0,
+      })),
     })),
   };
 }

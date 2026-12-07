@@ -39,7 +39,8 @@ import {
   DUPLICATE_BEANS,
   echoRanking,
   giftKind,
-  giftSkill,
+  giftSkills,
+  STAR_MAX,
   stepsOf,
   type GiftKind,
   pickWeakness,
@@ -124,6 +125,8 @@ export interface GiftReport {
   /** item: the item, and the beans it became when the book already had it. */
   item?: string;
   beans?: number;
+  /** skill gift still to choose: the options (one is taken when the next morning comes and none was chosen). Gone once chosen. */
+  options?: { skill: SkillId; echo: EchoType; learn: boolean }[];
 }
 
 /** This week's weakness (docs/design/31): the habit that makes the boss easier, and how full its gauge is. */
@@ -569,6 +572,8 @@ export function liveDay(prev: GameState, input: DayInput): GameState {
  * luck. After an item the next one is never an item. Idempotent: it only opens steps not opened yet.
  */
 function settleSteps(s: GameState, date: string) {
+  // A skill gift nobody chose from yesterday takes its first option.
+  for (const g of s.gifts) if (g.options) applySkill(s, g, g.options[0]!);
   s.gifts = [];
   const due = Math.min(3, stepsOf(s.pet.totalGrowth) - s.steps.done);
   s.steps.done = stepsOf(s.pet.totalGrowth);
@@ -580,22 +585,16 @@ function settleSteps(s: GameState, date: string) {
     const echo = ranking[0]!;
     const gift: GiftReport = { date, kind, echo };
     if (kind === "skill") {
-      const pick = giftSkill(ranking, knownSkills(s.pet, s.learned), s.pet.skillStars ?? {});
-      if (pick) {
-        gift.skill = pick.skill;
-        gift.echo = pick.echo;
-        gift.learned = pick.learn;
-        if (pick.learn) {
-          s.learned.push(pick.skill);
-          gift.stars = 0;
-        } else {
-          const stars = (s.pet.skillStars?.[pick.skill] ?? 0) + 1;
-          s.pet = { ...s.pet, skillStars: { ...s.pet.skillStars, [pick.skill]: stars } };
-          gift.stars = stars;
-        }
-      } else {
+      const options = giftSkills(ranking, knownSkills(s.pet, s.learned), s.pet.skillStars ?? {});
+      if (!options.length) {
         kind = "item";
         gift.kind = "item";
+      } else if (options.length > 1 && !s.gifts.some((g) => g.options)) {
+        // One choice a morning; a second skill gift the same morning takes its first option.
+        gift.options = options;
+        gift.echo = options[0]!.echo;
+      } else {
+        applySkill(s, gift, options[0]!);
       }
     }
     if (kind === "item") {
@@ -615,7 +614,34 @@ function settleSteps(s: GameState, date: string) {
   }
 }
 
-const PLACE_ITEMS_FLAT = new Set(Object.values(PLACE_ITEMS).flat());
+/** A skill gift lands: the skill is learned, or gains a star when it is known by now. */
+function applySkill(s: GameState, gift: GiftReport, pick: { skill: SkillId; echo: EchoType }) {
+  delete gift.options;
+  gift.skill = pick.skill;
+  gift.echo = pick.echo;
+  if (!knownSkills(s.pet, s.learned).includes(pick.skill)) {
+    s.learned.push(pick.skill);
+    gift.learned = true;
+    gift.stars = 0;
+  } else {
+    const stars = Math.min(STAR_MAX, (s.pet.skillStars?.[pick.skill] ?? 0) + 1);
+    s.pet = { ...s.pet, skillStars: { ...s.pet.skillStars, [pick.skill]: stars } };
+    gift.learned = false;
+    gift.stars = stars;
+  }
+}
+
+/** Choose one of this morning's skill gift options. Anything else (no such option, already chosen) changes nothing. */
+export function pickGift(prev: GameState, skill: string): GameState {
+  const i = prev.gifts.findIndex((g) => g.options?.some((o) => o.skill === skill));
+  if (i < 0) return prev;
+  const s: GameState = structuredClone(prev);
+  const gift = s.gifts[i]!;
+  applySkill(s, gift, gift.options!.find((o) => o.skill === skill)!);
+  return s;
+}
+
+const PLACE_ITEMS_FLAT =new Set(Object.values(PLACE_ITEMS).flat());
 const placeOf = (item: string) => (Object.entries(PLACE_ITEMS) as [string, string[]][]).find(([, items]) => items.includes(item))?.[0];
 
 const WAKE_GIFT = 15;
