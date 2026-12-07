@@ -252,8 +252,8 @@ struct JournalToday: View {
         let weeks = Dictionary(view.weeks.map { ($0.metric.rawValue, $0) }, uniquingKeysWith: { a, _ in a })
         let steps = model.stepsSoFar
         let usualSteps = view.usual?.steps ?? weeks["steps"]?.thisWeek
-        let usualSleep = view.usual?.sleepMinutes ?? sleep?.lastWeek
         let sleep = weeks["sleep"]
+        let usualSleep = view.usual?.sleepMinutes ?? sleep?.lastWeek
         let workouts = weeks["workouts"]
         return HStack(spacing: 8) {
             Button { showSteps = true } label: {
