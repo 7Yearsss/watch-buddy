@@ -33,6 +33,7 @@ struct WorldHome: View {
     @State private var pocketShown = false
     /// The tent's inside (Room.swift).
     @State private var roomShown = false
+    @State private var roomFed: RoomFeed?
     /// The notice board (docs/design/19), and what the last outing brought back, shown once when it's home.
     @State private var boardShown = false
     @State private var homeWith: OutingBack?
@@ -143,7 +144,7 @@ struct WorldHome: View {
         .modifier(RoomOverlay(
             shown: $roomShown, look: PetFigure.Look(view.display), away: view.world?.outing != nil || view.world?.trip != nil,
             mail: model.friends?.gifts.count ?? 0, slept: view.card?.night.text,
-            keepsakes: (view.world?.pocket ?? []).map(\.item).filter { ["acorn", "clover", "shell", "star"].contains($0) },
+            keepsakes: (view.world?.pocket ?? []).map(\.item).filter { ["acorn", "clover", "shell", "star"].contains($0) }, fed: roomFed,
             board: { boardShown = true }, shelf: { show(.keepsakes) }, kitchen: { pocketShown = true }, post: openGifts))
         .onChange(of: view.world?.back?.at) { _, at in
             // Home from an outing: once it has walked back up the path, what it brought.
@@ -164,8 +165,14 @@ struct WorldHome: View {
         .sheet(isPresented: $pocketShown) {
             PocketSheet(items: pocketItems) { item in
                 pocketShown = false
-                roomShown = false  // it takes the food outside
-                use(item)
+                if roomShown, PocketSheet.foods.contains(item), (view.world?.bitesLeft ?? 0) > 0 {
+                    // fed at the stove, in the room
+                    roomFed = RoomFeed(item: item)
+                    Task { await model.world(.eat(item: item)) }
+                } else {
+                    roomShown = false  // anything else it takes outside
+                    use(item)
+                }
             }
         }
             .overlay(alignment: .top) { if visit == nil { topBar.transition(.opacity) } }

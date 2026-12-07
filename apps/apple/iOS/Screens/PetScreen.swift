@@ -195,6 +195,7 @@ struct PetScreen: View {
                     }
                     if view.petName != nil { Pill(text: title) }
                     Pill(text: d.personalityName.localizedCapitalized)
+                    Pill(text: String(localized: "第 \(d.activeDays) 天"))
                     if d.shiny { Pill(text: String(localized: "闪光"), color: .orange) }
                 }
             }
@@ -620,7 +621,6 @@ struct PetScreen: View {
                 }
                 .accessibilityElement()
                 .accessibilityLabel(Text("\(d.rarityStars) 星"))
-                Label("\(d.activeDays) 天", systemImage: "flame.fill").font(.caption.weight(.semibold).monospacedDigit()).foregroundStyle(Tone.muted)
             }
             .surface()
         }

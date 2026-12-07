@@ -16,6 +16,8 @@ struct Room: View {
     var slept: String?
     /// The souvenirs it has brought back from trips (up to two stand on top of the shelf).
     var keepsakes: [String] = []
+    /// Something from the pocket to eat: it falls from above, the pet hops and a heart rises.
+    var fed: RoomFeed?
     var onBoard: () -> Void
     var onShelf: () -> Void
     var onKitchen: () -> Void
@@ -29,6 +31,8 @@ struct Room: View {
     @State private var bumped: RoomPlan.Piece?
     /// Bumped by every new errand, so an older walk's arrival does nothing.
     @State private var errand = 0
+    @State private var biteItem: String?
+    @State private var biteAt = Date.distantPast
     @State private var sky: String?
     @State private var night = WorldEngine.timeOfDay(.now) == .night
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -47,6 +51,17 @@ struct Room: View {
         .task { await arrive() }
         .task { sky = await SkyReader.shared.kind() }
         .animation(reduceMotion ? nil : Motion.pop, value: sleeping)
+        .onChange(of: fed) { _, f in
+            guard let f else { return }
+            wake()
+            let at = Date()
+            biteItem = f.item
+            biteAt = at
+            Task {
+                try? await Task.sleep(for: .seconds(1.8))
+                if biteAt == at { biteItem = nil }
+            }
+        }
         .accessibilityElement(children: .contain)
         .accessibilityAction(.escape) { onLeave() }
     }
@@ -60,7 +75,7 @@ struct Room: View {
             }
             TimelineView(.animation) { tl in
                 let here = walk.at(tl.date)
-                furniture(s, pet: here.point, moving: here.moving)
+                furniture(s, pet: here.point, moving: here.moving, now: tl.date)
             }
             Color.clear.contentShape(Rectangle())
                 .onTapGesture(count: 1, coordinateSpace: .local) { floorTap($0, s) }
@@ -83,8 +98,12 @@ struct Room: View {
         }
     }
 
-    private func furniture(_ s: CGFloat, pet: CGPoint, moving: Bool) -> some View {
-        ZStack(alignment: .topLeading) {
+    private func furniture(_ s: CGFloat, pet: CGPoint, moving: Bool, now: Date) -> some View {
+        let age = now.timeIntervalSince(biteAt)
+        let eating = biteItem != nil && age < 1.6
+        // it hops once when the food lands
+        let hop = eating && !reduceMotion && age > 0.35 && age < 0.75 ? sin((age - 0.35) / 0.4 * .pi) * 5 : 0
+        return ZStack(alignment: .topLeading) {
             ForEach(RoomPlan.Piece.allCases, id: \.self) { p in piece(p, s) }
             if !away {
                 let z = RoomPlan.bedZone.contains(pet) ? 131 : Double(pet.y)
@@ -92,10 +111,26 @@ struct Room: View {
                     .frame(width: 22 * s, height: 6 * s)
                     .position(x: pet.x * s, y: pet.y * s)
                     .zIndex(z - 0.1)
-                PetFigure(look: look, size: 48 * s, action: sleeping ? .sleep : (moving || looking) ? .happy : .idle)
+                PetFigure(look: look, size: 48 * s, action: sleeping ? .sleep : (moving || looking || eating) ? .happy : .idle)
                     .scaleEffect(x: face, y: 1)
-                    .position(x: pet.x * s, y: (pet.y - RoomArt.foot(look) + 24) * s)
+                    .position(x: pet.x * s, y: (pet.y - RoomArt.foot(look) + 24 - hop) * s)
                     .zIndex(z)
+                if eating, let item = biteItem, let sheet = WorldArt.sheet("world-i-\(item)") {
+                    if age < 0.35 {
+                        let q = reduceMotion ? 1 : age / 0.35
+                        Image(decorative: sheet, scale: 1).interpolation(.none).resizable()
+                            .frame(width: Double(sheet.width) * s, height: Double(sheet.height) * s)
+                            .position(x: pet.x * s, y: (pet.y - 52 + 30 * q) * s)
+                            .zIndex(z + 0.1)
+                    } else {
+                        let r = min(1, (age - 0.35) / 1.2)
+                        Image(systemName: "heart.fill")
+                            .font(.system(size: 5 * s)).foregroundStyle(Color(red: 0.93, green: 0.35, blue: 0.4))
+                            .position(x: pet.x * s, y: (pet.y - 44 - 14 * r) * s)
+                            .opacity(1 - r)
+                            .zIndex(z + 0.1)
+                    }
+                }
             }
             if mail > 0 {
                 let f = RoomPlan.frame(.post)
@@ -436,6 +471,12 @@ enum RoomArt {
     }
 }
 
+/// Something fed to the pet from the room's stove; a new one each time.
+struct RoomFeed: Equatable {
+    let id = UUID()
+    let item: String
+}
+
 /// Opens the room over the home screen: the tent's door was tapped.
 struct RoomOverlay: ViewModifier {
     @Binding var shown: Bool
@@ -444,6 +485,7 @@ struct RoomOverlay: ViewModifier {
     let mail: Int
     var slept: String?
     var keepsakes: [String] = []
+    var fed: RoomFeed?
     let board: () -> Void
     let shelf: () -> Void
     let kitchen: () -> Void
@@ -453,7 +495,7 @@ struct RoomOverlay: ViewModifier {
         content
             .overlay {
                 if shown {
-                    Room(look: look, away: away, mail: mail, slept: slept, keepsakes: keepsakes,
+                    Room(look: look, away: away, mail: mail, slept: slept, keepsakes: keepsakes, fed: fed,
                          onBoard: board, onShelf: shelf, onKitchen: kitchen, onPost: post,
                          onLeave: { shown = false })
                         .transition(.opacity.combined(with: .scale(scale: 0.97)))
