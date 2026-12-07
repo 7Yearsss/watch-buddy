@@ -26,15 +26,15 @@ struct SquadCard: View {
                         .frame(width: 60, height: 60)
                         .background(Palette.type(inv.starter).opacity(0.16), in: .circle)
                     Text(inv.fromName).font(.headline).lineLimit(1)
-                    Image(systemName: "person.2.fill").foregroundStyle(Tone.muted)
+                    PixelIcon(name: "Talk", size: 22)
                     Spacer(minLength: 4)
                     Button { Task { await model.declineSquad(inv.squadId) } } label: {
-                        Image(systemName: "xmark").font(.headline).frame(width: 44, height: 44)
+                        PixelGlyph(kind: .cross, color: Tone.muted, size: 16).frame(width: 44, height: 44)
                     }
                     .buttonStyle(.plain).foregroundStyle(Tone.muted).background(Tone.chip, in: .circle)
                     .accessibilityLabel(Text("不了"))
                     Button { Task { await model.joinSquad(inv.squadId) } } label: {
-                        Image(systemName: "checkmark").font(.headline).frame(width: 44, height: 44)
+                        PixelGlyph(kind: .check, color: .white, size: 16).frame(width: 44, height: 44)
                     }
                     .buttonStyle(.plain).foregroundStyle(.white).background(Palette.good.gradient, in: .circle)
                     .accessibilityLabel(Text("加入"))
@@ -110,15 +110,13 @@ struct SquadCard: View {
 
             if s.cleared {
                 Button { Task { await model.claimSquad() } } label: {
-                    Image(systemName: s.claimed ? "flag.checkered" : "gift.fill")
-                        .font(.title2.weight(.bold))
+                    PixelIcon(name: s.claimed ? "Amulet" : "Money", size: 30)
                         .frame(maxWidth: .infinity, minHeight: 52)
-                        .contentTransition(.symbolEffect(.replace))
                 }
                 .mainButton()
                 .tint(Color(red: 0.96, green: 0.72, blue: 0.25))
                 .disabled(s.claimed || model.busy == "squad-claim")
-                .changeEffect(.spray(origin: .center) { Image(systemName: "star.fill").foregroundStyle(.yellow) }, value: s.claimed, isEnabled: s.claimed && !reduceMotion)
+                .changeEffect(.spray(origin: .center) { PixelGlyph(kind: .star, color: ItemLook.gold, size: 16) }, value: s.claimed, isEnabled: s.claimed && !reduceMotion)
                 .sound(.chest, trigger: s.claimed)
                 .accessibilityLabel(s.claimed ? Text("已领取") : Text("领取"))
                 .transition(.scale(scale: 0.9).combined(with: .opacity))
@@ -215,7 +213,7 @@ struct SquadCard: View {
                     .overlay(Circle().stroke(m.inToday ? Palette.good : .clear, lineWidth: 3))
                     .overlay(alignment: .bottomTrailing) {
                         if m.me { Circle().fill(Palette.accent).frame(width: 12, height: 12).overlay(Circle().stroke(Tone.card, lineWidth: 2)) }
-                        if m.pending { Image(systemName: "hourglass").font(.caption.weight(.bold)).foregroundStyle(Tone.muted) }
+                        if m.pending { PixelGlyph(kind: .question, color: Tone.muted, size: 12) }
                     }
                     .transition(.movingParts.pop(Palette.good))
             }
@@ -225,7 +223,7 @@ struct SquadCard: View {
                         Button(f.name) { Task { await model.inviteToSquad(f.id) } }
                     }
                 } label: {
-                    Image(systemName: "plus").font(.title3.weight(.bold))
+                    PixelGlyph(kind: .plus, color: Tone.muted, size: 20)
                         .frame(width: 64, height: 64)
                         .foregroundStyle(Tone.muted)
                         .overlay(Circle().strokeBorder(style: StrokeStyle(lineWidth: 1.5, dash: [5, 4])).foregroundStyle(Palette.faint))

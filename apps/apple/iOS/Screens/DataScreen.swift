@@ -222,7 +222,7 @@ struct SleepChart: View {
                     x: .value("日期", Self.key(night)),
                     y: .value("睡眠", shown ? (night.minutes.map { $0 / 60 } ?? 0.3) : 0)
                 )
-                .cornerRadius(6)
+                .cornerRadius(0)
                 .foregroundStyle(
                     night.minutes == nil ? AnyShapeStyle(Palette.faint.opacity(0.35))
                     : night.date == latest ? AnyShapeStyle(Palette.accent.gradient)
@@ -248,7 +248,7 @@ struct SleepChart: View {
                                     Label {
                                         Text(Calendar.current.startOfDay(for: .now).addingTimeInterval(bedtime * 60), format: .dateTime.hour().minute())
                                     } icon: {
-                                        Image(systemName: "moon.zzz")
+                                        PixelIcon(name: "Moon", size: 12)
                                     }
                                     .labelStyle(.titleAndIcon)
                                     .font(.caption2.weight(.semibold).monospacedDigit())
@@ -256,7 +256,7 @@ struct SleepChart: View {
                                 }
                             }
                             .padding(.horizontal, 8).padding(.vertical, 4)
-                            .glassCapsule()
+                            .pixelBox(fill: Paper.card, border: Paper.soft.opacity(0.6), notch: 2)
                         }
                 }
             }
@@ -305,7 +305,7 @@ struct GrowthChart: View {
                 x: .value("日期", String(day.date.suffix(2))),
                 y: .value("成长", shown ? max(day.gain, day.worn ? 0 : 1) : 0)
             )
-            .cornerRadius(6)
+            .cornerRadius(0)
             .foregroundStyle(
                 !day.worn ? AnyShapeStyle(Palette.faint.opacity(0.35))
                 : day.date == latest ? AnyShapeStyle(Palette.accent.gradient)
@@ -314,10 +314,10 @@ struct GrowthChart: View {
             .opacity(selected == nil || selected == String(day.date.suffix(2)) ? 1 : 0.4)
             .annotation(position: .top, spacing: 4) {
                 if !day.worn {
-                    Image(systemName: "applewatch.slash").font(.caption2).foregroundStyle(Palette.faint)
+                    PixelGlyph(kind: .question, color: Palette.faint, size: 10)
                         .accessibilityHidden(true)
                 } else if day.date == best, selected == nil {
-                    Image(systemName: "star.fill").font(.caption2).foregroundStyle(.yellow).opacity(shown ? 1 : 0)
+                    PixelGlyph(kind: .star, color: ItemLook.gold, size: 12).opacity(shown ? 1 : 0)
                         .accessibilityHidden(true)
                 }
             }
@@ -329,7 +329,7 @@ struct GrowthChart: View {
                     .annotation(position: .top) {
                         Text("+\(day.gain)").font(.caption.weight(.bold).monospacedDigit())
                             .padding(.horizontal, 8).padding(.vertical, 4)
-                            .glassCapsule()
+                            .pixelBox(fill: Paper.card, border: Paper.soft.opacity(0.6), notch: 2)
                     }
             }
         }
@@ -397,7 +397,7 @@ struct WeeklyQuality: View {
                     x: .value("日期", week.label),
                     y: .value("状态", shown ? (week.average ?? 2) : 0)
                 )
-                .cornerRadius(6)
+                .cornerRadius(0)
                 .foregroundStyle(
                     week.average == nil ? AnyShapeStyle(Palette.faint.opacity(0.35))
                     : week.label == latest ? AnyShapeStyle(tint.gradient)
@@ -406,7 +406,7 @@ struct WeeklyQuality: View {
                 .opacity(selected == nil || selected == week.label ? 1 : 0.4)
                 .annotation(position: .top, spacing: 4) {
                     if week.average == nil {
-                        Image(systemName: "applewatch.slash").font(.caption2).foregroundStyle(Palette.faint)
+                        PixelGlyph(kind: .question, color: Palette.faint, size: 10)
                             .accessibilityHidden(true)
                     }
                 }
@@ -423,7 +423,7 @@ struct WeeklyQuality: View {
                                     .font(.caption.weight(.bold).monospacedDigit())
                             }
                             .padding(.horizontal, 8).padding(.vertical, 4)
-                            .glassCapsule()
+                            .pixelBox(fill: Paper.card, border: Paper.soft.opacity(0.6), notch: 2)
                         }
                 }
             }
@@ -503,11 +503,11 @@ struct QualityCalendar: View {
             ForEach(Array(cols.enumerated()), id: \.offset) { c, column in
                 VStack(spacing: 4) {
                     ForEach(column) { cell in
-                        RoundedRectangle(cornerRadius: 4, style: .continuous)
+                        Rectangle()
                             .fill(fill(cell))
                             .overlay {
-                                if cell.quality == -1 { RoundedRectangle(cornerRadius: 4).strokeBorder(Palette.faint, lineWidth: 1) }
-                                if cell.last { RoundedRectangle(cornerRadius: 4).strokeBorder(Palette.ink, lineWidth: 1.5) }
+                                if cell.quality == -1 { Rectangle().strokeBorder(Palette.faint, lineWidth: 1) }
+                                if cell.last { Rectangle().strokeBorder(Palette.ink, lineWidth: 2) }
                             }
                             .aspectRatio(1, contentMode: .fit)
                             .scaleEffect(picked == cell.id ? 1.25 : 1)
@@ -575,7 +575,7 @@ struct WeekCompare: View {
     @State private var shown = false
 
     private func icon(_ m: String) -> String {
-        ["steps": "figure.walk", "sleep": "bed.double.fill", "workouts": "flame.fill", "stand": "figure.stand"][m] ?? "circle"
+        ["steps": "Boot", "sleep": "Moon", "workouts": "Fireball", "stand": "Armor"][m] ?? "OrbLight"
     }
 
     /// The measure in words, for VoiceOver (on screen it's only the icon).
@@ -609,7 +609,7 @@ struct WeekCompare: View {
                 let top = max(r.now, r.before, 1)
                 HStack(spacing: 12) {
                     VStack(spacing: 2) {
-                        Image(systemName: icon(r.metric)).font(.body.weight(.semibold)).foregroundStyle(Palette.accent)
+                        PixelIcon(name: icon(r.metric), size: 24)
                         name(r.metric).font(.caption2.weight(.semibold)).foregroundStyle(Tone.muted)
                     }
                     .frame(width: 36)
@@ -622,9 +622,8 @@ struct WeekCompare: View {
                         Text(value(r.metric, r.before)).font(.caption.monospacedDigit()).foregroundStyle(Tone.muted)
                     }
                     .frame(width: 64, alignment: .trailing)
-                    Image(systemName: r.now > r.before ? "arrow.up.right" : r.now < r.before ? "arrow.down.right" : "equal")
-                        .font(.caption.weight(.heavy))
-                        .foregroundStyle(r.now > r.before ? Palette.good : r.now < r.before ? Palette.bad : Palette.muted)
+                    PixelGlyph(kind: r.now > r.before ? .up : r.now < r.before ? .down : .level,
+                               color: r.now > r.before ? Paper.good : r.now < r.before ? Paper.fire : Paper.soft, size: 12)
                         .frame(width: 18)
                 }
                 .accessibilityElement(children: .ignore)
@@ -637,7 +636,7 @@ struct WeekCompare: View {
 
     private func legend(strong: Bool, _ label: Text) -> some View {
         HStack(spacing: 5) {
-            Capsule().fill(strong ? AnyShapeStyle(Palette.accent.gradient) : AnyShapeStyle(Palette.faint.opacity(0.6)))
+            Rectangle().fill(strong ? Paper.good : Paper.well)
                 .frame(width: 16, height: strong ? 8 : 5)
             label.font(.caption.weight(.semibold)).foregroundStyle(Tone.muted)
         }
@@ -645,11 +644,7 @@ struct WeekCompare: View {
     }
 
     private func bar(_ p: Double, strong: Bool) -> some View {
-        GeometryReader { g in
-            Capsule().fill(strong ? AnyShapeStyle(Palette.accent.gradient) : AnyShapeStyle(Palette.faint.opacity(0.6)))
-                .frame(width: max(6, g.size.width * (shown ? p : 0)))
-        }
-        .frame(height: strong ? 8 : 5)
+        PixelBar(value: shown ? p : 0, color: strong ? Paper.good : Paper.well, segments: 20, height: strong ? 9 : 6)
     }
 }
 
@@ -664,7 +659,7 @@ struct ScaleLegend: View {
             Spacer()
             Text(low).font(.caption2.weight(.semibold)).foregroundStyle(Tone.muted)
             ForEach(0..<5, id: \.self) { i in
-                RoundedRectangle(cornerRadius: 3, style: .continuous)
+                Rectangle()
                     .fill(tint.opacity(0.2 + 0.8 * Double(i) / 4))
                     .frame(width: 14, height: 14)
             }

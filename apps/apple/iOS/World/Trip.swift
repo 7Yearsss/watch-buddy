@@ -24,6 +24,16 @@ enum Trips {
         }
     }
 
+    /// The place's pixel icon.
+    static func pixel(_ id: String) -> String {
+        switch id {
+        case "meadow": "OrbPlant"
+        case "forest": "BookPlant"
+        case "seaside": "OrbWater"
+        default: "Snow"
+        }
+    }
+
     static func symbol(_ id: String) -> String {
         switch id {
         case "meadow": "leaf.fill"

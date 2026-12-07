@@ -28,7 +28,7 @@ struct PixelIcon: View {
 /// Small shapes drawn on a pixel grid (a star, a heart, a lock...), in one colour.
 struct PixelGlyph: View {
     enum Kind {
-        case star, heart, lock, check, plus, question, flag, cross, skip
+        case star, heart, lock, check, plus, question, flag, cross, skip, up, down, level
 
         fileprivate var rows: [String] {
             switch self {
@@ -40,6 +40,9 @@ struct PixelGlyph: View {
             case .question: [".###.", "#...#", "....#", "..##.", "..#..", ".....", "..#.."]
             case .flag: ["##.....", "####...", "#####..", "####...", "#......", "#......", "#......"]
             case .cross: ["##...##", "###.###", ".#####.", "..###..", ".#####.", "###.###", "##...##"]
+            case .up: ["..#..", ".###.", "#####", "..#..", "..#.."]
+            case .down: ["..#..", "..#..", "#####", ".###.", "..#.."]
+            case .level: ["#####", ".....", "#####"]
             case .skip: ["#....#", "##...#", "###..#", "####.#", "###..#", "##...#", "#....#"]
             }
         }
@@ -298,5 +301,17 @@ private enum BurstSheet {
         guard let cut = sheet?.cropping(to: CGRect(x: (n % 7) * 100, y: (n / 7) * 100, width: 100, height: 100)) else { return nil }
         cells[n] = cut
         return cut
+    }
+}
+
+/// The pixel icon of each of the eight types' echoes (what grows it: steps, sleep, deep sleep, energy, strength, cardio,
+/// intervals, active days).
+enum EchoLook {
+    static func pixel(_ type: String) -> String {
+        let table: [String: String] = [
+            "grass": "Boot", "water": "Moon", "shadow": "OrbDarkness", "fire": "Fireball",
+            "fighting": "Punch", "flying": "BookWind", "electric": "BookThunder", "ground": "RockSpike",
+        ]
+        return table[type] ?? "OrbLight"
     }
 }

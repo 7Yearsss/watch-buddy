@@ -129,18 +129,18 @@ struct JournalToday: View {
         let home = tallyHome()
         var rows: [AnyView] = []
         rows.append(AnyView(HStack(spacing: 10) {
-            Image(systemName: Self.nightIcon(card.night.icon.rawValue)).font(.title3).foregroundStyle(Paper.night)
+            PixelIcon(name: Self.nightIcon(card.night.icon.rawValue), size: 28)
             Text(card.night.text).font(.headline).lineLimit(2)
             Spacer()
             Text("+\(Int(card.gain.rounded()))")
-                .font(.title2.weight(.black).monospacedDigit())
+                .font(PixelFont.font(24).monospacedDigit())
                 .foregroundStyle(Paper.good)
                 .accessibilityLabel(Text("成长 +\(Int(card.gain.rounded()))"))
         }))
         rows.append(AnyView(GrowthBar(from: card.from, to: card.to)))
         if card.surprise.kind != .small {
             rows.append(AnyView(HStack(spacing: 6) {
-                Image(systemName: card.surprise.kind == .capture ? "sparkles" : "eye").foregroundStyle(Paper.soft)
+                PixelIcon(name: card.surprise.kind == .capture ? "OrbLight" : "Vision", size: 20)
                 Text(card.surprise.label).font(.subheadline.weight(.semibold))
             }))
         }
@@ -215,8 +215,7 @@ struct JournalToday: View {
                         PetFigure(look: .wild(id: v.species, caught: true), size: 56)
                         HStack(spacing: 2) {
                             ForEach(0..<3, id: \.self) { k in
-                                Image(systemName: k < (hearts[v.species] ?? 0) ? "heart.fill" : "heart")
-                                    .font(.system(size: 9)).foregroundStyle(Color(red: 0.86, green: 0.3, blue: 0.35))
+                                PixelGlyph(kind: .heart, color: Color(red: 0.86, green: 0.3, blue: 0.35), filled: k < (hearts[v.species] ?? 0), size: 10)
                             }
                         }
                         HStack(spacing: 3) {
@@ -256,7 +255,7 @@ struct JournalToday: View {
         let workouts = weeks["workouts"]
         return HStack(spacing: 8) {
             Button { showSteps = true } label: {
-                Tile(icon: "shoeprints.fill", tint: Paper.walk, value: steps.map { Self.short($0) } ?? "—", caption: "步数", scope: "今天",
+                Tile(icon: "Boot", tint: Paper.walk, value: steps.map { Self.short($0) } ?? "—", caption: "步数", scope: "今天",
                      trend: Self.trend(steps, usualSteps))
             }
             .buttonStyle(PressScale())
@@ -264,9 +263,9 @@ struct JournalToday: View {
                 StepChart(target: walkTarget) { await model.stepsByHour() }
                     .presentationCompactAdaptation(.popover)
             }
-            Tile(icon: "moon.fill", tint: Paper.night, value: sleep.map { Self.hours($0.thisWeek) } ?? "—", caption: "睡眠", scope: "近 7 晚均值",
+            Tile(icon: "Moon", tint: Paper.night, value: sleep.map { Self.hours($0.thisWeek) } ?? "—", caption: "睡眠", scope: "近 7 晚均值",
                  trend: Self.trend(sleep?.thisWeek, sleep?.lastWeek))
-            Tile(icon: "flame.fill", tint: Paper.fire, value: workouts.map { "\(Int($0.thisWeek.rounded()))" } ?? "—", caption: "运动", scope: "本周次数",
+            Tile(icon: "Fireball", tint: Paper.fire, value: workouts.map { "\(Int($0.thisWeek.rounded()))" } ?? "—", caption: "运动", scope: "本周次数",
                  trend: Self.trend(workouts?.thisWeek, workouts?.lastWeek))
         }
     }
@@ -279,7 +278,7 @@ struct JournalToday: View {
             VStack(alignment: .leading, spacing: 8) {
                 Text(text).font(.headline).fixedSize(horizontal: false, vertical: true)
                 if let progress {
-                    ProgressView(value: progress).tint(Paper.walk)
+                    PixelBar(value: progress, color: Paper.walk, segments: 20, height: 10)
                 }
             }
             Spacer(minLength: 0)
@@ -305,10 +304,10 @@ struct JournalToday: View {
 
     static func nightIcon(_ icon: String) -> String {
         switch icon {
-        case "good": "moon.stars.fill"
-        case "ok": "moon.fill"
-        case "short": "moon.haze.fill"
-        default: "moon.zzz"
+        case "good": "OrbLight"
+        case "ok": "Moon"
+        case "short": "Mist"
+        default: "Snow"
         }
     }
 
@@ -343,17 +342,15 @@ struct Tile: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 4) {
-                Image(systemName: icon).font(.subheadline).foregroundStyle(tint)
+                PixelIcon(name: icon, size: 22)
                 Spacer(minLength: 2)
                 Text(scope).font(.caption2.weight(.semibold)).foregroundStyle(Paper.soft).lineLimit(1).minimumScaleFactor(0.7)
             }
-            Text(value).font(.title2.weight(.black).monospacedDigit()).lineLimit(1).minimumScaleFactor(0.6)
+            Text(value).font(PixelFont.font(22).monospacedDigit()).lineLimit(1).minimumScaleFactor(0.6)
                 .contentTransition(.numericText())
             HStack(spacing: 3) {
                 if let trend {
-                    Image(systemName: trend == .up ? "arrow.up" : trend == .down ? "arrow.down" : "equal")
-                        .font(.caption2.weight(.bold))
-                        .foregroundStyle(trend == .up ? Paper.good : trend == .down ? Paper.soft : Paper.soft)
+                    PixelGlyph(kind: trend == .up ? .up : trend == .down ? .down : .level, color: trend == .up ? Paper.good : Paper.soft, size: 10)
                 }
                 Text(caption).font(.caption).foregroundStyle(Paper.soft).lineLimit(1)
             }
@@ -381,8 +378,8 @@ struct EchoCard: View {
                     GeometryReader { g in
                         let half = g.size.height / 2
                         ZStack {
-                            Rectangle().fill(Paper.well).frame(height: 1.5)
-                            RoundedRectangle(cornerRadius: 3)
+                            Rectangle().fill(Paper.well).frame(height: 2)
+                            Rectangle()
                                 .fill(Palette.type(type).opacity(v >= 0 ? 1 : 0.4))
                                 .frame(height: max(3, abs(v) * half))
                                 .offset(y: v >= 0 ? -abs(v) * half / 2 : abs(v) * half / 2)
@@ -391,7 +388,8 @@ struct EchoCard: View {
                     }
                     .frame(height: 64)
                     .opacity(echoes[type] == nil ? 0.3 : 1)
-                    Text(names[type] ?? "").font(.caption2.weight(.bold)).foregroundStyle(Paper.soft).lineLimit(1)
+                    PixelIcon(name: EchoLook.pixel(type), size: 20)
+                        .opacity(echoes[type] == nil ? 0.4 : 1)
                 }
                 .frame(maxWidth: .infinity)
                 .accessibilityElement()
@@ -410,16 +408,9 @@ struct GrowthBar: View {
     let to: Double
 
     var body: some View {
-        GeometryReader { g in
-            ZStack(alignment: .leading) {
-                Capsule().fill(Paper.well)
-                Capsule().fill(Paper.good).frame(width: g.size.width * min(1, max(0, to)))
-                Capsule().fill(Paper.soft.opacity(0.55)).frame(width: g.size.width * min(1, max(0, from)))
-            }
-        }
-        .frame(height: 10)
-        .accessibilityElement()
-        .accessibilityLabel(Text("进化进度 \(Int(to * 100))%"))
+        PixelBar(value: to, from: from, color: Paper.good, segments: 20, height: 10)
+            .accessibilityElement()
+            .accessibilityLabel(Text("进化进度 \(Int(to * 100))%"))
     }
 }
 

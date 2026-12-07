@@ -158,7 +158,7 @@ private struct GiftBox: View {
                     // Ribbon: one band each way and a bow on top.
                     Rectangle().fill(.white.opacity(0.85)).frame(width: 9)
                     Rectangle().fill(.white.opacity(0.85)).frame(height: 9)
-                    Image(systemName: "seal.fill").font(.system(size: 18)).foregroundStyle(.white)
+                    PixelGlyph(kind: .star, color: .white, size: 18)
                 }
                 .frame(width: 68, height: 68)
                 .overlay(alignment: .bottomTrailing) {
@@ -338,10 +338,9 @@ private struct GiftUnwrap: View {
         PetFigure(look: look, size: 72, action: lidOff ? .happy : .idle)
             .topper(topper, size: 72)
             .overlay(alignment: .topTrailing) {
-                Image(systemName: "hand.wave.fill")
-                    .font(.system(size: 20, weight: .semibold))
-                    .foregroundStyle(Color(red: 1, green: 0.72, blue: 0.3))
-                    .symbolEffect(.wiggle, value: waves)
+                PixelIcon(name: "Talk", size: 24)
+                    .rotationEffect(.degrees(waves.isMultiple(of: 2) ? 0 : 14))
+                    .animation(.spring(duration: 0.3, bounce: 0.5), value: waves)
                     .scaleEffect(waves > 0 ? 1 : 0.3)
                     .opacity(waves > 0 && !pocketed ? 1 : 0)
                     .offset(x: 12, y: -6)
@@ -561,9 +560,7 @@ private struct ItemCoin: View {
     var rare = false
 
     var body: some View {
-        Image(systemName: ItemLook.symbol(item))
-            .font(.system(size: size * 0.44, weight: .semibold))
-            .foregroundStyle(.white)
+        PixelIcon(name: ItemLook.pixel(item, kind: ""), size: size * 0.62)
             .frame(width: size, height: size)
             .background(tint.gradient, in: .circle)
             .shimmer(rare)

@@ -75,6 +75,12 @@ enum Board {
         }
     }
 
+    /// The class's pixel icon: the stat it trains.
+    static func coursePixel(_ id: String) -> String {
+        let table: [String: String] = ["hp": "Heal", "recovery": "Potion", "attack": "AttackUpgrade", "speed": "Boot"]
+        return table[id] ?? "DefenseUpgrade"
+    }
+
     static func courseSymbol(_ id: String) -> String {
         switch id {
         case "hp": "heart.fill"
@@ -135,7 +141,7 @@ struct OutingSheet: View {
         HStack(spacing: 14) {
             NeedMeter(art: "world-i-onigiri", symbol: nil, value: needs.full, tint: Color(red: 0.86, green: 0.55, blue: 0.2))
                 .accessibilityLabel(Text("饱"))
-            NeedMeter(art: nil, symbol: "drop.fill", value: needs.clean, tint: Color(red: 0.3, green: 0.6, blue: 0.85))
+            NeedMeter(art: nil, symbol: "Water", value: needs.clean, tint: Color(red: 0.3, green: 0.6, blue: 0.85))
                 .accessibilityLabel(Text("干净"))
             NeedMeter(art: "heart", symbol: nil, value: needs.mood, tint: Color(red: 0.86, green: 0.3, blue: 0.35))
                 .accessibilityLabel(Text("心情"))
@@ -153,8 +159,8 @@ struct OutingSheet: View {
                     if kind == "work" {
                         ArtTile(art: Board.jobArt(id), size: 40)
                     } else {
-                        Image(systemName: Board.courseSymbol(id)).font(.title2).frame(width: 60, height: 60)
-                            .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Paper.well.opacity(0.45)))
+                        PixelIcon(name: Board.coursePixel(id), size: 36).frame(width: 60, height: 60)
+                            .pixelBox(fill: Paper.well.opacity(0.35), border: Paper.soft.opacity(0.6), notch: 4)
                     }
                 }
                 VStack(alignment: .leading, spacing: 6) {
@@ -268,7 +274,7 @@ struct OutingSheet: View {
                 ForEach(b.courses, id: \.id) { c in
                     Button { course = c.id } label: {
                         VStack(spacing: 4) {
-                            Image(systemName: Board.courseSymbol(c.id)).font(.title3)
+                            PixelIcon(name: Board.coursePixel(c.id), size: 26)
                             Text(Board.course(c.id)).font(.caption.weight(.semibold))
                             Text(verbatim: "×\(c.taken)").font(.caption2.monospacedDigit()).foregroundStyle(Paper.soft)
                         }
@@ -332,7 +338,7 @@ struct CareCard: View {
             HStack(spacing: 14) {
                 VStack(spacing: 8) {
                     NeedMeter(art: "world-i-onigiri", symbol: nil, value: needs.full, tint: Color(red: 0.86, green: 0.55, blue: 0.2))
-                    NeedMeter(art: nil, symbol: "drop.fill", value: needs.clean, tint: Color(red: 0.3, green: 0.6, blue: 0.85))
+                    NeedMeter(art: nil, symbol: "Water", value: needs.clean, tint: Color(red: 0.3, green: 0.6, blue: 0.85))
                     NeedMeter(art: "heart", symbol: nil, value: needs.mood, tint: Color(red: 0.86, green: 0.3, blue: 0.35))
                 }
                 .frame(maxWidth: .infinity)
@@ -344,7 +350,7 @@ struct CareCard: View {
                             if o.kind.rawValue == "work", let ui = UIImage(named: Board.jobArt(o.id)) {
                                 Image(uiImage: ui).interpolation(.none).resizable().frame(width: 24, height: 24)
                             } else {
-                                Image(systemName: Board.courseSymbol(o.id)).font(.title3)
+                                PixelIcon(name: Board.coursePixel(o.id), size: 24)
                             }
                             Text(timerInterval: from...to, countsDown: true)
                                 .font(.caption.monospacedDigit().weight(.semibold))
@@ -352,8 +358,8 @@ struct CareCard: View {
                         }
                     } else if let t = model.trip {
                         VStack(spacing: 6) {
-                            Image(systemName: Trips.symbol(t.dest)).font(.title3)
-                            ProgressView(value: min(1, t.road / max(1, t.goal))).tint(Paper.good).frame(width: 48)
+                            PixelIcon(name: Trips.pixel(t.dest), size: 24)
+                            PixelBar(value: min(1, t.road / max(1, t.goal)), color: Paper.good, segments: 8, height: 8).frame(width: 56)
                         }
                     } else if let ui = UIImage(named: "world-i-letter") {
                         Image(uiImage: ui).interpolation(.none).resizable().frame(width: 28, height: 28)
@@ -384,17 +390,10 @@ struct NeedMeter: View {
             if let art, let ui = UIImage(named: art) {
                 Image(uiImage: ui).interpolation(.none).resizable().frame(width: 18, height: 18)
             } else if let symbol {
-                Image(systemName: symbol).font(.subheadline).foregroundStyle(tint).frame(width: 18, height: 18)
+                PixelIcon(name: symbol, size: 18)
             }
-            GeometryReader { geo in
-                ZStack(alignment: .leading) {
-                    Capsule().fill(Paper.well.opacity(0.45))
-                    Capsule().fill(value < 30 ? Paper.fire : tint)
-                        .frame(width: max(6, geo.size.width * value / 100))
-                }
-            }
-            .frame(height: 8)
-            .animation(Motion.slow, value: value)
+            PixelBar(value: value / 100, color: value < 30 ? Paper.fire : tint, segments: 10, height: 8)
+                .animation(Motion.slow, value: value)
         }
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .ignore)
@@ -425,7 +424,7 @@ private struct JobCard: View {
                     HStack(spacing: 6) {
                         ForEach(needs, id: \.course) { n in
                             HStack(spacing: 2) {
-                                Image(systemName: Board.courseSymbol(n.course)).font(.caption2)
+                                PixelIcon(name: Board.coursePixel(n.course), size: 14)
                                 Text(verbatim: "\(n.taken)/\(n.n)").font(.caption2.monospacedDigit())
                             }
                         }
@@ -560,7 +559,7 @@ struct HomeWith: View {
                 Text(verbatim: "+\(back.beans)").font(.headline.monospacedDigit())
             } else {
                 Text(verbatim: back.grade ?? "").font(PixelFont.font(24))
-                Image(systemName: Board.courseSymbol(back.id))
+                PixelIcon(name: Board.coursePixel(back.id), size: 20)
                 Text(verbatim: "+\(back.gain)").font(.headline.monospacedDigit())
             }
             if let found = back.found, let ui = UIImage(named: "world-i-\(found)") {
