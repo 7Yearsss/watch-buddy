@@ -48,6 +48,9 @@ public enum WorldAction: Equatable, Sendable {
     case travel(dest: String, todaySteps: Double)
     case mail(todaySteps: Double)
     case home
+    /// In one of the places (docs/design/35): say hello to a resident, or pick up the day's keepsake.
+    case greet(land: String, species: String)
+    case gather(land: String)
 
     var name: String {
         switch self {
@@ -71,6 +74,8 @@ public enum WorldAction: Equatable, Sendable {
         case .plant: "plant"
         case .harvest: "harvest"
         case .eat: "eat"
+        case .greet: "greet"
+        case .gather: "gather"
         }
     }
 }
@@ -578,6 +583,8 @@ public struct PulselingService: Sendable {
         case .recall(let steps), .claim(let steps), .mail(let steps): json["todaySteps"] = max(0, steps)
         case .travel(let dest, let steps): json["dest"] = dest; json["todaySteps"] = max(0, steps)
         case .home: break
+        case .greet(let land, let species): json["dest"] = land; json["item"] = species
+        case .gather(let land): json["dest"] = land
         }
         let body: Components.Schemas.WorldActionBody = try Self.decode(JSONSerialization.data(withJSONObject: json))
         switch try await client.worldAction(body: .json(body)) {

@@ -770,6 +770,11 @@ private struct Moments: ViewModifier {
                             model.sparShown = nil
                         }
                     }
+                    .background {
+                        Color.clear.fullScreenCover(item: Binding(get: { active ? model.landShown : nil }, set: { model.landShown = $0 })) { visit in
+                            PlaceScene(model: model, land: visit.id) { model.landShown = nil }
+                        }
+                    }
                 }
             }
             .overlay(alignment: .top) {

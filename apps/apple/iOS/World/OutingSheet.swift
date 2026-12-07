@@ -136,6 +136,14 @@ struct OutingSheet: View {
                     if let places = w.places, !places.isEmpty {
                         TripPicker(model: model, places: places.map { (id: $0.id, goal: $0.goal, souvenir: $0.souvenir, beans: $0.beans) }) { dismiss() }
                     }
+                    if let lands = w.lands?.filter(\.open), !lands.isEmpty {
+                        BoatRow(lands: lands.map(\.id)) { id in
+                            dismiss()
+                            JournalSound.world("swoosh")
+                            // the board slides away first: one sheet can't be swapped for a cover in the same moment
+                            Task { try? await Task.sleep(for: .milliseconds(450)); model.landShown = LandVisit(id: id) }
+                        }
+                    }
                 }
             }
             .padding(20)

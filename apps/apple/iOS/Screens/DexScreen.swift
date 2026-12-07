@@ -98,7 +98,7 @@ struct DexScreen: View {
                     ForEach(shown, id: \.id) { sp in
                         NavigationLink {
                             DexDetail(id: sp.id, name: sp.name, element: sp.element, typeName: sp.typeName, stars: sp.rarityStars, seen: sp.seen, caught: sp.captured, shiny: sp.shiny, seenOn: sp.seenOn, caughtOn: sp.caughtOn,
-                                      bio: sp.bio, likeItems: sp.likes?.items ?? [], likeSpot: sp.likes?.spot, likeWhen: sp.likes?.when)
+                                      bio: sp.bio, likeItems: sp.likes?.items ?? [], likeSpot: sp.likes?.spot, likeWhen: sp.likes?.when, land: sp.land ?? nil)
                                 .navigationTransition(.zoom(sourceID: sp.id, in: zoom))
                         } label: {
                             tile(sp.id, name: sp.name, element: sp.element, stars: sp.rarityStars, seen: sp.seen, caught: sp.captured, shiny: sp.shiny)
@@ -199,6 +199,8 @@ struct DexDetail: View {
     var likeItems: [String] = []
     var likeSpot: String?
     var likeWhen: String?
+    /// The place it lives in (docs/design/35): met there by boat, not lured home.
+    var land: String?
 
     private let size: CGFloat = 190
     @Environment(\.dismiss) private var dismiss
@@ -271,6 +273,15 @@ struct DexDetail: View {
                     }
                     .padding(.horizontal, 10).frame(height: 32)
                     .pixelBox(fill: tint.opacity(0.25), notch: 4)
+                    if let land {
+                        HStack(spacing: 6) {
+                            Image(systemName: Trips.symbol(land)).font(.subheadline)
+                            Text(Trips.name(land)).font(PixelFont.font(16))
+                        }
+                        .foregroundStyle(Paper.ink)
+                        .padding(.horizontal, 10).frame(height: 32)
+                        .pixelBox(fill: Paper.well.opacity(0.4), notch: 4)
+                    }
                     rarity
                 }
                 if caught, let bio, !bio.isEmpty {
@@ -286,7 +297,7 @@ struct DexDetail: View {
                     .padding(.top, 4)
                 // Not caught yet: what to set out, where, and when, as pictures; then what to do more of to meet it.
                 if !caught, !likeItems.isEmpty { likes }
-                if !caught {
+                if !caught, land == nil {   // a resident is met by boat, not lured
                     PixelIcon(name: lure, size: 36)
                         .frame(width: 64, height: 64)
                         .pixelBox(fill: tint.opacity(0.3), notch: 6)

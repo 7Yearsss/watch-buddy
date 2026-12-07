@@ -49,6 +49,8 @@ final class AppModel {
     var friends: FriendsView?
     /// A spar playing full screen (just fought, or one picked from the list).
     var sparShown: SparSummary?
+    /// The place it's walking around in (docs/design/35), over everything else.
+    var landShown: LandVisit?
     /// The squad and this week's big boss (GET /v1/squad).
     var squad: SquadView?
     /// Limited-time events from the remote config; the Today header shows the one running today.
@@ -625,6 +627,23 @@ final class AppModel {
         } catch {
             self.error = Self.describe(error)
             Analytics.event("outing_failed", ["action": Analytics.kind(action)])
+            if let v = try? await service.pet() { view = v }
+            return false
+        }
+    }
+
+    // MARK: Places (docs/design/35)
+
+    /// Said hello to a resident or picked up the keepsake. Refused (already today…): back to what the server has.
+    @discardableResult
+    func land(_ action: WorldAction) async -> Bool {
+        if demo { return false }
+        do {
+            view = try await service.world(action)
+            Analytics.event("land", ["action": Analytics.kind(action)])
+            return true
+        } catch {
+            Analytics.event("land_failed", ["action": Analytics.kind(action)])
             if let v = try? await service.pet() { view = v }
             return false
         }
