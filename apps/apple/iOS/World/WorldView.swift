@@ -381,8 +381,10 @@ private struct SpeechOverlay: View {
                         .fixedSize()
                         .scaleEffect(pop, anchor: .bottom)
                         .opacity(min(fade, min(1, age / 0.12)))
-                        .position(x: x, y: engine.speechAnchor.y)
-                        .offset(y: -18)
+                        // Its bottom edge (and the tail) sits a little above the top of the head, whatever the height.
+                        .frame(width: geo.size.width, height: 160, alignment: .bottom)
+                        .offset(x: x - geo.size.width / 2)
+                        .position(x: geo.size.width / 2, y: engine.speechAnchor.y - 80 - 8)
                 }
             }
         }

@@ -960,7 +960,15 @@ final class WorldEngine {
     }
 
     /// Where, in points on the screen, the bubble over its head hangs from.
-    var speechAnchor: CGPoint { CGPoint(x: (pet.x - cam.x) * Self.scale, y: (pet.y - 40 - cam.y) * Self.scale) }
+    /// The top of its head on screen (the bubble sits right above it): from the highest opaque row of the sprite it
+    /// is showing now, so a tall form does not get the bubble over its face, and it rises with a hop.
+    var speechAnchor: CGPoint {
+        let action = pet.mode == .nap ? "sleep" : pet.wake > 0 ? "sleepy" : (pet.mode == .walk || pet.hop > 0 || pet.dance > 0) ? "happy" : "idle"
+        let sheet = "\(pet.sheet)-\(action)"
+        let lift = pet.hop > 0 ? sin(pet.hop * .pi) * 10 * min(1, pet.hop) : 0
+        let top = pet.y - Double(WorldArt.footY(sheet)) + 1 + Double(WorldArt.topY(sheet)) - lift
+        return CGPoint(x: (pet.x - cam.x) * Self.scale, y: (top - cam.y) * Self.scale)
+    }
 
     /// Every minute or two, when it's up and about and nothing else is going on, it says something.
     private func updateMurmur(_ dt: Double) {
