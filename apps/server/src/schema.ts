@@ -288,6 +288,7 @@ export const BattleReplay = z
     opponentType: z.string(),
     opponentTypeName: z.string(),
     matchup: z.enum(["petAdvantage", "neutral", "bossAdvantage"]),
+    weakness: z.object({ echo: z.string(), bonus: z.number().int().openapi({ description: "Extra damage that fight, in percent, from the weakness gauge" }) }).optional().openapi({ description: "The week's weakness at that fight (docs/design/31)" }),
     won: z.boolean(),
     turns: z.number().int(),
     maxHp: z.array(z.number()).openapi({ description: "[pet, boss]" }),
@@ -406,6 +407,16 @@ export const PetView = z
       })
       .optional()
       .openapi({ description: "Getting ready for the weekly boss (docs/design/26): what the days before it add to the fight" }),
+    weakness: z
+      .object({
+        bossType: z.string().openapi({ description: "The week's boss type" }),
+        echo: z.string().openapi({ description: "The habit (echo type) that makes this boss easier" }),
+        blocks: z.number().int().openapi({ description: "Gauge, 0–10 blocks" }),
+        bonus: z.number().int().openapi({ description: "Extra damage on boss day at the current gauge, in percent" }),
+        max: z.number().int().openapi({ description: "The most that can be (percent)" }),
+        days: z.array(z.number().int()).openapi({ description: "The last seven days of that habit, 0–100 each (0 = no better than usual), oldest first" }),
+      })
+      .openapi({ description: "This week's weakness for the weekly boss (docs/design/31): do more of this and the boss is easier" }),
     moves: z.array(z.string()).openapi({ description: "Idle moves it has learned (stretch, hop, spin, wave, dance), in order" }),
     petName: z.string().nullable().openapi({ description: "What its owner calls it (friends see this); null until named" }),
     defence: SparTactic.openapi({ description: "The standing tactic friends meet when they spar with this pet" }),

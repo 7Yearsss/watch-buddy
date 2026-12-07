@@ -897,6 +897,47 @@
             ],
             "description": "Getting ready for the weekly boss (docs/design/26): what the days before it add to the fight"
           },
+          "weakness": {
+            "type": "object",
+            "properties": {
+              "bossType": {
+                "type": "string",
+                "description": "The week's boss type"
+              },
+              "echo": {
+                "type": "string",
+                "description": "The habit (echo type) that makes this boss easier"
+              },
+              "blocks": {
+                "type": "integer",
+                "description": "Gauge, 0–10 blocks"
+              },
+              "bonus": {
+                "type": "integer",
+                "description": "Extra damage on boss day at the current gauge, in percent"
+              },
+              "max": {
+                "type": "integer",
+                "description": "The most that can be (percent)"
+              },
+              "days": {
+                "type": "array",
+                "items": {
+                  "type": "integer"
+                },
+                "description": "The last seven days of that habit, 0–100 each (0 = no better than usual), oldest first"
+              }
+            },
+            "required": [
+              "bossType",
+              "echo",
+              "blocks",
+              "bonus",
+              "max",
+              "days"
+            ],
+            "description": "This week's weakness for the weekly boss (docs/design/31): do more of this and the boss is easier"
+          },
           "moves": {
             "type": "array",
             "items": {
@@ -992,6 +1033,7 @@
           "playedToday",
           "bestCatch",
           "calendar",
+          "weakness",
           "moves",
           "petName",
           "defence",
@@ -1470,6 +1512,23 @@
               "neutral",
               "bossAdvantage"
             ]
+          },
+          "weakness": {
+            "type": "object",
+            "properties": {
+              "echo": {
+                "type": "string"
+              },
+              "bonus": {
+                "type": "integer",
+                "description": "Extra damage that fight, in percent, from the weakness gauge"
+              }
+            },
+            "required": [
+              "echo",
+              "bonus"
+            ],
+            "description": "The week's weakness at that fight (docs/design/31)"
           },
           "won": {
             "type": "boolean"

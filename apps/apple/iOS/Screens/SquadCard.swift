@@ -28,16 +28,8 @@ struct SquadCard: View {
                     Text(inv.fromName).font(.headline).lineLimit(1)
                     PixelIcon(name: "Talk", size: 22)
                     Spacer(minLength: 4)
-                    Button { Task { await model.declineSquad(inv.squadId) } } label: {
-                        PixelGlyph(kind: .cross, color: Tone.muted, size: 16).frame(width: 44, height: 44)
-                    }
-                    .buttonStyle(.plain).foregroundStyle(Tone.muted).background(Tone.chip, in: .circle)
-                    .accessibilityLabel(Text("不了"))
-                    Button { Task { await model.joinSquad(inv.squadId) } } label: {
-                        PixelGlyph(kind: .check, color: .white, size: 16).frame(width: 44, height: 44)
-                    }
-                    .buttonStyle(.plain).foregroundStyle(.white).background(Palette.good.gradient, in: .circle)
-                    .accessibilityLabel(Text("加入"))
+                    inviteButton(squadID: inv.squadId, join: false)
+                    inviteButton(squadID: inv.squadId, join: true)
                 }
                 .disabled(model.busy == "squad-join" || model.busy == "squad-decline")
                 .surface(padding: 12)
@@ -53,6 +45,32 @@ struct SquadCard: View {
         .animation(Motion.slow, value: squad.squad?.members.count)
         .animation(Motion.slow, value: squad.invites.count)
         .sensoryFeedback(.success, trigger: squad.squad?.id) { old, new in old == nil && new != nil }
+    }
+
+    /// The decline (a cross) or join (a tick) button of an invite. Its own function so the body stays quick to type-check.
+    private func inviteButton(squadID: String, join: Bool) -> some View {
+        Button { Task { if join { await model.joinSquad(squadID) } else { await model.declineSquad(squadID) } } } label: {
+            PixelGlyph(kind: join ? .check : .cross, color: join ? Color.white : Tone.muted, size: 16).frame(width: 44, height: 44)
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(join ? Color.white : Tone.muted)
+        .background(join ? AnyShapeStyle(Palette.good.gradient) : AnyShapeStyle(Tone.chip), in: .circle)
+        .accessibilityLabel(join ? Text("加入") : Text("不了"))
+    }
+
+    /// The chest button once the boss is down: a gold coin until taken, then the charm.
+    private func claimButton(claimed: Bool) -> some View {
+        Button { Task { await model.claimSquad() } } label: {
+            PixelIcon(name: claimed ? "Amulet" : "Money", size: 30)
+                .frame(maxWidth: .infinity, minHeight: 52)
+        }
+        .mainButton()
+        .tint(Color(red: 0.96, green: 0.72, blue: 0.25))
+        .disabled(claimed || model.busy == "squad-claim")
+        .changeEffect(.spray(origin: .center) { PixelGlyph(kind: .star, color: ItemLook.gold, size: 16) }, value: claimed, isEnabled: claimed && !reduceMotion)
+        .sound(.chest, trigger: claimed)
+        .accessibilityLabel(claimed ? Text("已领取") : Text("领取"))
+        .transition(.scale(scale: 0.9).combined(with: .opacity))
     }
 
     private var boss: some View {
@@ -109,17 +127,7 @@ struct SquadCard: View {
             .accessibilityLabel(Text("\(s.mine.reduce(0, +))"))
 
             if s.cleared {
-                Button { Task { await model.claimSquad() } } label: {
-                    PixelIcon(name: s.claimed ? "Amulet" : "Money", size: 30)
-                        .frame(maxWidth: .infinity, minHeight: 52)
-                }
-                .mainButton()
-                .tint(Color(red: 0.96, green: 0.72, blue: 0.25))
-                .disabled(s.claimed || model.busy == "squad-claim")
-                .changeEffect(.spray(origin: .center) { PixelGlyph(kind: .star, color: ItemLook.gold, size: 16) }, value: s.claimed, isEnabled: s.claimed && !reduceMotion)
-                .sound(.chest, trigger: s.claimed)
-                .accessibilityLabel(s.claimed ? Text("已领取") : Text("领取"))
-                .transition(.scale(scale: 0.9).combined(with: .opacity))
+                claimButton(claimed: s.claimed)
             }
         }
         .animation(Motion.pop, value: s.cleared)

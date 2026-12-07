@@ -38,6 +38,8 @@ import {
   msg,
   replyLabel,
   skillMsg,
+  nextBossType,
+  weaknessOn,
   speciesMsg,
   status,
   t,
@@ -64,7 +66,7 @@ import {
   destOf,
   roadSettled,
 } from "@pulseling/game";
-import { addDays, getSkill, stageThreshold, knownSkills, petStats, petTypes, RARITIES, WILD_ROSTER, LIKES, LURE_SPOTS, SPOT_STAGE, weeklyEnergy, weeklyEnergyFraction } from "@pulseling/engine";
+import { WEAKNESS_BONUS, addDays, getSkill, stageThreshold, knownSkills, petStats, petTypes, RARITIES, WILD_ROSTER, LIKES, LURE_SPOTS, SPOT_STAGE, weeklyEnergy, weeklyEnergyFraction } from "@pulseling/engine";
 
 const REPLY_IDS: ReplyId[] = ["pet", "cheer", "sleep-early", "move", "tired"];
 const STAT_IDS = ["hp", "recovery", "attack", "speed", "defense"] as const;
@@ -80,6 +82,7 @@ function battle(s: GameState, T: (x: Parameters<typeof t>[0]) => string) {
     opponentType: b.opponentType as string,
     opponentTypeName: T(msg(`type.${b.opponentType}`)),
     matchup: b.matchup,
+    weakness: b.weakness ? { echo: b.weakness.echo as string, bonus: Math.round(WEAKNESS_BONUS * b.weakness.fill * 100) } : undefined,
     won: b.result.winner === "a",
     turns: b.result.turns,
     maxHp: [...b.result.maxHp],
@@ -96,6 +99,20 @@ function battle(s: GameState, T: (x: Parameters<typeof t>[0]) => string) {
       effectiveness: e.effectiveness ?? 1,
       hp: [...e.hp],
     })),
+  };
+}
+
+/** This week's weakness (docs/design/31) for the weekly boss: the habit, the gauge and what it adds on boss day. */
+function weakness(s: GameState) {
+  const type = s.bossPending?.type ?? nextBossType(s);
+  const w = weaknessOn(s, type, s.bossPending?.date ?? s.today);
+  return {
+    bossType: type as string,
+    echo: w.echo as string,
+    blocks: Math.round(w.fill * 10),
+    bonus: Math.round(WEAKNESS_BONUS * w.fill * 100),
+    max: Math.round(WEAKNESS_BONUS * 100),
+    days: w.days.map((d) => Math.round(d * 100)),
   };
 }
 
@@ -269,6 +286,7 @@ export function petView(s: GameState, locale: Locale = "zh") {
     moves: s.moves as string[],
     prep: { bonus: Math.round((condition(s) - 1) * 100), max: Math.round(activeConfig().engine.condition.max * 100), counted: s.results.filter((r) => r.worn).slice(-activeConfig().engine.condition.days).map((r) => r.date) },
     calendar: s.results.slice(-84).map((r) => ({ date: r.date, quality: r.worn ? Math.round(Math.max(0, Math.min(1, r.quality)) * 100) : -1 })),
+    weakness: weakness(s),
     petName: s.petName,
     defence: s.defence,
     chatsLeft: chatsLeft(s),

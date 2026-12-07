@@ -16,6 +16,7 @@ struct JournalBattle: View {
             VStack(alignment: .leading, spacing: 14) {
                 SectionHeader(title: "对战")
                 bossCard
+                weaknessCard
                 power
                 if pendingType != nil, let prep = view.prep { PrepStrip(days: view.calendar.suffix(7).map { (date: $0.date, quality: $0.quality) }, bonus: prep.bonus, most: prep.max, counted: Set(prep.counted)) }
                 loadout
@@ -86,6 +87,39 @@ struct JournalBattle: View {
         }
         .buttonStyle(PressScale())
         .accessibilityHint(waiting ? Text("迎战") : Text("回放"))
+    }
+
+    /// This week's weakness (docs/design/31): the habit that makes this boss easier, the gauge it has filled over the last
+    /// seven days and what that adds on boss day. Symbols and blocks only; the gauge animates when it changes.
+    private var weaknessCard: some View {
+        let w = view.weakness
+        let tint = Palette.type(w.echo)
+        return VStack(alignment: .leading, spacing: 10) {
+            PixelHead(icon: EchoLook.pixel(w.echo), title: Text("弱点"), right: "+\(w.bonus)% / \(w.max)%")
+            HStack(spacing: 12) {
+                PixelIcon(name: EchoLook.pixel(w.echo), size: 28)
+                    .frame(width: 48, height: 48)
+                    .pixelBox(fill: tint.opacity(0.22), border: Paper.soft.opacity(0.6), notch: 4)
+                VStack(alignment: .leading, spacing: 8) {
+                    PixelPill(text: typeName(w.echo), color: tint)
+                    PixelBar(value: Double(w.blocks) / 10, color: tint, segments: 10, height: 12)
+                        .animation(reduceMotion ? nil : Motion.slow, value: w.blocks)
+                }
+            }
+            HStack(spacing: 6) {
+                ForEach(Array(w.days.enumerated()), id: \.offset) { _, v in
+                    Rectangle()
+                        .fill(v > 0 ? tint.opacity(0.3 + 0.7 * Double(v) / 100) : Paper.well.opacity(0.45))
+                        .overlay(Rectangle().strokeBorder(Paper.ink.opacity(v > 0 ? 0.7 : 0.25), lineWidth: 2))
+                        .frame(maxWidth: 30).frame(height: 18)
+                        .frame(maxWidth: .infinity)
+                }
+            }
+            .animation(reduceMotion ? nil : Motion.slow, value: w.days)
+        }
+        .pixelCard()
+        .accessibilityElement(children: .combine)
+        .accessibilityValue(Text(verbatim: "+\(w.bonus)%"))
     }
 
     /// Its five stats (the same bars as on its own page); tap one for what grows it.

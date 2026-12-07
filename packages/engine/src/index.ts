@@ -13,6 +13,7 @@ export * from "./skills";
 export * from "./species";
 export * from "./battle";
 export * from "./weekly";
+export * from "./weakness";
 export * from "./encounter";
 export * from "./opponents";
 export { addDays, daysBetween } from "./util";

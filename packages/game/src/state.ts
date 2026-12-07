@@ -36,6 +36,9 @@ import {
   rollEncounter,
   runDailyTrial,
   runWeeklyBoss,
+  pickWeakness,
+  weaknessFill,
+  weekStart,
   validateLoadout,
   weeklyEnergy,
   weeklyEnergyFraction,
@@ -102,8 +105,16 @@ export interface MorningReport {
   boosts: Msg[];
 }
 
+/** This week's weakness (docs/design/31): the habit that makes the boss easier, and how full its gauge is. */
+export interface WeaknessReport {
+  echo: EchoType;
+  /** 0–1 */
+  fill: number;
+}
+
 export interface BossReport extends BattleReport {
   matchup: Matchup;
+  weakness?: WeaknessReport;
 }
 
 export interface DexEntry {
@@ -629,6 +640,23 @@ export function nextBossType(s: GameState): EchoType {
   return bossTypeForWeek(s.userId, s.today);
 }
 
+/**
+ * The weakness for the boss of `type` on `date`: picked from the week before this one (so it stays fixed all week),
+ * filled by the seven days up to yesterday. Derived from the settled results, so nothing needs storing.
+ */
+export function weaknessOn(s: GameState, type: EchoType, date: string): WeaknessReport & { days: number[] } {
+  const ws = weekStart(date);
+  const between = (from: string, to: string) => s.results.filter((r) => r.date >= from && r.date < to);
+  const echo = pickWeakness(type, between(addDays(ws, -7), ws));
+  const week = between(addDays(date, -7), date);
+  const fill = weaknessFill(echo, week);
+  const days = Array.from({ length: 7 }, (_, i) => {
+    const d = addDays(date, i - 7);
+    return Math.max(0, Math.min(1, s.results.find((r) => r.date === d)?.echoes[echo] ?? 0));
+  });
+  return { echo, fill, days };
+}
+
 export const ROSTER = WILD_ROSTER;
 
 /** Friend battles auto-bring a counter skill when you know one (there's no loadout screen on the watch). */
@@ -653,8 +681,9 @@ function resolveBoss(s: GameState, charge: number) {
   if (!pending) return;
   const { date, type } = pending;
   s.bossPending = null;
-  const { opponent, result } = runWeeklyBoss(s.pet, { userId: s.userId, date, type, recentQualities: s.qualities.slice(-3), loadout: currentLoadout(s), tactic: s.tactic, charge }, E());
-  s.boss = { date, opponentName: opponent.name, opponentType: type, result, matchup: bossMatchup(type, petTypes(s.pet)) };
+  const { echo, fill } = weaknessOn(s, type, date);
+  const { opponent, result } = runWeeklyBoss(s.pet, { userId: s.userId, date, type, recentQualities: s.qualities.slice(-3), loadout: currentLoadout(s), tactic: s.tactic, charge, weakness: fill }, E());
+  s.boss = { date, opponentName: opponent.name, opponentType: type, result, matchup: bossMatchup(type, petTypes(s.pet)), weakness: { echo, fill } };
   s.bosses.unshift(s.boss);
   const won = result.winner === "a";
   // The gold cup (it brings dragons, docs/design/18) is only ever won from a weekly boss: one, if there isn't one yet.

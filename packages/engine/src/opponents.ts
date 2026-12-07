@@ -5,6 +5,7 @@ import type { WildSpecies } from "./encounter";
 import { getSkill, TYPE_SKILL, ULTIMATE, type SkillId } from "./skills";
 import { petCombatant, petStats, petTypes, type Combatant, type StatBlock, type Tactic } from "./species";
 import { effectiveness } from "./typechart";
+import { weaknessMultiplier } from "./weakness";
 import { STATS, type EchoType, type ElementType, type PetState } from "./types";
 
 const meanStat = (s: StatBlock) => STATS.reduce((a, k) => a + s[k], 0) / STATS.length;
@@ -92,12 +93,12 @@ export function runDailyTrial(
 
 export function runWeeklyBoss(
   pet: PetState,
-  input: { userId: string; date: string; type: EchoType } & PetBattleOptions,
+  input: { userId: string; date: string; type: EchoType; /** 0–1 weakness gauge (weakness.ts). */ weakness?: number } & PetBattleOptions,
   cfg: EngineConfig,
 ): { opponent: Combatant; result: BattleResult } {
   const opponent = bossCombatant(input.type, petStats(pet), petTypes(pet), cfg);
   const me = petCombatant(pet, input, cfg);
-  me.damageBonus = (me.damageBonus ?? 1) * (1 + CHARGE_MAX_BONUS * Math.max(0, Math.min(1, input.charge ?? 0)));
+  me.damageBonus = (me.damageBonus ?? 1) * (1 + CHARGE_MAX_BONUS * Math.max(0, Math.min(1, input.charge ?? 0))) * weaknessMultiplier(input.weakness ?? 0);
   const result = simulateBattle(me, opponent, `${input.userId}:${input.date}:boss`);
   return { opponent, result };
 }

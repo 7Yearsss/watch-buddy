@@ -681,6 +681,26 @@ struct BattleReplayView: View {
 
     private var current: Beat? { index >= 0 && index < beats.count ? beats[index] : nil }
 
+    /// What the week's weakness adds to this fight, in percent (0: none).
+    private var weakBonus: Int { replay.weakness?.bonus ?? 0 }
+
+    /// The weakness tag under the pet's HP: the habit's icon and what it adds. Nothing when the gauge was empty.
+    @ViewBuilder
+    private var weakTag: some View {
+        if let w = replay.weakness, w.bonus > 0 {
+            HStack(spacing: 6) {
+                PixelIcon(name: EchoLook.pixel(w.echo), size: 18)
+                Text(verbatim: "+\(w.bonus)%").font(PixelFont.font(15)).monospacedDigit()
+            }
+            .foregroundStyle(ItemLook.gold)
+            .padding(.horizontal, 10).frame(height: 28)
+            .pixelBox(fill: Paper.ink.opacity(0.85), border: ItemLook.gold, notch: 4)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text("弱点"))
+            .accessibilityValue(Text(verbatim: "+\(w.bonus)%"))
+        }
+    }
+
     /// The pet flinches while the boss's hit lands.
     private var petWasHit: Bool {
         guard let b = current else { return false }
@@ -704,6 +724,8 @@ struct BattleReplayView: View {
                     .position(x: geo.size.width * 0.3, y: geo.size.height * 0.66)
                 hpCard(name: display.stageName, value: petHP, lag: petLag, max: replay.maxHp.first ?? 1, color: Paper.good)
                     .position(x: geo.size.width * 0.7, y: geo.size.height * 0.77)
+                weakTag
+                    .position(x: geo.size.width * 0.7 + 66, y: geo.size.height * 0.77 + 48)
             }
             // The whole stage jolts on a heavy blow: a short, decaying sideways knock.
             .keyframeAnimator(initialValue: CGFloat(0), trigger: quake) { [reduceMotion] content, x in
@@ -996,7 +1018,7 @@ struct BattleReplayView: View {
     /// A number (or 闪开了 / +heal) pops over one side. Only the last few are kept; older ones have long faded.
     private func popNumber(onBoss: Bool, _ b: Beat) {
         popSerial += 1
-        pops.append(.init(id: popSerial, onBoss: onBoss, beat: b))
+        pops.append(.init(id: popSerial, onBoss: onBoss, beat: b, weak: onBoss && b.pet && b.damage > 0 && weakBonus > 0))
         if pops.count > 6 { pops.removeFirst(pops.count - 6) }
     }
 
@@ -1025,6 +1047,8 @@ private struct DamagePop: View {
         /// Drawn over the foe (else over the pet).
         let onBoss: Bool
         let beat: Beat
+        /// The pet's hit while the week's weakness is on: drawn gold.
+        var weak = false
     }
 
     struct Frame {
@@ -1083,7 +1107,7 @@ private struct DamagePop: View {
         } else {
             Text("-\(b.damage)")
                 .font(PixelFont.font(b.crit ? 44 : 34).monospacedDigit())
-                .foregroundStyle(b.crit ? ItemLook.gold : .white)
+                .foregroundStyle(b.crit || item.weak ? ItemLook.gold : .white)
                 .shadow(color: Paper.ink, radius: 0, y: 3)
         }
     }
@@ -1131,6 +1155,7 @@ struct BattleResult: View {
                     } else {
                         if shown > 1 { damageRow }
                     }
+                    if shown > 1, let w = replay.weakness, w.bonus > 0 { row(icon: EchoLook.pixel(w.echo), Text("弱点 +\(w.bonus)%")) }
                 }
                 .padding(.horizontal, 20)
                 if let words {

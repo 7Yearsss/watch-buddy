@@ -18,6 +18,8 @@ import {
   rollEncounter,
   runDailyTrial,
   runWeeklyBoss,
+  pickWeakness,
+  weaknessFill,
   SUPER,
   validateLoadout,
   weeklyEnergy,
@@ -56,7 +58,7 @@ export interface Outcome {
   captures: Map<string, number>;
   encounters: number;
   wild: { rarity: Rarity; won: boolean }[];
-  bosses: { matchup: Matchup; won: boolean; countered: boolean }[];
+  bosses: { matchup: Matchup; won: boolean; countered: boolean; fill: number }[];
   /** Pet as of selected days (for friend-battle checks). */
   snapshots: Map<number, { pet: PetState; qualities: number[]; learned: SkillId[] }>;
 }
@@ -165,12 +167,16 @@ export function simulateUser(user: SimUser, days: number, seed: string, cfg: Eng
     if (isBossDay(day.date, pet.hatchedOn)) {
       const type = bossTypeForWeek(user.id, day.date);
       const { loadout, countered } = pickLoadout(pet, learned, [type], engaged);
+      // The weakness is picked from the week before this one and filled by the week just lived (Monday to Saturday).
+      const week = results.slice(-7);
+      const echo = pickWeakness(type, results.slice(-14, -7));
+      const fill = process.env.NO_WEAK ? 0 : weaknessFill(echo, week);
       const { result } = runWeeklyBoss(
         pet,
-        { userId: user.id, date: day.date, type, recentQualities: qualities.slice(-3), loadout },
+        { userId: user.id, date: day.date, type, recentQualities: qualities.slice(-3), loadout, weakness: fill },
         cfg,
       );
-      out.bosses.push({ matchup: bossMatchup(type, petTypes(pet)), won: result.winner === "a", countered });
+      out.bosses.push({ matchup: bossMatchup(type, petTypes(pet)), won: result.winner === "a", countered, fill });
     }
     if (snapshotDays.includes(dayNo)) out.snapshots.set(dayNo, { pet, qualities: qualities.slice(-3), learned: [...learned] });
   }
