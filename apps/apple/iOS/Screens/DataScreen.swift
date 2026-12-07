@@ -18,6 +18,7 @@ struct DataScreen: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 28) {
+                PageSceneSlot(h: 16, gap: 28)
                 if let insight {
                     HStack(alignment: .center, spacing: 12) {
                         PetFigure(look: .init(view.display), size: 44, action: .idle)

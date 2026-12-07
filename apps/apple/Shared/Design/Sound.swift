@@ -6,6 +6,8 @@ import SwiftUI
 /// turn them off. Short and quiet on purpose; the haptics carry most of the feel.
 enum Sound: String, CaseIterable {
     case tap, select, hit, crit, dodge, crack, reveal, star, win, soft, chest
+    /// Stroking the pet: a low, dull "mm" (made for it, no licence needed) instead of the interface click.
+    case pat
 
     static let enabledKey = "sound.on"
 

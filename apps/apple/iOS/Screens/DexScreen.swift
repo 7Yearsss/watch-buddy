@@ -25,6 +25,7 @@ struct DexScreen: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
+                PageSceneSlot(h: 16, top: 16, gap: 16)
                 switcher
                 if page == 0 { monsters.transition(.opacity) } else { CollectionBook(view: view).transition(.opacity) }
             }

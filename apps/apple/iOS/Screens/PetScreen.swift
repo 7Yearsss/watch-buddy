@@ -110,6 +110,7 @@ struct PetScreen: View {
     private var page: some View {
         ScrollView {
             VStack(spacing: 28) {
+                if part == .keepsakes { PageSceneSlot(gap: 28) }
                 if part != .keepsakes { hero }
                 if part != .keepsakes && shows(.look) {
                     evolution.padding(.horizontal, 16).transition(.opacity)

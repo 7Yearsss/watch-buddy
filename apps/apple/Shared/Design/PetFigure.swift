@@ -227,7 +227,7 @@ struct LivePet: View {
             if !pressing && stroking { release() }
         }
         .sensoryFeedback(.impact(weight: .light), trigger: hearts)
-        .sound(.tap, trigger: hearts, volume: 0.4)
+        .sound(.pat, trigger: hearts, volume: 0.5)
         .sensoryFeedback(.impact(weight: .light, intensity: 0.45), trigger: purr)
         .sensoryFeedback(.impact(weight: .heavy, intensity: 0.9), trigger: lub)
         .sensoryFeedback(.impact(weight: .medium, intensity: 0.5), trigger: dub)

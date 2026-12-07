@@ -16,6 +16,7 @@ struct FriendsScreen: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 28) {
+                PageSceneSlot(h: 16, gap: 28)
                 if let f = model.friends {
                     me(f)
                     // Always mounted (the last gift's reveal sheet lives here even after the list empties); with

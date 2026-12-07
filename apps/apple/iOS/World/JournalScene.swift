@@ -60,6 +60,33 @@ struct JournalScene: View {
     }
 }
 
+/// The scene a journal page puts at the top of its own scroll (set by JournalPageView, read by the screens).
+struct PageScene: @unchecked Sendable {
+    let view: AnyView
+}
+
+extension EnvironmentValues {
+    @Entry var pageScene: PageScene? = nil
+}
+
+/// Where a page's scene goes: first in its scroll content. `h`, `top` and `gap` take back the padding and spacing of the
+/// stack it sits in, so it lies where it did when it was pinned.
+struct PageSceneSlot: View {
+    var h: CGFloat = 0
+    var top: CGFloat = 0
+    var gap: CGFloat = 0
+    @Environment(\.pageScene) private var scene
+
+    var body: some View {
+        if let scene {
+            scene.view
+                .padding(.horizontal, -h)
+                .padding(.top, -top)
+                .padding(.bottom, -gap + 8)
+        }
+    }
+}
+
 /// The backdrops, drawn with the world's PixelCanvas and kept per page and width.
 @MainActor
 enum JournalSceneArt {

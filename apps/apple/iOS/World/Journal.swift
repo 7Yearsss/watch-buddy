@@ -181,9 +181,13 @@ struct WorldHome: View {
             .overlay {
                 ZStack {
                     JournalStage(stage: stage, corner: corner, lift: lift, strip: strip, frame: frame, slide: slide, spread: spread, dim: dim)
-                    if stage == .open {
+                    // Built while the book opens (hidden, from the first frame of the opening), so that when the page has
+                    // grown its writing is already there and the swap is invisible, not a blank page that then fills in.
+                    if stage == .turning || stage == .spreading || stage == .open {
                         JournalBook(model: model, view: view, check: check, page: $bookPage) { closeBook() }
-                            .transition(.opacity)
+                            .opacity(stage == .open ? 1 : 0)
+                            .allowsHitTesting(stage == .open)
+                            .accessibilityHidden(stage != .open)
                     }
                 }
             }
@@ -433,7 +437,9 @@ struct WorldHome: View {
             await Task.yield()
             await animate(.timingCurve(0.2, 0.8, 0.2, 1, duration: 0.35)) { spread = 1 }
             guard run == bookRun else { return }
-            withAnimation(Motion.fast) { stage = .open }
+            // The book beneath is the page's twin: it takes over in the same frame (no fade, nothing to blink).
+            await Task.yield()
+            stage = .open
         }
     }
 
@@ -582,12 +588,8 @@ struct JournalPageView: View {
         } else {
             NavigationStack {
                 content
-                    .safeAreaInset(edge: .top, spacing: 0) {
-                        if page != .today && page != .pet {
-                            JournalScene(page: page, pet: .init(view.display), guest: guest).padding(.horizontal, 14)
-                                .overlay(alignment: .topTrailing) { cornerAction.padding(.trailing, 22).padding(.top, 8) }
-                        }
-                    }
+                    // The scene is the first thing in the page's own scroll, so it goes up with the page.
+                    .environment(\.pageScene, scene)
                     .scrollContentBackground(.hidden)
                     .containerBackground(.clear, for: .navigation)
                     .foregroundStyle(Paper.ink)
@@ -603,6 +605,15 @@ struct JournalPageView: View {
                     }
             }
         }
+    }
+
+    /// The strip of world at the top of the page (not on Today and the pet's page, which have their own).
+    private var scene: PageScene? {
+        guard page != .today && page != .pet else { return nil }
+        return PageScene(view: AnyView(
+            JournalScene(page: page, pet: .init(view.display), guest: guest).padding(.horizontal, 14)
+                .overlay(alignment: .topTrailing) { cornerAction.padding(.trailing, 22).padding(.top, 8) }
+        ))
     }
 
     /// The page's one action, on paper in the scene's corner (the system's toolbar would make it glass).
