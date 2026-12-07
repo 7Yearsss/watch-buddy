@@ -200,7 +200,7 @@ export interface GameState {
   /** The little pixel thing it wears on its head (null: nothing). */
   topper: string | null;
   /** Each form it has had and the day it got there, oldest first (the pet page's album). */
-  album: { stage: string; variant: string | null; date: string }[];
+  album: { stage: string; variant: string | null; form?: string | null; date: string }[];
   /** Fruit saved from the watch game, to feed on the phone; and today's feeds. */
   snacks: number;
   fed: { date: string; n: number };
@@ -327,7 +327,7 @@ export function currentLoadout(s: GameState): SkillId[] {
 export const condition = (s: GameState) => conditionMultiplier(s.qualities.slice(-3), E());
 
 function bump(s: GameState, before: PetState) {
-  if (s.pet.stage !== before.stage) s.album = [...(s.album ?? []), { stage: s.pet.stage, variant: s.pet.adultVariant ?? null, date: s.today }];
+  if (s.pet.stage !== before.stage) s.album = [...(s.album ?? []), { stage: s.pet.stage, variant: s.pet.adultVariant ?? null, form: s.pet.adultForm ?? null, date: s.today }];
   if (s.pet.stage !== before.stage)
     s.feed.unshift({ date: s.today, text: s.pet.stage === "juvenile" ? msg("feed.evolve.juvenile") : msg("feed.evolve.adult", { variant: msg(`variant.${s.pet.adultVariant ?? "pure"}`) }), kind: "evolve" });
   if (s.pet.rarity !== before.rarity) s.feed.unshift({ date: s.today, text: msg("feed.rarity", { rarity: msg(`rarity.${s.pet.rarity}`) }), kind: "rarity" });
@@ -728,11 +728,11 @@ export function setTarget(prev: GameState, target: AdultVariant | undefined): Ga
   return { ...prev, pet: { ...prev.pet, target } };
 }
 
-export function chooseEvolution(prev: GameState, variant: AdultVariant): GameState {
+export function chooseEvolution(prev: GameState, variant: AdultVariant, form?: string): GameState {
   const s = structuredClone(prev);
   const before = s.pet;
   const date = addDays(s.today, -1);
-  s.pet = evolve(s.pet, evolutionStatus(s.pet, s.history, date, E()), variant, date);
+  s.pet = evolve(s.pet, evolutionStatus(s.pet, s.history, date, E()), variant, date, form);
   bump(s, before);
   return s;
 }

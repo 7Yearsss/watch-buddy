@@ -12,6 +12,8 @@ import Pow
 struct PetFigure: View {
     enum Look: Equatable {
         case egg(String)
+        /// `variant` names the adult's sheets: its form ("capybara"), or for older data its path ("flying"), which
+        /// draws that path's first form (`PetFigure.adultKey`).
         case pet(starter: String, stage: String, variant: String?, shiny: Bool)
         case wild(id: String, caught: Bool)
     }
@@ -62,9 +64,19 @@ struct PetFigure: View {
         switch look {
         case .egg(let type): "egg-\(type)"
         case .pet(let starter, let stage, let variant, _):
-            stage == "adult" ? "pet-\(starter)-adult-\(variant ?? "pure")-\(action.rawValue)" : "pet-\(starter)-\(stage)-\(action.rawValue)"
+            stage == "adult" ? "pet-\(starter)-adult-\(Self.adultKey(variant))-\(action.rawValue)" : "pet-\(starter)-\(stage)-\(action.rawValue)"
         case .wild(let id, _): "wild-\(id)"
         }
+    }
+
+    /// Each path's first form (packages/engine/src/forms.ts ADULT_FORMS): what an adult looks like when only its path
+    /// is known.
+    nonisolated static let firstForm = ["pure": "leafcat", "flying": "tit", "fighting": "bear", "ground": "rhino", "dragon": "tidedragon",
+                            "electric": "voltfox", "shadow": "shadewolf"]
+    /// The adult sheets' name part for a form or a path.
+    nonisolated static func adultKey(_ formOrPath: String?) -> String {
+        guard let v = formOrPath else { return "leafcat" }
+        return firstForm[v] ?? v
     }
 
     private var isPet: Bool {
@@ -77,7 +89,7 @@ struct PetFigure: View {
 
 extension PetFigure.Look {
     init(_ d: PetDisplay) {
-        self = .pet(starter: d.starter.rawValue, stage: d.stage.rawValue, variant: d.adultVariant, shiny: d.shiny)
+        self = .pet(starter: d.starter.rawValue, stage: d.stage.rawValue, variant: d.adultForm ?? d.adultVariant, shiny: d.shiny)
     }
 }
 

@@ -68,7 +68,7 @@ import {
   destOf,
   roadSettled,
 } from "@pulseling/game";
-import { computeBaseline, ECHO_TYPES, STEP_GROWTH, TYPE_SKILL, WEAKNESS_BONUS, addDays, getSkill, stageThreshold, knownSkills, petStats, petTypes, RARITIES, WILD_ROSTER, LIKES, LURE_SPOTS, SPOT_STAGE, weeklyEnergy, weeklyEnergyFraction } from "@pulseling/engine";
+import { adultForm, ADULT_FORMS, computeBaseline, ECHO_TYPES, STEP_GROWTH, TYPE_SKILL, WEAKNESS_BONUS, addDays, getSkill, stageThreshold, knownSkills, petStats, petTypes, RARITIES, WILD_ROSTER, LIKES, LURE_SPOTS, SPOT_STAGE, weeklyEnergy, weeklyEnergyFraction } from "@pulseling/engine";
 
 const REPLY_IDS: ReplyId[] = ["pet", "cheer", "sleep-early", "move", "tired"];
 const STAT_IDS = ["hp", "recovery", "attack", "speed", "defense"] as const;
@@ -181,6 +181,8 @@ function display(s: GameState, T: (x: Parameters<typeof t>[0]) => string) {
     stageName: T(msg(`stage.${p.stage}`)),
     adultVariant: p.adultVariant ?? null,
     variantName: p.adultVariant ? T(msg(`variant.${p.adultVariant}`)) : null,
+    adultForm: adultForm(p),
+    formName: adultForm(p) ? T(msg(`form.${adultForm(p)}`)) : null,
     rarity: p.rarity,
     rarityName: T(msg(`rarity.${p.rarity}`)),
     rarityStars: RARITIES.indexOf(p.rarity) + 1,
@@ -202,7 +204,7 @@ function display(s: GameState, T: (x: Parameters<typeof t>[0]) => string) {
       daysInStage: st.daysInStage,
       minDays: st.minDays,
       target: p.target ?? null,
-      options: st.options.map((o) => ({ variant: o.variant, name: T(msg(`variant.${o.variant}`)), met: o.met, raisesRarity: o.earnsRarityUpgrade, progress: o.progress, feeds: o.feeds })),
+      options: st.options.map((o) => ({ variant: o.variant, name: T(msg(`variant.${o.variant}`)), met: o.met, raisesRarity: o.earnsRarityUpgrade, forms: ADULT_FORMS[o.variant].map((id) => ({ id, name: T(msg(`form.${id}`)) })), progress: o.progress, feeds: o.feeds })),
     },
   };
 }
@@ -279,6 +281,7 @@ export function petView(s: GameState, locale: Locale = "zh") {
           stage: s.partner.stage as string,
           stageName: T(msg(`stage.${s.partner.stage}`)),
           variant: s.partner.adultVariant ?? null,
+          form: adultForm(s.partner),
           shiny: s.partner.shiny,
           progress: (() => {
             const th = stageThreshold(s.partner!.stage, activeConfig().engine);

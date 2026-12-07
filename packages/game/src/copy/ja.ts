@@ -29,6 +29,7 @@ export const ja: Record<string, string> = {
   "variant.electric": "でんき",
   "variant.shadow": "かげ",
   "variant.dragon": "ドラゴン",
+  "form.leafcat": "リーフニャ", "form.capybara": "カピバラ", "form.squirrel": "アカリス", "form.tit": "ヤマガラ", "form.owl": "シロフクロウ", "form.moth": "コオリガ", "form.bear": "イワグマ", "form.badger": "アナグマ", "form.ringtail": "ワオ", "form.rhino": "サイツノ", "form.armadillo": "ヨウガン", "form.whirl": "スナウズ", "form.tidedragon": "シオリュウ", "form.scaledragon": "ムラサキリュウ", "form.lavadillo": "ヨウガンアルマジロ", "form.voltfox": "デンコ", "form.shadewolf": "カゲオオカミ",
   "stat.hp": "体力",
   "stat.recovery": "回復",
   "stat.attack": "攻撃",

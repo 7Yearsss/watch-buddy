@@ -1,3 +1,4 @@
+import { ADULT_FORMS, isAdultForm } from "./forms";
 import { affinityFromParts, lifestyleAffinity, lifestyleParts, type Affinity, type AffinityFeed, type AffinityParts } from "./affinity";
 import type { EngineConfig } from "./config";
 import { nextEarnedRarity, upgradeRarity } from "./rarity";
@@ -36,7 +37,7 @@ export interface EvolutionStatus {
   ready: boolean;
   /** Adult branches with their conditions; empty before the juvenile stage. */
   options: EvolutionOption[];
-  /** What happens automatically today, if anything. Without a met target the pet stays "charging" until the player picks. */
+  /** What happens automatically today, if anything: a baby grows into a juvenile; a juvenile waits for the player to pick. */
   auto: "juvenile" | AdultVariant | null;
   /** For the first evolution: whether a real habit was kept, which raises rarity one tier. */
   earnsRarityUpgrade: boolean;
@@ -131,7 +132,6 @@ export function evolutionStatus(pet: PetState, history: DailyHealth[], today: st
   const main = lifestyleParts(lastDays(history, today, cfg.evolution.windowDays), cfg);
   const dragon = lifestyleParts(lastDays(history, today, cfg.evolution.dragon.windowDays), cfg);
   const options = adultOptions(affinityFromParts(main), affinityFromParts(dragon), cfg, { main, dragon });
-  const target = pet.target ? options.find((o) => o.variant === pet.target) : undefined;
 
   return {
     stage: "juvenile",
@@ -143,14 +143,18 @@ export function evolutionStatus(pet: PetState, history: DailyHealth[], today: st
     barFull,
     ready,
     options,
-    auto: ready && target?.met ? target.variant : null,
+    // Growing up is the player's pick of path and form (board ㊻), so it never happens on its own.
+    auto: null,
     earnsRarityUpgrade: false,
     rarityProgress: nextEarnedRarity(pet.rarity, pet.hatchRarity) === null ? null : Math.max(...options.filter((o) => o.variant !== "pure").map((o) => o.progress)),
   };
 }
 
-/** Apply an evolution the status allows. Pure is always allowed as the fallback once the bar is ready. Keeping a real habit raises rarity one tier. */
-export function evolve(pet: PetState, status: EvolutionStatus, choice: "juvenile" | AdultVariant, today: string): PetState {
+/**
+ * Apply an evolution the status allows. Pure is always allowed as the fallback once the bar is ready. Keeping a real
+ * habit raises rarity one tier. `form` is who it grows into on that path (forms.ts); left out, the path's first.
+ */
+export function evolve(pet: PetState, status: EvolutionStatus, choice: "juvenile" | AdultVariant, today: string, form?: string): PetState {
   if (!status.ready) throw new Error("Evolution is not ready yet");
   if (status.nextStage === "juvenile") {
     if (choice !== "juvenile") throw new Error("A baby can only become a juvenile");
@@ -160,7 +164,9 @@ export function evolve(pet: PetState, status: EvolutionStatus, choice: "juvenile
   if (status.nextStage === "adult") {
     const option = status.options.find((o) => o.variant === choice);
     if (!option?.met) throw new Error(`Conditions for ${choice} are not met`);
-    const evolved: PetState = { ...pet, stage: "adult", adultVariant: option.variant, stageStartedOn: today, progress: 0, target: undefined };
+    if (form !== undefined && !isAdultForm(option.variant, form)) throw new Error(`${form} is not on the ${choice} path`);
+    const adultForm = form ?? ADULT_FORMS[option.variant][0];
+    const evolved: PetState = { ...pet, stage: "adult", adultVariant: option.variant, adultForm, stageStartedOn: today, progress: 0, target: undefined };
     return option.earnsRarityUpgrade ? upgradeRarity(evolved, "adult") : evolved;
   }
   throw new Error("This pet cannot evolve further");

@@ -82,6 +82,11 @@ struct SettingsScreen: View {
                     }
                     AboutRow(look: look ?? .pet(starter: "water", stage: "baby", variant: nil, shiny: false))
                         .paperCard()
+                    // The packs' credit (CC BY 4.0 asks for it; Shared/Sprites/LICENSE-creatures.txt has the rest).
+                    Text(verbatim: "Creatures: scarloxy (CC BY 4.0) · Aaron Sprites · Art: Pixel-Boy, AAA (Ninja Adventure) · Sound: Kenney")
+                        .font(.caption2).foregroundStyle(Paper.soft)
+                        .frame(maxWidth: .infinity)
+                        .padding(.horizontal, 4)
                 }
                 .padding(.horizontal, 16)
                 .padding(.vertical, 16)

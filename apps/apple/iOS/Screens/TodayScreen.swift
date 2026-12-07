@@ -226,7 +226,7 @@ struct TodayScreen: View {
                         // The second companion, a step behind and smaller, to its side.
                         .overlay(alignment: .bottomLeading) {
                             if let p = view.partner {
-                                LivePet(look: .pet(starter: p.starter, stage: p.stage, variant: p.variant, shiny: p.shiny), size: min(240, geo.size.width * 0.6) * 0.45, mood: lightsOff ? .sleep : .idle)
+                                LivePet(look: .pet(starter: p.starter, stage: p.stage, variant: p.form ?? p.variant, shiny: p.shiny), size: min(240, geo.size.width * 0.6) * 0.45, mood: lightsOff ? .sleep : .idle)
                                     .scaleEffect(x: -1)
                                     .offset(x: -min(240, geo.size.width * 0.6) * 0.32, y: -8)
                                     .transition(.scale(scale: 0.3, anchor: .bottom).combined(with: .opacity))

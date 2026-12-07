@@ -21,7 +21,7 @@ struct SquadCard: View {
             SectionHeader(title: "小队")
             ForEach(squad.invites, id: \.squadId) { inv in
                 HStack(spacing: 12) {
-                    PetFigure(look: .pet(starter: inv.starter, stage: inv.stage, variant: inv.variant, shiny: false), size: 52)
+                    PetFigure(look: .pet(starter: inv.starter, stage: inv.stage, variant: inv.form ?? inv.variant, shiny: false), size: 52)
                         .conditionalEffect(.repeat(.jump(height: 10), every: 3.2), condition: !reduceMotion)
                         .frame(width: 60, height: 60)
                         .background(Palette.type(inv.starter).opacity(0.16), in: .circle)
@@ -104,8 +104,8 @@ struct SquadCard: View {
             }
             .frame(height: 240)
 
-            let filled: [Slot] = s.members.map { Slot(id: $0.id, look: .pet(starter: $0.starter, stage: $0.stage, variant: $0.variant, shiny: false), topper: $0.topper, inToday: $0.inToday, me: $0.me, pending: false) }
-                + s.pending.map { Slot(id: $0.id, look: .pet(starter: $0.starter, stage: $0.stage, variant: $0.variant, shiny: false), inToday: false, me: false, pending: true) }
+            let filled: [Slot] = s.members.map { Slot(id: $0.id, look: .pet(starter: $0.starter, stage: $0.stage, variant: $0.form ?? $0.variant, shiny: false), topper: $0.topper, inToday: $0.inToday, me: $0.me, pending: false) }
+                + s.pending.map { Slot(id: $0.id, look: .pet(starter: $0.starter, stage: $0.stage, variant: $0.form ?? $0.variant, shiny: false), inToday: false, me: false, pending: true) }
             // The members already stand in the arena; here only the invited and the empty seats.
             if filled.count < 3 || !s.pending.isEmpty {
                 slots(filled, showMembers: false)
@@ -149,7 +149,7 @@ struct SquadCard: View {
             ForEach(Array(s.members.enumerated()), id: \.element.id) { i, m in
                 let awake = m.inToday
                 VStack(spacing: -4) {
-                    PetFigure(look: .pet(starter: m.starter, stage: m.stage, variant: m.variant, shiny: false), size: 60, action: s.cleared ? .happy : awake ? .idle : .sleep)
+                    PetFigure(look: .pet(starter: m.starter, stage: m.stage, variant: m.form ?? m.variant, shiny: false), size: 60, action: s.cleared ? .happy : awake ? .idle : .sleep)
                         .topper(m.topper, size: 60)
                         .opacity(awake || s.cleared ? 1 : 0.7)
                         .phaseAnimator([0.0, -4.0]) { [reduceMotion] content, y in

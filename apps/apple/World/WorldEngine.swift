@@ -2126,12 +2126,14 @@ final class WorldEngine {
         if pet.wake > 0 { action = "sleepy"; fps = 4 }
         if pet.mode == .nap { action = "sleep"; fps = 2 }
         let sheet = "\(pet.sheet)-\(action)", foot = Double(WorldArt.footY(sheet))
+        let cell = WorldArt.cell(sheet), k = WorldArt.scale(sheet)
         let f = Int(reduceMotion ? 0 : pet.t * fps)
         let bob = pet.mode == .walk && !swim && !reduceMotion ? (abs(sin(pet.t * 14)) * 2).rounded() : 0
-        let x = pet.x - 24, y = pet.y - foot + 1 - b - bob
+        let x = pet.x - Double(cell) * k / 2, y = pet.y - foot + 1 - b - bob
         let flip = pet.face < 0
+        let head = foot - Double(WorldArt.topY(sheet))
         if swim {
-            c.draw(WorldArt.frame(sheet, f, width: 48, height: Int(foot) - 16), x, y + 8, flip: flip)
+            c.draw(WorldArt.frame(sheet, f, width: cell, height: Int((foot - 16) / k)), x, y + 8, flip: flip, scale: k)
             c.rect(pet.x - 14, pet.y - 9, 28, 1, map.theme.waterLight)
             c.rect(pet.x - 10 + sin(t * 5) * 2, pet.y - 8, 20, 1, map.theme.waterDark)
         } else {
@@ -2148,25 +2150,26 @@ final class WorldEngine {
                     sy = 1.08
                 }
             }
-            let img = WorldArt.frame(sheet, f, width: 48)
+            let img = WorldArt.frame(sheet, f, width: cell)
             if sx == 1 && sy == 1 {
-                c.draw(img, x, y, flip: flip)
+                c.draw(img, x, y, flip: flip, scale: k)
             } else {
-                c.scaled(about: pet.x.rounded(), (y + foot - 1).rounded(), sx, sy) { c.draw(img, x, y, flip: flip) }
+                c.scaled(about: pet.x.rounded(), (y + foot - 1).rounded(), sx, sy) { c.draw(img, x, y, flip: flip, scale: k) }
             }
         }
         drawLine(c)
-        drawEmote(pet.emote, x: pet.x, headY: pet.y - 36 - b + (swim ? 8 : 0), c)
+        // Over its head, however tall it has grown (the blob's head was 36 up).
+        drawEmote(pet.emote, x: pet.x, headY: pet.y - max(36, head + 4) - b + (swim ? 8 : 0), c)
     }
 
     private func drawCritter(_ m: WorldEngine.Critter, _ c: PixelCanvas) {
         let b = m.hop > 0 ? (sin(m.hop * .pi) * 8 * min(1, m.hop)).rounded() : 0
         let moving = hypot(m.tx - m.x, m.ty - m.y) > 1
         shadow(c, m.x, m.y, 10, 3)
-        let foot = Double(WorldArt.footY(m.name))
+        let foot = Double(WorldArt.footY(m.name)), cell = WorldArt.cell(m.name), k = WorldArt.scale(m.name)
         let bob = moving && !reduceMotion ? abs(sin(m.t * 10)).rounded() : 0
-        c.draw(WorldArt.frame(m.name, reduceMotion ? 0 : Int(m.t * 4), width: 48), m.x - 24, m.y - foot + 1 - b - bob, flip: m.face < 0)
-        drawEmote(m.emote, x: m.x, headY: m.y - 34 - b, c)
+        c.draw(WorldArt.frame(m.name, reduceMotion ? 0 : Int(m.t * 4), width: cell), m.x - Double(cell) * k / 2, m.y - foot + 1 - b - bob, flip: m.face < 0, scale: k)
+        drawEmote(m.emote, x: m.x, headY: m.y - max(34, foot - Double(WorldArt.topY(m.name)) + 2) - b, c)
     }
 
     private func drawFrog(_ c: PixelCanvas) {

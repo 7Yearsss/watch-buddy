@@ -644,6 +644,12 @@
                   "null"
                 ]
               },
+              "form": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "shiny": {
                 "type": "boolean"
               },
@@ -656,6 +662,7 @@
               "stage",
               "stageName",
               "variant",
+              "form",
               "shiny",
               "progress"
             ],
@@ -820,6 +827,12 @@
                   "type": "string"
                 },
                 "variant": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "form": {
                   "type": [
                     "string",
                     "null"
@@ -1435,6 +1448,19 @@
               "null"
             ]
           },
+          "adultForm": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Which creature the adult grew into (its sheets are pet-<starter>-adult-<form>-…)"
+          },
+          "formName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "rarity": {
             "type": "string",
             "enum": [
@@ -1566,6 +1592,25 @@
                     "raisesRarity": {
                       "type": "boolean"
                     },
+                    "forms": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name"
+                        ]
+                      },
+                      "description": "Who it can grow into on this path, the default first"
+                    },
                     "progress": {
                       "type": "number",
                       "minimum": 0,
@@ -1615,6 +1660,7 @@
                     "name",
                     "met",
                     "raisesRarity",
+                    "forms",
                     "progress",
                     "feeds"
                   ]
@@ -1645,6 +1691,8 @@
           "stageName",
           "adultVariant",
           "variantName",
+          "adultForm",
+          "formName",
           "rarity",
           "rarityName",
           "rarityStars",
@@ -3162,6 +3210,13 @@
               "shadow",
               "dragon"
             ]
+          },
+          "form": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Who it grows into on that path; left out, the path's first"
           }
         },
         "required": [
@@ -3472,6 +3527,12 @@
               "null"
             ]
           },
+          "form": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "types": {
             "type": "array",
             "items": {
@@ -3551,6 +3612,7 @@
           "starter",
           "stage",
           "variant",
+          "form",
           "types",
           "dayNumber",
           "wins",
@@ -3883,6 +3945,12 @@
                         "null"
                       ]
                     },
+                    "form": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
                     "topper": {
                       "type": [
                         "string",
@@ -3902,6 +3970,7 @@
                     "starter",
                     "stage",
                     "variant",
+                    "form",
                     "topper",
                     "me",
                     "inToday"
@@ -3930,6 +3999,12 @@
                         "string",
                         "null"
                       ]
+                    },
+                    "form": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     }
                   },
                   "required": [
@@ -3937,7 +4012,8 @@
                     "name",
                     "starter",
                     "stage",
-                    "variant"
+                    "variant",
+                    "form"
                   ]
                 },
                 "description": "Invited, not joined yet"
@@ -3981,6 +4057,12 @@
                     "string",
                     "null"
                   ]
+                },
+                "form": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 }
               },
               "required": [
@@ -3988,7 +4070,8 @@
                 "fromName",
                 "starter",
                 "stage",
-                "variant"
+                "variant",
+                "form"
               ]
             }
           }

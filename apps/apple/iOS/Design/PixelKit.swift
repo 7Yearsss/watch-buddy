@@ -28,7 +28,7 @@ struct PixelIcon: View {
 /// Small shapes drawn on a pixel grid (a star, a heart, a lock...), in one colour.
 struct PixelGlyph: View {
     enum Kind {
-        case star, heart, lock, check, plus, question, flag, cross, skip, up, down, level
+        case star, heart, lock, check, plus, question, flag, cross, skip, up, down, level, arrow
 
         fileprivate var rows: [String] {
             switch self {
@@ -43,6 +43,7 @@ struct PixelGlyph: View {
             case .up: ["..#..", ".###.", "#####", "..#..", "..#.."]
             case .down: ["..#..", "..#..", "#####", ".###.", "..#.."]
             case .level: ["#####", ".....", "#####"]
+            case .arrow: ["...#...", "....#..", "#######", "....#..", "...#..."]
             case .skip: ["#....#", "##...#", "###..#", "####.#", "###..#", "##...#", "#....#"]
             }
         }

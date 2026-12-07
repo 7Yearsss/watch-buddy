@@ -1,6 +1,6 @@
 import { OpenAPIHono, createRoute, z } from "@hono/zod-openapi";
 import { cors } from "hono/cors";
-import { addDays, daysBetween, knownSkills, petTypes, validateLoadout, weekStart, SPARS_PER_DAY, SPARS_PER_FRIEND_PER_DAY, type DailyHealth, type SkillId } from "@pulseling/engine";
+import { addDays, daysBetween, isAdultForm, knownSkills, petTypes, validateLoadout, weekStart, SPARS_PER_DAY, SPARS_PER_FRIEND_PER_DAY, type DailyHealth, type SkillId } from "@pulseling/engine";
 import {
   chat,
   chatsLeft,
@@ -787,13 +787,14 @@ export function createApp(deps: Deps) {
   app.openapi(
     createRoute({ method: "post", path: "/v1/evolution", operationId: "evolve", summary: "Evolve now into one of the forms whose conditions are met", ...authed, request: body(EvolveBody), responses: { 200: json(PetView, "Evolved"), 401: errors[401], 404: errors[404], 409: err("Not ready, or that form's conditions aren't met") } }),
     async (c) => {
-      const { variant } = c.req.valid("json");
+      const { variant, form } = c.req.valid("json");
       return c.json(
         await viewAfter(c.get("locale"), c.get("userId"), (s) => {
           const st = status(s);
           const option = st.options.find((o) => o.variant === variant);
           if (!st.ready || !option?.met) throw new ApiFailure(409, "cannot_evolve", "Not ready to evolve into that form");
-          return chooseEvolution(s, variant);
+          if (form != null && !isAdultForm(variant, form)) throw new ApiFailure(409, "cannot_evolve", "That form isn't on this path");
+          return chooseEvolution(s, variant, form ?? undefined);
         }),
         200,
       );

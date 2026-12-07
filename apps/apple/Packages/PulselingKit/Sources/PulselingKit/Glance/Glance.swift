@@ -48,7 +48,7 @@ public struct Glance: Codable, Equatable, Sendable {
         self.init(
             dayNumber: view.dayNumber, short: view.short ?? view.wish?.short ?? view.card?.headline,
             progress: d.evolution.nextStage == nil ? 1 : d.evolution.progress,
-            starter: d.starter.rawValue, stage: d.stage.rawValue, variant: d.adultVariant, updatedAt: date,
+            starter: d.starter.rawValue, stage: d.stage.rawValue, variant: d.adultForm ?? d.adultVariant, updatedAt: date,
             bossDate: view.bossPending == nil ? nil : view.today,
             petName: view.petName,
             // A milestone day: a party hat everywhere, unless one is picked.

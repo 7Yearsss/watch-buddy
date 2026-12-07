@@ -20,3 +20,4 @@ export * from "./opponents";
 export { addDays, daysBetween } from "./util";
 export * from "./friends";
 export * from "./lure";
+export * from "./forms";

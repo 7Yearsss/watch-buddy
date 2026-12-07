@@ -253,8 +253,11 @@ public struct PulselingService: Sendable {
         }
     }
 
-    public func evolve(_ variant: String) async throws -> PetView {
-        let body: Components.Schemas.Evolve = try Self.decode(JSONEncoder().encode(["variant": variant]))
+    /// Grows up along `variant`'s path into `form` (one of that path's; nil for its first).
+    public func evolve(_ variant: String, form: String? = nil) async throws -> PetView {
+        var fields = ["variant": variant]
+        if let form { fields["form"] = form }
+        let body: Components.Schemas.Evolve = try Self.decode(JSONEncoder().encode(fields))
         switch try await client.evolve(body: .json(body)) {
         case .ok(let r): return try r.body.json
         case .undocumented(let status, _): throw PulselingError.server(status: status)

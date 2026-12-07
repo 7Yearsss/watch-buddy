@@ -110,6 +110,8 @@ export interface PetState {
   shiny: boolean;
   stage: Stage;
   adultVariant?: AdultVariant;
+  /** Which creature the adult grew into on its path (forms.ts); only how it looks. */
+  adultForm?: string;
   target?: AdultVariant;
   hatchedOn: string;
   stageStartedOn: string;

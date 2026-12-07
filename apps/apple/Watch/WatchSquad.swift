@@ -76,7 +76,7 @@ struct WatchSquadPage: View {
                 let bob = awake && !reduceMotion && !dimmed
                 let jump = !reduceMotion
                 VStack(spacing: -3) {
-                    PetFigure(look: .pet(starter: m.starter, stage: m.stage, variant: m.variant, shiny: false), size: 34, action: s.cleared ? .happy : awake ? .idle : .sleep)
+                    PetFigure(look: .pet(starter: m.starter, stage: m.stage, variant: m.form ?? m.variant, shiny: false), size: 34, action: s.cleared ? .happy : awake ? .idle : .sleep)
                         .topper(m.topper, size: 34, drop: 0.3)
                         .opacity(awake || s.cleared ? 1 : 0.65)
                         .phaseAnimator([0.0, -3.0]) { [bob] content, y in

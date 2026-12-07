@@ -66,7 +66,7 @@ export const ChatBody = z.object({ reply: z.enum(["pet", "cheer", "sleep-early",
 export const LoadoutBody = z.object({ skills: z.array(z.string()).length(4), tactic: z.enum(["aggressive", "balanced", "cautious"]) }).openapi("Loadout");
 const variant = z.enum(["pure", "flying", "fighting", "electric", "ground", "shadow", "dragon"]);
 export const TargetBody = z.object({ variant: variant.nullable() }).openapi("Target");
-export const EvolveBody = z.object({ variant }).openapi("Evolve");
+export const EvolveBody = z.object({ variant, form: z.string().nullable().optional().openapi({ description: "Who it grows into on that path; left out, the path's first" }) }).openapi("Evolve");
 // assault beats ambush beats guard beats assault. Registered without a description: a described $ref becomes an allOf wrapper in the Swift client.
 export const SparTactic = z.enum(["assault", "ambush", "guard"]).openapi("SparTactic");
 export const NameBody = z.object({ name: z.string().max(40) }).openapi("PetName");
@@ -243,6 +243,8 @@ const PetDisplay = z
     stageName: z.string(),
     adultVariant: z.string().nullable(),
     variantName: z.string().nullable(),
+    adultForm: z.string().nullable().openapi({ description: "Which creature the adult grew into (its sheets are pet-<starter>-adult-<form>-…)" }),
+    formName: z.string().nullable(),
     rarity: z.enum(["common", "uncommon", "rare", "epic", "legendary"]),
     rarityName: z.string(),
     rarityStars: z.number().int(),
@@ -270,6 +272,7 @@ const PetDisplay = z
           name: z.string(),
           met: z.boolean(),
           raisesRarity: z.boolean(),
+          forms: z.array(z.object({ id: z.string(), name: z.string() })).openapi({ description: "Who it can grow into on this path, the default first" }),
           progress: z.number().min(0).max(1).openapi({ description: "0–1 toward this path's conditions; 1 exactly when met" }),
           feeds: z
             .array(
@@ -375,7 +378,7 @@ export const PetView = z
       .nullable()
       .openapi({ description: "This week's challenge: one theme for everyone, four days beating your own usual open a chest" }),
     partner: z
-      .object({ starter: z.string(), stage: z.string(), stageName: z.string(), variant: z.string().nullable(), shiny: z.boolean(), progress: z.number() })
+      .object({ starter: z.string(), stage: z.string(), stageName: z.string(), variant: z.string().nullable(), form: z.string().nullable(), shiny: z.boolean(), progress: z.number() })
       .nullable()
       .openapi({ description: "The second companion, growing on the same days (swap to put it out front)" }),
     partnerChoices: z.array(z.string()).openapi({ description: "Starters you can adopt as a second companion now (empty until 30 active days, and after)" }),
@@ -397,7 +400,7 @@ export const PetView = z
       .openapi({ description: "The last 7 settled days against the 7 before: steps/day, sleep minutes/night, workouts, stand hours/day" }),
     saidGoodnight: z.boolean().openapi({ description: "Tonight's goodnight is said (a promise to sleep well)" }),
     usualBedtime: z.number().int().nullable().openapi({ description: "Usual bedtime, minutes from midnight (negative = before), from the last two weeks; null with too few nights" }),
-    album: z.array(z.object({ stage: z.string(), variant: z.string().nullable(), date })).openapi({ description: "Each form it has had and when, oldest first" }),
+    album: z.array(z.object({ stage: z.string(), variant: z.string().nullable(), form: z.string().nullable().optional(), date })).openapi({ description: "Each form it has had and when, oldest first" }),
     feedsLeft: z.number().int().openapi({ description: "Snacks it can still eat today" }),
     world: WorldView.optional().openapi({ description: "Always sent; optional so apps keep decoding older servers" }),
     playedToday: z.boolean().openapi({ description: "Today's fruit game is done" }),
@@ -539,6 +542,7 @@ export const Friend = z
     starter: z.string(),
     stage: z.string(),
     variant: z.string().nullable(),
+    form: z.string().nullable(),
     types: z.array(z.string()),
     dayNumber: z.number().int(),
     wins: z.number().int().openapi({ description: "Your wins against this friend (either side challenging)" }),
@@ -620,7 +624,7 @@ export const GiftOpened = z
 
 export const SparOutcome = z.object({ spar: SparSummary, friends: FriendsView }).openapi("SparOutcome");
 
-const PetLook = { starter: z.string(), stage: z.string(), variant: z.string().nullable() };
+const PetLook = { starter: z.string(), stage: z.string(), variant: z.string().nullable(), form: z.string().nullable() };
 
 /** The squad page: this week's big boss, its HP, your own hits, who's in, and invites waiting for you. */
 export const SquadView = z

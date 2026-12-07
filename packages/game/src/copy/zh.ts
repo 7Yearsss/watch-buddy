@@ -15,6 +15,7 @@ export const zh: Record<string, string> = {
   "rarity.common": "普通", "rarity.uncommon": "不普通", "rarity.rare": "稀有", "rarity.epic": "史诗", "rarity.legendary": "传说",
   "variant.pure": "纯系强化", "variant.flying": "飞行", "variant.fighting": "战斗", "variant.ground": "地面",
   "variant.electric": "电", "variant.shadow": "暗影", "variant.dragon": "龙",
+  "form.leafcat": "芽喵", "form.capybara": "水豚", "form.squirrel": "赤松鼠", "form.tit": "山雀", "form.owl": "白枭", "form.moth": "冰蛾", "form.bear": "岩熊", "form.badger": "獾獾", "form.ringtail": "环尾", "form.rhino": "犀角", "form.armadillo": "熔甲", "form.whirl": "沙旋", "form.tidedragon": "潮龙", "form.scaledragon": "紫鳞龙", "form.lavadillo": "熔岩犰狳", "form.voltfox": "电狐", "form.shadewolf": "影狼",
   "stat.hp": "体力", "stat.recovery": "恢复", "stat.attack": "攻击", "stat.speed": "速度", "stat.defense": "防御",
   "personality.genki": "元气", "personality.tsundere": "傲娇", "personality.gentle": "温柔", "personality.chuuni": "中二", "personality.chill": "佛系",
   "tactic.aggressive": "激进", "tactic.balanced": "稳健", "tactic.cautious": "保守",

@@ -32,7 +32,7 @@ struct WatchWorldPage: View {
                     Image(decorative: img, scale: 1)
                         .interpolation(.none)
                         .resizable()
-                        .frame(width: CGFloat(img.width) * WorldEngine.scale, height: CGFloat(img.height) * WorldEngine.scale)
+                        .frame(width: CGFloat(img.width) * WorldEngine.scale / engine.density, height: CGFloat(img.height) * WorldEngine.scale / engine.density)
                         .offset(x: -engine.shift.width, y: -engine.shift.height)
                         .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
                         .clipped()
@@ -117,6 +117,8 @@ struct WatchWorldPage: View {
     private func setUp() {
         if engine == nil {
             let e = WorldEngine(petSheet: WorldEngine.sheetBase(model.petLook))
+            // Two bitmap pixels a world pixel, as on the phone: the adult forms' sheets are drawn at that size.
+            e.density = 2
             e.lookOnly = true
             e.onSnack = { Task { await model.feedSnack() } }
             engine = e

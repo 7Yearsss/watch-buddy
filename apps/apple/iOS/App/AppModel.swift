@@ -325,11 +325,11 @@ final class AppModel {
         }
     }
 
-    func evolve(_ variant: String) async {
+    func evolve(_ variant: String, form: String? = nil) async {
         let before = view?.display
-        await act("evolve-\(variant)") { try await self.service.evolve(variant) }
+        await act("evolve-\(variant)") { try await self.service.evolve(variant, form: form) }
         if error == nil, let before, let after = view?.display, after.stage != before.stage || after.adultVariant != before.adultVariant {
-            let title = [after.stageName, after.variantName].compactMap { $0?.localizedCapitalized }.joined(separator: " · ")
+            let title = [after.formName ?? after.stageName, after.variantName].compactMap { $0?.localizedCapitalized }.joined(separator: " · ")
             ceremony = .evolution(from: .init(before), to: .init(after), tint: after.types.last ?? after.starter.rawValue, title: title)
         }
     }
@@ -880,7 +880,7 @@ enum BossLive {
             let attributes = BossActivityAttributes(
                 bossSpecies: species, bossType: type,
                 bossName: String(localized: "\(view.roster.first { $0.element == type }?.typeName ?? "")系 Boss"),
-                petStarter: d.starter.rawValue, petStage: d.stage.rawValue, petVariant: d.adultVariant
+                petStarter: d.starter.rawValue, petStage: d.stage.rawValue, petVariant: d.adultForm ?? d.adultVariant
             )
             _ = try? Activity.request(attributes: attributes, content: .init(state: .init(won: nil), staleDate: nil))
         } else if let battle = view.battle, running.contains(where: { $0.content.state.won == nil }) {

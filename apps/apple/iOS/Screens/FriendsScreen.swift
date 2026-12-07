@@ -71,7 +71,7 @@ struct FriendsScreen: View {
                 model: model,
                 code: model.friends?.code ?? "",
                 prefill: model.invite ?? "",
-                me: .init(id: model.friends?.code ?? "", name: view.petName ?? view.display.stageName, starter: view.display.starter.rawValue, stage: view.display.stage.rawValue, variant: view.display.adultVariant)
+                me: .init(id: model.friends?.code ?? "", name: view.petName ?? view.display.stageName, starter: view.display.starter.rawValue, stage: view.display.stage.rawValue, variant: view.display.adultForm ?? view.display.adultVariant)
             )
             .presentationDetents([.large])
         }
@@ -203,7 +203,7 @@ extension Friend: Identifiable {}
 extension SparSummary: Identifiable {}
 
 extension Friend {
-    var look: PetFigure.Look { .pet(starter: starter, stage: stage, variant: variant, shiny: false) }
+    var look: PetFigure.Look { .pet(starter: starter, stage: stage, variant: form ?? variant, shiny: false) }
 }
 
 // MARK: - Tactics

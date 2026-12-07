@@ -905,7 +905,7 @@ struct Visit: Equatable {
     init(_ f: Friend) {
         id = f.id
         name = f.name
-        sheet = WorldView.sheetBase(.pet(starter: f.starter, stage: f.stage, variant: f.variant, shiny: false))
+        sheet = WorldView.sheetBase(f.look)
         island = f.id.unicodeScalars.reduce(0) { $0 &+ Int($1.value) } % 2 == 0 ? .autumn : .beach
     }
 }
@@ -937,7 +937,7 @@ struct FriendPicker: View {
                 ForEach(friends, id: \.id) { f in
                     Button { pick(f) } label: {
                         VStack(spacing: 6) {
-                            PetFigure(look: .pet(starter: f.starter, stage: f.stage, variant: f.variant, shiny: false), size: 64)
+                            PetFigure(look: f.look, size: 64)
                             Text(f.name).font(.subheadline.weight(.semibold)).lineLimit(1)
                         }
                         .frame(maxWidth: .infinity)

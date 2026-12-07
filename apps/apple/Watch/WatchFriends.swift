@@ -39,7 +39,7 @@ struct WatchFriendsPage: View {
                         HStack(spacing: 8) {
                             // Whose news: their pet, with the heart on its shoulder.
                             let who = f.friends.first { $0.id == n.friendId }
-                            PetFigure(look: .pet(starter: who?.starter ?? "grass", stage: who?.stage ?? "baby", variant: who?.variant, shiny: false), size: 34)
+                            PetFigure(look: .pet(starter: who?.starter ?? "grass", stage: who?.stage ?? "baby", variant: who?.form ?? who?.variant, shiny: false), size: 34)
                                 .overlay(alignment: .bottomTrailing) {
                                     Image(systemName: n.cheered ? "heart.fill" : "heart")
                                         .font(.caption2.weight(.bold))
@@ -109,7 +109,7 @@ private struct TogetherRing: View {
     private var closed: Bool { friend.togetherSteps >= friend.togetherGoal }
 
     var body: some View {
-        PetFigure(look: .pet(starter: friend.starter, stage: friend.stage, variant: friend.variant, shiny: false), size: 34)
+        PetFigure(look: .pet(starter: friend.starter, stage: friend.stage, variant: friend.form ?? friend.variant, shiny: false), size: 34)
             .frame(width: 44, height: 44)
             .background {
                 ZStack {
@@ -159,7 +159,7 @@ private struct WatchSpar: View {
             case .charge: wind
             case .fight, .result:
                 if let spar, let replay = spar.replay {
-                    WatchFight(replay: replay, pet: model.petLook, foe: .pet(starter: friend.starter, stage: friend.stage, variant: friend.variant, shiny: false)) {
+                    WatchFight(replay: replay, pet: model.petLook, foe: .pet(starter: friend.starter, stage: friend.stage, variant: friend.form ?? friend.variant, shiny: false)) {
                         withAnimation(.spring(duration: 0.5, bounce: 0.3)) { stage = .result }
                     }
                     .opacity(stage == .fight ? 1 : 0)

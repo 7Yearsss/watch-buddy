@@ -47,6 +47,8 @@ struct PetScreen: View {
     /// A locked topper the pet is trying on for a moment, and a bump each try.
     @State private var tryOn: String?
     @State private var tryCount = 0
+    /// The path picked to grow up along: who it becomes on it is picked next (board ㊼).
+    @State private var pickingForm: EvolutionPaths.Route?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Namespace private var duo
     @Environment(\.inJournal) private var inJournal
@@ -54,7 +56,12 @@ struct PetScreen: View {
     private var d: PetDisplay { view.display }
 
     var body: some View {
-        if part == .me { meBody } else { page }
+        Group {
+            if part == .me { meBody } else { page }
+        }
+        .sheet(item: $pickingForm) { route in
+            FormPicker(model: model, starter: d.starter.rawValue, now: .init(d), route: route)
+        }
     }
 
     /// "它" in the journal (docs/design/27): one page that scrolls, its three parts one under another, and the chips
@@ -186,7 +193,7 @@ struct PetScreen: View {
                     // The second companion stands beside it, smaller; tap to put it out front.
                     if let p = view.partner {
                         Button { Task { await model.swapPartner() } } label: {
-                            PetFigure(look: .pet(starter: p.starter, stage: p.stage, variant: p.variant, shiny: p.shiny), size: 96)
+                            PetFigure(look: .pet(starter: p.starter, stage: p.stage, variant: p.form ?? p.variant, shiny: p.shiny), size: 96)
                         }
                         .buttonStyle(PressScale())
                         .matchedGeometryEffect(id: p.starter, in: duo)
@@ -422,7 +429,7 @@ struct PetScreen: View {
                             albumHop += 1
                         } label: {
                             albumStep(i, delay: Double(i) * 0.08) {
-                                PetFigure(look: .pet(starter: d.starter.rawValue, stage: page.stage, variant: page.variant, shiny: false), size: 64)
+                                PetFigure(look: .pet(starter: d.starter.rawValue, stage: page.stage, variant: page.form ?? page.variant, shiny: false), size: 64)
                                     .scaleEffect(picked ? 1.45 : 1, anchor: .bottom)
                                     .keyframeAnimator(initialValue: 0.0, trigger: albumHop) { content, y in
                                         content.offset(y: hops ? y : 0)
@@ -576,7 +583,8 @@ struct PetScreen: View {
                 EvolutionPaths(
                     starter: d.starter.rawValue,
                     routes: e.options.map {
-                        EvolutionPaths.Route(variant: $0.variant, name: $0.name, met: $0.met, raisesRarity: $0.raisesRarity, progress: $0.progress, feeds: $0.feeds.map { .init(key: $0.key.rawValue, progress: $0.progress) })
+                        EvolutionPaths.Route(variant: $0.variant, name: $0.name, met: $0.met, raisesRarity: $0.raisesRarity, progress: $0.progress, feeds: $0.feeds.map { .init(key: $0.key.rawValue, progress: $0.progress) },
+                                             forms: $0.forms.map { .init(id: $0.id, name: $0.name) })
                     },
                     target: e.target,
                     ready: e.ready,
@@ -585,7 +593,10 @@ struct PetScreen: View {
                 ) { variant in
                     Task { await model.setTarget(variant) }
                 } evolve: { variant in
-                    Task { await model.evolve(variant) }
+                    pickingForm = e.options.first { $0.variant == variant }.map { o in
+                        EvolutionPaths.Route(variant: o.variant, name: o.name, met: o.met, raisesRarity: o.raisesRarity, progress: o.progress, feeds: [],
+                                             forms: o.forms.map { .init(id: $0.id, name: $0.name) })
+                    }
                 }
                 .padding(.horizontal, -16)
             }
@@ -676,7 +687,14 @@ private struct EvolutionPaths: View {
         /// 0–1 toward this form's conditions, and toward each input that drives it.
         let progress: Double
         let feeds: [Feed]
+        /// Who it can grow into on this path, the default first.
+        let forms: [Form]
         var id: String { variant }
+    }
+
+    struct Form: Hashable, Identifiable {
+        let id: String
+        let name: String
     }
 
     struct Feed: Hashable {
@@ -810,9 +828,17 @@ private struct FormCard: View {
 
     var body: some View {
         VStack(spacing: 10) {
-            PetFigure(look: .pet(starter: starter, stage: "adult", variant: route.variant, shiny: false), size: 104, dim: !route.met)
+            PetFigure(look: .pet(starter: starter, stage: "adult", variant: route.forms.first?.id ?? route.variant, shiny: false), size: 104, dim: !route.met)
                 .padding(.top, 8)
             Text(route.name).font(PixelFont.font(16)).foregroundStyle(Paper.ink).lineLimit(1).minimumScaleFactor(0.8)
+            // Who it can become on this path, in its own colour.
+            HStack(spacing: 4) {
+                ForEach(route.forms) { f in
+                    PetFigure(look: .pet(starter: starter, stage: "adult", variant: f.id, shiny: false), size: 34, dim: !route.met)
+                }
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(route.forms.map(\.name).joined(separator: "、")))
             FeedRings(items: feedItems, tint: tint, shown: shown)
                 .accessibilityHidden(true)
             if !route.met && !route.feeds.isEmpty {
@@ -924,6 +950,80 @@ private struct FeedRings: View {
     }
 }
 
+/// Step two of growing up (board ㊼): who it becomes on the path picked. One of the path's creatures, already in its
+/// colour; the big picture shows the one picked next to how it looks now. 「换条路」 goes back with nothing changed;
+/// only 「进化」 counts, and plays the evolution.
+private struct FormPicker: View {
+    @Bindable var model: AppModel
+    let starter: String
+    let now: PetFigure.Look
+    let route: EvolutionPaths.Route
+    @State private var picked: String?
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var tint: Color { EvolutionPaths.tint(route.variant, starter: starter) }
+    private var choice: EvolutionPaths.Form? { route.forms.first { $0.id == picked } ?? route.forms.first }
+
+    var body: some View {
+        VStack(spacing: 18) {
+            Text("\(route.name)：长成哪一只？")
+                .font(PixelFont.font(20)).foregroundStyle(Paper.ink)
+                .padding(.top, 24)
+            HStack(spacing: 10) {
+                ForEach(route.forms) { f in
+                    let on = f.id == choice?.id
+                    Button {
+                        withAnimation(reduceMotion ? Motion.base : .spring(duration: 0.4, bounce: 0.25)) { picked = f.id }
+                    } label: {
+                        VStack(spacing: 6) {
+                            PetFigure(look: .pet(starter: starter, stage: "adult", variant: f.id, shiny: false), size: 84, action: on ? .happy : .idle)
+                            Text(f.name).font(PixelFont.font(14)).foregroundStyle(Paper.ink).lineLimit(1).minimumScaleFactor(0.7)
+                        }
+                        .padding(.vertical, 10)
+                        .frame(maxWidth: .infinity)
+                        .pixelBox(fill: on ? tint.opacity(0.2) : Paper.card, border: on ? Paper.ink : Paper.soft.opacity(0.45), notch: 6)
+                        .scaleEffect(on && !reduceMotion ? 1.04 : 1)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(on ? .isSelected : [])
+                }
+            }
+            .sensoryFeedback(.selection, trigger: picked)
+            // Now → then.
+            HStack(alignment: .bottom, spacing: 14) {
+                PetFigure(look: now, size: 96)
+                PixelGlyph(kind: .arrow, color: Paper.soft, size: 18).padding(.bottom, 40)
+                PetFigure(look: .pet(starter: starter, stage: "adult", variant: choice?.id ?? route.variant, shiny: false), size: 150)
+                    .id(choice?.id)
+                    .transition(reduceMotion ? .opacity : .scale(scale: 0.85, anchor: .bottom).combined(with: .opacity))
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 12)
+            .pixelBox(fill: Paper.well.opacity(0.25), border: Paper.soft.opacity(0.45), notch: 8)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(choice?.name ?? ""))
+            Spacer(minLength: 0)
+            HStack(spacing: 12) {
+                Button("换条路") { dismiss() }.otherButtonSmall()
+                Spacer(minLength: 0)
+                Button("进化") {
+                    let form = choice?.id
+                    dismiss()
+                    Task { await model.evolve(route.variant, form: form) }
+                }
+                .mainButtonSmall()
+                .disabled(model.busy != nil)
+            }
+            .padding(.bottom, 12)
+        }
+        .padding(.horizontal, 20)
+        .frame(maxHeight: .infinity, alignment: .top)
+        .presentationDetents([.large])
+        .islandPanel()
+    }
+}
+
 /// The goal form's silhouette at the end of the progress bar (in colour once it's within reach).
 private struct GoalMark: View {
     let starter: String
@@ -932,7 +1032,7 @@ private struct GoalMark: View {
 
     var body: some View {
         let tint = EvolutionPaths.tint(variant, starter: starter)
-        PetFigure(look: .pet(starter: starter, stage: "adult", variant: variant, shiny: false), size: 40, dim: !met)
+        PetFigure(look: .pet(starter: starter, stage: "adult", variant: PetFigure.adultKey(variant), shiny: false), size: 40, dim: !met)
             .frame(width: 52, height: 52)
             .pixelBox(fill: tint.opacity(0.22), border: Paper.ink, notch: 6)
             .overlay(alignment: .topTrailing) {

@@ -8,11 +8,11 @@ extension WorldEngine {
         return h >= 5 && h < 8 ? .dawn : h >= 8 && h < 19 ? .day : .night
     }
 
-    /// The pet's sheets without the action: "pet-water-juvenile", "pet-fire-adult-dragon".
+    /// The pet's sheets without the action: "pet-water-juvenile", "pet-fire-adult-capybara".
     static func sheetBase(_ look: PetFigure.Look) -> String {
         switch look {
         case .pet(let starter, let stage, let variant, _):
-            stage == "adult" ? "pet-\(starter)-adult-\(variant ?? "pure")" : "pet-\(starter)-\(stage)"
+            stage == "adult" ? "pet-\(starter)-adult-\(PetFigure.adultKey(variant))" : "pet-\(starter)-\(stage)"
         case .egg(let type): "pet-\(type)-baby"
         case .wild: "pet-water-juvenile"
         }

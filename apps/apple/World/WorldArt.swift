@@ -41,6 +41,14 @@ enum WorldArt {
         return cut(name, CGRect(x: f * fw, y: 0, width: fw, height: height ?? s.height))
     }
 
+    /// A sheet's frame size in pixels: its height (the pet's and the creatures' frames are square). 48 for the drawn
+    /// pets and wild ones; 128 for the adult forms from the creature packs (docs/design/35).
+    static func cell(_ name: String) -> Int { sheet(name)?.height ?? 48 }
+
+    /// World pixels per sheet pixel: the 128 px adult forms are drawn at two sheet pixels to a world pixel (64 world
+    /// pixels a frame), so their detail shows on the phone's denser bitmap instead of being thrown away.
+    static func scale(_ name: String) -> Double { cell(name) > 48 ? 0.5 : 1 }
+
     static func frames(_ name: String, width fw: Int = 48) -> Int {
         guard let s = sheet(name) else { return 1 }
         return max(1, s.width / fw)
@@ -48,18 +56,19 @@ enum WorldArt {
 
     private static var tops: [String: Int] = [:]
 
-    /// The highest opaque row of a 48 px sheet's first frame.
+    /// The highest opaque row of a sheet's first frame, in world pixels.
     static func topY(_ name: String) -> Int {
         if let v = tops[name] { return v }
         _ = footY(name)
         return tops[name] ?? 20
     }
 
-    /// The row just under the lowest opaque pixel of a 48 px sheet's first frame, so shadows touch the feet.
+    /// The row just under the lowest opaque pixel of a sheet's first frame, in world pixels, so shadows touch the feet.
     static func footY(_ name: String) -> Int {
         if let f = feet[name] { return f }
         var result = 44
-        if let img = frame(name, 0, width: 48) {
+        let k = scale(name)
+        if let img = frame(name, 0, width: cell(name)) {
             let w = img.width, h = img.height
             var data = [UInt8](repeating: 0, count: w * h * 4)
             let found: Int? = data.withUnsafeMutableBytes { buf -> Int? in
@@ -69,14 +78,14 @@ enum WorldArt {
                 let p = buf.bindMemory(to: UInt8.self)
                 // The buffer's first row is the image's top row.
                 top: for y in 0..<h {
-                    for x in 0..<w where p[(y * w + x) * 4 + 3] > 0 { tops[name] = y; break top }
+                    for x in 0..<w where p[(y * w + x) * 4 + 3] > 0 { tops[name] = Int((Double(y) * k).rounded(.down)); break top }
                 }
                 for y in stride(from: h - 1, through: 0, by: -1) {
-                    for x in 0..<w where p[(y * w + x) * 4 + 3] > 0 { return y + 1 }
+                    for x in 0..<w where p[(y * w + x) * 4 + 3] > 0 { return Int((Double(y + 1) * k).rounded(.up)) }
                 }
                 return nil
             }
-            result = found ?? h
+            result = found ?? Int(Double(h) * k)
         }
         feet[name] = result
         return result
@@ -123,10 +132,11 @@ struct PixelCanvas {
 
     func setAlpha(_ a: Double) { ctx.setAlpha(CGFloat(a)) }
 
-    /// An image with its top-left corner at (x, y), upright, optionally mirrored.
-    func draw(_ img: CGImage?, _ x: Double, _ y: Double, flip: Bool = false) {
+    /// An image with its top-left corner at (x, y), upright, optionally mirrored; `scale` world pixels to each of its
+    /// pixels (½ for the 128 px adult forms, `WorldArt.scale`).
+    func draw(_ img: CGImage?, _ x: Double, _ y: Double, flip: Bool = false, scale: Double = 1) {
         guard let img else { return }
-        let w = CGFloat(img.width), h = CGFloat(img.height)
+        let w = CGFloat(Double(img.width) * scale), h = CGFloat(Double(img.height) * scale)
         ctx.saveGState()
         ctx.translateBy(x: q(x), y: q(y) + h)
         ctx.scaleBy(x: flip ? -1 : 1, y: -1)

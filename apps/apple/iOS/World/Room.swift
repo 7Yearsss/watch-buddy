@@ -164,9 +164,10 @@ struct Room: View {
                     .frame(width: 22 * s, height: 6 * s)
                     .position(x: pet.x * s, y: pet.y * s)
                     .zIndex(z - 0.1)
-                PetFigure(look: look, size: 48 * s, action: sleeping ? .sleep : (moving || looking || eating) ? .happy : .idle)
+                let cell = RoomArt.cell(look)
+                PetFigure(look: look, size: cell * s, action: sleeping ? .sleep : (moving || looking || eating) ? .happy : .idle)
                     .scaleEffect(x: face, y: 1)
-                    .position(x: pet.x * s, y: (pet.y - RoomArt.foot(look) + 24 - hop) * s)
+                    .position(x: pet.x * s, y: (pet.y - RoomArt.foot(look) + cell / 2 - hop) * s)
                     .zIndex(z)
                 if let caring, !moving {
                     CareIcon(kind: caring, size: 7 * s)
@@ -771,6 +772,12 @@ enum RoomArt {
     /// The row of a pet sheet's feet (so the sprite stands with its feet at a point).
     static func foot(_ look: PetFigure.Look) -> Double {
         Double(WorldArt.footY(WorldEngine.sheetBase(look) + "-idle"))
+    }
+
+    /// How many room pixels its frame takes: 48, or 64 for an adult form (drawn as in the world).
+    static func cell(_ look: PetFigure.Look) -> Double {
+        let name = WorldEngine.sheetBase(look) + "-idle"
+        return Double(WorldArt.cell(name)) * WorldArt.scale(name)
     }
 
     static func image(_ p: RoomPlan.Piece, night: Bool, sky: String?, extra: String = "") -> CGImage? {
