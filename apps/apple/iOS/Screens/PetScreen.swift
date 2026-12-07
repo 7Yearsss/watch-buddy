@@ -924,7 +924,7 @@ enum BadgeLook {
 
 /// The three facets of "它" as paper chips under its picture.
 private struct FacetTops: PreferenceKey {
-    static var defaultValue: [Int: CGFloat] = [:]
+    static let defaultValue: [Int: CGFloat] = [:]
     static func reduce(value: inout [Int: CGFloat], nextValue: () -> [Int: CGFloat]) {
         value.merge(nextValue()) { $1 }
     }
