@@ -72,6 +72,9 @@ final class WatchModel {
     var sitting = false
     /// Steps since midnight, read on the watch (the wish's progress; never uploaded).
     var stepsSoFar: Double?
+    /// Today so far and last night, read on the watch to draw against the usual day (never uploaded from here).
+    var today: DailyHealth?
+    var lastNight: DailyHealth?
     /// The server says there's no game on this account (the phone hasn't hatched one, or it was deleted).
     private(set) var noGame = false
     /// The last try to reach the server failed; it's tried again by itself, further apart each time.
@@ -88,7 +91,7 @@ final class WatchModel {
     init(defaults: UserDefaults = .standard) {
         screen = defaults.string(forKey: "screen")
         demo = defaults.bool(forKey: "demo")
-        page = ["morning": 1, "wish": 2, "boss": 3, "friends": 4, "squad": 5][defaults.string(forKey: "screen") ?? ""] ?? 0
+        page = ["morning": 1, "wish": 2, "boss": 3, "friends": 4, "squad": 5, "night": 6, "today": 7][defaults.string(forKey: "screen") ?? ""] ?? 0
         let language = Locale.preferredLanguages.first?.hasPrefix("zh") == true ? "zh" : "en"
         if demo,
            let url = Bundle.main.url(forResource: "pet-\(language)", withExtension: "json"),
@@ -97,6 +100,21 @@ final class WatchModel {
             view = saved
             glance = Glance(saved)
             stepsSoFar = saved.wish.map { $0.target * 0.68 }
+            if let u = saved.usual {
+                // A made-up day around the usual one, for screenshots.
+                var d = DailyHealth(date: saved.today, worn: true)
+                d.steps = u.steps * 1.24
+                d.activeEnergyKcal = u.activeEnergyKcal * 0.82
+                d.strengthMinutes = 0
+                d.cardioMinutes = u.cardioMinutes * 1.6
+                d.highHrZoneMinutes = u.highHrZoneMinutes * 0.6
+                d.flightsClimbed = u.flightsClimbed * 1.1
+                today = d
+                var n = DailyHealth(date: saved.today, worn: true)
+                n.sleepMinutes = u.sleepMinutes * 0.86
+                n.deepSleepRatio = u.deepSleepRatio * 1.2
+                lastNight = n
+            }
         } else {
             glance = GlanceStore(appGroup: AppInfo.appGroup).load() ?? .placeholder
         }
@@ -127,6 +145,7 @@ final class WatchModel {
         if let saved = store.load(), saved.updatedAt > glance.updatedAt { glance = saved }
         await refreshSteps()
         await refreshStand()
+        await refreshDay()
         await fetchGame()
         if cheer == nil, !unhatched, let info = await WorkoutWatcher.shared.recentlyFinished() {
             withAnimation(.smooth) { cheer = info }
@@ -293,6 +312,20 @@ final class WatchModel {
         stepsSoFar = steps
     }
 
+    /// Today so far and last night (the night belongs to yesterday's row: 18:00 to noon).
+    func refreshDay() async {
+        guard !demo, HealthReader.isAvailable else { return }
+        let f = DateFormatter()
+        f.calendar = Calendar(identifier: .gregorian)
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "yyyy-MM-dd"
+        let now = Date.now
+        if let d = try? await reader.day(f.string(from: now)) { today = d }
+        if let y = Calendar.current.date(byAdding: .day, value: -1, to: now), let n = try? await reader.day(f.string(from: y)) {
+            lastNight = n.sleepMinutes == nil ? nil : n
+        }
+    }
+
     /// Fights today's boss on the server with the crown's charge; nil if it didn't go through (the page says so).
     func fightBoss(charge: Double) async -> PetView? {
         if demo { return view }
@@ -339,10 +372,18 @@ struct WatchHome: View {
             if let card = model.view?.card {
                 MorningPage(card: card).tag(1)
             }
+            if let usual = model.view?.usual, model.lastNight != nil {
+                LastNightPage(habits: WatchHabit.night(model.lastNight, usual: usual), look: model.petLook).tag(6)
+            }
             if let wish = model.view?.wish {
                 WishPage(label: wish.label, short: wish.short, target: wish.target, soFar: model.stepsSoFar ?? 0, week: model.view?.challenge?.week ?? [], look: model.petLook)
                     .task { await model.refreshSteps() }
                     .tag(2)
+            }
+            if let usual = model.view?.usual, model.today != nil {
+                TodayHabitsPage(habits: WatchHabit.day(model.today, usual: usual))
+                    .task { await model.refreshDay() }
+                    .tag(7)
             }
             if let view = model.view, view.bossPending != nil || view.battle != nil {
                 WatchBossPage(

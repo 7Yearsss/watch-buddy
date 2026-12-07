@@ -21,9 +21,16 @@ public struct Glance: Codable, Equatable, Sendable {
     public var topper: String?
     /// This morning's real sky (rain, snow...), if the phone sent it.
     public var sky: String?
+    /// This week's weakness (docs/design/32): the habit (echo type), its gauge 0–10 and what it adds, in percent.
+    public var weakEcho: String?
+    public var weakBlocks: Int?
+    public var weakBonus: Int?
 
-    public init(dayNumber: Int, short: String?, progress: Double = 0, starter: String = "water", stage: String = "baby", variant: String? = nil, updatedAt: Date = .now, bossDate: String? = nil, petName: String? = nil, topper: String? = nil, sky: String? = nil) {
+    public init(dayNumber: Int, short: String?, progress: Double = 0, starter: String = "water", stage: String = "baby", variant: String? = nil, updatedAt: Date = .now, bossDate: String? = nil, petName: String? = nil, topper: String? = nil, sky: String? = nil, weakEcho: String? = nil, weakBlocks: Int? = nil, weakBonus: Int? = nil) {
         self.sky = sky
+        self.weakEcho = weakEcho
+        self.weakBlocks = weakBlocks
+        self.weakBonus = weakBonus
         self.bossDate = bossDate
         self.petName = petName
         self.topper = topper
@@ -46,7 +53,8 @@ public struct Glance: Codable, Equatable, Sendable {
             petName: view.petName,
             // A milestone day: a party hat everywhere, unless one is picked.
             topper: view.topper ?? (Self.milestones.contains(view.dayNumber) ? "party" : view.festiveTopper),
-            sky: view.sky?.rawValue
+            sky: view.sky?.rawValue,
+            weakEcho: view.weakness.echo, weakBlocks: view.weakness.blocks, weakBonus: view.weakness.bonus
         )
     }
 

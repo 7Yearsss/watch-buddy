@@ -89,7 +89,7 @@ enum WidgetPets {
 
 extension Glance {
     /// For the widget gallery before there's a pet.
-    static let preview = Glance(dayNumber: 12, short: String(localized: "今天想多走走"), progress: 0.62, starter: "water", stage: "juvenile", updatedAt: .now)
+    static let preview = Glance(dayNumber: 12, short: String(localized: "今天想多走走"), progress: 0.62, starter: "water", stage: "juvenile", updatedAt: .now, weakEcho: "flying", weakBlocks: 6, weakBonus: 24)
 }
 
 extension GlanceEntry {

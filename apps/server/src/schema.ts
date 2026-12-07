@@ -459,6 +459,21 @@ export const PetView = z
         days: z.array(z.number().int()).openapi({ description: "The last seven days of that habit, 0–100 each (0 = no better than usual), oldest first" }),
       })
       .openapi({ description: "This week's weakness for the weekly boss (docs/design/31): do more of this and the boss is easier" }),
+    usual: z
+      .object({
+        steps: z.number(),
+        standHours: z.number(),
+        activeEnergyKcal: z.number(),
+        flightsClimbed: z.number(),
+        strengthMinutes: z.number(),
+        cardioMinutes: z.number(),
+        highHrZoneMinutes: z.number(),
+        sleepMinutes: z.number(),
+        deepSleepRatio: z.number(),
+        nightHrvMs: z.number(),
+      })
+      .optional()
+      .openapi({ description: "Its owner's usual day (the personal baseline, per day; weekly totals divided by 7): the watch's today page draws today against it (docs/design/32)" }),
     moves: z.array(z.string()).openapi({ description: "Idle moves it has learned (stretch, hop, spin, wave, dance), in order" }),
     petName: z.string().nullable().openapi({ description: "What its owner calls it (friends see this); null until named" }),
     defence: SparTactic.openapi({ description: "The standing tactic friends meet when they spar with this pet" }),

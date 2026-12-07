@@ -107,6 +107,14 @@ struct WatchBossPage: View {
                     Text(shown.lastBossName ?? String(localized: "Boss")).font(.footnote.weight(.heavy))
                     Spacer()
                 }
+                if stage == .charge, shown.weakness.blocks > 0 {
+                    // The week's weakness: the habit, its gauge, what it adds (docs/design/32).
+                    WeaknessStrip(echo: shown.weakness.echo, blocks: shown.weakness.blocks, bonus: shown.weakness.bonus)
+                        .frame(maxWidth: 118, alignment: .leading)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.top, 2)
+                        .transition(.opacity)
+                }
                 if stage == .fight { bar(bossHP, Color(red: 1, green: 0.48, blue: 0.42)).padding(.top, 3) }
                 Spacer(minLength: 0)
                 if stage == .charge {

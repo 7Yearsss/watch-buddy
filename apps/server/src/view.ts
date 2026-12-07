@@ -68,7 +68,7 @@ import {
   destOf,
   roadSettled,
 } from "@pulseling/game";
-import { ECHO_TYPES, STEP_GROWTH, TYPE_SKILL, WEAKNESS_BONUS, addDays, getSkill, stageThreshold, knownSkills, petStats, petTypes, RARITIES, WILD_ROSTER, LIKES, LURE_SPOTS, SPOT_STAGE, weeklyEnergy, weeklyEnergyFraction } from "@pulseling/engine";
+import { computeBaseline, ECHO_TYPES, STEP_GROWTH, TYPE_SKILL, WEAKNESS_BONUS, addDays, getSkill, stageThreshold, knownSkills, petStats, petTypes, RARITIES, WILD_ROSTER, LIKES, LURE_SPOTS, SPOT_STAGE, weeklyEnergy, weeklyEnergyFraction } from "@pulseling/engine";
 
 const REPLY_IDS: ReplyId[] = ["pet", "cheer", "sleep-early", "move", "tired"];
 const STAT_IDS = ["hp", "recovery", "attack", "speed", "defense"] as const;
@@ -101,6 +101,25 @@ function battle(s: GameState, T: (x: Parameters<typeof t>[0]) => string) {
       effectiveness: e.effectiveness ?? 1,
       hp: [...e.hp],
     })),
+  };
+}
+
+/** The usual day (docs/design/32): what the watch's today page measures today against. */
+function usual(s: GameState) {
+  const b = computeBaseline(s.history, s.today, activeConfig().engine);
+  const nights = s.history.filter((d) => d.worn && d.date >= addDays(s.today, -28) && typeof d.sleepMinutes === "number").map((d) => d.sleepMinutes!);
+  const r = (n: number, k = 1) => Math.round(n * k) / k;
+  return {
+    steps: r(b.daily.steps),
+    standHours: r(b.daily.standHours, 10),
+    activeEnergyKcal: r(b.daily.activeEnergyKcal),
+    flightsClimbed: r(b.daily.flightsClimbed, 10),
+    strengthMinutes: r(b.weekly.strengthMinutes / 7, 10),
+    cardioMinutes: r(b.weekly.cardioMinutes / 7, 10),
+    highHrZoneMinutes: r(b.weekly.highHrZoneMinutes / 7, 10),
+    sleepMinutes: r(nights.length ? nights.reduce((a, x) => a + x, 0) / nights.length : 450),
+    deepSleepRatio: r(b.daily.deepSleepRatio, 1000),
+    nightHrvMs: r(b.nightHrvMs, 10),
   };
 }
 
@@ -320,6 +339,7 @@ export function petView(s: GameState, locale: Locale = "zh") {
     prep: { bonus: Math.round((condition(s) - 1) * 100), max: Math.round(activeConfig().engine.condition.max * 100), counted: s.results.filter((r) => r.worn).slice(-activeConfig().engine.condition.days).map((r) => r.date) },
     calendar: s.results.slice(-84).map((r) => ({ date: r.date, quality: r.worn ? Math.round(Math.max(0, Math.min(1, r.quality)) * 100) : -1 })),
     weakness: weakness(s),
+    usual: usual(s),
     steps: steps(s, T),
     petName: s.petName,
     defence: s.defence,

@@ -1,4 +1,5 @@
 import HealthKit
+import PulselingKit
 import SwiftUI
 import UserNotifications
 import WatchKit
@@ -21,7 +22,7 @@ final class WorkoutWatcher {
 
     func requestAccess() async {
         guard HKHealthStore.isHealthDataAvailable() else { return }
-        try? await store.requestAuthorization(toShare: [], read: [workouts, HKQuantityType(.stepCount), HKQuantityType(.restingHeartRate)])
+        try? await store.requestAuthorization(toShare: [], read: HealthReader.readTypes.union([workouts, HKQuantityType(.stepCount), HKQuantityType(.restingHeartRate)]))
         _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])
     }
 

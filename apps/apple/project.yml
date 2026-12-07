@@ -137,7 +137,7 @@ targets:
         CFBundleDisplayName: Pulseling
         WKApplication: true
         WKCompanionAppBundleIdentifier: $(BUNDLE_PREFIX)
-        NSHealthShareUsageDescription: "手表只读取今天的步数、站立、静息心率和最新的运动记录：显示心愿进度，坐久了叫你起来，抱着它时按你的心跳跳动，运动完让宠物欢呼。"
+        NSHealthShareUsageDescription: "手表只读取步数、站立、活动能量、爬楼、睡眠、心率和运动记录：把今天和昨晚跟你平常比一比，显示心愿进度，坐久了叫你起来，运动完让宠物欢呼。不会写入，也不会上传原始记录。"
         # App Store upload validation requires this whenever HealthKit is entitled, even though nothing is written.
         NSHealthUpdateUsageDescription: "Pulseling 不会写入健康数据。"
         ITSAppUsesNonExemptEncryption: false

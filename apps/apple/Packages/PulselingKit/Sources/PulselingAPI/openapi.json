@@ -1062,6 +1062,54 @@
             ],
             "description": "This week's weakness for the weekly boss (docs/design/31): do more of this and the boss is easier"
           },
+          "usual": {
+            "type": "object",
+            "properties": {
+              "steps": {
+                "type": "number"
+              },
+              "standHours": {
+                "type": "number"
+              },
+              "activeEnergyKcal": {
+                "type": "number"
+              },
+              "flightsClimbed": {
+                "type": "number"
+              },
+              "strengthMinutes": {
+                "type": "number"
+              },
+              "cardioMinutes": {
+                "type": "number"
+              },
+              "highHrZoneMinutes": {
+                "type": "number"
+              },
+              "sleepMinutes": {
+                "type": "number"
+              },
+              "deepSleepRatio": {
+                "type": "number"
+              },
+              "nightHrvMs": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "steps",
+              "standHours",
+              "activeEnergyKcal",
+              "flightsClimbed",
+              "strengthMinutes",
+              "cardioMinutes",
+              "highHrZoneMinutes",
+              "sleepMinutes",
+              "deepSleepRatio",
+              "nightHrvMs"
+            ],
+            "description": "Its owner's usual day (the personal baseline, per day; weekly totals divided by 7): the watch's today page draws today against it (docs/design/32)"
+          },
           "moves": {
             "type": "array",
             "items": {
