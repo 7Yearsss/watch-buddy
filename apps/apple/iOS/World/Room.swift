@@ -31,6 +31,8 @@ struct Room: View {
     @State private var bumped: RoomPlan.Piece?
     /// Bumped by every new errand, so an older walk's arrival does nothing.
     @State private var errand = 0
+    /// The same quiet effects as the world (they honour Settings' sound switch).
+    @State private var sound = WorldSound()
     @State private var biteItem: String?
     @State private var biteAt = Date.distantPast
     @State private var sky: String?
@@ -58,6 +60,8 @@ struct Room: View {
             biteItem = f.item
             biteAt = at
             Task {
+                try? await Task.sleep(for: .seconds(0.35))
+                if biteAt == at { sound.play("eat", volume: 0.45) }
                 try? await Task.sleep(for: .seconds(1.8))
                 if biteAt == at { biteItem = nil }
             }
@@ -186,6 +190,7 @@ struct Room: View {
     }
 
     private func tap(_ p: RoomPlan.Piece) {
+        sound.play(p == .door ? "swoosh" : p == .plant || p == .stool ? "boop" : "pop", volume: 0.3)
         withAnimation(Motion.pop) { bumped = p }
         Task {
             try? await Task.sleep(for: .milliseconds(180))
@@ -222,6 +227,16 @@ struct Room: View {
         let here = walk.at(now).point
         if abs(point.x - here.x) > 1 { face = point.x < here.x ? -1 : 1 }
         let d = walk.go(to: point, now: now, speed: reduceMotion ? 0 : 46)
+        // footsteps on the boards, every few strides
+        Task {
+            var t = 0.1, n = 0
+            while t < d - 0.1, mine == errand {
+                sound.play("step-dirt-\(n % 5)", volume: 0.2, rate: 1.25)
+                n += 1
+                t += 0.28
+                try? await Task.sleep(for: .seconds(0.28))
+            }
+        }
         Task {
             if d > 0 { try? await Task.sleep(for: .seconds(d)) }
             guard mine == errand else { return }
