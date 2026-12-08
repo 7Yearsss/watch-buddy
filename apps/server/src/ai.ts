@@ -21,7 +21,7 @@ export function effort(model: string): string | undefined {
   return undefined;
 }
 
-export function openAiGateway(url: string, key: string, model: string, fetchImpl: typeof fetch = fetch): Gateway {
+export function openAiGateway(url: string, key: string, model: string, fetchImpl: typeof fetch = fetch, timeoutMs = 8000): Gateway {
   return {
     async complete(system, user) {
       try {
@@ -36,7 +36,7 @@ export function openAiGateway(url: string, key: string, model: string, fetchImpl
             ...(effort(model) ? { reasoning_effort: effort(model) } : {}),
             messages: [{ role: "system", content: system }, { role: "user", content: user }],
           }),
-          signal: AbortSignal.timeout(8000),
+          signal: AbortSignal.timeout(timeoutMs),
         });
         if (!res.ok) {
           // the status only, never the words (the Worker's logs, docs/design/44 §3.4)
@@ -51,6 +51,46 @@ export function openAiGateway(url: string, key: string, model: string, fetchImpl
         console.warn("gateway", e instanceof Error ? e.name : "error");
         return null;
       }
+    },
+  };
+}
+
+/** The model on Workers AI that answers when the main gateway doesn't (out of credit, busy, slow): no key, the account's
+ *  free daily allowance first. Chat-style messages in; the answer comes back as `response` or as OpenAI `choices`. */
+export const FALLBACK_MODEL = "@cf/meta/llama-4-scout-17b-16e-instruct";
+
+export function workersAiGateway(ai: Pick<Ai, "run">, model = FALLBACK_MODEL): Gateway {
+  return {
+    async complete(system, user) {
+      try {
+        const run = ai.run as (model: string, input: unknown) => Promise<unknown>;
+        const out = (await Promise.race([
+          run(model, {
+            messages: [{ role: "system", content: system }, { role: "user", content: user }],
+            max_tokens: 500,
+            temperature: 0.9,
+          }),
+          new Promise((_, reject) => setTimeout(() => reject(new Error("TimeoutError")), 8000)),
+        ])) as { response?: unknown; choices?: { message?: { content?: string } }[] };
+        const raw = typeof out?.response === "string" ? out.response : out?.choices?.[0]?.message?.content;
+        // a thinking model may put its thoughts first; only what follows is the line
+        const content = raw?.replace(/<think>[\s\S]*?<\/think>/g, "").trim();
+        if (!content) console.warn("fallback", "empty");
+        return content || null;
+      } catch (e) {
+        console.warn("fallback", e instanceof Error ? e.message.slice(0, 80) : "error");
+        return null;
+      }
+    },
+  };
+}
+
+/** The main gateway first; when it gives nothing, the fallback. Either alone if that's all there is. */
+export function withFallback(main: Gateway | undefined, fallback: Gateway | undefined): Gateway | undefined {
+  if (!main || !fallback) return main ?? fallback;
+  return {
+    async complete(system, user) {
+      return (await main.complete(system, user)) ?? (await fallback.complete(system, user));
     },
   };
 }
