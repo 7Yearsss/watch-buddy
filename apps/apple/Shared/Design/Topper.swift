@@ -3,6 +3,11 @@ import SwiftUI
 /// The little pixel thing a pet wears on its head (unlocked one per earned badge). Drawn on a pixel grid the same
 /// scale as the pet's sprite, so it sits on any form; `size` is the pet's size.
 struct Topper: View {
+    /// Off for now (docs/design/42 §8): the code-drawn shapes read as a demo. The server still keeps and hands them
+    /// out; nothing on the head, and no wardrobe, until they're redrawn. The snow pile, umbrella and cake are weather
+    /// and birthday, not something worn, and still show.
+    static let worn = false
+
     let id: String
     var size: CGFloat = 120
 
@@ -70,7 +75,7 @@ private struct TopperOverlay: ViewModifier {
     @Environment(\.festiveTopper) private var festive
 
     func body(content: Content) -> some View {
-        let worn = id ?? festive
+        let worn = Topper.worn ? id ?? festive : nil
         content
             .overlay(alignment: .top) {
                 if let worn {

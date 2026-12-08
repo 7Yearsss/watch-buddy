@@ -191,7 +191,7 @@ struct TodayScreen: View {
                             if view.sky?.rawValue == "snow", !snowOff, !hiding {
                                 let size = min(240, geo.size.width * 0.6)
                                 Topper(id: "snowcap", size: size)
-                                    .offset(y: size * ((view.topper ?? (milestone ? "party" : nil)) == nil ? (sleeping ? 0.42 : 0.18) : (sleeping ? 0.3 : 0.06)))
+                                    .offset(y: size * (!Topper.worn || (view.topper ?? (milestone ? "party" : nil)) == nil ? (sleeping ? 0.42 : 0.18) : (sleeping ? 0.3 : 0.06)))
                                     .transition(.asymmetric(insertion: .scale(scale: 0.2, anchor: .bottom).combined(with: .opacity), removal: .offset(y: 60).combined(with: .opacity)))
                             }
                         }

@@ -202,7 +202,7 @@ struct PetScreen: View {
                     if !view.memories.isEmpty { memories.padding(.horizontal, 16) }
                 }
                 if part != .me {
-                    toppers.padding(.horizontal, 16)
+                    if Topper.worn { toppers.padding(.horizontal, 16) }
                     badgeGrid.padding(.horizontal, 16)
                 }
                 if part == .all, !view.memories.isEmpty { memories.padding(.horizontal, 16) }
