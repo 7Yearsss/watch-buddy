@@ -20,6 +20,14 @@ on:
         description: "Only print how talk goes (the anonymous counts, docs/design/44 §3.4), no tests or deploy"
         type: boolean
         default: false
+      eval:
+        description: "Only run the talk exam (apps/server/eval) against the real model, no tests or deploy"
+        type: boolean
+        default: false
+      eval_models:
+        description: "Models for the exam, comma-separated (empty: AI_MODEL)"
+        type: string
+        default: ""
 
 concurrency:
   group: server-${{ github.ref }}
@@ -79,8 +87,30 @@ jobs:
             jq -c '{response: (.result.response // .result.choices[0].message.content), usage: .result.usage, errors}' out.json 2>/dev/null || head -c 300 out.json; echo
           done
 
+  eval:
+    if: github.event_name == 'workflow_dispatch' && inputs.eval
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.9.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Talk exam
+        env:
+          AI_URL: ${{ secrets.AI_URL }}
+          AI_KEY: ${{ secrets.AI_KEY }}
+          AI_MODEL: ${{ secrets.AI_MODEL }}
+          EVAL_MODELS: ${{ inputs.eval_models }}
+        run: npx vitest run --config apps/server/eval/vitest.config.ts
+
   test:
-    if: "!(github.event_name == 'workflow_dispatch' && inputs.stats)"
+    if: "!(github.event_name == 'workflow_dispatch' && (inputs.stats || inputs.eval))"
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
