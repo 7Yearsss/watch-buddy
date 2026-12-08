@@ -555,10 +555,12 @@ var PulselingEngine = (() => {
     return visits2.sort((a, b) => a.hour - b.hour);
   }
   var FRIEND_ODDS = 0.35;
+  var BEAN_RULES = { stepsPer: 1e3, stepsMax: 15, night: 5, workout: 5, workoutAt: 20 };
+  var workoutMinutes = (day) => (day.cardioMinutes ?? 0) + (day.strengthMinutes ?? 0);
   function dayBeans(day, usualSleep) {
-    const steps = Math.min(15, Math.floor((day.steps ?? 0) / 1e3));
-    const sleep = goodNight(day.sleepMinutes, usualSleep) ? 5 : 0;
-    const workout = (day.cardioMinutes ?? 0) + (day.strengthMinutes ?? 0) + (day.highIntensityMinutes ?? 0) >= 20 ? 5 : 0;
+    const steps = Math.min(BEAN_RULES.stepsMax, Math.floor((day.steps ?? 0) / BEAN_RULES.stepsPer));
+    const sleep = goodNight(day.sleepMinutes, usualSleep) ? BEAN_RULES.night : 0;
+    const workout = workoutMinutes(day) >= BEAN_RULES.workoutAt ? BEAN_RULES.workout : 0;
     return steps + sleep + workout;
   }
 

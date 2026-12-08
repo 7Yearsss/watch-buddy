@@ -14,7 +14,7 @@ enum Fish {
         case "trout": "鳟鱼"
         case "koi": "锦鲤"
         case "puffer": "河豚"
-        case "eel": "鳗鱼"
+        case "eel": "旗鱼"
         default: "月光鱼"
         }
     }

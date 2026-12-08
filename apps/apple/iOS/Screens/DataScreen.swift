@@ -60,7 +60,7 @@ struct DataScreen: View {
                 if trend.filter({ $0.steps != nil }).count >= 7 {
                     VStack(alignment: .leading, spacing: 12) {
                         SectionHeader(title: "最近四周")
-                        TrendChart(days: trend, usualSteps: view.usual?.steps, usualMove: view.usual.map { $0.cardioMinutes + $0.strengthMinutes })
+                        TrendChart(days: trend, usualSteps: view.usual?.steps, usualMove: view.usual.map { $0.cardioMinutes + $0.strengthMinutes }, workoutAt: view.beanRules.map { Double($0.workoutAt) })
                             .surface()
                     }
                 }
@@ -75,7 +75,7 @@ struct DataScreen: View {
                 if !nights.isEmpty {
                     VStack(alignment: .leading, spacing: 12) {
                         SectionHeader(title: "睡眠", trailing: SleepChart.average(nights).map(SleepChart.duration))
-                        SleepChart(nights: nights)
+                        SleepChart(nights: nights, goodAt: view.beanRules.map { Double($0.goodNightAt) })
                             .frame(height: 180)
                             .surface()
                     }
@@ -156,6 +156,8 @@ struct SleepChart: View {
     }
 
     let nights: [Night]
+    /// The sleep a good night needs (the rule that earns its beans); nights that reached it are drawn full.
+    var goodAt: Double? = nil
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var shown = false
     @State private var selected: String?
@@ -172,6 +174,13 @@ struct SleepChart: View {
 
     private static func key(_ night: Night) -> String { String(night.date.suffix(2)) }
 
+    /// No data: a faint stub. With the good-night line: good nights full, the rest faded. Without it: the latest full.
+    private func barStyle(_ night: Night, latest: String?) -> AnyShapeStyle {
+        guard let minutes = night.minutes else { return AnyShapeStyle(Palette.faint.opacity(0.35)) }
+        let full = goodAt.map { minutes >= $0 } ?? (night.date == latest)
+        return full ? AnyShapeStyle(Palette.accent.gradient) : AnyShapeStyle(Palette.accent.opacity(0.4).gradient)
+    }
+
     var body: some View {
         let average = Self.average(nights)
         let top = max(10, (nights.compactMap(\.minutes).max() ?? 0) / 60 + 1)
@@ -183,11 +192,7 @@ struct SleepChart: View {
                     y: .value("睡眠", shown ? (night.minutes.map { $0 / 60 } ?? 0.3) : 0)
                 )
                 .cornerRadius(0)
-                .foregroundStyle(
-                    night.minutes == nil ? AnyShapeStyle(Palette.faint.opacity(0.35))
-                    : night.date == latest ? AnyShapeStyle(Palette.accent.gradient)
-                    : AnyShapeStyle(Palette.accent.opacity(0.45).gradient)
-                )
+                .foregroundStyle(barStyle(night, latest: latest))
                 .opacity(selected == nil || selected == Self.key(night) ? 1 : 0.4)
                 .accessibilityLabel(Text(QualityCalendar.parse(night.date) ?? .now, format: .dateTime.month(.wide).day()))
                 .accessibilityValue(Text(verbatim: night.minutes.map(Self.duration) ?? "–"))
@@ -220,7 +225,15 @@ struct SleepChart: View {
                         }
                 }
             }
-            if let average {
+            if let goodAt {
+                RuleMark(y: .value("睡眠", goodAt / 60))
+                    .foregroundStyle(Palette.good.opacity(shown ? 0.8 : 0))
+                    .lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 4]))
+                    .annotation(position: .top, alignment: .trailing, spacing: 2) {
+                        Text("好觉").font(.caption2.weight(.semibold)).foregroundStyle(Palette.good).opacity(shown ? 1 : 0)
+                    }
+                    .accessibilityHidden(true)
+            } else if let average {
                 RuleMark(y: .value("睡眠", average / 60))
                     .foregroundStyle(Palette.muted.opacity(shown ? 0.5 : 0))
                     .lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 4]))
@@ -779,6 +792,8 @@ struct TrendChart: View {
     let days: [Day]
     let usualSteps: Double?
     let usualMove: Double?
+    /// Workout minutes that earn the day's workout beans: a line on the workout chart.
+    var workoutAt: Double? = nil
 
     private enum Metric: Hashable { case steps, move }
     @State private var metric = Metric.steps
@@ -821,6 +836,15 @@ struct TrendChart: View {
                         .lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 4]))
                         .annotation(position: .top, alignment: .trailing, spacing: 2) {
                             Text("平常").font(.caption2.weight(.semibold)).foregroundStyle(Tone.muted).opacity(shown ? 1 : 0)
+                        }
+                        .accessibilityHidden(true)
+                }
+                if metric == .move, let workoutAt {
+                    RuleMark(y: .value("豆子", workoutAt))
+                        .foregroundStyle(Palette.good.opacity(shown ? 0.8 : 0))
+                        .lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 4]))
+                        .annotation(position: .top, alignment: .leading, spacing: 2) {
+                            BeanIcon(size: 12).opacity(shown ? 1 : 0)
                         }
                         .accessibilityHidden(true)
                 }

@@ -1164,6 +1164,40 @@
             ],
             "description": "This week's weakness for the weekly boss (docs/design/31): do more of this and the boss is easier"
           },
+          "beanRules": {
+            "type": "object",
+            "properties": {
+              "stepsPer": {
+                "type": "integer"
+              },
+              "stepsMax": {
+                "type": "integer"
+              },
+              "night": {
+                "type": "integer"
+              },
+              "workout": {
+                "type": "integer"
+              },
+              "workoutAt": {
+                "type": "integer",
+                "description": "Workout minutes (cardio + strength) that earn the workout beans"
+              },
+              "goodNightAt": {
+                "type": "integer",
+                "description": "Minutes of sleep a good night needs for this player (seven hours, less for a short sleeper)"
+              }
+            },
+            "required": [
+              "stepsPer",
+              "stepsMax",
+              "night",
+              "workout",
+              "workoutAt",
+              "goodNightAt"
+            ],
+            "description": "How a day turns into beans: a bean per stepsPer steps (up to stepsMax), night for a good night, workout for workoutAt minutes"
+          },
           "usual": {
             "type": "object",
             "properties": {

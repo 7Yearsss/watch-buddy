@@ -26,6 +26,11 @@ export function goodNight(sleep: number | undefined, usual?: number): boolean {
   return sleep >= GOOD_NIGHT || (usual !== undefined && sleep >= FLOOR && sleep >= usual + ABOVE_USUAL);
 }
 
+/** The sleep a good night needs, for someone with this usual: seven hours, or less for a short sleeper. */
+export function goodNightAt(usual?: number): number {
+  return usual === undefined ? GOOD_NIGHT : Math.min(GOOD_NIGHT, Math.max(FLOOR, usual + ABOVE_USUAL));
+}
+
 /** Good, ordinary or short: ordinary is six hours, or within half an hour under your usual. */
 export function nightGrade(sleep: number, usual?: number): "good" | "ok" | "short" {
   if (goodNight(sleep, usual)) return "good";

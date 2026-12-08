@@ -512,6 +512,17 @@ export const PetView = z
         days: z.array(z.number().int()).openapi({ description: "The last seven days of that habit, 0–100 each (0 = no better than usual), oldest first" }),
       })
       .openapi({ description: "This week's weakness for the weekly boss (docs/design/31): do more of this and the boss is easier" }),
+    beanRules: z
+      .object({
+        stepsPer: z.number().int(),
+        stepsMax: z.number().int(),
+        night: z.number().int(),
+        workout: z.number().int(),
+        workoutAt: z.number().int().openapi({ description: "Workout minutes (cardio + strength) that earn the workout beans" }),
+        goodNightAt: z.number().int().openapi({ description: "Minutes of sleep a good night needs for this player (seven hours, less for a short sleeper)" }),
+      })
+      .optional()
+      .openapi({ description: "How a day turns into beans: a bean per stepsPer steps (up to stepsMax), night for a good night, workout for workoutAt minutes" }),
     usual: z
       .object({
         steps: z.number(),

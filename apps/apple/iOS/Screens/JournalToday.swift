@@ -251,10 +251,14 @@ struct JournalToday: View {
         let usualSleep = view.usual?.sleepMinutes
         let move = model.moveSoFar
         let usualMove = view.usual.map { $0.cardioMinutes + $0.strengthMinutes }
+        let earn = view.beanRules.flatMap {
+            BeanEarn(stepsPer: $0.stepsPer, stepsMax: $0.stepsMax, night: $0.night, workout: $0.workout, workoutAt: $0.workoutAt, goodNightAt: $0.goodNightAt)
+        }
         return HStack(spacing: 8) {
             Button { showSteps = true } label: {
                 Tile(icon: "Boot", tint: Paper.walk, value: steps.map { Self.short($0) } ?? "—", caption: "步数", scope: "今天",
-                     trend: Self.trend(steps, usualSteps), usual: usualSteps.map { Self.short($0) })
+                     trend: Self.trend(steps, usualSteps), usual: usualSteps.map { Self.short($0) },
+                     earn: earn.flatMap { e in steps.map { e.steps($0) } })
             }
             .buttonStyle(PressScale())
             .popover(isPresented: $showSteps) {
@@ -262,9 +266,11 @@ struct JournalToday: View {
                     .presentationCompactAdaptation(.popover)
             }
             Tile(icon: "Moon", tint: Paper.night, value: sleep.map { Self.hours($0) } ?? "—", caption: "睡眠", scope: "昨晚",
-                 trend: Self.trend(sleep, usualSleep), usual: usualSleep.map { Self.hours($0) })
+                 trend: Self.trend(sleep, usualSleep), usual: usualSleep.map { Self.hours($0) },
+                 earn: earn.flatMap { e in sleep.map { e.sleep($0) } })
             Tile(icon: "Workout", tint: Paper.fire, value: move.map { String(localized: "\(Int($0.rounded())) 分") } ?? "—", caption: "运动", scope: "今天",
-                 trend: Self.trend(move, usualMove), usual: usualMove.map { String(localized: "\(Int($0.rounded())) 分") })
+                 trend: Self.trend(move, usualMove), usual: usualMove.map { String(localized: "\(Int($0.rounded())) 分") },
+                 earn: earn.flatMap { e in move.map { e.workout($0) } })
         }
     }
 
@@ -381,6 +387,8 @@ struct Tile: View {
     /// The usual it's measured against, and its name (平常, or 上周 when it's last week).
     var usual: String? = nil
     var usualName: LocalizedStringKey = "平常"
+    /// The beans it has earned, and how far to the next ones (nil: none more to earn from it today).
+    var earn: BeanEarn.Earned? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
@@ -401,6 +409,25 @@ struct Tile: View {
                 }
             }
             .font(.caption2.weight(.semibold)).foregroundStyle(Paper.soft).minimumScaleFactor(0.7)
+            if let earn {
+                HStack(spacing: 4) {
+                    BeanIcon(size: 12)
+                    Text(verbatim: "+\(earn.beans)").font(.caption2.weight(.bold)).monospacedDigit()
+                        .contentTransition(.numericText())
+                        .foregroundStyle(earn.beans > 0 ? Paper.ink : Paper.soft)
+                    if let next = earn.toNext {
+                        Capsule().fill(Paper.soft.opacity(0.25))
+                            .overlay(alignment: .leading) {
+                                Capsule().fill(tint).scaleEffect(x: max(0.04, next), anchor: .leading)
+                            }
+                            .frame(height: 4)
+                            .animation(Motion.base, value: next)
+                    }
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text("豆子"))
+                .accessibilityValue(Text(verbatim: "+\(earn.beans)"))
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .paperCard(padding: 10)
@@ -514,5 +541,31 @@ extension View {
                     RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color(red: 0.98, green: 0.94, blue: 0.84))
                 }
             }
+    }
+}
+
+/// The server's bean rules (engine BEAN_RULES), read for one tile at a time: what that number has earned, and how
+/// far to the next beans from it.
+struct BeanEarn {
+    struct Earned: Equatable { let beans: Int; let toNext: Double? }
+    let stepsPer: Int, stepsMax: Int, night: Int, workout: Int, workoutAt: Int, goodNightAt: Int
+
+    init?(stepsPer: Int, stepsMax: Int, night: Int, workout: Int, workoutAt: Int, goodNightAt: Int) {
+        guard stepsPer > 0, workoutAt > 0, goodNightAt > 0 else { return nil }
+        self.stepsPer = stepsPer; self.stepsMax = stepsMax; self.night = night; self.workout = workout
+        self.workoutAt = workoutAt; self.goodNightAt = goodNightAt
+    }
+
+    func steps(_ n: Double) -> Earned {
+        let got = min(stepsMax, Int(n) / stepsPer)
+        return Earned(beans: got, toNext: got >= stepsMax ? nil : Double(Int(n) % stepsPer) / Double(stepsPer))
+    }
+
+    func sleep(_ minutes: Double) -> Earned {
+        minutes >= Double(goodNightAt) ? Earned(beans: night, toNext: nil) : Earned(beans: 0, toNext: minutes / Double(goodNightAt))
+    }
+
+    func workout(_ minutes: Double) -> Earned {
+        minutes >= Double(workoutAt) ? Earned(beans: workout, toNext: nil) : Earned(beans: 0, toNext: minutes / Double(workoutAt))
     }
 }

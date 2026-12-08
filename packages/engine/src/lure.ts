@@ -208,10 +208,16 @@ export const FRIEND_ODDS = 0.35;
 
 /** Heartbeat beans a day earns (docs/design/18, "货币和小店"): one per 1,000 steps (up to 15), five for a night's sleep
  * of seven hours or more, five for a workout of twenty minutes or more. */
-export function dayBeans(day: { steps?: number; sleepMinutes?: number; cardioMinutes?: number; strengthMinutes?: number; highIntensityMinutes?: number }, usualSleep?: number): number {
-  const steps = Math.min(15, Math.floor((day.steps ?? 0) / 1000));
-  const sleep = goodNight(day.sleepMinutes, usualSleep) ? 5 : 0;
-  const workout = (day.cardioMinutes ?? 0) + (day.strengthMinutes ?? 0) + (day.highIntensityMinutes ?? 0) >= 20 ? 5 : 0;
+/** How a day turns into beans; the app draws its tiles' bean bars from this too. */
+export const BEAN_RULES = { stepsPer: 1000, stepsMax: 15, night: 5, workout: 5, workoutAt: 20 } as const;
+
+/** A day's workout minutes, the same sum everywhere (the usual day is measured the same way). */
+export const workoutMinutes = (day: { cardioMinutes?: number; strengthMinutes?: number }) => (day.cardioMinutes ?? 0) + (day.strengthMinutes ?? 0);
+
+export function dayBeans(day: { steps?: number; sleepMinutes?: number; cardioMinutes?: number; strengthMinutes?: number }, usualSleep?: number): number {
+  const steps = Math.min(BEAN_RULES.stepsMax, Math.floor((day.steps ?? 0) / BEAN_RULES.stepsPer));
+  const sleep = goodNight(day.sleepMinutes, usualSleep) ? BEAN_RULES.night : 0;
+  const workout = workoutMinutes(day) >= BEAN_RULES.workoutAt ? BEAN_RULES.workout : 0;
   return steps + sleep + workout;
 }
 

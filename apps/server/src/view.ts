@@ -77,7 +77,7 @@ import {
   landOpen,
   LANDS,
 } from "@pulseling/game";
-import { adultForm, ADULT_FORMS, computeBaseline, ECHO_TYPES, STEP_GROWTH, TYPE_SKILL, WEAKNESS_BONUS, addDays, getSkill, stageThreshold, knownSkills, petStats, petTypes, RARITIES, ALL_WILD, LIKES, LURE_SPOTS, SPOT_STAGE, weeklyEnergy, weeklyEnergyFraction, prepEffects, PREP, chargeOf, WEAK_CHARGE, usualSleep, dayBeans } from "@pulseling/engine";
+import { adultForm, ADULT_FORMS, computeBaseline, ECHO_TYPES, STEP_GROWTH, TYPE_SKILL, WEAKNESS_BONUS, addDays, getSkill, stageThreshold, knownSkills, petStats, petTypes, RARITIES, ALL_WILD, LIKES, LURE_SPOTS, SPOT_STAGE, weeklyEnergy, weeklyEnergyFraction, prepEffects, PREP, chargeOf, WEAK_CHARGE, usualSleep, dayBeans, BEAN_RULES, goodNightAt, workoutMinutes } from "@pulseling/engine";
 
 const REPLY_IDS: ReplyId[] = ["pet", "cheer", "sleep-early", "move", "tired"];
 const STAT_IDS = ["hp", "recovery", "attack", "speed", "defense"] as const;
@@ -139,7 +139,7 @@ function calendarView(s: GameState) {
   return s.results.slice(-84).map((r) => {
     const d = byDate.get(r.date);
     // Same sum as the usual day (cardio + strength), so a day and the usual line read on one footing.
-    const move = d ? (d.cardioMinutes ?? 0) + (d.strengthMinutes ?? 0) : 0;
+    const move = d ? workoutMinutes(d) : 0;
     return {
       date: r.date,
       quality: r.worn ? Math.round(Math.max(0, Math.min(1, r.quality)) * 100) : -1,
@@ -401,6 +401,7 @@ export function petView(s: GameState, locale: Locale = "zh") {
     calendar: calendarView(s),
     weakness: weakness(s),
     usual: usual(s),
+    beanRules: { ...BEAN_RULES, goodNightAt: goodNightAt(usualSleep(s.history, s.today)) },
     steps: steps(s, T),
     petName: s.petName,
     defence: s.defence,

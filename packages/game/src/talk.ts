@@ -1,4 +1,4 @@
-import { goodNight, type DailyHealth, type EchoType, type Personality } from "@pulseling/engine";
+import { BEAN_RULES, goodNight, workoutMinutes, type DailyHealth, type EchoType, type Personality } from "@pulseling/engine";
 import { typeMsg } from "./text";
 import { cat, lines, msg, type Msg } from "./i18n";
 import { zh } from "./copy/zh";
@@ -19,7 +19,7 @@ export type PromiseKind = "sleep" | "move";
 export function promiseKept(kind: PromiseKind, day: DailyHealth, usual?: number): boolean {
   if (!day.worn) return false;
   if (kind === "sleep") return goodNight(day.sleepMinutes, usual);
-  return (day.cardioMinutes ?? 0) + (day.strengthMinutes ?? 0) + (day.highIntensityMinutes ?? 0) >= 20 || (day.steps ?? 0) >= 10000;
+  return workoutMinutes(day) >= BEAN_RULES.workoutAt || (day.steps ?? 0) >= 10000;
 }
 
 export function promiseLine(p: Personality, kind: PromiseKind, kept: boolean): Msg {
@@ -68,7 +68,7 @@ export interface CapsuleInput {
 export function capsuleLetter(x: CapsuleInput): Msg {
   const worn = x.days.filter((d) => d.worn);
   const steps = worn.reduce((a, d) => a + (d.steps ?? 0), 0);
-  const workouts = worn.filter((d) => (d.cardioMinutes ?? 0) + (d.strengthMinutes ?? 0) + (d.highIntensityMinutes ?? 0) >= 20).length;
+  const workouts = worn.filter((d) => workoutMinutes(d) >= BEAN_RULES.workoutAt).length;
   const best = [...worn].sort((a, b) => (b.steps ?? 0) - (a.steps ?? 0))[0];
   const body: Msg[] = [msg("letter.capsule.intro", { n: x.n }), msg("letter.capsule.steps", { n: x.n, steps: Math.round(steps).toLocaleString("en-US"), workouts })];
   if (best && (best.steps ?? 0) > 0) {
