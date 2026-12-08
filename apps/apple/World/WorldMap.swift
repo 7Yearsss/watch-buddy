@@ -161,6 +161,9 @@ struct WorldMap {
         Opening(stage: 7, focus: (32, 312), rect: nil),                   // a dock out over the pond, and a boat
     ]
     static var clearings: [(x: Double, y: Double, w: Double, h: Double)] { openings.compactMap(\.rect) }
+    /// Where the landmarks stand (docs/design/39 §3), on ground nothing else uses: east of the path below the rock, below
+    /// the pond's west shore, and beside the vegetable patch. Kept clear of bushes whether built or not.
+    static let landmarkSpots: [String: (x: Double, y: Double)] = ["sunflower": (200, 352), "lantern": (62, 400), "vane": (170, 268)]
     /// The hen's patch (none on the beach).
     var henHome: (x: Double, y: Double)? { island == .home ? (50, 236) : island == .autumn ? (190, 236) : nil }
     /// Where the frog sits round the pond.
@@ -219,6 +222,9 @@ struct WorldMap {
                 let m = e.kind == .tree ? 18.0 : 4.0
                 return e.x > g.x - m && e.x < g.x + g.w + m && e.y > g.y - m && e.y < g.y + g.h + m
             }
+        }
+        if island == .home {
+            things.removeAll { e in Self.landmarkSpots.values.contains { hypot($0.x - e.x, $0.y - e.y) < 24 } }
         }
         things.append(Thing(kind: .tent, x: tent.x, y: tent.y))
         things.append(Thing(kind: .mailbox, x: 180, y: 168))

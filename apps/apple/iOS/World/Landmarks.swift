@@ -54,17 +54,22 @@ struct LandmarkShop: View {
         .accessibilityElement(children: .combine)
     }
 
-    /// The pet's note before building: what it's for, in one line, and the build button.
+    /// Before building: the pet, the landmark, what lights it, what a lit day pays, and the build button.
     private func note(_ l: Item) -> some View {
         VStack(spacing: 14) {
             HStack(spacing: 12) {
                 PetFigure(look: model.view.map { PetFigure.Look($0.display) } ?? .pet(starter: "grass", stage: "baby", variant: nil, shiny: false), size: 64, action: .talk)
                 LandmarkGlyph(id: l.id, lit: true).frame(width: 56, height: 56)
             }
-            Text(Self.line(l.id)).font(.headline).multilineTextAlignment(.center).foregroundStyle(Paper.ink)
             HStack(spacing: 4) {
                 Image(systemName: Self.icon(l.id))
                 Text(Self.need(l.id)).monospacedDigit()
+            }
+            .font(.headline).foregroundStyle(Paper.ink)
+            HStack(spacing: 4) {
+                Text("亮")
+                BeanIcon(size: 13)
+                Text(verbatim: "+3").monospacedDigit()
             }
             .font(.subheadline.weight(.semibold)).foregroundStyle(Paper.soft)
             Button {
@@ -108,13 +113,6 @@ struct LandmarkShop: View {
         case "sunflower": "日光 30 分"
         case "lantern": "正念 3 分 · 心情"
         default: "心率恢复"
-        }
-    }
-    static func line(_ id: String) -> LocalizedStringKey {
-        switch id {
-        case "sunflower": "晒够太阳，花就跟着转"
-        case "lantern": "静下来几分钟，灯就会亮"
-        default: "练完心跳落得快，它就转得快"
         }
     }
 }

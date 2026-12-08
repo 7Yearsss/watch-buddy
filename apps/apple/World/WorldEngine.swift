@@ -354,7 +354,6 @@ final class WorldEngine {
 
     /// Landmarks built (docs/design/39 §3) and whether the body lit each today. Home island only.
     var landmarks: [String: Bool] = [:]
-    private static let landmarkSpots: [String: (x: Double, y: Double)] = ["sunflower": (206, 392), "lantern": (112, 352), "vane": (64, 276)]
 
     /// The body today (docs/design/39 §1.1, §1.6): the training stimulus zone (0 warm-up, 1 effective, 2 enough,
     /// 3 over), whether last night made it stronger (shown once), and days until it can evolve.
@@ -1780,7 +1779,7 @@ final class WorldEngine {
         if stage >= 1 { for i in beds.indices where i < map.beds.count { list.append((map.beds[i].y, { self.drawBed(i, c) })) } }
         for e in extras where e.kind != .lily && e.kind != .boat { list.append((e.y, { self.drawExtra(e, c) })) }
         if map.island == .home && !guest {
-            for (id, on) in landmarks { if let p = Self.landmarkSpots[id] { list.append((p.y, { self.drawLandmark(id, on, p, c) })) } }
+            for (id, on) in landmarks { if let p = WorldMap.landmarkSpots[id] { list.append((p.y, { self.drawLandmark(id, on, p, c) })) } }
         }
         if pet.mode != .sleep && !pet.unborn && !away { list.append((pet.y, { self.drawPet(c) })) }
         for item in list.sorted(by: { $0.y < $1.y }) { item.draw() }
