@@ -67,16 +67,17 @@ import {
 } from "@pulseling/game";
 import { hashToken, newToken } from "./auth";
 import { AppleProofError, verifyIdentityToken, verifyNotice, verifyTransaction, type AppleKeys, type AppStoreNotice, type AppStoreTransaction } from "./apple";
-import { AiBody, Beacon, LineBody, LineView, TalkBody, TalkView, TalkNotes, Account, ApiError, ConfigBody, PublicConfig, Charge, ChatBody, DayResponse, DayUpload, EvolveBody, LoadoutBody, NewGame, PetView, TargetBody, AddFriendBody, DefenceBody, GiftPickBody, FriendsView, NameBody, ReactBody, SparBody, SparOutcome } from "./schema";
+import { AiBody, Beacon, LineBody, LineView, NoteBody, ProfileBody, TalkBody, TalkView, TalkNotes, Account, ApiError, ConfigBody, PublicConfig, Charge, ChatBody, DayResponse, DayUpload, EvolveBody, LoadoutBody, NewGame, PetView, TargetBody, AddFriendBody, DefenceBody, GiftPickBody, FriendsView, NameBody, ReactBody, SparBody, SparOutcome } from "./schema";
 import { friendsView, nameOf, namesOf, TOGETHER_GOAL, togetherKey, weekSteps, record, sparSummary, type StoredSpar } from "./friends";
 import { squadView, SQUAD_MAX } from "./squads";
 import { privacyPage, supportPage } from "./legal";
 import { AccountInfo, AppleNoticeBody, AppleSignInBody, PlusSyncBody, WorldActionBody } from "./schema";
 import { FriendIsland } from "./schema";
 import { RestBody, TopperBody, SkyBody, CatchBody, CatchOutcome, GiftOpened, PartnerBody, SquadInviteBody, SquadJoinBody, SquadView, TitleBody } from "./schema";
-import type { DayRow, Store } from "./store";
+import type { DayRow, Store, TalkNote } from "./store";
 import { islandView, petView, weeks } from "./view";
-import { say, talk, isHeavy, heavyReply, type Facts, type Gateway, type Promise_ } from "./ai";
+import { say, talk, profile as profileOf, isHeavy, heavyReply, type Facts, type Gateway, type Lang, type Promise_ } from "./ai";
+import { keepTurnsFrom, keywords, pickNotes, profileDue, type MemoryOp } from "./memory";
 
 export interface Deps {
   store: Store;
@@ -744,6 +745,36 @@ export function createApp(deps: Deps) {
       出门: card?.expedition ? { 地方: card.expedition.placeName, 带回: card.expedition.itemName } : undefined,
     };
   };
+  /** Applies the model's memory change; returns the note it added or changed (none for a forget or a repeat). */
+  const remember = async (userId: string, m: MemoryOp | null, all: TalkNote[], today: string, limit: number) => {
+    if (!m) return null;
+    if (m.op === "forget") {
+      await store.deleteTalkNote(userId, m.id!);
+      return null;
+    }
+    if (m.op === "update") return store.editTalkNote(userId, m.id!, { text: m.text, kind: m.kind, until: m.until });
+    if (all.some((n) => n.text === m.text)) return null;
+    return store.addTalkNote(userId, { text: m.text, at: today, kind: m.kind, until: m.until, mine: false }, limit);
+  };
+  const rewriteProfile = async (userId: string, today: string, lang: Lang) => {
+    const notes = await store.talkNotes(userId);
+    const old = await store.talkProfile(userId);
+    const text = await profileOf(deps.gateway, notes, old?.text ?? null, lang);
+    if (text) await store.setTalkProfile(userId, { text, at: today, by: "pet" });
+  };
+  /** After the answer is out when the platform allows it (Workers' waitUntil), else now (tests). */
+  const later = async (c: { executionCtx: { waitUntil(p: Promise<unknown>): void } }, work: Promise<unknown>) => {
+    try {
+      c.executionCtx.waitUntil(work.catch(() => undefined));
+    } catch {
+      await work.catch(() => undefined);
+    }
+  };
+  /** Everything the notes page shows. */
+  const memoryView = async (userId: string, s: GameState) => {
+    await store.dropPastNotes(userId, s.today);
+    return { notes: await store.talkNotes(userId), profile: await store.talkProfile(userId), ...(await talkRoom(userId, s)) };
+  };
   const talksLeft = async (userId: string, s: GameState) => Math.max(0, talkTier(s).turns - (await store.talkTurns(userId, s.today)).filter((t) => t.day === s.today).length);
   /** The day's turns and how long one may be, for the client to show before it sends. */
   const talkRoom = async (userId: string, s: GameState) => ({ left: await talksLeft(userId, s), limit: talkTier(s).turns, max: talkTier(s).chars });
@@ -772,12 +803,26 @@ export function createApp(deps: Deps) {
       const left = room.left;
       if (left <= 0) throw new ApiFailure(409, "no_talks", "No turns left today");
       if (isHeavy(text)) return c.json({ reply: heavyReply(c.get("locale")), heavy: true, ...room, note: null, promise: null }, 200);
-      const turns = (await store.talkTurns(userId, addDays(s.today, -1))).slice(-6).map((t) => ({ you: t.you, it: t.it }));
-      const notes = (await store.talkNotes(userId)).map((n) => n.text);
-      const out = await talk(deps.gateway, s.pet.personality, { text, facts: talkFacts(s), notes, turns }, c.get("locale"));
+      // what it has in mind (docs/design/43 §4): the profile, the notes that matter for this line, the last few turns,
+      // and older turns that share its words
+      await store.dropPastNotes(userId, s.today);
+      const all = await store.talkNotes(userId);
+      const picked = pickNotes(all, text, s.today);
+      const prof = await store.talkProfile(userId);
+      const since = addDays(s.today, -1);
+      const turns = (await store.talkTurns(userId, since)).slice(-6).map((t) => ({ you: t.you, it: t.it }));
+      const recalled = (await store.searchTurns(userId, since, keywords(text), 3)).reverse().map((t) => ({ day: t.day, you: t.you, it: t.it }));
+      const out = await talk(
+        deps.gateway,
+        s.pet.personality,
+        { text, facts: talkFacts(s), notes: picked.map((n) => ({ id: n.id, text: n.text, kind: n.kind, until: n.until })), profile: prof?.text ?? null, recalled, turns, today: s.today },
+        c.get("locale"),
+      );
       if (!out) return c.json({ reply: null, heavy: false, ...room, note: null, promise: null }, 200);
-      await store.addTalkTurn(userId, s.today, text, out.reply, addDays(s.today, -1));
-      const note = out.note && !notes.includes(out.note) ? await store.addTalkNote(userId, out.note, s.today, tier.notes) : null;
+      await store.addTalkTurn(userId, s.today, text, out.reply, keepTurnsFrom(s.today, s.trial === "active"));
+      const note = await remember(userId, out.memory, all, s.today, tier.notes);
+      // once a week, once there are a few notes, it rewrites its profile of the owner (after answering, when it can)
+      if (profileDue(prof, all.length + (note ? 1 : 0), s.today)) later(c, rewriteProfile(userId, s.today, c.get("locale")));
       // what it was promised for tomorrow, to be checked against the real day the morning after
       if (out.promise) await store.addTalkPromise(userId, { day: addDays(s.today, 1), ...out.promise });
       return c.json({ reply: out.reply, heavy: false, ...room, left: left - 1, note, promise: out.promise ? promiseWords(out.promise) : null }, 200);
@@ -785,11 +830,11 @@ export function createApp(deps: Deps) {
   );
 
   app.openapi(
-    createRoute({ method: "get", path: "/v1/talk/notes", operationId: "talkNotes", summary: "What it remembers being told, and the turns left today", ...authed, responses: { 200: json(TalkNotes, "The notes"), 401: errors[401], 404: errors[404] } }),
+    createRoute({ method: "get", path: "/v1/talk/notes", operationId: "talkNotes", summary: "What it remembers (its profile of the owner and its notes), and the turns left today", ...authed, responses: { 200: json(TalkNotes, "The notes"), 401: errors[401], 404: errors[404] } }),
     async (c) => {
       const userId = c.get("userId");
       const s = (await load(userId)).state;
-      return c.json({ notes: await store.talkNotes(userId), ...(await talkRoom(userId, s)) }, 200);
+      return c.json(await memoryView(userId, s), 200);
     },
   );
 
@@ -807,7 +852,78 @@ export function createApp(deps: Deps) {
       const userId = c.get("userId");
       await store.deleteTalkNote(userId, c.req.valid("param").id);
       const s = (await load(userId)).state;
-      return c.json({ notes: await store.talkNotes(userId), ...(await talkRoom(userId, s)) }, 200);
+      return c.json(await memoryView(userId, s), 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: "post",
+      path: "/v1/talk/notes",
+      operationId: "addTalkNote",
+      summary: "Tell it something to remember (the owner's own note, at most 30 characters)",
+      ...authed,
+      request: body(NoteBody),
+      responses: { 200: json(TalkNotes, "What it remembers now"), 401: errors[401], 404: errors[404], 422: errors[422] },
+    }),
+    async (c) => {
+      const userId = c.get("userId");
+      const { text } = c.req.valid("json");
+      const s = (await load(userId)).state;
+      if (!(await store.talkNotes(userId)).some((n) => n.text === text)) await store.addTalkNote(userId, { text, at: s.today, kind: "fact", until: null, mine: true }, talkTier(s).notes);
+      return c.json(await memoryView(userId, s), 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: "patch",
+      path: "/v1/talk/notes/{id}",
+      operationId: "editTalkNote",
+      summary: "Correct something it remembers",
+      ...authed,
+      request: { params: z.object({ id: z.string() }), ...body(NoteBody) },
+      responses: { 200: json(TalkNotes, "What it remembers now"), 401: errors[401], 404: errors[404], 422: errors[422] },
+    }),
+    async (c) => {
+      const userId = c.get("userId");
+      if (!(await store.editTalkNote(userId, c.req.valid("param").id, { text: c.req.valid("json").text }))) throw new ApiFailure(404, "no_note", "No such note");
+      return c.json(await memoryView(userId, (await load(userId)).state), 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: "put",
+      path: "/v1/talk/profile",
+      operationId: "setTalkProfile",
+      summary: "Write its profile of the owner yourself (kept as written; left out or null clears it)",
+      ...authed,
+      request: body(ProfileBody),
+      responses: { 200: json(TalkNotes, "What it remembers now"), 401: errors[401], 404: errors[404], 422: errors[422] },
+    }),
+    async (c) => {
+      const userId = c.get("userId");
+      const text = c.req.valid("json").text ?? null;
+      const s = (await load(userId)).state;
+      await store.setTalkProfile(userId, text ? { text, at: s.today, by: "owner" } : null);
+      return c.json(await memoryView(userId, s), 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: "delete",
+      path: "/v1/talk/memory",
+      operationId: "forgetEverything",
+      summary: "Make it forget everything: notes, profile and the conversation",
+      ...authed,
+      responses: { 200: json(TalkNotes, "Nothing left"), 401: errors[401], 404: errors[404] },
+    }),
+    async (c) => {
+      const userId = c.get("userId");
+      await store.forgetAll(userId);
+      return c.json(await memoryView(userId, (await load(userId)).state), 200);
     },
   );
 

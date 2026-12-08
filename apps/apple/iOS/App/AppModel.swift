@@ -130,6 +130,8 @@ final class AppModel {
     var morningLine: String?
     /// Plus: what the pet remembers being told (docs/design/24), and the turns left today, as last heard from the server.
     var talkNotes: [TalkNote] = []
+    /// Its profile of the owner (docs/design/43 §4), if it has one.
+    var talkProfile: TalkProfile?
     var talkLeft: Int?
     /// Finished days read from Health, kept: the days before today don't change.
     private var pastDays: [String: DailyHealth] = [:]
@@ -312,9 +314,45 @@ final class AppModel {
     }
 
     func loadTalkNotes() async {
-        guard !demo, view?.aiOk == true, let r = try? await service.talkNotes() else { return }
+        guard !demo, let r = try? await service.talkNotes() else { return }
+        took(r)
+    }
+
+    /// What it remembers, as the server has it now.
+    private func took(_ r: TalkNotes) {
         talkNotes = r.notes
+        talkProfile = r.profile
         roomForTalk(left: r.left, limit: r.limit, max: r.max)
+    }
+
+    /// Tell it something to remember yourself.
+    func remember(_ text: String) async {
+        let words = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !demo, !words.isEmpty, let r = try? await service.addTalkNote(String(words.prefix(30))) else { return }
+        took(r)
+    }
+
+    /// Correct one thing it remembers.
+    func correct(_ note: TalkNote, to text: String) async {
+        let words = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !demo, !words.isEmpty, words != note.text, let r = try? await service.editTalkNote(note.id, text: String(words.prefix(30))) else { return }
+        took(r)
+    }
+
+    /// Write its profile of you yourself; empty clears it.
+    func writeProfile(_ text: String) async {
+        let words = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !demo, let r = try? await service.setTalkProfile(words.isEmpty ? nil : String(words.prefix(300))) else { return }
+        took(r)
+    }
+
+    /// Make it forget everything it remembers, and the conversation.
+    func forgetEverything() async {
+        talkNotes = []
+        talkProfile = nil
+        talk.clear()
+        guard !demo, let r = try? await service.forgetEverything() else { return }
+        took(r)
     }
 
     /// The day's turns and a turn's length, as the server counts them, for the talk box.
@@ -329,8 +367,7 @@ final class AppModel {
     func forget(_ note: TalkNote) async {
         talkNotes.removeAll { $0 == note }
         guard !demo, let r = try? await service.forgetTalkNote(note.id) else { return }
-        talkNotes = r.notes
-        roomForTalk(left: r.left, limit: r.limit, max: r.max)
+        took(r)
     }
 
     /// The pet's one look at this week against last (kept per Monday): nil until there are two weeks to set side by side.

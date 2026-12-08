@@ -74,7 +74,17 @@ export const LineBody = z
   .openapi("LineRequest");
 export const LineView = z.object({ text: z.string().nullable().openapi({ description: "The pet's line for today, or null: nothing extra to show" }) }).openapi("Line");
 export const TalkBody = z.object({ text: z.string().trim().min(1).max(500) }).openapi("TalkRequest");
-const TalkNoteView = z.object({ id: z.string(), text: z.string(), at: z.string() });
+const TalkNoteView = z.object({
+  id: z.string(),
+  text: z.string(),
+  at: z.string(),
+  kind: z.enum(["fact", "like", "goal", "plan", "event"]).openapi({ description: "What it's about: a fact, a like, a goal, a plan of theirs, or an event that passes" }),
+  until: z.string().nullable().openapi({ description: "When an event is over (it's forgotten the day after); null for the rest" }),
+  mine: z.boolean().openapi({ description: "The owner wrote it themself" }),
+});
+const TalkProfileView = z.object({ text: z.string(), at: z.string(), by: z.enum(["pet", "owner"]) });
+export const NoteBody = z.object({ text: z.string().trim().min(1).max(30) }).openapi("NoteRequest");
+export const ProfileBody = z.object({ text: z.string().trim().min(1).max(300).nullable().optional() }).openapi("ProfileRequest");
 export const TalkView = z
   .object({
     reply: z.string().nullable().openapi({ description: "What it says back; null if it didn't catch that (not counted)" }),
@@ -86,7 +96,7 @@ export const TalkView = z
     promise: z.string().nullable().openapi({ description: "A promise it wrote down for tomorrow, in words ('走 8000 步'), checked the morning after" }),
   })
   .openapi("Talk");
-export const TalkNotes = z.object({ notes: z.array(TalkNoteView), left: z.number().int(), limit: z.number().int(), max: z.number().int() }).openapi("TalkNotes");
+export const TalkNotes = z.object({ notes: z.array(TalkNoteView), profile: TalkProfileView.nullable().openapi({ description: "Its profile of the owner, if it has one" }), left: z.number().int(), limit: z.number().int(), max: z.number().int() }).openapi("TalkNotes");
 export const ChatBody = z.object({ reply: z.enum(["pet", "cheer", "sleep-early", "move", "tired"]) }).openapi("Chat");
 export const LoadoutBody = z.object({ skills: z.array(z.string()).length(4), tactic: z.enum(["aggressive", "balanced", "cautious"]) }).openapi("Loadout");
 const variant = z.enum(["pure", "flying", "fighting", "electric", "ground", "shadow", "dragon"]);

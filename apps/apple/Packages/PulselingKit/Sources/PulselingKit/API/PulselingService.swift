@@ -235,6 +235,45 @@ public struct PulselingService: Sendable {
         }
     }
 
+    /// Tell it something to remember (at most 30 characters).
+    public func addTalkNote(_ text: String) async throws -> TalkNotes {
+        let body: Components.Schemas.NoteRequest = try Self.decode(JSONEncoder().encode(["text": text]))
+        switch try await client.addTalkNote(body: .json(body)) {
+        case .ok(let r): return try JSONDecoder().decode(TalkNotes.self, from: JSONEncoder().encode(try r.body.json))
+        case .undocumented(let status, _): throw PulselingError.server(status: status)
+        case let other: throw PulselingError.rejected("\(other)")
+        }
+    }
+
+    /// Correct something it remembers.
+    public func editTalkNote(_ id: String, text: String) async throws -> TalkNotes {
+        let body: Components.Schemas.NoteRequest = try Self.decode(JSONEncoder().encode(["text": text]))
+        switch try await client.editTalkNote(path: .init(id: id), body: .json(body)) {
+        case .ok(let r): return try JSONDecoder().decode(TalkNotes.self, from: JSONEncoder().encode(try r.body.json))
+        case .undocumented(let status, _): throw PulselingError.server(status: status)
+        case let other: throw PulselingError.rejected("\(other)")
+        }
+    }
+
+    /// Write its profile of the owner yourself; nil clears it (sent as {}, the client leaves nils out).
+    public func setTalkProfile(_ text: String?) async throws -> TalkNotes {
+        let body: Components.Schemas.ProfileRequest = try Self.decode(JSONEncoder().encode(text.map { ["text": $0] } ?? [:]))
+        switch try await client.setTalkProfile(body: .json(body)) {
+        case .ok(let r): return try JSONDecoder().decode(TalkNotes.self, from: JSONEncoder().encode(try r.body.json))
+        case .undocumented(let status, _): throw PulselingError.server(status: status)
+        case let other: throw PulselingError.rejected("\(other)")
+        }
+    }
+
+    /// Make it forget everything: notes, profile and the conversation.
+    public func forgetEverything() async throws -> TalkNotes {
+        switch try await client.forgetEverything() {
+        case .ok(let r): return try JSONDecoder().decode(TalkNotes.self, from: JSONEncoder().encode(try r.body.json))
+        case .undocumented(let status, _): throw PulselingError.server(status: status)
+        case let other: throw PulselingError.rejected("\(other)")
+        }
+    }
+
     /// Make it forget one thing.
     public func forgetTalkNote(_ id: String) async throws -> TalkNotes {
         switch try await client.forgetTalkNote(path: .init(id: id)) {
@@ -725,10 +764,24 @@ public struct TalkNote: Codable, Identifiable, Hashable, Sendable {
     public let id: String
     public let text: String
     public let at: String
+    /// fact, like, goal, plan or event (docs/design/43 §4).
+    public let kind: String
+    /// When an event is over (yyyy-MM-dd); nil for the rest.
+    public let until: String?
+    /// The owner wrote it themself.
+    public let mine: Bool
+}
+
+/// Its short profile of the owner: rewritten from the notes weekly (`by` "pet"), or as the owner wrote it ("owner").
+public struct TalkProfile: Codable, Hashable, Sendable {
+    public let text: String
+    public let at: String
+    public let by: String
 }
 
 public struct TalkNotes: Codable, Sendable {
     public let notes: [TalkNote]
+    public let profile: TalkProfile?
     public let left: Int
     /// Turns a day (free 5; Plus a quiet ceiling) and characters a turn (free 60, Plus 500).
     public let limit: Int

@@ -211,7 +211,7 @@ describe("/v1/line", () => {
     it("answers free players too: 5 short turns a day", async () => {
       let calls = 0;
       const t = await hatched({ complete: async () => (calls++, '{"reply":"嗯嗯","note":null}') });
-      expect((await t.call("GET", "/v1/talk/notes")).body).toEqual({ notes: [], left: 5, limit: 5, max: 60 });
+      expect((await t.call("GET", "/v1/talk/notes")).body).toEqual({ notes: [], profile: null, left: 5, limit: 5, max: 60 });
       expect((await t.call("POST", "/v1/talk", { text: "啊".repeat(61) })).status).toBe(422);
       for (let i = 0; i < 5; i++) expect((await t.call("POST", "/v1/talk", { text: `第${i}句` })).body).toMatchObject({ reply: "嗯嗯", left: 4 - i, limit: 5, max: 60 });
       expect((await t.call("POST", "/v1/talk", { text: "还有一句" })).status).toBe(409);
@@ -239,7 +239,82 @@ describe("/v1/line", () => {
       expect(notes.body.notes).toHaveLength(1);
       expect(notes.body.left).toBe(198);
       const gone = await t.call("DELETE", `/v1/talk/notes/${a.body.note.id}`);
-      expect(gone.body).toEqual({ notes: [], left: 198, limit: 200, max: 500 });
+      expect(gone.body).toEqual({ notes: [], profile: null, left: 198, limit: 200, max: 500 });
+    });
+
+    describe("memory", () => {
+      it("updates and forgets a note when told, and lets an event pass", async () => {
+        let answer = '{"reply":"好呀","memory":{"op":"add","kind":"event","text":"主人周五要考试","until":"2027-03-05"}}';
+        const seen: string[] = [];
+        const t = await hatched({ complete: async (_s, u) => (seen.push(u), answer) });
+        const a = await t.call("POST", "/v1/talk", { text: "我周五要考试" });
+        expect(a.body.note).toMatchObject({ text: "主人周五要考试", kind: "event", until: "2027-03-05", mine: false });
+        expect(seen[0]).toContain("2027-03-02（星期二）");
+        // corrected: the same note, new words
+        answer = `{"reply":"改到下周啦","memory":{"op":"update","id":"${a.body.note.id}","kind":"event","text":"主人下周一考试","until":"2027-03-08"}}`;
+        const b = await t.call("POST", "/v1/talk", { text: "考试改到下周一了" });
+        expect(b.body.note).toMatchObject({ id: a.body.note.id, text: "主人下周一考试", until: "2027-03-08" });
+        expect((await t.call("GET", "/v1/talk/notes")).body.notes).toHaveLength(1);
+        // an id it wasn't shown is ignored
+        answer = '{"reply":"嗯","memory":{"op":"forget","id":"nope"}}';
+        await t.call("POST", "/v1/talk", { text: "随便说说" });
+        expect((await t.call("GET", "/v1/talk/notes")).body.notes).toHaveLength(1);
+        // after the day it's gone
+        t.setNow("2027-03-09");
+        await t.call("POST", "/v1/days", { date: "2027-03-08", health: { worn: true, steps: 5000, sleepMinutes: 450 } });
+        expect((await t.call("GET", "/v1/talk/notes")).body.notes).toEqual([]);
+      });
+
+      it("keeps no medical words and no made-up numbers in a note", async () => {
+        const t = await hatched({ complete: async () => '{"reply":"嗯嗯","memory":{"op":"add","kind":"fact","text":"主人在吃药"}}' });
+        expect((await t.call("POST", "/v1/talk", { text: "最近在吃药" })).body.note).toBeNull();
+      });
+
+      it("lets the owner add, correct, write the profile and forget everything", async () => {
+        const seen: string[] = [];
+        const t = await hatched({ complete: async (_s, u) => (seen.push(u), '{"reply":"记住啦","memory":null}') });
+        const added = await t.call("POST", "/v1/talk/notes", { text: "叫我小林" });
+        expect(added.body.notes).toMatchObject([{ text: "叫我小林", mine: true, kind: "fact" }]);
+        expect((await t.call("POST", "/v1/talk/notes", { text: "啊".repeat(31) })).status).toBe(422);
+        const id = added.body.notes[0].id;
+        expect((await t.call("PATCH", `/v1/talk/notes/${id}`, { text: "叫我林林" })).body.notes[0].text).toBe("叫我林林");
+        expect((await t.call("PATCH", "/v1/talk/notes/nope", { text: "x" })).status).toBe(404);
+        const p = await t.call("PUT", "/v1/talk/profile", { text: "主人叫林林，在学吉他" });
+        expect(p.body.profile).toMatchObject({ text: "主人叫林林，在学吉他", by: "owner" });
+        await t.call("POST", "/v1/talk", { text: "你好" });
+        expect(seen[0]).toContain("主人叫林林，在学吉他");
+        expect(seen[0]).toContain("叫我林林");
+        expect((await t.call("PUT", "/v1/talk/profile", {})).body.profile).toBeNull();
+        await t.call("PUT", "/v1/talk/profile", { text: "主人叫林林" });
+        expect((await t.call("DELETE", "/v1/talk/memory")).body).toMatchObject({ notes: [], profile: null });
+      });
+
+      it("brings back an older line that shares words with this one", async () => {
+        const seen: string[] = [];
+        const t = await hatched({ complete: async (_s, u) => (seen.push(u), '{"reply":"嗯嗯","memory":null}') });
+        await t.call("POST", "/v1/talk", { text: "我开始学吉他了" });
+        t.setNow("2027-03-10");
+        await t.call("POST", "/v1/days", { date: "2027-03-09", health: { worn: true, steps: 5000, sleepMinutes: 450 } });
+        await t.call("POST", "/v1/talk", { text: "吉他好难呀" });
+        expect(seen[1]).toContain("以前聊过");
+        expect(seen[1]).toContain("我开始学吉他了");
+      });
+
+      it("writes its profile of the owner once there are a few notes, and not over the owner's own", async () => {
+        let n = 0;
+        const notes = ["主人在学吉他", "主人喜欢跑步", "主人养了一只猫"];
+        const t = await hatched({
+          complete: async (system) =>
+            system.includes("主人档案") ? "主人在学吉他，喜欢跑步，家里有一只猫。" : `{"reply":"嗯","memory":{"op":"add","kind":"fact","text":"${notes[n++ % 3]}"}}`,
+        });
+        for (let i = 0; i < 3; i++) await t.call("POST", "/v1/talk", { text: `第${i}句` });
+        expect((await t.call("GET", "/v1/talk/notes")).body.profile).toMatchObject({ text: "主人在学吉他，喜欢跑步，家里有一只猫。", by: "pet" });
+        await t.call("PUT", "/v1/talk/profile", { text: "主人是林林" });
+        t.setNow("2027-03-20");
+        await t.call("POST", "/v1/days", { date: "2027-03-19", health: { worn: true, steps: 5000, sleepMinutes: 450 } });
+        await t.call("POST", "/v1/talk", { text: "又来啦" });
+        expect((await t.call("GET", "/v1/talk/notes")).body.profile).toMatchObject({ text: "主人是林林", by: "owner" });
+      });
     });
 
     it("never sends heavy words to the model, and doesn't count them", async () => {

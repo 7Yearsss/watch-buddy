@@ -4347,12 +4347,37 @@
               },
               "at": {
                 "type": "string"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "fact",
+                  "like",
+                  "goal",
+                  "plan",
+                  "event"
+                ],
+                "description": "What it's about: a fact, a like, a goal, a plan of theirs, or an event that passes"
+              },
+              "until": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "When an event is over (it's forgotten the day after); null for the rest"
+              },
+              "mine": {
+                "type": "boolean",
+                "description": "The owner wrote it themself"
               }
             },
             "required": [
               "id",
               "text",
-              "at"
+              "at",
+              "kind",
+              "until",
+              "mine"
             ],
             "description": "Something it kept from this turn"
           },
@@ -4403,14 +4428,66 @@
                 },
                 "at": {
                   "type": "string"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "fact",
+                    "like",
+                    "goal",
+                    "plan",
+                    "event"
+                  ],
+                  "description": "What it's about: a fact, a like, a goal, a plan of theirs, or an event that passes"
+                },
+                "until": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "When an event is over (it's forgotten the day after); null for the rest"
+                },
+                "mine": {
+                  "type": "boolean",
+                  "description": "The owner wrote it themself"
                 }
               },
               "required": [
                 "id",
                 "text",
-                "at"
+                "at",
+                "kind",
+                "until",
+                "mine"
               ]
             }
+          },
+          "profile": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "text": {
+                "type": "string"
+              },
+              "at": {
+                "type": "string"
+              },
+              "by": {
+                "type": "string",
+                "enum": [
+                  "pet",
+                  "owner"
+                ]
+              }
+            },
+            "required": [
+              "text",
+              "at",
+              "by"
+            ],
+            "description": "Its profile of the owner, if it has one"
           },
           "left": {
             "type": "integer"
@@ -4424,10 +4501,37 @@
         },
         "required": [
           "notes",
+          "profile",
           "left",
           "limit",
           "max"
         ]
+      },
+      "NoteRequest": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 30
+          }
+        },
+        "required": [
+          "text"
+        ]
+      },
+      "ProfileRequest": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 300
+          }
+        }
       },
       "Chat": {
         "type": "object",
@@ -6313,7 +6417,7 @@
     "/v1/talk/notes": {
       "get": {
         "operationId": "talkNotes",
-        "summary": "What it remembers being told, and the turns left today",
+        "summary": "What it remembers (its profile of the owner and its notes), and the turns left today",
         "security": [
           {
             "bearer": []
@@ -6351,6 +6455,67 @@
             }
           }
         }
+      },
+      "post": {
+        "operationId": "addTalkNote",
+        "summary": "Tell it something to remember (the owner's own note, at most 30 characters)",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NoteRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "What it remembers now",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TalkNotes"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or unknown token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No pet yet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/v1/talk/notes/{id}": {
@@ -6375,6 +6540,183 @@
         "responses": {
           "200": {
             "description": "What's left",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TalkNotes"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or unknown token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No pet yet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "operationId": "editTalkNote",
+        "summary": "Correct something it remembers",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NoteRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "What it remembers now",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TalkNotes"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or unknown token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No pet yet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/talk/profile": {
+      "put": {
+        "operationId": "setTalkProfile",
+        "summary": "Write its profile of the owner yourself (kept as written; left out or null clears it)",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProfileRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "What it remembers now",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TalkNotes"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or unknown token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No pet yet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/talk/memory": {
+      "delete": {
+        "operationId": "forgetEverything",
+        "summary": "Make it forget everything: notes, profile and the conversation",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Nothing left",
             "content": {
               "application/json": {
                 "schema": {

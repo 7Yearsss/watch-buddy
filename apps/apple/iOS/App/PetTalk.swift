@@ -48,6 +48,12 @@ final class PetTalk {
 
     init() { load() }
 
+    /// Forgotten with everything else: today's lines go too (the server still counts today's turns).
+    func clear() {
+        lines = []
+        save()
+    }
+
     /// `remote` is Plus's way: the server's model, with what it remembers; nil answer means fall back to the phone.
     func say(_ text: String, view: PetView, remote: ((String) async -> Talk?)? = nil) async {
         let words = text.trimmingCharacters(in: .whitespacesAndNewlines)
