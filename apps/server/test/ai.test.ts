@@ -386,3 +386,11 @@ describe("the language it answers in", () => {
     expect(replyLang("10000", "ja")).toBe("ja");
   });
 });
+
+describe("numbers with separators", () => {
+  it("takes 10,000 as the 10000 it was given", async () => {
+    const { check } = await import("../src/ai");
+    expect(check("talk", "Got it, 10,000 steps tomorrow.", { 主人说: "Tomorrow I'll walk 10000 steps" }, "en")).toBe("Got it, 10,000 steps tomorrow.");
+    expect(check("talk", "Got it, 12,000 steps tomorrow.", { 主人说: "Tomorrow I'll walk 10000 steps" }, "en")).toBeNull();
+  });
+});
