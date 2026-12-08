@@ -259,9 +259,12 @@ describe("/v1/line", () => {
         answer = '{"reply":"嗯","memory":{"op":"forget","id":"nope"}}';
         await t.call("POST", "/v1/talk", { text: "随便说说" });
         expect((await t.call("GET", "/v1/talk/notes")).body.notes).toHaveLength(1);
-        // after the day it's gone
+        // it stays the day after, so the morning can ask how it went, then it's gone
         t.setNow("2027-03-09");
         await t.call("POST", "/v1/days", { date: "2027-03-08", health: { worn: true, steps: 5000, sleepMinutes: 450 } });
+        expect((await t.call("GET", "/v1/talk/notes")).body.notes).toHaveLength(1);
+        t.setNow("2027-03-10");
+        await t.call("POST", "/v1/days", { date: "2027-03-09", health: { worn: true, steps: 5000, sleepMinutes: 450 } });
         expect((await t.call("GET", "/v1/talk/notes")).body.notes).toEqual([]);
       });
 

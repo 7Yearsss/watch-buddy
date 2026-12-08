@@ -3,7 +3,7 @@
  * to recall, whether a change the model asked for is sane, and the weekly profile. The model never sees the whole
  * store, only a handful picked here.
  */
-import { addDays } from "@pulseling/engine";
+import { addDays, weekStart } from "@pulseling/engine";
 import { NOTE_KINDS, type NoteKind, type TalkNote } from "./store";
 
 /** Pairs of characters that say nothing about what a line is about. */
@@ -44,6 +44,33 @@ export function pickNotes(notes: TalkNote[], text: string, today: string, n = 8)
     .sort((a, b) => b.s - a.s)
     .slice(0, n)
     .map((e) => e.x);
+}
+
+/** How often it brings something up by itself (docs/design/43 §4): twice a week at most, not the same note within two
+ * weeks, and a goal or plan only after three quiet days. */
+export const RECALL = { perWeek: 2, again: 14, quiet: 3 } as const;
+
+/**
+ * The one note worth bringing up this morning, and how: yesterday's event (how did it go?), today's (good luck), one
+ * in the next three days (it's coming), else now and then a goal or plan (how's it going?). `recent` is what it brought
+ * up on the days before (date and note id). Null most mornings.
+ */
+export function pickRecall(notes: TalkNote[], today: string, recent: { date: string; id: string }[]): { note: TalkNote; how: string } | null {
+  if (recent.filter((r) => r.date >= weekStart(today)).length >= RECALL.perWeek) return null;
+  const seen = new Set(recent.filter((r) => r.date >= addDays(today, -RECALL.again)).map((r) => r.id));
+  const fresh = notes.filter((n) => !seen.has(n.id));
+  const on = (d: string) => fresh.find((n) => n.kind === "event" && n.until === d);
+  const yesterday = on(addDays(today, -1));
+  if (yesterday) return { note: yesterday, how: "这件事是昨天，问问主人怎么样了" };
+  const now = on(today);
+  if (now) return { note: now, how: "这件事就是今天，给主人打打气" };
+  for (let i = 1; i <= 3; i++) {
+    const soon = on(addDays(today, i));
+    if (soon) return { note: soon, how: `这件事还有 ${i} 天，提一句` };
+  }
+  if (recent.some((r) => r.date >= addDays(today, -RECALL.quiet))) return null;
+  const aim = [...fresh].reverse().sort((a, b) => Number(b.mine) - Number(a.mine)).find((n) => n.kind === "goal" || n.kind === "plan");
+  return aim ? { note: aim, how: "随口关心一下这件事进展得怎么样，不催" } : null;
 }
 
 /** A change to what it remembers, as the model asked for it. */

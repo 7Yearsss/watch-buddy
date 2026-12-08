@@ -78,7 +78,7 @@ import { RestBody, TopperBody, SkyBody, CatchBody, CatchOutcome, GiftOpened, Par
 import type { DayRow, Store, TalkNote } from "./store";
 import { islandView, petView, weeks } from "./view";
 import { say, talk, profile as profileOf, isHeavy, heavyReply, type Facts, type Gateway, type Lang, type Promise_ } from "./ai";
-import { keepTurnsFrom, keywords, pickNotes, profileDue, type MemoryOp } from "./memory";
+import { keepTurnsFrom, keywords, pickNotes, pickRecall, profileDue, RECALL, type MemoryOp } from "./memory";
 
 export interface Deps {
   store: Store;
@@ -599,6 +599,7 @@ export function createApp(deps: Deps) {
       // what this scene is about, and the facts for it; null when there's nothing to say (or it isn't theirs to have)
       let key: string;
       let facts: Facts | null = null;
+      let recall: ReturnType<typeof pickRecall> = null;
       if (scene === "morning") {
         key = s.today;
         // what the owner said yesterday they'd do today, and how it went (Plus's: only they can have made one)
@@ -609,8 +610,11 @@ export function createApp(deps: Deps) {
           return `${promiseWords(m as Promise_)}：${k === undefined ? "没戴表，不知道" : k ? "做到了" : "没做到"}`;
         });
         const card = petView(s, "zh").card;
+        // now and then it brings up something it remembers (docs/design/43 §4), by the rules' pick
+        recall = s.morning && s.aiOk === true ? pickRecall(await store.talkNotes(userId), s.today, await recentRecalls(userId, s.today)) : null;
         if (s.morning)
           facts = {
+            接上: recall ? { 记得: recall.note.text, 怎么接: recall.how } : undefined,
             sleep: card?.night.icon,
             sleepText: card?.night.text,
             highlights: card?.highlights,
@@ -701,7 +705,11 @@ export function createApp(deps: Deps) {
         // the long letter is Plus's: free players keep the template letter
         key = asked ?? "";
         const letter = s.letters.find((l) => l.date === key);
-        if (s.trial === "active" && letter) facts = { letter: t(letter.text, "zh") };
+        if (s.trial === "active" && letter) {
+          // a goal or plan it remembers, for the letter to touch on
+          const aim = (await store.talkNotes(userId)).filter((n) => n.kind === "goal" || n.kind === "plan").at(-1);
+          facts = { letter: t(letter.text, "zh"), 记得的事: aim?.text };
+        }
       } else {
         // a postcard from an outing: the one it just came home from
         const back = s.world?.back;
@@ -732,9 +740,17 @@ export function createApp(deps: Deps) {
       if (!deps.gateway || !facts || s.aiOk !== true) return c.json({ text: null }, 200);
       const text = await say(deps.gateway, scene, s.pet.personality, facts, c.get("locale"));
       await store.putLine(userId, key, scene, text ?? "");
+      if (text && recall) await store.putLine(userId, s.today, "recall", recall.note.id);
       return c.json({ text }, 200);
     },
   );
+
+  /** What it brought up by itself on the days before today (kept as the "recall" line of each day). */
+  const recentRecalls = async (userId: string, today: string) => {
+    const days = Array.from({ length: RECALL.again }, (_, i) => addDays(today, -i - 1));
+    const ids = await Promise.all(days.map((d) => store.getLine(userId, d, "recall")));
+    return days.flatMap((date, i) => (ids[i] ? [{ date, id: ids[i]! }] : []));
+  };
 
   /** The facts about today it may talk from: the rules' conclusions, never raw readings. */
   const talkFacts = (s: GameState): Facts => {
@@ -773,7 +789,8 @@ export function createApp(deps: Deps) {
   };
   /** Everything the notes page shows. */
   const memoryView = async (userId: string, s: GameState) => {
-    await store.dropPastNotes(userId, s.today);
+    // an event stays a day past its date, so the morning after can ask how it went
+    await store.dropPastNotes(userId, addDays(s.today, -1));
     return { notes: await store.talkNotes(userId), profile: await store.talkProfile(userId), ...(await talkRoom(userId, s)) };
   };
   const talksLeft = async (userId: string, s: GameState) => Math.max(0, talkTier(s).turns - (await store.talkTurns(userId, s.today)).filter((t) => t.day === s.today).length);
@@ -811,7 +828,7 @@ export function createApp(deps: Deps) {
       const health = healthPack(s.history, s.today, topics(text), c.get("locale"));
       // what it has in mind (docs/design/43 §4): the profile, the notes that matter for this line, the last few turns,
       // and older turns that share its words
-      await store.dropPastNotes(userId, s.today);
+      await store.dropPastNotes(userId, addDays(s.today, -1));
       const all = await store.talkNotes(userId);
       const picked = pickNotes(all, text, s.today);
       const prof = await store.talkProfile(userId);
