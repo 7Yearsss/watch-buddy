@@ -304,7 +304,7 @@ final class AppModel {
 
     /// Plus: say something to the pet and hear the server's answer; nil when this isn't Plus, offline, or it didn't catch that.
     func talkRemote(_ text: String) async -> Talk? {
-        guard !demo, account?.plus == true, let r = try? await service.talk(text) else { return nil }
+        guard !demo, account?.plus == true, view?.aiOk == true, let r = try? await service.talk(text) else { return nil }
         talkLeft = r.left
         if let note = r.note { talkNotes.append(note) }
         return r.reply == nil ? nil : r
@@ -529,6 +529,13 @@ final class AppModel {
     /// Wear a badge as a title, or take it off (tap the worn one again).
     /// Put a topper on (or take it off: the worn one again).
     /// Resting (ill / away) or back: the run and the boss wait while it lasts.
+    /// Whether a third-party AI may write the pet's words (asked once; a switch in Settings).
+    func setAi(_ on: Bool) async {
+        view?.aiOk = on
+        if demo { return }
+        await act("ai") { try await self.service.setAi(on) }
+    }
+
     func setRest(_ why: String?) async {
         if demo { return }
         await act("rest") { try await self.service.setRest(why) }

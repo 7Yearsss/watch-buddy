@@ -467,6 +467,7 @@ export const PetView = z
       .nullable()
       .openapi({ description: "Resting (docs/design/39 §5.1): the run and the boss wait; null when not" }),
     restBack: z.boolean().openapi({ description: "It came back from a rest today (the welcome)" }),
+    aiOk: z.boolean().nullable().openapi({ description: "The player allowed a third-party AI to write the pet's words; null until asked" }),
     snow: z
       .object({ balls: z.number().int(), stage: z.number().int(), next: z.number().int().nullable() })
       .nullable()
@@ -847,6 +848,8 @@ export const Beacon = z
     mine: z.number().int().openapi({ description: "Lights this player added this week" }),
   })
   .openapi("Beacon", { description: "The lighthouse everyone lights together (docs/design/39 §6.3)" });
+
+export const AiBody = z.object({ on: z.boolean() }).openapi("AiBody");
 
 export const RestBody = z.object({ why: z.enum(["sick", "away"]).nullable() }).openapi("RestBody");
 export const PartnerBody = z.object({ starter: z.enum(["grass", "water", "fire"]) }).openapi("Partner");

@@ -72,11 +72,18 @@ describe("/v1/line", () => {
       return { status: res.status, body: (await res.json()) as any };
     };
     expect((await call("POST", "/v1/game", { starter: "grass", installDate: clock, history: [] })).status).toBe(201);
+    expect((await call("PUT", "/v1/ai", { on: true })).body.aiOk).toBe(true);
     // a settled day gives the next morning
     await call("POST", "/v1/days", { date: "2027-03-01", health: { worn: true, steps: 5000, sleepMinutes: 450 } });
     clock = "2027-03-02";
     return { call, setNow: (d: string) => void (clock = d) };
   }
+
+  it("writes nothing until the player allows it", async () => {
+    const t = await hatched({ complete: async () => "should not be asked" });
+    await t.call("PUT", "/v1/ai", { on: false });
+    expect((await t.call("POST", "/v1/line", { scene: "morning" })).body).toEqual({ text: null });
+  });
 
   it("is null without a gateway", async () => {
     const t = await hatched();

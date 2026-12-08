@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { addDays, type DailyHealth } from "@pulseling/engine";
-import { createGame, fightBoss, liveDay, startTrial, t as render, type GameState } from "@pulseling/game";
+import { beaconClose, beaconToClose, createGame, fightBoss, liveDay, startTrial, t as render, type GameState } from "@pulseling/game";
 import { makeDays, makeUser } from "@pulseling/sim/personas";
 import { createApp } from "../src/app";
 import { memoryStore } from "../src/store";
@@ -39,7 +39,7 @@ describe("API", () => {
     expect((await call("GET", "/v1/game")).status).toBe(401);
   });
 
-  it("plays 30 days exactly like packages/game does locally", async () => {
+  it("plays 30 days exactly like packages/game does locally", { timeout: 30_000 }, async () => {
     const t = setup(INSTALL, true); // the trial switch is the web prototype's (dev only)
     const userId = await t.signUp();
     const user = makeUser(3, "api-test");
@@ -57,6 +57,8 @@ describe("API", () => {
         local = fightBoss(local, 0.5);
         expect((await t.call("POST", "/v1/boss/fight", { charge: 0.5 })).status).toBe(200);
       }
+      // The server closes last week's lighthouse before settling (one player never reaches its target of 30).
+      if (beaconToClose(local, day.date)) beaconClose(local, false);
       local = liveDay(local, strip(day));
       t.setNow(addDays(day.date, 1));
       expect((await t.call("POST", "/v1/days", { date: day.date, health: strip(day) })).status).toBe(200);

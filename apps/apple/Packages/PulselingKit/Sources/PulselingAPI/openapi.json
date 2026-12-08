@@ -878,6 +878,13 @@
             "type": "boolean",
             "description": "It came back from a rest today (the welcome)"
           },
+          "aiOk": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "The player allowed a third-party AI to write the pet's words; null until asked"
+          },
           "snow": {
             "type": [
               "object",
@@ -2050,6 +2057,7 @@
           "saidGoodnight",
           "rest",
           "restBack",
+          "aiOk",
           "snow",
           "year",
           "usualBedtime",
@@ -4523,6 +4531,17 @@
           "kind"
         ]
       },
+      "AiBody": {
+        "type": "object",
+        "properties": {
+          "on": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "on"
+        ]
+      },
       "Beacon": {
         "type": "object",
         "properties": {
@@ -6716,6 +6735,59 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/Sky"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PetView"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or unknown token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No pet yet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/ai": {
+      "put": {
+        "operationId": "setAi",
+        "summary": "Allow or stop a third-party AI writing the pet's words",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiBody"
               }
             }
           }

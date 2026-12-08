@@ -10,6 +10,7 @@ enum Plus {
     static let products = ["pulseling.plus.yearly", "pulseling.plus.monthly"]
     /// Linked from the sheet (the App Store asks for both): our privacy policy, and Apple's standard terms.
     static let privacy = URL(string: "https://api.pulseling.workers.dev/privacy")!
+    static let support = URL(string: "https://api.pulseling.workers.dev/support")!
     static let terms = URL(string: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/")!
 
     /// For the life of the app: what it holds now, then every change (renewals, refunds, a purchase on another device).

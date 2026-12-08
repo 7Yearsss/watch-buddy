@@ -245,6 +245,8 @@ export interface GameState {
   restSpans?: { from: string; to: string }[];
   /** The day it last came back from a rest (the welcome). */
   restBack?: string;
+  /** Whether the player allowed the pet's words to be written by a third-party AI (App Review 5.1.2(i)): absent = not asked yet. */
+  aiOk?: boolean;
   /** This winter's snowballs (docs/design/39 §6.1). */
   snow?: { winter: string; balls: number };
   /** The week this player last added lights to the shared lighthouse, and how many (§6.3). */

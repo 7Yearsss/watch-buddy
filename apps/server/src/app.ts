@@ -63,10 +63,10 @@ import {
 } from "@pulseling/game";
 import { hashToken, newToken } from "./auth";
 import { AppleProofError, verifyIdentityToken, verifyNotice, verifyTransaction, type AppleKeys, type AppStoreNotice, type AppStoreTransaction } from "./apple";
-import { Beacon, LineBody, LineView, TalkBody, TalkView, TalkNotes, Account, ApiError, ConfigBody, PublicConfig, Charge, ChatBody, DayResponse, DayUpload, EvolveBody, LoadoutBody, NewGame, PetView, TargetBody, AddFriendBody, DefenceBody, GiftPickBody, FriendsView, NameBody, ReactBody, SparBody, SparOutcome } from "./schema";
+import { AiBody, Beacon, LineBody, LineView, TalkBody, TalkView, TalkNotes, Account, ApiError, ConfigBody, PublicConfig, Charge, ChatBody, DayResponse, DayUpload, EvolveBody, LoadoutBody, NewGame, PetView, TargetBody, AddFriendBody, DefenceBody, GiftPickBody, FriendsView, NameBody, ReactBody, SparBody, SparOutcome } from "./schema";
 import { friendsView, nameOf, namesOf, TOGETHER_GOAL, togetherKey, weekSteps, record, sparSummary, type StoredSpar } from "./friends";
 import { squadView, SQUAD_MAX } from "./squads";
-import { privacyPage } from "./legal";
+import { privacyPage, supportPage } from "./legal";
 import { AccountInfo, AppleNoticeBody, AppleSignInBody, PlusSyncBody, WorldActionBody } from "./schema";
 import { FriendIsland } from "./schema";
 import { RestBody, TopperBody, SkyBody, CatchBody, CatchOutcome, GiftOpened, PartnerBody, SquadInviteBody, SquadJoinBody, SquadView, TitleBody } from "./schema";
@@ -175,6 +175,7 @@ export function createApp(deps: Deps) {
 
   // The privacy policy (the App Store and the subscription sheet link here).
   app.get("/privacy", (c) => c.html(privacyPage(c.get("locale"))));
+  app.get("/support", (c) => c.html(supportPage(c.get("locale"))));
 
   // Every /v1 route except creating an account needs the bearer token.
   app.use("/v1/*", async (c, next) => {
@@ -690,7 +691,8 @@ export function createApp(deps: Deps) {
       if (!key) return c.json({ text: null }, 200);
       const kept = await store.getLine(userId, key, scene);
       if (kept !== null) return c.json({ text: kept || null }, 200);
-      if (!deps.gateway || !facts) return c.json({ text: null }, 200);
+      // Only once the player has allowed a third-party AI to write (App Review 5.1.2(i)).
+      if (!deps.gateway || !facts || s.aiOk !== true) return c.json({ text: null }, 200);
       const text = await say(deps.gateway, scene, s.pet.personality, facts, c.get("locale"));
       await store.putLine(userId, key, scene, text ?? "");
       return c.json({ text }, 200);
@@ -727,6 +729,7 @@ export function createApp(deps: Deps) {
       const { text } = c.req.valid("json");
       const s = (await load(userId)).state;
       if (s.trial !== "active") throw new ApiFailure(403, "plus_only", "Talking is for Plus");
+      if (s.aiOk !== true) throw new ApiFailure(403, "ai_off", "Writing with AI is switched off");
       const left = await talksLeft(userId, s.today);
       if (left <= 0) throw new ApiFailure(409, "no_talks", "No turns left today");
       if (isHeavy(text)) return c.json({ reply: heavyReply(c.get("locale")), heavy: true, left, note: null, promise: null }, 200);
@@ -863,6 +866,19 @@ export function createApp(deps: Deps) {
   app.openapi(
     createRoute({ method: "put", path: "/v1/sky", operationId: "setSky", summary: "The sky where you are now (kind only, no location): it leans the next morning's wild monsters", ...authed, request: body(SkyBody), responses: { 200: json(PetView, "Saved"), 401: errors[401], 404: errors[404] } }),
     async (c) => c.json(await viewAfter(c.get("locale"), c.get("userId"), (s) => setSky(s, c.req.valid("json").kind)), 200),
+  );
+
+  // ───── whether a third-party AI may write the pet's words (asked once, a switch in Settings) ─────
+  app.openapi(
+    createRoute({ method: "put", path: "/v1/ai", operationId: "setAi", summary: "Allow or stop a third-party AI writing the pet's words", ...authed, request: body(AiBody), responses: { 200: json(PetView, "Saved"), 401: errors[401], 404: errors[404] } }),
+    async (c) =>
+      c.json(
+        await viewAfter(c.get("locale"), c.get("userId"), (s) => {
+          s.aiOk = c.req.valid("json").on;
+          return s;
+        }),
+        200,
+      ),
   );
 
   // ───── the lighthouse (everyone together, anonymous) ─────

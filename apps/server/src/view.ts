@@ -429,6 +429,7 @@ export function petView(s: GameState, locale: Locale = "zh") {
     saidGoodnight: saidGoodnight(s),
     rest: s.rest ? { why: s.rest.why, since: s.rest.since, days: daysBetween(s.rest.since, s.today) + 1, maxDays: REST_MAX_DAYS } : null,
     restBack: s.restBack === s.today,
+    aiOk: s.aiOk ?? null,
     snow: winterOf(s.today) ? (() => {
       const balls = snowballs(s), stage = snowStage(balls);
       return { balls, stage, next: stage < SNOW_STAGES.length ? SNOW_STAGES[stage].at - balls : null };

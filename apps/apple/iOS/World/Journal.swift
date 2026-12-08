@@ -35,6 +35,8 @@ struct WorldHome: View {
     /// The first evening with notifications never asked about: a bell rings by the pet's name.
     @State private var bell = false
     @State private var pocketShown = false
+    /// Asked once, a moment after the island is up: may a third-party AI write the pet's words.
+    @State private var aiAsk = false
     /// Last night's catch, once reeled in.
     @State private var caught: FishCatch?
     /// The tent's inside (Room.swift).
@@ -196,6 +198,17 @@ struct WorldHome: View {
             }
         }
         .sheet(item: $caught) { FishCatchSheet(catch_: $0) }
+        .sheet(isPresented: $aiAsk) {
+            AiAsk(look: .init(view.display)) { on in
+                aiAsk = false
+                Task { await model.setAi(on) }
+            }
+        }
+        .task(id: view.aiOk == nil) {
+            guard view.aiOk == nil, !model.demo, !model.tour else { return }
+            try? await Task.sleep(for: .seconds(3))
+            if !Task.isCancelled, view.aiOk == nil, !pocketShown { aiAsk = true }
+        }
         .sheet(isPresented: $pocketShown) {
             PocketSheet(items: pocketItems, canEat: (view.world?.bitesLeft ?? 0) > 0,
                         spots: (view.world?.spots ?? []).filter(\.open).map { .init(id: $0.spot, room: $0.items.count < 2) }) { action in

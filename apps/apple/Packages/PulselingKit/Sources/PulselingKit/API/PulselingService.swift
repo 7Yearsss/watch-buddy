@@ -492,6 +492,16 @@ public struct PulselingService: Sendable {
         }
     }
 
+    /// Allow or stop a third-party AI writing the pet's words.
+    public func setAi(_ on: Bool) async throws -> PetView {
+        let body: Components.Schemas.AiBody = try Self.decode(Data(#"{"on":\#(on)}"#.utf8))
+        switch try await client.setAi(body: .json(body)) {
+        case .ok(let r): return try r.body.json
+        case .undocumented(let status, _): throw PulselingError.server(status: status)
+        case let other: throw PulselingError.rejected("\(other)")
+        }
+    }
+
     public func setRest(_ why: String?) async throws -> PetView {
         let json = why.map { #"{"why":"\#($0)"}"# } ?? #"{"why":null}"#
         let body: Components.Schemas.RestBody = try Self.decode(Data(json.utf8))

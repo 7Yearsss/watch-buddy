@@ -51,6 +51,9 @@ struct SettingsScreen: View {
                             .otherButtonSmall()
                         }
                     }
+                    group("Talk", "宠物的话") {
+                        switchRow("Talk", "AI 写", Binding(get: { model.view?.aiOk == true }, set: { on in Task { await model.setAi(on) } }))
+                    }
                     if let export {
                         ShareLink(item: export, preview: SharePreview(Text(verbatim: export.name))) {
                             HStack(spacing: 8) {
@@ -91,6 +94,11 @@ struct SettingsScreen: View {
                     }
                     AboutRow(look: look ?? .pet(starter: "water", stage: "baby", variant: nil, shiny: false))
                         .paperCard()
+                    HStack(spacing: 10) {
+                        Link(destination: Plus.privacy) { Text("隐私政策").frame(maxWidth: .infinity) }.otherButtonSmall()
+                        Link(destination: Plus.terms) { Text("使用条款").frame(maxWidth: .infinity) }.otherButtonSmall()
+                        Link(destination: Plus.support) { Text("帮助").frame(maxWidth: .infinity) }.otherButtonSmall()
+                    }
                     // The packs' credit (CC BY 4.0 asks for it; Shared/Sprites/LICENSE-creatures.txt has the rest).
                     Text(verbatim: "Creatures: scarloxy (CC BY 4.0) · Aaron Sprites · Art: Pixel-Boy, AAA (Ninja Adventure) · Sound: Kenney")
                         .font(.caption2).foregroundStyle(Paper.soft)
@@ -119,7 +127,12 @@ struct SettingsScreen: View {
             .confirmationDialog("删除全部数据？", isPresented: $confirmDelete, titleVisibility: .visible) {
                 Button("删除，不能恢复", role: .destructive) { Task { await model.deleteEverything() } }
             } message: {
-                Text("宠物和图鉴会一起消失。")
+                if model.account?.plus == true {
+                    // Deleting the account doesn't stop the App Store billing (App Review 5.1.1(v)).
+                    Text("宠物和图鉴会一起消失。订阅不会自动取消，要在 iPhone 的“设置 › Apple 账户 › 订阅”里取消。")
+                } else {
+                    Text("宠物和图鉴会一起消失。")
+                }
             }
         }
     }
