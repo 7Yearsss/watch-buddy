@@ -13,6 +13,14 @@ export interface Gateway {
   complete(system: string, user: string): Promise<string | null>;
 }
 
+/** A short line needs (almost) no thinking. What each model accepts, as measured by the gateway check:
+ *  Flash-Lite takes "minimal" (not "none"), Flash takes "none" (not "minimal"), gpt-oss only goes down to "low". */
+export function effort(model: string): string | undefined {
+  if (model.includes("gemini")) return model.includes("lite") ? "minimal" : "none";
+  if (model.includes("gpt-oss")) return "low";
+  return undefined;
+}
+
 export function openAiGateway(url: string, key: string, model: string, fetchImpl: typeof fetch = fetch): Gateway {
   return {
     async complete(system, user) {
@@ -25,8 +33,7 @@ export function openAiGateway(url: string, key: string, model: string, fetchImpl
             temperature: 0.9,
             // a reasoning model spends part of this thinking; keep that short so the line itself fits
             max_tokens: 500,
-            // a short line needs no thinking: Gemini turns it off ("none"), gpt-oss can only keep it short
-            ...(model.includes("gemini") ? { reasoning_effort: "none" } : model.includes("gpt-oss") ? { reasoning_effort: "low" } : {}),
+            ...(effort(model) ? { reasoning_effort: effort(model) } : {}),
             messages: [{ role: "system", content: system }, { role: "user", content: user }],
           }),
           signal: AbortSignal.timeout(8000),
