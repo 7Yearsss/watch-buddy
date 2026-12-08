@@ -10,6 +10,7 @@ public typealias PetDisplay = Components.Schemas.PetDisplay
 public typealias MorningCard = Components.Schemas.MorningCard
 public typealias BattleReplay = Components.Schemas.BattleReplay
 public typealias FriendsView = Components.Schemas.FriendsView
+public typealias Beacon = Components.Schemas.Beacon
 public typealias Friend = Components.Schemas.Friend
 public typealias SparSummary = Components.Schemas.SparSummary
 public typealias SparOutcome = Components.Schemas.SparOutcome
@@ -482,6 +483,15 @@ public struct PulselingService: Sendable {
     /// Wear an earned badge as a title (nil: none).
     /// Wear an unlocked head topper (nil: none).
     /// Start resting ("sick" / "away") or come back (nil): docs/design/39 §5.1.
+    /// This week's lighthouse, everyone's lights together (docs/design/39 §6.3).
+    public func beacon() async throws -> Beacon {
+        switch try await client.getBeacon() {
+        case .ok(let r): return try r.body.json
+        case .undocumented(let status, _): throw PulselingError.server(status: status)
+        case let other: throw PulselingError.rejected("\(other)")
+        }
+    }
+
     public func setRest(_ why: String?) async throws -> PetView {
         let json = why.map { #"{"why":"\#($0)"}"# } ?? #"{"why":null}"#
         let body: Components.Schemas.RestBody = try Self.decode(Data(json.utf8))

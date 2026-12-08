@@ -878,6 +878,71 @@
             "type": "boolean",
             "description": "It came back from a rest today (the welcome)"
           },
+          "snow": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "balls": {
+                "type": "integer"
+              },
+              "stage": {
+                "type": "integer"
+              },
+              "next": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "balls",
+              "stage",
+              "next"
+            ],
+            "description": "This winter's snowman (docs/design/39 §6.1): snowballs, stage 0–3, snowballs to the next stage; null outside winter"
+          },
+          "year": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "year": {
+                "type": "string"
+              },
+              "activeDays": {
+                "type": "integer"
+              },
+              "steps": {
+                "type": "integer"
+              },
+              "goalWeeks": {
+                "type": "integer"
+              },
+              "caught": {
+                "type": "integer"
+              },
+              "litDays": {
+                "type": "integer"
+              },
+              "bestMonth": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "year",
+              "activeDays",
+              "steps",
+              "goalWeeks",
+              "caught",
+              "litDays",
+              "bestMonth"
+            ],
+            "description": "The year's book (§6.2): this year's in December, last year's in January; null otherwise"
+          },
           "usualBedtime": {
             "type": [
               "integer",
@@ -1985,6 +2050,8 @@
           "saidGoodnight",
           "rest",
           "restBack",
+          "snow",
+          "year",
           "usualBedtime",
           "album",
           "feedsLeft",
@@ -4456,6 +4523,38 @@
           "kind"
         ]
       },
+      "Beacon": {
+        "type": "object",
+        "properties": {
+          "week": {
+            "type": "string",
+            "description": "Monday of this week"
+          },
+          "lights": {
+            "type": "integer",
+            "description": "Lights everyone added this week"
+          },
+          "target": {
+            "type": "integer",
+            "description": "Lights to light it this week"
+          },
+          "lit": {
+            "type": "boolean"
+          },
+          "mine": {
+            "type": "integer",
+            "description": "Lights this player added this week"
+          }
+        },
+        "required": [
+          "week",
+          "lights",
+          "target",
+          "lit",
+          "mine"
+        ],
+        "description": "The lighthouse everyone lights together (docs/design/39 §6.3)"
+      },
       "RestBody": {
         "type": "object",
         "properties": {
@@ -6628,6 +6727,49 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PetView"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or unknown token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No pet yet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/beacon": {
+      "get": {
+        "operationId": "getBeacon",
+        "summary": "This week's lighthouse: everyone's lights, the target, and this player's",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "This week",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Beacon"
                 }
               }
             }

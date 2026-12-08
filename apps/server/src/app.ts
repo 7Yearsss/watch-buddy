@@ -57,10 +57,13 @@ import {
   type Locale,
   type DayInput,
   type GameState,
+  beaconToClose,
+  beaconClose,
+  beaconTarget,
 } from "@pulseling/game";
 import { hashToken, newToken } from "./auth";
 import { AppleProofError, verifyIdentityToken, verifyNotice, verifyTransaction, type AppleKeys, type AppStoreNotice, type AppStoreTransaction } from "./apple";
-import { LineBody, LineView, TalkBody, TalkView, TalkNotes, Account, ApiError, ConfigBody, PublicConfig, Charge, ChatBody, DayResponse, DayUpload, EvolveBody, LoadoutBody, NewGame, PetView, TargetBody, AddFriendBody, DefenceBody, GiftPickBody, FriendsView, NameBody, ReactBody, SparBody, SparOutcome } from "./schema";
+import { Beacon, LineBody, LineView, TalkBody, TalkView, TalkNotes, Account, ApiError, ConfigBody, PublicConfig, Charge, ChatBody, DayResponse, DayUpload, EvolveBody, LoadoutBody, NewGame, PetView, TargetBody, AddFriendBody, DefenceBody, GiftPickBody, FriendsView, NameBody, ReactBody, SparBody, SparOutcome } from "./schema";
 import { friendsView, nameOf, namesOf, TOGETHER_GOAL, togetherKey, weekSteps, record, sparSummary, type StoredSpar } from "./friends";
 import { squadView, SQUAD_MAX } from "./squads";
 import { privacyPage } from "./legal";
@@ -186,6 +189,18 @@ export function createApp(deps: Deps) {
     c.set("userId", userId);
     await next();
   });
+
+  /** A week's lighthouse: its lights and target (the target before its first light comes from the week before). */
+  const beaconOf = async (week: string) => {
+    const b = await store.beacon(week);
+    if (b) return b;
+    return { lights: 0, target: beaconTarget((await store.beacon(addDays(week, -7)))?.lights ?? 0) };
+  };
+  const beaconLit = async (week: string) => {
+    const b = await beaconOf(week);
+    return b.lights >= b.target;
+  };
+  const addLight = async (week: string) => store.addLight(week, (await beaconOf(week)).target);
 
   const load = async (userId: string) => {
     const g = await store.getGame(userId);
@@ -489,8 +504,15 @@ export function createApp(deps: Deps) {
       }
       if (daysBetween(first.state.today, date) > MAX_GAP_DAYS) throw new ApiFailure(422, "gap_too_long", `Upload days from ${first.state.today} onwards`);
 
+      // The lighthouse (docs/design/39 §6.3): a finished week this player lit in is closed (paid if everyone lit it).
+      const closing = beaconToClose(first.state, date);
+      const closedLit = closing ? await beaconLit(closing) : false;
+      let light: string | null = null;
       const result = await mutate(userId, (s) => {
         if (date < s.today) return { done: null }; // another request settled it meanwhile
+        light = null;
+        if (closing && beaconToClose(s, date) === closing) beaconClose(s, closedLit);
+        const lightBefore = s.beacon ? `${s.beacon.week}:${s.beacon.mine}` : "";
         const days: DayRow[] = [];
         const configVersion = activeConfig().version;
         while (s.today < date) {
@@ -498,12 +520,14 @@ export function createApp(deps: Deps) {
           s = liveDay(s, { worn: false });
         }
         s = liveDay(s, health as DayInput);
+        if (s.beacon && `${s.beacon.week}:${s.beacon.mine}` !== lightBefore) light = s.beacon.week;
         const view = petView(s, c.get("locale"));
         const response = { date, card: view.card, view };
         days.push({ date, input: health as DayInput, response, filled: false, configVersion });
         return { state: s, days, result: response };
       });
       if (result) {
+        if (light) await addLight(light);
         // anonymous: only how many days fell in each 2,000-step band, to tune the stages against real walking
         const steps = (health as DayInput).steps;
         if ((health as DayInput).worn && typeof steps === "number" && steps >= 0) await store.countStepBand(Math.min(15, Math.floor(steps / 2000)));
@@ -839,6 +863,17 @@ export function createApp(deps: Deps) {
   app.openapi(
     createRoute({ method: "put", path: "/v1/sky", operationId: "setSky", summary: "The sky where you are now (kind only, no location): it leans the next morning's wild monsters", ...authed, request: body(SkyBody), responses: { 200: json(PetView, "Saved"), 401: errors[401], 404: errors[404] } }),
     async (c) => c.json(await viewAfter(c.get("locale"), c.get("userId"), (s) => setSky(s, c.req.valid("json").kind)), 200),
+  );
+
+  // ───── the lighthouse (everyone together, anonymous) ─────
+  app.openapi(
+    createRoute({ method: "get", path: "/v1/beacon", operationId: "getBeacon", summary: "This week's lighthouse: everyone's lights, the target, and this player's", ...authed, responses: { 200: json(Beacon, "This week"), 401: errors[401], 404: errors[404] } }),
+    async (c) => {
+      const { state } = await load(c.get("userId"));
+      const week = weekStart(state.today);
+      const b = await beaconOf(week);
+      return c.json({ week, lights: b.lights, target: b.target, lit: b.lights >= b.target, mine: state.beacon?.week === week ? state.beacon.mine : 0 }, 200);
+    },
   );
 
   // ───── rest (ill or away: the run and the boss wait) ─────

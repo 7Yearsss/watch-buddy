@@ -61,6 +61,8 @@ final class AppModel {
     var landShown: LandVisit?
     /// The squad and this week's big boss (GET /v1/squad).
     var squad: SquadView?
+    /// This week's lighthouse (GET /v1/beacon), everyone's lights together.
+    var beacon: Beacon?
     /// Limited-time events from the remote config; the Today header shows the one running today.
     var events: [GameEvent] = []
     /// A friend code from an invite link (pulseling://f/CODE), waiting for the friends page to add it.
@@ -197,6 +199,7 @@ final class AppModel {
                 if let synced = await DaySync.shared.run() { view = synced }
                 await refreshToday()
                 await loadSquad()
+                await loadBeacon()
                 await loadAccount()
                 Task { await Plus.watch(self) }
                 if let e = try? await service.events() { events = e }
@@ -260,6 +263,7 @@ final class AppModel {
         guard !demo, phase == .ready else { return }
         if let synced = await DaySync.shared.run() { view = synced }
         await refreshToday()
+        await loadBeacon()
     }
 
     // MARK: Actions (each replaces the whole view with the server's answer)
@@ -558,6 +562,13 @@ final class AppModel {
     }
 
     // MARK: Squad
+
+    func loadBeacon() async {
+        if demo { beacon = beacon ?? (try? Self.decodeBeacon(#"{"week":"2026-12-07","lights":214,"target":260,"lit":false,"mine":3}"#)); return }
+        if let b = try? await service.beacon() { beacon = b }
+    }
+
+    private static func decodeBeacon(_ json: String) throws -> Beacon { try JSONDecoder().decode(Beacon.self, from: Data(json.utf8)) }
 
     func loadSquad() async {
         if demo {

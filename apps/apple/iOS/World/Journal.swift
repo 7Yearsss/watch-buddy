@@ -256,6 +256,7 @@ struct WorldHome: View {
                 }
             }
             .task { if model.tour { await playTour() } }
+            .task { if model.beacon == nil { await model.loadBeacon() } }
             .task { if model.friends == nil { await model.loadFriends() } }
             .task {
                 // Visitors turn up at their hour: look again every minute while the world is on screen.
@@ -582,6 +583,11 @@ struct WorldHome: View {
         b.plaster = (view.fitness?.after.plaster ?? false) && hour < 20
         b.spring = view.fitness?.after.spring ?? false
         b.resting = view.rest != nil
+        b.snow = view.snow?.stage ?? 0
+        if let bc = model.beacon {
+            b.beacon = Double(bc.lights) / Double(max(1, bc.target))
+            b.beaconLit = bc.lit
+        }
         return b
     }
 

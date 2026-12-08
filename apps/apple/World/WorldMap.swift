@@ -166,6 +166,9 @@ struct WorldMap {
     static let landmarkSpots: [String: (x: Double, y: Double)] = ["sunflower": (200, 352), "lantern": (62, 400), "vane": (170, 268)]
     /// The hot spring after a day over the line (§5.3): west of the path, below the pond. Kept clear too.
     static let springSpot = (x: 100.0, y: 452.0)
+    /// The winter snowman, by the camp (§6.1), and the lighthouse everyone lights, in the north-east corner (§6.3).
+    static let snowmanSpot = (x: 110.0, y: 198.0)
+    static let beaconSpot = (x: 240.0, y: 158.0)
     /// The hen's patch (none on the beach).
     var henHome: (x: Double, y: Double)? { island == .home ? (50, 236) : island == .autumn ? (190, 236) : nil }
     /// Where the frog sits round the pond.
@@ -228,6 +231,7 @@ struct WorldMap {
         if island == .home {
             things.removeAll { e in
                 Self.landmarkSpots.values.contains { hypot($0.x - e.x, $0.y - e.y) < 24 } || hypot(Self.springSpot.x - e.x, Self.springSpot.y - e.y) < 28
+                    || hypot(Self.beaconSpot.x - e.x, Self.beaconSpot.y - e.y) < 26 || hypot(Self.snowmanSpot.x - e.x, Self.snowmanSpot.y - e.y) < 16
             }
         }
         things.append(Thing(kind: .tent, x: tent.x, y: tent.y))

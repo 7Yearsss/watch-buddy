@@ -1,40 +1,42 @@
 {
-  "today": "2026-03-28",
-  "dayNumber": 27,
+  "today": "2026-04-04",
+  "dayNumber": 34,
   "locale": "zh",
   "pet": {
-    "id": "2c031fa9-984f-4bae-bad6-1481f9752a30",
+    "id": "24b42886-6cf7-4af6-b2c9-5698c5edb24c",
     "starter": "water",
     "personality": "gentle",
     "hatchRarity": "common",
     "rarity": "common",
     "rarityUpgrades": [],
     "cosmetics": {},
-    "activeDays": 7,
+    "activeDays": 13,
     "shiny": false,
     "stage": "juvenile",
     "hatchedOn": "2026-03-01",
     "stageStartedOn": "2026-03-16",
-    "progress": 169.12086876618753,
-    "totalGrowth": 380.7542994321563,
+    "progress": 272.7205785730327,
+    "totalGrowth": 484.35400923900136,
     "statGrowth": {
-      "hp": 56.955754262468346,
-      "recovery": 78,
-      "attack": 52,
-      "speed": 55.6111111111111,
-      "defense": 53.942857142857136
+      "hp": 74.32619331413692,
+      "recovery": 96,
+      "attack": 64,
+      "speed": 72.41111111111108,
+      "defense": 70.26285714285714
     },
     "skillStars": {
+      "iron-fist": 1,
       "tide-push": 1,
-      "leaf-cut": 2
+      "leaf-cut": 1,
+      "gust-dive": 1
     }
   },
   "evolution": {
     "stage": "juvenile",
     "nextStage": "adult",
-    "progress": 169.12086876618753,
+    "progress": 272.7205785730327,
     "threshold": 850,
-    "daysInStage": 11,
+    "daysInStage": 18,
     "minDays": 40,
     "barFull": false,
     "ready": false,
@@ -49,21 +51,14 @@
       },
       {
         "variant": "flying",
-        "met": false,
-        "gaps": [
-          {
-            "kind": "below",
-            "type": "flying",
-            "current": 0.34299999999999997,
-            "required": 0.6
-          }
-        ],
-        "earnsRarityUpgrade": false,
-        "progress": 0.5716666666666667,
+        "met": true,
+        "gaps": [],
+        "earnsRarityUpgrade": true,
+        "progress": 1,
         "feeds": [
           {
             "key": "cardio",
-            "progress": 0.49
+            "progress": 1
           },
           {
             "key": "distance",
@@ -100,11 +95,11 @@
         "feeds": [
           {
             "key": "activeDays",
-            "progress": 0.48999999999999994
+            "progress": 0.8842105263157893
           },
           {
             "key": "floors",
-            "progress": 0.8
+            "progress": 0.8263157894736842
           }
         ]
       },
@@ -115,41 +110,43 @@
         "gaps": [
           {
             "kind": "dragon",
-            "strongTypes": [],
+            "strongTypes": [
+              "ground"
+            ],
             "requiredTypes": 4,
             "strongExercise": 0,
             "requiredExercise": 2
           }
         ],
-        "progress": 0.6080050747863247,
+        "progress": 0.727751736111111,
         "feeds": [
           {
             "key": "activeDays",
-            "progress": 0.6461538461538462
+            "progress": 1
           },
           {
             "key": "floors",
-            "progress": 0.8615384615384615
-          },
-          {
-            "key": "steps",
-            "progress": 0.45958653846153846
-          },
-          {
-            "key": "stand",
-            "progress": 0.8076923076923076
+            "progress": 0.7583333333333333
           },
           {
             "key": "cardio",
-            "progress": 0.7538461538461537
+            "progress": 1
           },
           {
             "key": "distance",
             "progress": 0
           },
           {
+            "key": "steps",
+            "progress": 0.5519375
+          },
+          {
+            "key": "stand",
+            "progress": 0.8125
+          },
+          {
             "key": "activeEnergy",
-            "progress": 0.608
+            "progress": 0.6496666666666666
           },
           {
             "key": "vigorous",
@@ -162,31 +159,36 @@
     "earnsRarityUpgrade": false,
     "rarityProgress": 1
   },
-  "condition": 1.1125,
+  "condition": 1.1236842105263158,
   "card": {
-    "date": "2026-03-28",
+    "date": "2026-04-04",
     "night": {
       "icon": "none",
       "text": "昨晚手表在充电，我也睡得挺好"
     },
     "highlights": [
-      "爬楼比平时多很多 → 防御 +3",
+      "走路比平时多很多 → 体力 +3",
       "有氧运动比平时多 → 速度 ↑"
     ],
-    "headline": "爬楼比平时多很多 → 防御 +3",
+    "headline": "走路比平时多很多 → 体力 +3",
     "gain": 15,
-    "from": 0.1816548035904727,
-    "to": 0.19896572796022063,
+    "from": 0.30293236282069896,
+    "to": 0.3208477394976855,
     "surprise": {
       "kind": "small",
-      "label": "✉ 藏宝图",
-      "text": "我捡到了一张藏宝图！3 天后宝箱就能打开",
-      "short": "捡到藏宝图！"
+      "label": "♪ 学会新动作",
+      "text": "我学会了「转圈」！点点我看看",
+      "short": "学会转圈了",
+      "move": "spin"
     },
     "extras": [
       {
-        "text": "心愿「爬爬楼」没实现也没关系，能陪着你就很开心",
+        "text": "心愿「动一动」没实现也没关系，能陪着你就很开心",
         "good": false
+      },
+      {
+        "text": "这周的挑战完成了！得到「步道徽章」，成长值 +20",
+        "good": true
       },
       {
         "text": "水系野怪变多了",
@@ -195,8 +197,8 @@
     ],
     "wish": {
       "label": "多走走",
-      "text": "今天想多出去走走，我们走到 4,100 步好不好？",
-      "short": "想走4,100步"
+      "text": "今天想多出去走走，我们走到 5,400 步好不好？",
+      "short": "想走5,400步"
     },
     "expedition": {
       "place": "wind-hill",
@@ -229,51 +231,51 @@
     "personalityName": "温柔",
     "shiny": false,
     "hatchedOn": "2026-03-01",
-    "activeDays": 7,
+    "activeDays": 13,
     "stats": [
       {
         "id": "hp",
         "name": "体力",
-        "value": 72
+        "value": 75
       },
       {
         "id": "recovery",
         "name": "恢复",
-        "value": 72
+        "value": 75
       },
       {
         "id": "attack",
         "name": "攻击",
-        "value": 62
+        "value": 63
       },
       {
         "id": "speed",
         "name": "速度",
-        "value": 59
+        "value": 61
       },
       {
         "id": "defense",
         "name": "防御",
-        "value": 59
+        "value": 61
       }
     ],
     "evolution": {
       "nextStage": "adult",
       "nextStageName": "成熟体",
-      "progress": 0.19896572796022063,
-      "points": 169,
+      "progress": 0.3208477394976855,
+      "points": 273,
       "threshold": 850,
       "rarityProgress": 1,
       "barFull": false,
       "ready": false,
-      "daysInStage": 11,
+      "daysInStage": 18,
       "minDays": 40,
       "eta": {
-        "days": 50,
+        "days": 39,
         "by": "points",
-        "avgGain": 14
+        "avgGain": 15
       },
-      "adultEta": 50,
+      "adultEta": 39,
       "todayGain": 15,
       "target": null,
       "options": [
@@ -302,8 +304,8 @@
         {
           "variant": "flying",
           "name": "飞行",
-          "met": false,
-          "raisesRarity": false,
+          "met": true,
+          "raisesRarity": true,
           "forms": [
             {
               "id": "tit",
@@ -318,11 +320,11 @@
               "name": "冰蛾"
             }
           ],
-          "progress": 0.5716666666666667,
+          "progress": 1,
           "feeds": [
             {
               "key": "cardio",
-              "progress": 0.49
+              "progress": 1
             },
             {
               "key": "distance",
@@ -380,11 +382,11 @@
           "feeds": [
             {
               "key": "activeDays",
-              "progress": 0.48999999999999994
+              "progress": 0.8842105263157893
             },
             {
               "key": "floors",
-              "progress": 0.8
+              "progress": 0.8263157894736842
             }
           ]
         },
@@ -407,35 +409,35 @@
               "name": "熔岩犰狳"
             }
           ],
-          "progress": 0.6080050747863247,
+          "progress": 0.727751736111111,
           "feeds": [
             {
               "key": "activeDays",
-              "progress": 0.6461538461538462
+              "progress": 1
             },
             {
               "key": "floors",
-              "progress": 0.8615384615384615
-            },
-            {
-              "key": "steps",
-              "progress": 0.45958653846153846
-            },
-            {
-              "key": "stand",
-              "progress": 0.8076923076923076
+              "progress": 0.7583333333333333
             },
             {
               "key": "cardio",
-              "progress": 0.7538461538461537
+              "progress": 1
             },
             {
               "key": "distance",
               "progress": 0
             },
             {
+              "key": "steps",
+              "progress": 0.5519375
+            },
+            {
+              "key": "stand",
+              "progress": 0.8125
+            },
+            {
               "key": "activeEnergy",
-              "progress": 0.608
+              "progress": 0.6496666666666666
             },
             {
               "key": "vigorous",
@@ -542,19 +544,19 @@
   "short": null,
   "bossPending": null,
   "lastBoss": {
-    "date": "2026-03-22",
-    "opponentName": "boss-flying",
-    "opponentType": "flying",
+    "date": "2026-03-29",
+    "opponentName": "boss-ground",
+    "opponentType": "ground",
     "result": {
-      "winner": "b",
-      "turns": 7,
+      "winner": "a",
+      "turns": 5,
       "hpLeft": [
-        0,
-        0.2556390977443609
+        0.496551724137931,
+        0
       ],
       "maxHp": [
-        142,
-        133
+        145,
+        163
       ],
       "log": [
         {
@@ -563,8 +565,8 @@
           "skill": "guard",
           "kind": "shield",
           "hp": [
-            142,
-            133
+            145,
+            163
           ]
         },
         {
@@ -573,21 +575,21 @@
           "skill": "guard",
           "kind": "shield",
           "hp": [
-            142,
-            133
+            145,
+            163
           ]
         },
         {
           "turn": 2,
           "actor": "b",
-          "skill": "gust-dive",
+          "skill": "tackle",
           "kind": "attack",
-          "damage": 0,
-          "dodged": true,
+          "damage": 13,
+          "crit": false,
           "effectiveness": 1,
           "hp": [
-            142,
-            133
+            132,
+            163
           ]
         },
         {
@@ -595,51 +597,51 @@
           "actor": "a",
           "skill": "tide-push",
           "kind": "attack",
-          "damage": 17,
+          "damage": 20,
           "crit": false,
-          "effectiveness": 1,
+          "effectiveness": 1.6,
           "hp": [
-            142,
-            116
+            132,
+            143
           ]
         },
         {
           "turn": 3,
           "actor": "b",
-          "skill": "gust-dive",
-          "kind": "attack",
-          "damage": 19,
-          "crit": false,
-          "effectiveness": 1,
-          "hp": [
-            123,
-            120
-          ]
-        },
-        {
-          "turn": 3,
-          "actor": "a",
-          "skill": "tide-push",
+          "skill": "tackle",
           "kind": "attack",
           "damage": 13,
           "crit": false,
           "effectiveness": 1,
           "hp": [
             123,
-            107
+            148
+          ]
+        },
+        {
+          "turn": 3,
+          "actor": "a",
+          "skill": "tide-push",
+          "kind": "attack",
+          "damage": 26,
+          "crit": false,
+          "effectiveness": 1.6,
+          "hp": [
+            123,
+            122
           ]
         },
         {
           "turn": 4,
           "actor": "b",
-          "skill": "sky-strike",
+          "skill": "quake",
           "kind": "ultimate",
-          "damage": 30,
+          "damage": 35,
           "crit": false,
-          "effectiveness": 1,
+          "effectiveness": 0.625,
           "hp": [
-            97,
-            111
+            92,
+            127
           ]
         },
         {
@@ -647,99 +649,49 @@
           "actor": "a",
           "skill": "tidal-crash",
           "kind": "ultimate",
-          "damage": 43,
+          "damage": 96,
           "crit": false,
-          "effectiveness": 1,
+          "effectiveness": 1.6,
           "hp": [
-            97,
-            68
+            92,
+            31
           ]
         },
         {
           "turn": 5,
           "actor": "b",
-          "skill": "gust-dive",
-          "kind": "attack",
-          "damage": 24,
-          "crit": false,
-          "effectiveness": 1,
-          "hp": [
-            77,
-            72
-          ]
-        },
-        {
-          "turn": 5,
-          "actor": "a",
-          "skill": "tide-push",
+          "skill": "tackle",
           "kind": "attack",
           "damage": 28,
           "crit": false,
           "effectiveness": 1,
           "hp": [
-            77,
-            44
+            68,
+            36
           ]
         },
         {
-          "turn": 6,
-          "actor": "b",
-          "skill": "gust-dive",
-          "kind": "attack",
-          "damage": 38,
-          "crit": false,
-          "effectiveness": 1,
-          "hp": [
-            43,
-            48
-          ]
-        },
-        {
-          "turn": 6,
-          "actor": "a",
-          "skill": "rest",
-          "kind": "heal",
-          "heal": 13,
-          "hp": [
-            56,
-            48
-          ]
-        },
-        {
-          "turn": 6,
+          "turn": 5,
           "actor": "a",
           "skill": "tide-push",
           "kind": "attack",
-          "damage": 22,
+          "damage": 46,
           "crit": false,
-          "effectiveness": 1,
+          "effectiveness": 1.6,
           "hp": [
-            56,
-            26
-          ]
-        },
-        {
-          "turn": 7,
-          "actor": "b",
-          "skill": "sky-strike",
-          "kind": "ultimate",
-          "damage": 102,
-          "crit": true,
-          "effectiveness": 1,
-          "hp": [
-            0,
-            30
+            68,
+            0
           ]
         }
       ]
     },
-    "matchup": "neutral",
+    "matchup": "petAdvantage",
     "weakness": {
-      "echo": "electric",
+      "echo": "grass",
       "fill": 0
     }
   },
-  "lastBossName": "疾风领主",
+  "lastBossName": "岩心领主",
   "bossNames": {
     "grass": "青苔领主",
     "water": "深潮领主",
@@ -751,46 +703,131 @@
     "electric": "雷鸣领主"
   },
   "wish": {
-    "date": "2026-03-28",
+    "date": "2026-04-04",
     "kind": "walk",
-    "target": 4100,
+    "target": 5400,
     "label": "多走走",
-    "text": "今天想多出去走走，我们走到 4,100 步好不好？",
-    "short": "想走4,100步"
+    "text": "今天想多出去走走，我们走到 5,400 步好不好？",
+    "short": "想走5,400步"
   },
   "letters": [
     {
+      "date": "2026-03-31",
+      "text": "亲爱的你，这一周辛苦了。\n\n还记得吗？30 天前，我们第一次见面。这 30 天里，你一共走了 105,779 步，运动了 8 次。走得最多的那天是 3 月 24 日，5,504 步。我们一起收服了 7 只伙伴。我最记得的是：我们在一起 7 天了\n\n我会一直在这里陪着你。",
+      "read": false
+    },
+    {
+      "date": "2026-03-30",
+      "text": "早安，新的一周。想和你一起回头看看上周。\n上周有 6 天，你戴着我一起过。走得最多的是周二，5,504 步。\n我长了 86 点成长值。捡到了 7 件小宝贝，都放进收藏册了。\n新的一周，慢慢来，我一直都在。",
+      "read": false
+    },
+    {
+      "date": "2026-03-29",
+      "text": "亲爱的你，这一周辛苦了。\n\n这一周你每天走了 3,800 步，运动了 5 次。我一共长了 71 点成长值。这周还去了风之丘探险！\n周末的地面系 Boss……我赢了！周一那次运动让我状态特别好。\n下周是战斗系 Boss。保持这个状态就好！\n\n我会一直在这里陪着你。",
+      "read": false
+    },
+    {
       "date": "2026-03-23",
-      "text": "早安，新的一周。想和你一起回头看看上周。\n上周有 6 天，你戴着我一起过。走得最多的是周六，4,917 步。\n我长了 74 点成长值。还收服了暗暗、烬狐、沙鼹！捡到了 2 件小宝贝，都放进收藏册了。\n新的一周，慢慢来，我一直都在。",
+      "text": "早安，新的一周。想和你一起回头看看上周。\n上周有 6 天，你戴着我一起过。走得最多的是周六，4,917 步。\n我长了 74 点成长值。捡到了 2 件小宝贝，都放进收藏册了。\n新的一周，慢慢来，我一直都在。",
       "read": false
     },
     {
       "date": "2026-03-22",
-      "text": "亲爱的你，这一周辛苦了。\n\n这一周你每天走了 3,600 步，运动了 1 次。我一共长了 85 点成长值，还收服了 暗暗、烬狐、沙鼹。这周还去了风之丘探险！\n周末的飞行系 Boss 没打过……它真的很强，我们下周再来。\n下周是地面系 Boss。想赢的话，这周多动一动吧。\n\n我会一直在这里陪着你。",
+      "text": "亲爱的你，这一周辛苦了。\n\n这一周你每天走了 3,600 步，运动了 1 次。我一共长了 85 点成长值。这周还去了风之丘探险！\n周末的暗影系 Boss……我赢了！周六那次运动让我状态特别好。\n下周是地面系 Boss。想赢的话，这周多动一动吧。\n\n我会一直在这里陪着你。",
       "read": false
     },
     {
       "date": "2026-03-16",
-      "text": "早安，新的一周。想和你一起回头看看上周。\n上周七天，你天天都戴着我！走得最多的是周二，5,252 步。\n我长了 83 点成长值。还收服了石子！捡到了 1 件小宝贝，都放进收藏册了。\n新的一周，慢慢来，我一直都在。",
+      "text": "早安，新的一周。想和你一起回头看看上周。\n上周七天，你天天都戴着我！走得最多的是周二，5,252 步。\n我长了 83 点成长值。还收服了水洼、石子、小龙崽！捡到了 1 件小宝贝，都放进收藏册了。\n新的一周，慢慢来，我一直都在。",
       "read": false
     },
     {
       "date": "2026-03-15",
-      "text": "亲爱的你，这一周辛苦了。\n\n这一周你每天走了 3,700 步，运动了 0 次。我一共长了 83 点成长值，还收服了 石子。\n周末的水系 Boss 没打过……它真的很强，我们下周再来。\n下周是飞行系 Boss。想赢的话，这周多动一动吧。\n\n我会一直在这里陪着你。",
+      "text": "亲爱的你，这一周辛苦了。\n\n这一周你每天走了 3,700 步，运动了 0 次。我一共长了 83 点成长值，还收服了 水洼、石子、小龙崽、拳拳。\n周末的电系 Boss 没打过……它克制我的属性，下次带上岩踏试试。\n下周是暗影系 Boss。想赢的话，这周多动一动吧。\n\n我会一直在这里陪着你。",
       "read": false
     },
     {
       "date": "2026-03-09",
-      "text": "早安，新的一周。想和你一起回头看看上周。\n上周七天，你天天都戴着我！走得最多的是周二，4,680 步。\n我长了 82 点成长值。还收服了水洼、珊瑚灵、小龙崽！\n新的一周，慢慢来，我一直都在。",
+      "text": "早安，新的一周。想和你一起回头看看上周。\n上周七天，你天天都戴着我！走得最多的是周二，4,680 步。\n我长了 82 点成长值。还收服了暗暗、沙鼹、珊瑚灵！捡到了 1 件小宝贝，都放进收藏册了。\n新的一周，慢慢来，我一直都在。",
       "read": false
     },
     {
       "date": "2026-03-07",
-      "text": "亲爱的你，这一周辛苦了。\n\n这一周你每天走了 3,800 步，运动了 0 次。我一共长了 70 点成长值，还收服了 水洼、珊瑚灵、小龙崽。\n周末的水系 Boss 没打过……它真的很强，我们下周再来。\n下周是水系 Boss。想赢的话，这周多动一动吧。\n\n我会一直在这里陪着你。",
+      "text": "亲爱的你，这一周辛苦了。\n\n这一周你每天走了 3,800 步，运动了 0 次。我一共长了 70 点成长值，还收服了 暗暗、沙鼹、珊瑚灵。\n周末的火系 Boss 没打过……它真的很强，我们下周再来。\n下周是火系 Boss。想赢的话，这周多动一动吧。\n\n我会一直在这里陪着你。",
       "read": false
     }
   ],
   "feed": [
+    {
+      "date": "2026-04-04",
+      "text": "从风之丘探险回来，带回了「风筝线」",
+      "kind": "info"
+    },
+    {
+      "date": "2026-04-04",
+      "text": "多走走周完成！宝箱里是「步道徽章」",
+      "kind": "info"
+    },
+    {
+      "date": "2026-04-04",
+      "text": "我学会了「转圈」！",
+      "kind": "info"
+    },
+    {
+      "date": "2026-04-03",
+      "text": "从风之丘探险回来，带回了「风筝线」",
+      "kind": "info"
+    },
+    {
+      "date": "2026-04-03",
+      "text": "收服了 羽羽！",
+      "kind": "capture"
+    },
+    {
+      "date": "2026-04-02",
+      "text": "从风之丘探险回来，带回了「风筝线」",
+      "kind": "info"
+    },
+    {
+      "date": "2026-04-01",
+      "text": "从风之丘探险回来，带回了「风筝线」",
+      "kind": "info"
+    },
+    {
+      "date": "2026-03-31",
+      "text": "收到了一封来信",
+      "kind": "info"
+    },
+    {
+      "date": "2026-03-31",
+      "text": "从风之丘探险回来，带回了「风筝线」",
+      "kind": "info"
+    },
+    {
+      "date": "2026-03-30",
+      "text": "收到了一封来信",
+      "kind": "info"
+    },
+    {
+      "date": "2026-03-30",
+      "text": "从风之丘探险回来，带回了「风筝线」",
+      "kind": "info"
+    },
+    {
+      "date": "2026-03-29",
+      "text": "收到了一封来信",
+      "kind": "info"
+    },
+    {
+      "date": "2026-03-29",
+      "text": "打赢了地面系周 Boss！",
+      "kind": "boss"
+    },
+    {
+      "date": "2026-03-29",
+      "text": "这周的 Boss 来了：地面系！",
+      "kind": "boss"
+    },
     {
       "date": "2026-03-28",
       "text": "从风之丘探险回来，带回了「风筝线」",
@@ -808,7 +845,7 @@
     },
     {
       "date": "2026-03-26",
-      "text": "你实现了我的心愿「动一动」！作为谢礼，今早的运气变好了",
+      "text": "你实现了我的心愿「动一动」！成长值 +6",
       "kind": "info"
     },
     {
@@ -823,7 +860,12 @@
     },
     {
       "date": "2026-03-24",
-      "text": "你实现了我的心愿「多走走」！作为谢礼，今早的运气变好了",
+      "text": "宝箱打开了：「金色橡果」，成长值 +10",
+      "kind": "info"
+    },
+    {
+      "date": "2026-03-24",
+      "text": "你实现了我的心愿「多走走」！成长值 +6",
       "kind": "info"
     },
     {
@@ -838,12 +880,12 @@
     },
     {
       "date": "2026-03-22",
-      "text": "飞行系周 Boss 没打过，下周再来",
+      "text": "打赢了暗影系周 Boss！",
       "kind": "boss"
     },
     {
       "date": "2026-03-22",
-      "text": "这周的 Boss 来了：飞行系！",
+      "text": "这周的 Boss 来了：暗影系！",
       "kind": "boss"
     },
     {
@@ -853,93 +895,18 @@
     },
     {
       "date": "2026-03-22",
-      "text": "你实现了我的心愿「爬爬楼」！作为谢礼，今早的运气变好了",
+      "text": "你实现了我的心愿「动一动」！成长值 +6",
       "kind": "info"
     },
     {
       "date": "2026-03-21",
-      "text": "接住了 9 个果子，还捡到「小贝壳」",
+      "text": "接住了 9 个果子，还捡到「章鱼」",
       "kind": "info"
-    },
-    {
-      "date": "2026-03-20",
-      "text": "收服了 沙鼹！",
-      "kind": "capture"
-    },
-    {
-      "date": "2026-03-18",
-      "text": "宝箱打开了：「会发光的石头」，成长值 +10",
-      "kind": "info"
-    },
-    {
-      "date": "2026-03-18",
-      "text": "你实现了我的心愿「多走走」！成长值 +6",
-      "kind": "info"
-    },
-    {
-      "date": "2026-03-17",
-      "text": "收服了 暗暗！",
-      "kind": "capture"
-    },
-    {
-      "date": "2026-03-17",
-      "text": "收服了 烬狐！",
-      "kind": "capture"
     },
     {
       "date": "2026-03-16",
       "text": "进化成了成长体！",
       "kind": "evolve"
-    },
-    {
-      "date": "2026-03-16",
-      "text": "收到了一封来信",
-      "kind": "info"
-    },
-    {
-      "date": "2026-03-15",
-      "text": "收到了一封来信",
-      "kind": "info"
-    },
-    {
-      "date": "2026-03-15",
-      "text": "水系周 Boss 没打过，下周再来",
-      "kind": "boss"
-    },
-    {
-      "date": "2026-03-15",
-      "text": "这周的 Boss 来了：水系！",
-      "kind": "boss"
-    },
-    {
-      "date": "2026-03-12",
-      "text": "宝箱打开了：「星砂瓶」，成长值 +10",
-      "kind": "info"
-    },
-    {
-      "date": "2026-03-11",
-      "text": "收服了 石子！",
-      "kind": "capture"
-    },
-    {
-      "date": "2026-03-11",
-      "text": "你实现了我的心愿「爬爬楼」！作为谢礼，今早的运气变好了",
-      "kind": "info"
-    },
-    {
-      "date": "2026-03-09",
-      "text": "收到了一封来信",
-      "kind": "info"
-    },
-    {
-      "date": "2026-03-08",
-      "text": "收服了 云雀！",
-      "kind": "capture"
-    },
-    {
-      "date": "2026-03-08",
-      "text": "你实现了我的心愿「爬爬楼」！作为谢礼，今早的运气变好了",
-      "kind": "info"
     }
   ],
   "chat": [
@@ -976,6 +943,10 @@
   ],
   "memories": [
     {
+      "date": "2026-03-31",
+      "text": "我们在一起 30 天了"
+    },
+    {
       "date": "2026-03-22",
       "text": "第一次去风之丘探险"
     },
@@ -985,89 +956,55 @@
     }
   ],
   "dex": {
-    "puddle": {
+    "umbra": {
+      "seen": "2026-03-02"
+    },
+    "murk": {
       "seen": "2026-03-01",
       "captured": "2026-03-05",
       "how": "visit"
     },
-    "coralis": {
-      "seen": "2026-03-03",
-      "captured": "2026-03-03",
-      "how": "beat"
+    "puddle": {
+      "seen": "2026-03-02",
+      "captured": "2026-03-12",
+      "how": "visit",
+      "shiny": true
     },
-    "wyrmling": {
+    "dunemole": {
       "seen": "2026-03-04",
       "captured": "2026-03-04",
       "how": "beat"
     },
-    "murk": {
-      "seen": "2026-03-03",
-      "captured": "2026-03-17",
-      "how": "visit"
-    },
-    "skylark": {
-      "seen": "2026-03-08",
-      "captured": "2026-03-08",
+    "coralis": {
+      "seen": "2026-03-05",
+      "captured": "2026-03-05",
       "how": "beat"
     },
     "pebble": {
-      "seen": "2026-03-11",
-      "captured": "2026-03-11",
+      "seen": "2026-03-10",
+      "captured": "2026-03-10",
       "how": "beat"
     },
-    "zap": {
-      "seen": "2026-03-13"
-    },
-    "cinderfox": {
-      "seen": "2026-03-17",
-      "captured": "2026-03-17",
+    "wyrmling": {
+      "seen": "2026-03-13",
+      "captured": "2026-03-13",
       "how": "beat"
     },
-    "dunemole": {
-      "seen": "2026-03-20",
-      "captured": "2026-03-20",
+    "knuckle": {
+      "seen": "2026-03-15",
+      "captured": "2026-03-15",
       "how": "beat"
     },
-    "sprout": {
+    "thornback": {
       "seen": "2026-03-24"
+    },
+    "feather": {
+      "seen": "2026-04-03",
+      "captured": "2026-04-03",
+      "how": "beat"
     }
   },
   "growth": [
-    {
-      "date": "2026-03-14",
-      "gain": 12,
-      "worn": true
-    },
-    {
-      "date": "2026-03-15",
-      "gain": 12,
-      "worn": true
-    },
-    {
-      "date": "2026-03-16",
-      "gain": 13,
-      "worn": true
-    },
-    {
-      "date": "2026-03-17",
-      "gain": 12,
-      "worn": true
-    },
-    {
-      "date": "2026-03-18",
-      "gain": 12,
-      "worn": true
-    },
-    {
-      "date": "2026-03-19",
-      "gain": 12,
-      "worn": true
-    },
-    {
-      "date": "2026-03-20",
-      "gain": 12,
-      "worn": true
-    },
     {
       "date": "2026-03-21",
       "gain": 13,
@@ -1102,6 +1039,41 @@
       "date": "2026-03-27",
       "gain": 15,
       "worn": true
+    },
+    {
+      "date": "2026-03-28",
+      "gain": 0,
+      "worn": false
+    },
+    {
+      "date": "2026-03-29",
+      "gain": 16,
+      "worn": true
+    },
+    {
+      "date": "2026-03-30",
+      "gain": 15,
+      "worn": true
+    },
+    {
+      "date": "2026-03-31",
+      "gain": 15,
+      "worn": true
+    },
+    {
+      "date": "2026-04-01",
+      "gain": 13,
+      "worn": true
+    },
+    {
+      "date": "2026-04-02",
+      "gain": 15,
+      "worn": true
+    },
+    {
+      "date": "2026-04-03",
+      "gain": 15,
+      "worn": true
     }
   ],
   "roster": [
@@ -1111,11 +1083,11 @@
       "typeName": "草",
       "rarity": "common",
       "rarityStars": 1,
-      "name": "芽芽",
-      "seen": true,
+      "name": null,
+      "seen": false,
       "captured": false,
       "shiny": false,
-      "seenOn": "2026-03-24",
+      "seenOn": null,
       "caughtOn": null,
       "how": null,
       "hearts": 0,
@@ -1138,9 +1110,9 @@
       "name": "水洼",
       "seen": true,
       "captured": true,
-      "shiny": false,
-      "seenOn": "2026-03-01",
-      "caughtOn": "2026-03-05",
+      "shiny": true,
+      "seenOn": "2026-03-02",
+      "caughtOn": "2026-03-12",
       "how": "visit",
       "hearts": 5,
       "likes": {
@@ -1183,11 +1155,11 @@
       "typeName": "电",
       "rarity": "common",
       "rarityStars": 1,
-      "name": "噼噼",
-      "seen": true,
+      "name": null,
+      "seen": false,
       "captured": false,
       "shiny": false,
-      "seenOn": "2026-03-13",
+      "seenOn": null,
       "caughtOn": null,
       "how": null,
       "hearts": 0,
@@ -1211,8 +1183,8 @@
       "seen": true,
       "captured": true,
       "shiny": false,
-      "seenOn": "2026-03-11",
-      "caughtOn": "2026-03-11",
+      "seenOn": "2026-03-10",
+      "caughtOn": "2026-03-10",
       "how": "beat",
       "hearts": 0,
       "likes": {
@@ -1231,13 +1203,13 @@
       "typeName": "战斗",
       "rarity": "common",
       "rarityStars": 1,
-      "name": null,
-      "seen": false,
-      "captured": false,
+      "name": "拳拳",
+      "seen": true,
+      "captured": true,
       "shiny": false,
-      "seenOn": null,
-      "caughtOn": null,
-      "how": null,
+      "seenOn": "2026-03-15",
+      "caughtOn": "2026-03-15",
+      "how": "beat",
       "hearts": 0,
       "likes": {
         "items": [
@@ -1247,7 +1219,7 @@
         "when": "day"
       },
       "land": null,
-      "bio": null
+      "bio": "白天坐在火边的凳子上练拳，练完就等人夸。"
     },
     {
       "id": "feather",
@@ -1255,13 +1227,13 @@
       "typeName": "飞行",
       "rarity": "common",
       "rarityStars": 1,
-      "name": null,
-      "seen": false,
-      "captured": false,
+      "name": "羽羽",
+      "seen": true,
+      "captured": true,
       "shiny": false,
-      "seenOn": null,
-      "caughtOn": null,
-      "how": null,
+      "seenOn": "2026-04-03",
+      "caughtOn": "2026-04-03",
+      "how": "beat",
       "hearts": 0,
       "likes": {
         "items": [
@@ -1271,7 +1243,7 @@
         "when": "day"
       },
       "land": null,
-      "bio": null
+      "bio": "总爱落在大石头顶上，对红红的浆果毫无抵抗力。"
     },
     {
       "id": "murk",
@@ -1283,8 +1255,8 @@
       "seen": true,
       "captured": true,
       "shiny": false,
-      "seenOn": "2026-03-03",
-      "caughtOn": "2026-03-17",
+      "seenOn": "2026-03-01",
+      "caughtOn": "2026-03-05",
       "how": "visit",
       "hearts": 5,
       "likes": {
@@ -1307,8 +1279,8 @@
       "seen": true,
       "captured": true,
       "shiny": false,
-      "seenOn": "2026-03-04",
-      "caughtOn": "2026-03-04",
+      "seenOn": "2026-03-13",
+      "caughtOn": "2026-03-13",
       "how": "beat",
       "hearts": 0,
       "likes": {
@@ -1327,11 +1299,11 @@
       "typeName": "草",
       "rarity": "rare",
       "rarityStars": 3,
-      "name": null,
-      "seen": false,
+      "name": "刺背",
+      "seen": true,
       "captured": false,
       "shiny": false,
-      "seenOn": null,
+      "seenOn": "2026-03-24",
       "caughtOn": null,
       "how": null,
       "hearts": 0,
@@ -1355,8 +1327,8 @@
       "seen": true,
       "captured": true,
       "shiny": false,
-      "seenOn": "2026-03-03",
-      "caughtOn": "2026-03-03",
+      "seenOn": "2026-03-05",
+      "caughtOn": "2026-03-05",
       "how": "beat",
       "hearts": 0,
       "likes": {
@@ -1375,13 +1347,13 @@
       "typeName": "火",
       "rarity": "rare",
       "rarityStars": 3,
-      "name": "烬狐",
-      "seen": true,
-      "captured": true,
+      "name": null,
+      "seen": false,
+      "captured": false,
       "shiny": false,
-      "seenOn": "2026-03-17",
-      "caughtOn": "2026-03-17",
-      "how": "beat",
+      "seenOn": null,
+      "caughtOn": null,
+      "how": null,
       "hearts": 0,
       "likes": {
         "items": [
@@ -1391,7 +1363,7 @@
         "when": "night"
       },
       "land": null,
-      "bio": "夜深了才靠近火堆，锅一响，尾巴尖就亮起来。"
+      "bio": null
     },
     {
       "id": "voltail",
@@ -1427,8 +1399,8 @@
       "seen": true,
       "captured": true,
       "shiny": false,
-      "seenOn": "2026-03-20",
-      "caughtOn": "2026-03-20",
+      "seenOn": "2026-03-04",
+      "caughtOn": "2026-03-04",
       "how": "beat",
       "hearts": 0,
       "likes": {
@@ -1472,13 +1444,13 @@
       "typeName": "飞行",
       "rarity": "epic",
       "rarityStars": 4,
-      "name": "云雀",
-      "seen": true,
-      "captured": true,
+      "name": null,
+      "seen": false,
+      "captured": false,
       "shiny": false,
-      "seenOn": "2026-03-08",
-      "caughtOn": "2026-03-08",
-      "how": "beat",
+      "seenOn": null,
+      "caughtOn": null,
+      "how": null,
       "hearts": 0,
       "likes": {
         "items": [
@@ -1489,7 +1461,7 @@
         "when": "morning"
       },
       "land": null,
-      "bio": "太阳刚出来就在大石头上唱歌，只为了一颗浆果和一支笛子。"
+      "bio": null
     },
     {
       "id": "umbra",
@@ -1497,11 +1469,11 @@
       "typeName": "暗影",
       "rarity": "epic",
       "rarityStars": 4,
-      "name": null,
-      "seen": false,
+      "name": "影魅",
+      "seen": true,
       "captured": false,
       "shiny": false,
-      "seenOn": null,
+      "seenOn": "2026-03-02",
       "caughtOn": null,
       "how": null,
       "hearts": 0,
@@ -1759,21 +1731,46 @@
     }
   ],
   "dexNames": {
-    "puddle": "水洼",
-    "coralis": "珊瑚灵",
-    "wyrmling": "小龙崽",
+    "umbra": "影魅",
     "murk": "暗暗",
-    "skylark": "云雀",
-    "pebble": "石子",
-    "zap": "噼噼",
-    "cinderfox": "烬狐",
+    "puddle": "水洼",
     "dunemole": "沙鼹",
-    "sprout": "芽芽"
+    "coralis": "珊瑚灵",
+    "pebble": "石子",
+    "wyrmling": "小龙崽",
+    "knuckle": "拳拳",
+    "thornback": "刺背",
+    "feather": "羽羽"
   },
   "collection": [
     {
-      "id": "spring-water",
-      "name": "泉水",
+      "id": "shell",
+      "name": "小贝壳",
+      "count": 1
+    },
+    {
+      "id": "shrimp",
+      "name": "河虾",
+      "count": 1
+    },
+    {
+      "id": "octopus",
+      "name": "章鱼",
+      "count": 2
+    },
+    {
+      "id": "twig",
+      "name": "树枝",
+      "count": 1
+    },
+    {
+      "id": "golden-acorn",
+      "name": "金色橡果",
+      "count": 2
+    },
+    {
+      "id": "dewdrop",
+      "name": "露珠",
       "count": 1
     },
     {
@@ -1782,29 +1779,9 @@
       "count": 1
     },
     {
-      "id": "star-sand",
-      "name": "星砂瓶",
-      "count": 1
-    },
-    {
-      "id": "shell",
-      "name": "小贝壳",
-      "count": 2
-    },
-    {
-      "id": "little-fish",
-      "name": "小银鱼",
-      "count": 1
-    },
-    {
-      "id": "herb",
-      "name": "野草",
-      "count": 1
-    },
-    {
-      "id": "glowing-stone",
-      "name": "会发光的石头",
-      "count": 1
+      "id": "kite-string",
+      "name": "风筝线",
+      "count": 12
     },
     {
       "id": "blue-pebble",
@@ -1812,13 +1789,28 @@
       "count": 1
     },
     {
-      "id": "kite-string",
-      "name": "风筝线",
-      "count": 6
+      "id": "hazelnut",
+      "name": "榛子",
+      "count": 1
     },
     {
-      "id": "wind-feather",
-      "name": "风羽",
+      "id": "tea-leaf",
+      "name": "茶叶",
+      "count": 1
+    },
+    {
+      "id": "sunbeam",
+      "name": "阳光",
+      "count": 1
+    },
+    {
+      "id": "trail-badge",
+      "name": "步道徽章",
+      "count": 1
+    },
+    {
+      "id": "herb",
+      "name": "野草",
       "count": 1
     }
   ],
@@ -1845,7 +1837,7 @@
       "id": "tea-leaf",
       "name": "茶叶",
       "kind": "grass",
-      "count": 0
+      "count": 1
     },
     {
       "id": "herb",
@@ -1863,25 +1855,25 @@
       "id": "twig",
       "name": "树枝",
       "kind": "grass",
-      "count": 0
+      "count": 1
     },
     {
       "id": "hazelnut",
       "name": "榛子",
       "kind": "grass",
-      "count": 0
+      "count": 1
     },
     {
       "id": "shell",
       "name": "小贝壳",
       "kind": "water",
-      "count": 2
+      "count": 1
     },
     {
       "id": "dewdrop",
       "name": "露珠",
       "kind": "water",
-      "count": 0
+      "count": 1
     },
     {
       "id": "blue-pebble",
@@ -1893,19 +1885,19 @@
       "id": "little-fish",
       "name": "小银鱼",
       "kind": "water",
-      "count": 1
+      "count": 0
     },
     {
       "id": "shrimp",
       "name": "河虾",
       "kind": "water",
-      "count": 0
+      "count": 1
     },
     {
       "id": "octopus",
       "name": "章鱼",
       "kind": "water",
-      "count": 0
+      "count": 2
     },
     {
       "id": "calamari",
@@ -1917,7 +1909,7 @@
       "id": "spring-water",
       "name": "泉水",
       "kind": "water",
-      "count": 1
+      "count": 0
     },
     {
       "id": "moonstone",
@@ -2091,7 +2083,7 @@
       "id": "sunbeam",
       "name": "阳光",
       "kind": "flying",
-      "count": 0
+      "count": 1
     },
     {
       "id": "faraway-letter",
@@ -2103,7 +2095,7 @@
       "id": "wind-feather",
       "name": "风羽",
       "kind": "flying",
-      "count": 1
+      "count": 0
     },
     {
       "id": "fortune-cookie",
@@ -2217,7 +2209,7 @@
       "id": "kite-string",
       "name": "风筝线",
       "kind": "wind-hill",
-      "count": 6
+      "count": 12
     },
     {
       "id": "cloud-wisp",
@@ -2271,7 +2263,7 @@
       "id": "golden-acorn",
       "name": "金色橡果",
       "kind": "treasure",
-      "count": 0
+      "count": 2
     },
     {
       "id": "rainbow-shell",
@@ -2283,19 +2275,19 @@
       "id": "star-sand",
       "name": "星砂瓶",
       "kind": "treasure",
-      "count": 1
+      "count": 0
     },
     {
       "id": "glowing-stone",
       "name": "会发光的石头",
       "kind": "treasure",
-      "count": 1
+      "count": 0
     },
     {
       "id": "trail-badge",
       "name": "步道徽章",
       "kind": "challenge",
-      "count": 0
+      "count": 1
     },
     {
       "id": "summit-flag",
@@ -2341,20 +2333,20 @@
     }
   ],
   "battle": {
-    "date": "2026-03-22",
-    "opponentName": "疾风领主",
-    "opponentType": "flying",
-    "opponentTypeName": "飞行",
-    "matchup": "neutral",
+    "date": "2026-03-29",
+    "opponentName": "岩心领主",
+    "opponentType": "ground",
+    "opponentTypeName": "地面",
+    "matchup": "petAdvantage",
     "weakness": {
-      "echo": "electric",
+      "echo": "grass",
       "bonus": 0
     },
-    "won": false,
-    "turns": 7,
+    "won": true,
+    "turns": 5,
     "maxHp": [
-      142,
-      133
+      145,
+      163
     ],
     "log": [
       {
@@ -2369,8 +2361,8 @@
         "crit": false,
         "effectiveness": 1,
         "hp": [
-          142,
-          133
+          145,
+          163
         ]
       },
       {
@@ -2385,24 +2377,24 @@
         "crit": false,
         "effectiveness": 1,
         "hp": [
-          142,
-          133
+          145,
+          163
         ]
       },
       {
         "turn": 2,
         "side": "boss",
-        "skill": "gust-dive",
-        "skillName": "俯冲",
+        "skill": "tackle",
+        "skillName": "撞击",
         "kind": "attack",
-        "damage": 0,
+        "damage": 13,
         "heal": 0,
-        "dodged": true,
+        "dodged": false,
         "crit": false,
         "effectiveness": 1,
         "hp": [
-          142,
-          133
+          132,
+          163
         ]
       },
       {
@@ -2411,37 +2403,21 @@
         "skill": "tide-push",
         "skillName": "浪推",
         "kind": "attack",
-        "damage": 17,
+        "damage": 20,
         "heal": 0,
         "dodged": false,
         "crit": false,
-        "effectiveness": 1,
+        "effectiveness": 1.6,
         "hp": [
-          142,
-          116
+          132,
+          143
         ]
       },
       {
         "turn": 3,
         "side": "boss",
-        "skill": "gust-dive",
-        "skillName": "俯冲",
-        "kind": "attack",
-        "damage": 19,
-        "heal": 0,
-        "dodged": false,
-        "crit": false,
-        "effectiveness": 1,
-        "hp": [
-          123,
-          120
-        ]
-      },
-      {
-        "turn": 3,
-        "side": "pet",
-        "skill": "tide-push",
-        "skillName": "浪推",
+        "skill": "tackle",
+        "skillName": "撞击",
         "kind": "attack",
         "damage": 13,
         "heal": 0,
@@ -2450,23 +2426,39 @@
         "effectiveness": 1,
         "hp": [
           123,
-          107
+          148
+        ]
+      },
+      {
+        "turn": 3,
+        "side": "pet",
+        "skill": "tide-push",
+        "skillName": "浪推",
+        "kind": "attack",
+        "damage": 26,
+        "heal": 0,
+        "dodged": false,
+        "crit": false,
+        "effectiveness": 1.6,
+        "hp": [
+          123,
+          122
         ]
       },
       {
         "turn": 4,
         "side": "boss",
-        "skill": "sky-strike",
-        "skillName": "天击",
+        "skill": "quake",
+        "skillName": "地震",
         "kind": "ultimate",
-        "damage": 30,
+        "damage": 35,
         "heal": 0,
         "dodged": false,
         "crit": false,
-        "effectiveness": 1,
+        "effectiveness": 0.625,
         "hp": [
-          97,
-          111
+          92,
+          127
         ]
       },
       {
@@ -2475,37 +2467,21 @@
         "skill": "tidal-crash",
         "skillName": "潮涌",
         "kind": "ultimate",
-        "damage": 43,
+        "damage": 96,
         "heal": 0,
         "dodged": false,
         "crit": false,
-        "effectiveness": 1,
+        "effectiveness": 1.6,
         "hp": [
-          97,
-          68
+          92,
+          31
         ]
       },
       {
         "turn": 5,
         "side": "boss",
-        "skill": "gust-dive",
-        "skillName": "俯冲",
-        "kind": "attack",
-        "damage": 24,
-        "heal": 0,
-        "dodged": false,
-        "crit": false,
-        "effectiveness": 1,
-        "hp": [
-          77,
-          72
-        ]
-      },
-      {
-        "turn": 5,
-        "side": "pet",
-        "skill": "tide-push",
-        "skillName": "浪推",
+        "skill": "tackle",
+        "skillName": "撞击",
         "kind": "attack",
         "damage": 28,
         "heal": 0,
@@ -2513,72 +2489,24 @@
         "crit": false,
         "effectiveness": 1,
         "hp": [
-          77,
-          44
+          68,
+          36
         ]
       },
       {
-        "turn": 6,
-        "side": "boss",
-        "skill": "gust-dive",
-        "skillName": "俯冲",
-        "kind": "attack",
-        "damage": 38,
-        "heal": 0,
-        "dodged": false,
-        "crit": false,
-        "effectiveness": 1,
-        "hp": [
-          43,
-          48
-        ]
-      },
-      {
-        "turn": 6,
-        "side": "pet",
-        "skill": "rest",
-        "skillName": "休息",
-        "kind": "heal",
-        "damage": 0,
-        "heal": 13,
-        "dodged": false,
-        "crit": false,
-        "effectiveness": 1,
-        "hp": [
-          56,
-          48
-        ]
-      },
-      {
-        "turn": 6,
+        "turn": 5,
         "side": "pet",
         "skill": "tide-push",
         "skillName": "浪推",
         "kind": "attack",
-        "damage": 22,
+        "damage": 46,
         "heal": 0,
         "dodged": false,
         "crit": false,
-        "effectiveness": 1,
+        "effectiveness": 1.6,
         "hp": [
-          56,
-          26
-        ]
-      },
-      {
-        "turn": 7,
-        "side": "boss",
-        "skill": "sky-strike",
-        "skillName": "天击",
-        "kind": "ultimate",
-        "damage": 102,
-        "heal": 0,
-        "dodged": false,
-        "crit": true,
-        "effectiveness": 1,
-        "hp": [
-          0,
-          30
+          68,
+          0
         ]
       }
     ]
@@ -2597,13 +2525,13 @@
     "chill",
     "tide-push",
     "tidal-crash",
-    "wyrm-claw",
-    "gust-dive",
-    "night-fang",
     "rock-stomp",
+    "night-fang",
     "leaf-cut",
+    "wyrm-claw",
     "ember-bite",
     "iron-fist",
+    "gust-dive",
     "static-jolt"
   ],
   "skillNames": {
@@ -2613,23 +2541,23 @@
     "chill": "冷场",
     "tide-push": "浪推",
     "tidal-crash": "潮涌",
-    "wyrm-claw": "龙爪",
-    "gust-dive": "俯冲",
-    "night-fang": "夜牙",
     "rock-stomp": "岩踏",
+    "night-fang": "夜牙",
     "leaf-cut": "叶刃",
+    "wyrm-claw": "龙爪",
     "ember-bite": "火咬",
     "iron-fist": "铁拳",
+    "gust-dive": "俯冲",
     "static-jolt": "静电"
   },
   "skillStars": {
     "tide-push": 1,
-    "gust-dive": 0,
-    "night-fang": 0,
     "rock-stomp": 0,
-    "leaf-cut": 2,
+    "night-fang": 0,
+    "leaf-cut": 1,
     "ember-bite": 0,
-    "iron-fist": 0,
+    "iron-fist": 1,
+    "gust-dive": 1,
     "static-jolt": 0
   },
   "ownTypeSkills": [
@@ -2642,21 +2570,21 @@
     "cautious": "保守"
   },
   "challenge": {
-    "kind": "sleep",
-    "name": "睡饱周",
+    "kind": "steps",
+    "name": "多走走周",
     "goal": 4,
     "week": [
+      true,
+      true,
       false,
-      false,
-      false,
-      false,
-      false,
+      true,
+      true,
       false,
       false
     ],
-    "done": false,
-    "item": "pillow-star",
-    "itemName": "星星枕头",
+    "done": true,
+    "item": "trail-badge",
+    "itemName": "步道徽章",
     "today": 5
   },
   "partner": null,
@@ -2686,16 +2614,16 @@
     },
     {
       "id": "treasure",
-      "have": 2,
+      "have": 1,
       "need": 5,
-      "progress": 0.4,
+      "progress": 0.2,
       "name": "寻宝人"
     },
     {
       "id": "challenges",
-      "have": 0,
+      "have": 1,
       "need": 3,
-      "progress": 0,
+      "progress": 0.3333333333333333,
       "name": "挑战者"
     },
     {
@@ -2707,9 +2635,9 @@
     },
     {
       "id": "boss",
-      "have": 0,
+      "have": 2,
       "need": 5,
-      "progress": 0,
+      "progress": 0.4,
       "name": "Boss 克星"
     },
     {
@@ -2728,9 +2656,9 @@
     },
     {
       "id": "active",
-      "have": 7,
+      "have": 13,
       "need": 100,
-      "progress": 0.07,
+      "progress": 0.13,
       "name": "百日陪伴"
     },
     {
@@ -2742,9 +2670,9 @@
     },
     {
       "id": "keepsakes",
-      "have": 10,
+      "have": 14,
       "need": 20,
-      "progress": 0.5,
+      "progress": 0.7,
       "name": "百宝箱"
     },
     {
@@ -2812,12 +2740,12 @@
       "hidden": true
     },
     {
-      "id": "secret-20",
-      "name": "",
-      "have": 0,
+      "id": "shiny-hunter",
+      "have": 1,
       "need": 1,
-      "progress": 0,
-      "hidden": true
+      "progress": 1,
+      "hidden": true,
+      "name": "闪光猎人"
     }
   ],
   "title": null,
@@ -2828,7 +2756,8 @@
   "topper": "leaf",
   "festiveTopper": null,
   "toppers": [
-    "leaf"
+    "leaf",
+    "flower"
   ],
   "allToppers": [
     "leaf",
@@ -2847,8 +2776,8 @@
   "weeks": [
     {
       "metric": "steps",
-      "thisWeek": 4010,
-      "lastWeek": 3391
+      "thisWeek": 4821,
+      "lastWeek": 4010
     },
     {
       "metric": "sleep",
@@ -2858,7 +2787,7 @@
     {
       "metric": "workouts",
       "thisWeek": 6,
-      "lastWeek": 0
+      "lastWeek": 6
     },
     {
       "metric": "stand",
@@ -2870,6 +2799,8 @@
   "saidGoodnight": false,
   "rest": null,
   "restBack": false,
+  "snow": null,
+  "year": null,
   "album": [
     {
       "stage": "baby",
@@ -2887,15 +2818,15 @@
   "world": {
     "pocket": [
       {
-        "item": "seed",
-        "count": 3
-      },
-      {
         "item": "fish",
-        "count": 24
+        "count": 31
       },
       {
-        "item": "mirror",
+        "item": "seed",
+        "count": 1
+      },
+      {
+        "item": "cup",
         "count": 1
       }
     ],
@@ -2929,25 +2860,25 @@
     "digs": [
       {
         "spot": 0,
-        "u": 0.3048133333333333,
+        "u": 0.30022666666666664,
         "side": -1,
-        "item": "clover"
+        "item": "acorn"
       },
       {
         "spot": 1,
-        "u": 0.4822599999999999,
-        "side": -1,
-        "item": "shell"
+        "u": 0.47767333333333334,
+        "side": 1,
+        "item": "berry"
       },
       {
         "spot": 2,
-        "u": 0.80992,
+        "u": 0.8053333333333332,
         "side": 1,
-        "item": "seed"
+        "item": "clover"
       }
     ],
-    "walked": 95555,
-    "grown": 95555,
+    "walked": 124480,
+    "grown": 124480,
     "stageSteps": [
       0,
       20000,
@@ -2984,29 +2915,18 @@
         "open": true
       }
     ],
-    "beans": 143,
+    "beans": 205,
     "hearts": [
       {
-        "species": "puddle",
+        "species": "murk",
         "n": 5
       },
       {
-        "species": "murk",
+        "species": "puddle",
         "n": 5
       }
     ],
-    "visits": [
-      {
-        "species": "murk",
-        "spot": "pond",
-        "hour": 21.26600042846985,
-        "shiny": false,
-        "date": "2026-03-27",
-        "ate": null,
-        "beans": 0,
-        "item": "mirror"
-      }
-    ],
+    "visits": [],
     "shop": [
       {
         "item": "seed",
@@ -3334,14 +3254,14 @@
         }
       ]
     },
-    "seed": "2c031fa9-984f-4bae-bad6-1481f9752a30",
-    "weekly": 0.5063639095593983,
+    "seed": "24b42886-6cf7-4af6-b2c9-5698c5edb24c",
+    "weekly": 0.5290760085042397,
     "shinyOdds": 64,
     "needs": {
       "full": 80,
       "clean": 80,
       "mood": 100,
-      "at": 1796727442321,
+      "at": 1796727977662,
       "drift": {
         "full": 2,
         "clean": 1.275,
@@ -3361,15 +3281,15 @@
     "trip": null,
     "mail": null,
     "rod": {
-      "date": "2026-03-28",
+      "date": "2026-04-04",
       "tier": 0,
       "reeled": false,
       "fish": null,
       "first": false
     },
     "tank": [
-      "minnow",
-      "carp"
+      "carp",
+      "minnow"
     ],
     "trips": 0,
     "places": [
@@ -3620,24 +3540,26 @@
   "playedToday": false,
   "bestCatch": 9,
   "moves": [
-    "stretch"
+    "stretch",
+    "hop",
+    "spin"
   ],
   "prep": {
-    "bonus": 5,
-    "max": 12,
+    "bonus": 7,
+    "max": 18,
     "counted": [
-      "2026-03-25",
-      "2026-03-26",
-      "2026-03-27"
+      "2026-04-01",
+      "2026-04-02",
+      "2026-04-03"
     ],
     "charges": {
       "rest": 50,
       "power": 40,
-      "walk": 0
+      "walk": 31
     },
     "heal": 9,
     "lead": 0,
-    "weak": "walk"
+    "weak": "power"
   },
   "calendar": [
     {
@@ -3851,31 +3773,83 @@
       "move": 35,
       "beans": 7,
       "gain": 15
+    },
+    {
+      "date": "2026-03-28",
+      "quality": -1
+    },
+    {
+      "date": "2026-03-29",
+      "quality": 55,
+      "steps": 4860,
+      "move": 35,
+      "beans": 9,
+      "gain": 16
+    },
+    {
+      "date": "2026-03-30",
+      "quality": 61,
+      "steps": 5364,
+      "move": 35,
+      "beans": 10,
+      "gain": 15
+    },
+    {
+      "date": "2026-03-31",
+      "quality": 46,
+      "steps": 4587,
+      "move": 35,
+      "beans": 9,
+      "gain": 15
+    },
+    {
+      "date": "2026-04-01",
+      "quality": 45,
+      "steps": 2930,
+      "move": 35,
+      "beans": 7,
+      "gain": 13
+    },
+    {
+      "date": "2026-04-02",
+      "quality": 45,
+      "steps": 4513,
+      "move": 35,
+      "beans": 9,
+      "gain": 15
+    },
+    {
+      "date": "2026-04-03",
+      "quality": 58,
+      "steps": 6671,
+      "move": 35,
+      "beans": 11,
+      "gain": 15
     }
   ],
   "weakness": {
-    "bossType": "ground",
-    "echo": "grass",
-    "blocks": 0,
+    "bossType": "fighting",
+    "echo": "flying",
+    "blocks": 4,
     "bonus": 50,
     "max": 50,
     "days": [
-      39,
       0,
-      46,
-      56,
-      0,
-      0,
-      0
+      40,
+      40,
+      40,
+      40,
+      40,
+      40
     ]
   },
   "usual": {
-    "steps": 3677,
+    "steps": 3713,
     "standHours": 9,
-    "activeEnergyKcal": 300,
+    "activeEnergyKcal": 332,
     "flightsClimbed": 8,
     "strengthMinutes": 4.3,
-    "cardioMinutes": 8.6,
+    "cardioMinutes": 16.2,
     "highHrZoneMinutes": 2.9,
     "sleepMinutes": 450,
     "deepSleepRatio": 0.15,
@@ -3898,17 +3872,17 @@
       "beans": 30
     },
     "readiness": {
-      "score": 10,
-      "grade": "low",
+      "score": 45,
+      "grade": "ok",
       "parts": [
         {
           "key": "rhr",
-          "value": 69,
-          "usual": 65,
-          "score": 10
+          "value": 66,
+          "usual": 66,
+          "score": 45
         }
       ],
-      "rest": true
+      "rest": false
     },
     "bedtimeSpread": null,
     "load": null,
@@ -3920,22 +3894,17 @@
     "workouts": [],
     "stimulus": {
       "unit": "min",
-      "effective": 9,
-      "enough": 50,
-      "over": 151,
-      "factor": 0.6,
+      "effective": 15,
+      "enough": 84,
+      "over": 252,
+      "factor": 1,
       "estimate": true,
       "perMinute": 3
     },
     "weather": {
-      "level": 1,
-      "signals": [
-        {
-          "id": "hr",
-          "delta": 4
-        }
-      ],
-      "date": "2026-03-27"
+      "level": 0,
+      "signals": [],
+      "date": "2026-04-03"
     },
     "after": {
       "plaster": false,
@@ -3945,55 +3914,6 @@
     "form": {
       "unit": "min",
       "days": [
-        {
-          "date": "2026-02-26",
-          "value": 0,
-          "low": 0,
-          "high": 0,
-          "kind": null
-        },
-        {
-          "date": "2026-02-27",
-          "value": 0,
-          "low": 0,
-          "high": 0,
-          "kind": null
-        },
-        {
-          "date": "2026-02-28",
-          "value": 0,
-          "low": 0,
-          "high": 0,
-          "kind": null
-        },
-        {
-          "date": "2026-03-01",
-          "value": 0,
-          "low": 0,
-          "high": 0,
-          "kind": null
-        },
-        {
-          "date": "2026-03-02",
-          "value": 0,
-          "low": 0,
-          "high": 0,
-          "kind": null
-        },
-        {
-          "date": "2026-03-03",
-          "value": 0,
-          "low": 0,
-          "high": 0,
-          "kind": null
-        },
-        {
-          "date": "2026-03-04",
-          "value": 0,
-          "low": 0,
-          "high": 0,
-          "kind": null
-        },
         {
           "date": "2026-03-05",
           "value": 0,
@@ -4154,19 +4074,68 @@
           "low": 0,
           "high": 0,
           "kind": null
+        },
+        {
+          "date": "2026-03-28",
+          "value": 0,
+          "low": 0,
+          "high": 0,
+          "kind": null
+        },
+        {
+          "date": "2026-03-29",
+          "value": 0,
+          "low": 0,
+          "high": 0,
+          "kind": null
+        },
+        {
+          "date": "2026-03-30",
+          "value": 0,
+          "low": 0,
+          "high": 0,
+          "kind": null
+        },
+        {
+          "date": "2026-03-31",
+          "value": 0,
+          "low": 0,
+          "high": 0,
+          "kind": null
+        },
+        {
+          "date": "2026-04-01",
+          "value": 0,
+          "low": 0,
+          "high": 0,
+          "kind": null
+        },
+        {
+          "date": "2026-04-02",
+          "value": 0,
+          "low": 0,
+          "high": 0,
+          "kind": null
+        },
+        {
+          "date": "2026-04-03",
+          "value": 0,
+          "low": 0,
+          "high": 0,
+          "kind": null
         }
       ],
       "need": 0
     },
     "usualRange": {
       "steps": [
-        2903,
-        4402
+        2993,
+        4821
       ],
       "sleepMinutes": null,
       "moveMinutes": [
         0,
-        0
+        35
       ]
     },
     "streak": {
@@ -4176,23 +4145,23 @@
       "freezePrice": 40,
       "days": [
         {
-          "date": "2026-03-23",
+          "date": "2026-03-30",
           "lit": false
         },
         {
-          "date": "2026-03-24",
+          "date": "2026-03-31",
           "lit": false
         },
         {
-          "date": "2026-03-25",
+          "date": "2026-04-01",
           "lit": false
         },
         {
-          "date": "2026-03-26",
+          "date": "2026-04-02",
           "lit": false
         },
         {
-          "date": "2026-03-27",
+          "date": "2026-04-03",
           "lit": false
         }
       ]
@@ -4233,11 +4202,40 @@
     "goodNightAt": 420
   },
   "steps": {
-    "blocks": 6,
-    "togo": 10,
-    "pity": false,
-    "opened": 12,
-    "gifts": []
+    "blocks": 1,
+    "togo": 26,
+    "pity": true,
+    "opened": 16,
+    "gifts": [
+      {
+        "date": "2026-04-04",
+        "kind": "skill",
+        "echo": "grass",
+        "options": [
+          {
+            "skill": "leaf-cut",
+            "skillName": "叶刃",
+            "echo": "grass",
+            "learn": false,
+            "stars": 1
+          },
+          {
+            "skill": "gust-dive",
+            "skillName": "俯冲",
+            "echo": "flying",
+            "learn": false,
+            "stars": 1
+          }
+        ]
+      },
+      {
+        "date": "2026-04-04",
+        "kind": "item",
+        "echo": "grass",
+        "item": "herb",
+        "itemName": "野草"
+      }
+    ]
   },
   "petName": "泡泡",
   "defence": "guard",

@@ -467,6 +467,22 @@ export const PetView = z
       .nullable()
       .openapi({ description: "Resting (docs/design/39 §5.1): the run and the boss wait; null when not" }),
     restBack: z.boolean().openapi({ description: "It came back from a rest today (the welcome)" }),
+    snow: z
+      .object({ balls: z.number().int(), stage: z.number().int(), next: z.number().int().nullable() })
+      .nullable()
+      .openapi({ description: "This winter's snowman (docs/design/39 §6.1): snowballs, stage 0–3, snowballs to the next stage; null outside winter" }),
+    year: z
+      .object({
+        year: z.string(),
+        activeDays: z.number().int(),
+        steps: z.number().int(),
+        goalWeeks: z.number().int(),
+        caught: z.number().int(),
+        litDays: z.number().int(),
+        bestMonth: z.number().int(),
+      })
+      .nullable()
+      .openapi({ description: "The year's book (§6.2): this year's in December, last year's in January; null otherwise" }),
     usualBedtime: z.number().int().nullable().openapi({ description: "Usual bedtime, minutes from midnight (negative = before), from the last two weeks; null with too few nights" }),
     album: z.array(z.object({ stage: z.string(), variant: z.string().nullable(), form: z.string().nullable().optional(), date })).openapi({ description: "Each form it has had and when, oldest first" }),
     feedsLeft: z.number().int().openapi({ description: "Snacks it can still eat today" }),
@@ -822,6 +838,16 @@ export const SquadView = z
 
 export const TitleBody = z.object({ id: z.string().nullable() }).openapi("Title");
 export const TopperBody = z.object({ id: z.string().nullable() }).openapi("Topper");
+export const Beacon = z
+  .object({
+    week: z.string().openapi({ description: "Monday of this week" }),
+    lights: z.number().int().openapi({ description: "Lights everyone added this week" }),
+    target: z.number().int().openapi({ description: "Lights to light it this week" }),
+    lit: z.boolean(),
+    mine: z.number().int().openapi({ description: "Lights this player added this week" }),
+  })
+  .openapi("Beacon", { description: "The lighthouse everyone lights together (docs/design/39 §6.3)" });
+
 export const RestBody = z.object({ why: z.enum(["sick", "away"]).nullable() }).openapi("RestBody");
 export const PartnerBody = z.object({ starter: z.enum(["grass", "water", "fire"]) }).openapi("Partner");
 export const SkyBody = z.object({ kind: z.enum(["clear", "cloudy", "rain", "snow", "storm"]) }).openapi("Sky");

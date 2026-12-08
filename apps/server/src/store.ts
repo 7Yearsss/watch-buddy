@@ -74,6 +74,10 @@ export interface Store {
   purchaseOwner(originalId: string): Promise<string | null>;
   /** One more settled day in this 2,000-step band (anonymous: no user, no date). */
   countStepBand(band: number): Promise<void>;
+  /** The lighthouse (docs/design/39 §6.3), anonymous: a week's lights and its target, or null before its first light. */
+  beacon(week: string): Promise<{ lights: number; target: number } | null>;
+  /** One more light in a week; the first sets the target. */
+  addLight(week: string, target: number): Promise<void>;
   /** The line already written for this day and scene: its text (empty if the try failed), or null if none yet. */
   getLine(userId: string, date: string, scene: string): Promise<string | null>;
   putLine(userId: string, date: string, scene: string, text: string): Promise<void>;
@@ -239,6 +243,12 @@ export function d1Store(db: D1Database): Store {
     async talkPromises(userId, day) {
       const { results } = await db.prepare("SELECT day, kind, target FROM talk_promises WHERE user_id = ? AND day = ?").bind(userId, day).all<TalkPromise>();
       return results;
+    },
+    async beacon(week) {
+      return (await db.prepare("SELECT lights, target FROM beacon WHERE week = ?").bind(week).first<{ lights: number; target: number }>()) ?? null;
+    },
+    async addLight(week, target) {
+      await db.prepare("INSERT INTO beacon (week, lights, target) VALUES (?, 1, ?) ON CONFLICT(week) DO UPDATE SET lights = lights + 1").bind(week, target).run();
     },
     async countStepBand(band) {
       await db.prepare("INSERT INTO step_bands (band, days) VALUES (?, 1) ON CONFLICT(band) DO UPDATE SET days = days + 1").bind(band).run();
@@ -450,6 +460,7 @@ export function memoryStore(): Store {
   const apple = new Map<string, string>(); // user id → Apple sub
   const purchases = new Map<string, PurchaseRow>();
   const bands = new Map<number, number>();
+  const beacons = new Map<string, { lights: number; target: number }>();
   const lines = new Map<string, string>();
   const turns = new Map<string, TalkTurn[]>();
   const notes = new Map<string, TalkNote[]>();
@@ -508,6 +519,14 @@ export function memoryStore(): Store {
     },
     async deleteTalkNote(userId, id) {
       notes.set(userId, (notes.get(userId) ?? []).filter((n) => n.id !== id));
+    },
+    async beacon(week) {
+      const b = beacons.get(week);
+      return b ? { ...b } : null;
+    },
+    async addLight(week, target) {
+      const b = beacons.get(week);
+      beacons.set(week, b ? { ...b, lights: b.lights + 1 } : { lights: 1, target });
     },
     async countStepBand(band) {
       bands.set(band, (bands.get(band) ?? 0) + 1);

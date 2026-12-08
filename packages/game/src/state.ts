@@ -90,6 +90,7 @@ import { badges } from "./badges";
 import { landmarkOf, LANDMARKS, LANDMARK_BEANS, lit as landmarkLit, vaneGain, VANE_BEANS } from "./landmarks";
 import { checkMilestones, FREEZE_MAX, FREEZE_PRICE, seedMilestones, type Milestone } from "./streak";
 import { restDay, restingOn, restTouches, type Rest } from "./rest";
+import { beaconDay, snowDay } from "./season";
 import { fits, furnitureOf, FURNITURE_EACH_MAX, roomCare, roomSlots, STARTER_ROOM } from "./room";
 import { firstWish, pickWish, wishKept, wishResultLine, wishReward, WISH_GROWTH, type Wish } from "./wish";
 import { CAPSULE_DAYS, capsuleLetter, CHATS_PER_DAY, mondayLetter, promiseKept, promiseLine, replyLabel, replyLine, weeklyLetter, type PromiseKind, type ReplyId } from "./talk";
@@ -244,6 +245,10 @@ export interface GameState {
   restSpans?: { from: string; to: string }[];
   /** The day it last came back from a rest (the welcome). */
   restBack?: string;
+  /** This winter's snowballs (docs/design/39 §6.1). */
+  snow?: { winter: string; balls: number };
+  /** The week this player last added lights to the shared lighthouse, and how many (§6.3). */
+  beacon?: { week: string; mine: number };
   /** Best cardio fitness (VO2max) seen so far; beating it by VO2_STEP earns VO2_BEANS. */
   vo2Best?: number;
   /** Friends who came to look round the island (newest first; one a day each). */
@@ -492,6 +497,10 @@ export function liveDay(prev: GameState, input: DayInput): GameState {
   closeGuideWeeks(s, date);
   vo2Record(s, day.vo2Max);
   landmarkDay(s, day);
+  if (day.worn) {
+    snowDay(s, day, date, usualSleep(s.history, date));
+    beaconDay(s, day, date, usualSleep(s.history, date));
+  }
   checkMilestones(s);
   // Last night's rod: one left unreeled is brought in now, and tonight's goes down.
   if (s.world.rod && !s.world.rod.reeled) reelIn(s);

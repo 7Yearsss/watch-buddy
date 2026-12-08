@@ -367,6 +367,11 @@ final class WorldEngine {
         var spring = false
         /// Resting (§5.1): a sign on the tent, and it naps there now and then.
         var resting = false
+        /// This winter's snowman (§6.1): 0 none, 1 a snowman, 2 with a scarf, 3 with a little one.
+        var snow = 0
+        /// The shared lighthouse this week (§6.3): how far to its target (0–1), and whether everyone lit it.
+        var beacon = 0.0
+        var beaconLit = false
     }
     private(set) var body = Body()
     private var bodyPrimed = false
@@ -1820,6 +1825,11 @@ final class WorldEngine {
             list.append((sp.y - 1, { self.drawSpring(back: true, c) }))
             list.append((sp.y + 2, { self.drawSpring(back: false, c) }))
         }
+        if map.island == .home && !guest {
+            let bp = WorldMap.beaconSpot
+            list.append((bp.y, { self.drawBeacon(c) }))
+            if body.snow > 0 { list.append((WorldMap.snowmanSpot.y, { self.drawSnowman(c) })) }
+        }
         if map.island == .home && !guest && body.resting { list.append((map.tent.y + 6, { self.drawRestSign(c) })) }
         if pet.mode != .sleep && !pet.unborn && !away { list.append((pet.y, { self.drawPet(c) })) }
         for item in list.sorted(by: { $0.y < $1.y }) { item.draw() }
@@ -2340,6 +2350,59 @@ final class WorldEngine {
             c.rect(p.x - 18, p.y + 2, 36, 4, stone)
             c.rect(p.x - 15, p.y + 1, 30, 2, .hex("#7fd0d8", 0.85))
             c.rect(p.x - 18, p.y + 6, 36, 1, dark)
+        }
+    }
+
+    /// The winter snowman: two snowballs, coal eyes, a carrot; a red scarf at stage 2; a little one beside it at 3.
+    private func drawSnowman(_ c: PixelCanvas) {
+        let p = WorldMap.snowmanSpot, snow = CGColor.hex("#f4f8fb"), shade = CGColor.hex("#c9d6e2"), coal = CGColor.hex("#2b2b33")
+        func man(_ x: Double, _ y: Double, _ k: Double) {
+            c.oval(x, y + 1, 9 * k, 3 * k, .hex("#000000", 0.15))
+            c.oval(x, y - 7 * k, 8 * k, 7 * k, shade)
+            c.oval(x - 1, y - 8 * k, 7 * k, 6 * k, snow)
+            c.oval(x, y - 18 * k, 6 * k, 5 * k, shade)
+            c.oval(x - 1, y - 19 * k, 5 * k, 4 * k, snow)
+            c.rect(x - 3 * k, (y - 20 * k).rounded(), 1, 1, coal)
+            c.rect(x + 1 * k, (y - 20 * k).rounded(), 1, 1, coal)
+            c.rect(x, (y - 18 * k).rounded(), max(2, 3 * k), 1, .hex("#ef8a2e"))
+            c.rect(x, (y - 10 * k).rounded(), 1, 1, coal); c.rect(x, (y - 7 * k).rounded(), 1, 1, coal)
+        }
+        man(p.x, p.y, 1)
+        if body.snow >= 2 {
+            c.rect(p.x - 6, p.y - 14, 12, 2, .hex("#d8433b"))
+            c.rect(p.x + 3, p.y - 13, 2, 5, .hex("#d8433b"))
+            c.rect(p.x + 3, p.y - 9, 2, 1, .hex("#a82f29"))
+        }
+        if body.snow >= 3 { man(p.x + 14, p.y + 2, 0.6) }
+    }
+
+    /// The lighthouse everyone lights together: a striped tower on a rock; its lamp brightens towards the week's target,
+    /// and once everyone has lit it a beam sweeps round (still, only glowing, with Reduce Motion).
+    private func drawBeacon(_ c: PixelCanvas) {
+        let p = WorldMap.beaconSpot, white = CGColor.hex("#f1ede4"), red = CGColor.hex("#c8453c"), dark = CGColor.hex("#4a4038")
+        c.oval(p.x, p.y + 2, 14, 5, .hex("#7d786e"))
+        c.oval(p.x, p.y, 12, 4, .hex("#9a968c"))
+        for i in 0..<5 {
+            let w = 12.0 - Double(i), y = p.y - 6 - Double(i) * 7
+            c.rect(p.x - w / 2, y - 7, w, 7, i % 2 == 0 ? white : red)
+        }
+        c.rect(p.x - 6, p.y - 43, 12, 2, dark)
+        let top = p.y - 50, glow = 0.25 + 0.75 * min(1, max(0, body.beacon))
+        c.rect(p.x - 4, top, 8, 7, .hex("#ffe27a", glow))
+        c.rect(p.x - 4, top, 1, 7, dark); c.rect(p.x + 3, top, 1, 7, dark)
+        c.rect(p.x - 5, top - 3, 10, 3, red)
+        c.rect(p.x - 1, top - 5, 2, 2, dark)
+        guard body.beaconLit else { return }
+        let cx = p.x, cy = top + 3
+        c.oval(cx, cy, 9, 7, .hex("#ffe27a", 0.25))
+        guard !reduceMotion else { return }
+        let a = t * 1.1
+        for side in [0.0, Double.pi] {
+            let dx = cos(a + side), dy = sin(a + side) * 0.45
+            for i in 1...12 {
+                let r = Double(i) * 4 + 4
+                c.rect((cx + dx * r).rounded(), (cy + dy * r).rounded(), 3, 2, .hex("#ffe27a", 0.6 * (1 - Double(i) / 13)))
+            }
         }
     }
 

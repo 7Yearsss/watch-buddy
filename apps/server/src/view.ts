@@ -80,6 +80,11 @@ import {
   guideStreak,
   LANDMARKS,
   lit as landmarkLit,
+  winterOf,
+  snowballs,
+  snowStage,
+  SNOW_STAGES,
+  yearBook,
   FREEZE_MAX,
   FREEZE_PRICE,
 } from "@pulseling/game";
@@ -424,6 +429,11 @@ export function petView(s: GameState, locale: Locale = "zh") {
     saidGoodnight: saidGoodnight(s),
     rest: s.rest ? { why: s.rest.why, since: s.rest.since, days: daysBetween(s.rest.since, s.today) + 1, maxDays: REST_MAX_DAYS } : null,
     restBack: s.restBack === s.today,
+    snow: winterOf(s.today) ? (() => {
+      const balls = snowballs(s), stage = snowStage(balls);
+      return { balls, stage, next: stage < SNOW_STAGES.length ? SNOW_STAGES[stage].at - balls : null };
+    })() : null,
+    year: yearBook(s),
     album: s.album ?? [],
     feedsLeft: feedsLeft(s),
     world: {

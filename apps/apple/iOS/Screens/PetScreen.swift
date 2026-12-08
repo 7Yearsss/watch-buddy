@@ -86,7 +86,7 @@ struct PetScreen: View {
                                 LinearGradient(stops: [.init(color: Paper.sheet, location: 0.8), .init(color: Paper.sheet.opacity(0), location: 1)], startPoint: .top, endPoint: .bottom)
                                     .padding(.top, -80).padding(.bottom, -12)
                             } else {
-                                Tone.bg
+                                Rectangle().fill(Tone.bg)
                             }
                         }
                     }
@@ -144,7 +144,17 @@ struct PetScreen: View {
                 stats.padding(.horizontal, 16)
                 growth.padding(.horizontal, 16)
             case .record:
+                if let y = view.year {
+                    YearCard(year: y.year, activeDays: y.activeDays, steps: y.steps, goalWeeks: y.goalWeeks, caught: y.caught, litDays: y.litDays, bestMonth: y.bestMonth, look: .init(view.display))
+                        .padding(.horizontal, 16)
+                }
                 JournalBattle(model: model, view: view).padding(.horizontal, 16)
+                if let b = model.beacon {
+                    BeaconRow(lights: b.lights, target: b.target, lit: b.lit, mine: b.mine).padding(.horizontal, 16)
+                }
+                if let w = view.snow {
+                    SnowRow(balls: w.balls, stage: w.stage, next: w.next).padding(.horizontal, 16)
+                }
                 restRow.padding(.horizontal, 16)
             }
         }
