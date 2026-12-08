@@ -36,6 +36,7 @@ import {
   rollEncounter,
   runDailyTrial,
   runWeeklyBoss,
+  prepCharges,
   DUPLICATE_BEANS,
   echoRanking,
   giftKind,
@@ -787,13 +788,16 @@ export function fightBoss(prev: GameState, charge: number): GameState {
   return s;
 }
 
+/** The three charges for a boss on `date` (board ㊿), from the worn days before it. */
+export const bossPrep = (s: GameState, date: string) => prepCharges(s.results.filter((r) => r.worn && r.date < date).map((r) => r.echoes));
+
 function resolveBoss(s: GameState, charge: number) {
   const pending = s.bossPending;
   if (!pending) return;
   const { date, type } = pending;
   s.bossPending = null;
   const { echo, fill } = weaknessOn(s, type, date);
-  const { opponent, result } = runWeeklyBoss(s.pet, { userId: s.userId, date, type, recentQualities: s.qualities.slice(-3), loadout: currentLoadout(s), tactic: s.tactic, charge, weakness: fill }, E());
+  const { opponent, result } = runWeeklyBoss(s.pet, { userId: s.userId, date, type, recentQualities: s.qualities.slice(-3), loadout: currentLoadout(s), tactic: s.tactic, charge, weakness: fill, prep: bossPrep(s, date) }, E());
   s.boss = { date, opponentName: opponent.name, opponentType: type, result, matchup: bossMatchup(type, petTypes(s.pet)), weakness: { echo, fill } };
   s.bosses.unshift(s.boss);
   const won = result.winner === "a";

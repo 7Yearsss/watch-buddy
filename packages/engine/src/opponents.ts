@@ -1,3 +1,4 @@
+import { prepEffects, type PrepCharges } from "./prep";
 import { CHARGE_MAX_BONUS } from "./friends";
 import { simulateBattle, type BattleResult } from "./battle";
 import type { EngineConfig } from "./config";
@@ -76,6 +77,8 @@ export interface PetBattleOptions {
   recentQualities?: number[];
   /** 0–1 accuracy of the pre-battle tap on the watch; adds up to CHARGE_MAX_BONUS damage, never less. */
   charge?: number;
+  /** The boss only: the three charges from the days before it (prep.ts), in place of the condition bonus. */
+  prep?: PrepCharges;
 }
 
 /** Daily trial against today's wild monster (or a training dummy). Winning a wild one captures it. */
@@ -97,8 +100,10 @@ export function runWeeklyBoss(
   cfg: EngineConfig,
 ): { opponent: Combatant; result: BattleResult } {
   const opponent = bossCombatant(input.type, petStats(pet), petTypes(pet), cfg);
-  const me = petCombatant(pet, input, cfg);
+  const me = petCombatant(pet, input.prep ? { ...input, recentQualities: [] } : input, cfg);
+  const prep = input.prep ? prepEffects(input.prep) : null;
+  if (prep) me.damageBonus = prep.damage;
   me.damageBonus = (me.damageBonus ?? 1) * (1 + CHARGE_MAX_BONUS * Math.max(0, Math.min(1, input.charge ?? 0))) * weaknessMultiplier(input.weakness ?? 0);
-  const result = simulateBattle(me, opponent, `${input.userId}:${input.date}:boss`);
+  const result = simulateBattle(me, opponent, `${input.userId}:${input.date}:boss`, prep ? { reserve: { side: "a", heal: prep.heal }, ...(prep.lead ? { lead: { side: "a", turns: prep.lead } } : {}) } : {});
   return { opponent, result };
 }

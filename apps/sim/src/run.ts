@@ -1,5 +1,6 @@
 import {
   adultOptions,
+  prepCharges,
   bossMatchup,
   bossTypeForWeek,
   createRng,
@@ -197,7 +198,7 @@ export function simulateUser(user: SimUser, days: number, seed: string, cfg: Eng
       const fill = process.env.NO_WEAK ? 0 : weaknessFill(echo, week);
       const { result } = runWeeklyBoss(
         pet,
-        { userId: user.id, date: day.date, type, recentQualities: qualities.slice(-3), loadout, weakness: fill },
+        { userId: user.id, date: day.date, type, recentQualities: qualities.slice(-3), loadout, weakness: fill, ...(process.env.OLD_PREP ? {} : { prep: prepCharges(results.filter((r) => r.worn).map((r) => r.echoes)) }) },
         cfg,
       );
       out.bosses.push({ matchup: bossMatchup(type, petTypes(pet)), won: result.winner === "a", countered, fill });

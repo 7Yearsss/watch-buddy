@@ -18,7 +18,8 @@ struct JournalBattle: View {
                 bossCard
                 weaknessCard
                 power
-                if pendingType != nil, let prep = view.prep { PrepStrip(days: view.calendar.suffix(7).map { (date: $0.date, quality: $0.quality) }, bonus: prep.bonus, most: prep.max, counted: Set(prep.counted)) }
+                if pendingType != nil, let prep = view.prep { PrepStrip(days: view.calendar.suffix(7).map { (date: $0.date, quality: $0.quality) }, bonus: prep.bonus, most: prep.max, counted: Set(prep.counted),
+                                                                    charges: prep.charges.map { PrepStrip.Charges(rest: $0.rest, power: $0.power, walk: $0.walk, heal: prep.heal ?? 0, lead: prep.lead ?? 0) }) }
                 loadout
                 if let c = view.challenge { challenge(kind: c.kind, name: c.name, week: c.week, today: c.today, done: c.done, item: c.item, itemName: c.itemName) }
                 if let f = model.friends {
@@ -302,10 +303,14 @@ struct PaperTactics: View {
 /// Getting ready (docs/design/26): the last seven days as seven boxes, filled by how that day went against its own usual,
 /// the days that count in the fight ringed in gold; and what they add to the fight, rising as the ringed boxes fill.
 struct PrepStrip: View {
+    /// The three charges (board ㊿), 0–100, and what they give on the day.
+    struct Charges: Equatable { let rest: Int, power: Int, walk: Int, heal: Int, lead: Int }
+
     let days: [(date: String, quality: Int)]
     let bonus: Int
     let most: Int
     let counted: Set<String>
+    var charges: Charges? = nil
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var shown = false
 
@@ -344,10 +349,34 @@ struct PrepStrip: View {
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(Text("战前状态 +\(bonus)%，最多 \(most)%"))
             }
+            if let charges {
+                HStack(spacing: 10) {
+                    meter("bed.double.fill", "回血", charges.rest, value: "+\(charges.heal)%", tint: Palette.type("water"))
+                    meter("figure.run", "攻击", charges.power, value: "+\(bonus)%", tint: Paper.fire)
+                    meter("shoeprints.fill", "先手", charges.walk, value: "×\(charges.lead)", tint: Palette.type("grass"))
+                }
+                .animation(reduceMotion ? nil : Motion.slow, value: charges)
+            }
         }
         .pixelCard()
         .onAppear { shown = true }
         .animation(reduceMotion ? nil : Motion.slow, value: bonus)
+    }
+
+    /// One charge: its habit, its name, how full, what it gives.
+    private func meter(_ icon: String, _ name: LocalizedStringKey, _ fill: Int, value: String, tint: Color) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 4) {
+                Image(systemName: icon).font(.caption.weight(.semibold))
+                Text(name).font(.caption.weight(.semibold))
+                Spacer(minLength: 0)
+                Text(verbatim: value).font(.caption.monospacedDigit().weight(.bold)).lineLimit(1).minimumScaleFactor(0.7).contentTransition(.numericText())
+            }
+            .foregroundStyle(fill > 0 ? Paper.ink : Paper.soft)
+            PixelBar(value: Double(fill) / 100, color: tint, segments: 5, height: 10)
+        }
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .combine)
     }
 
     private static let parser: DateFormatter = {

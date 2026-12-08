@@ -443,6 +443,12 @@ export const PetView = z
         bonus: z.number().int().openapi({ description: "Extra damage in a fight now, in percent, from how the last worn days went" }),
         max: z.number().int().openapi({ description: "The most that can be (percent)" }),
         counted: z.array(date).openapi({ description: "The days that count (the last few worn ones)" }),
+        charges: z
+          .object({ rest: z.number().int(), power: z.number().int(), walk: z.number().int() })
+          .optional()
+          .openapi({ description: "The three charges, 0–100: sleep (a rest held back), workouts (attack), walking (first move)" }),
+        heal: z.number().int().optional().openapi({ description: "Max HP it gets back once when low, in percent" }),
+        lead: z.number().int().optional().openapi({ description: "Turns it moves first" }),
       })
       .optional()
       .openapi({ description: "Getting ready for the weekly boss (docs/design/26): what the days before it add to the fight" }),

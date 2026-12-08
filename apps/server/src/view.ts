@@ -1,4 +1,5 @@
 import {
+  bossPrep,
   chatsLeft,
   condition,
   currentLoadout,
@@ -76,7 +77,7 @@ import {
   landOpen,
   LANDS,
 } from "@pulseling/game";
-import { adultForm, ADULT_FORMS, computeBaseline, ECHO_TYPES, STEP_GROWTH, TYPE_SKILL, WEAKNESS_BONUS, addDays, getSkill, stageThreshold, knownSkills, petStats, petTypes, RARITIES, ALL_WILD, LIKES, LURE_SPOTS, SPOT_STAGE, weeklyEnergy, weeklyEnergyFraction } from "@pulseling/engine";
+import { adultForm, ADULT_FORMS, computeBaseline, ECHO_TYPES, STEP_GROWTH, TYPE_SKILL, WEAKNESS_BONUS, addDays, getSkill, stageThreshold, knownSkills, petStats, petTypes, RARITIES, ALL_WILD, LIKES, LURE_SPOTS, SPOT_STAGE, weeklyEnergy, weeklyEnergyFraction, prepEffects, PREP } from "@pulseling/engine";
 
 const REPLY_IDS: ReplyId[] = ["pet", "cheer", "sleep-early", "move", "tired"];
 const STAT_IDS = ["hp", "recovery", "attack", "speed", "defense"] as const;
@@ -128,6 +129,22 @@ function usual(s: GameState) {
     sleepMinutes: r(nights.length ? nights.reduce((a, x) => a + x, 0) / nights.length : 450),
     deepSleepRatio: r(b.daily.deepSleepRatio, 1000),
     nightHrvMs: r(b.nightHrvMs, 10),
+  };
+}
+
+/** Getting ready for the boss (board ㊿): three charges from the last worn days and what each gives on the day. */
+function prepView(s: GameState) {
+  const date = s.bossPending?.date ?? s.today;
+  const c = bossPrep(s, date);
+  const fx = prepEffects(c);
+  const pct = (v: number) => Math.round(v * 100);
+  return {
+    bonus: pct(fx.damage - 1),
+    max: pct(PREP.damage),
+    counted: s.results.filter((r) => r.worn && r.date < date).slice(-PREP.days).map((r) => r.date),
+    charges: { rest: pct(c.rest), power: pct(c.power), walk: pct(c.walk) },
+    heal: pct(fx.heal),
+    lead: fx.lead,
   };
 }
 
@@ -349,7 +366,7 @@ export function petView(s: GameState, locale: Locale = "zh") {
     playedToday: s.played === s.today,
     bestCatch: s.bestCatch ?? 0,
     moves: s.moves as string[],
-    prep: { bonus: Math.round((condition(s) - 1) * 100), max: Math.round(activeConfig().engine.condition.max * 100), counted: s.results.filter((r) => r.worn).slice(-activeConfig().engine.condition.days).map((r) => r.date) },
+    prep: prepView(s),
     calendar: s.results.slice(-84).map((r) => ({ date: r.date, quality: r.worn ? Math.round(Math.max(0, Math.min(1, r.quality)) * 100) : -1 })),
     weakness: weakness(s),
     usual: usual(s),

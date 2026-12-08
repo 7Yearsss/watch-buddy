@@ -915,6 +915,34 @@
                   "example": "2026-11-24"
                 },
                 "description": "The days that count (the last few worn ones)"
+              },
+              "charges": {
+                "type": "object",
+                "properties": {
+                  "rest": {
+                    "type": "integer"
+                  },
+                  "power": {
+                    "type": "integer"
+                  },
+                  "walk": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "rest",
+                  "power",
+                  "walk"
+                ],
+                "description": "The three charges, 0–100: sleep (a rest held back), workouts (attack), walking (first move)"
+              },
+              "heal": {
+                "type": "integer",
+                "description": "Max HP it gets back once when low, in percent"
+              },
+              "lead": {
+                "type": "integer",
+                "description": "Turns it moves first"
               }
             },
             "required": [
