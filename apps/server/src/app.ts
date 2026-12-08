@@ -133,7 +133,8 @@ const body = <T extends z.ZodType>(schema: T) => ({ body: { content: { "applicat
 const authed = { security: [{ bearer: [] }] };
 /** Talking with it (docs/design/43): everyone gets the model's answers; free has a few short turns a day, Plus talks on
  * (a quiet ceiling against abuse, never shown) with longer turns. */
-const TALK = { free: { turns: 5, chars: 60, notes: 30 }, plus: { turns: 200, chars: 500, notes: 200 } } as const;
+// Notes are a line each and cheap to keep: free 100, Plus without a shown limit (a quiet 2000, oldest go first).
+const TALK = { free: { turns: 5, chars: 60, notes: 100 }, plus: { turns: 200, chars: 500, notes: 2000 } } as const;
 const talkTier = (s: GameState) => (s.trial === "active" ? TALK.plus : TALK.free);
 const promiseWords = (p: Promise_) => (p.kind === "steps" ? `走 ${p.target} 步` : p.kind === "sleep" ? `睡够 ${Math.floor(p.target / 60)} 小时${p.target % 60 ? ` ${p.target % 60} 分` : ""}` : "运动一次");
 /** Did that day's numbers keep the promise? Undefined when the day wasn't worn (nothing to check). */
