@@ -252,6 +252,16 @@ function steps(s: GameState, T: (x: Parameters<typeof t>[0]) => string) {
   };
 }
 
+/** About how many days until adult: the eta to the next stage, plus (for a baby) the juvenile stage at the same pace. */
+function adultEta(st: ReturnType<typeof status>, s: GameState): number | null {
+  const fallback = activeConfig().engine.growth.base + activeConfig().engine.growth.bonus * 0.5;
+  const eta = evolutionEta(st, s.results.filter((r) => r.worn).slice(-7).map((r) => r.gain), fallback);
+  if (!eta) return null;
+  if (st.nextStage === "adult") return eta.days;
+  const a = activeConfig().engine.evolution.adult;
+  return eta.days + Math.max(Math.ceil(a.threshold / Math.max(1, eta.avgGain)), a.minDays);
+}
+
 /** Everything the pet page shows, typed and already in `locale` (the raw `pet` and `evolution` stay for debugging). */
 function display(s: GameState, T: (x: Parameters<typeof t>[0]) => string) {
   const p = s.pet;
@@ -289,6 +299,7 @@ function display(s: GameState, T: (x: Parameters<typeof t>[0]) => string) {
       daysInStage: st.daysInStage,
       minDays: st.minDays,
       eta: evolutionEta(st, s.results.filter((r) => r.worn).slice(-7).map((r) => r.gain), activeConfig().engine.growth.base + activeConfig().engine.growth.bonus * 0.5),
+      adultEta: adultEta(st, s),
       todayGain: s.results.length ? Math.round(s.results[s.results.length - 1]!.gain) : null,
       target: p.target ?? null,
       options: st.options.map((o) => ({ variant: o.variant, name: T(msg(`variant.${o.variant}`)), met: o.met, raisesRarity: o.earnsRarityUpgrade, forms: ADULT_FORMS[o.variant].map((id) => ({ id, name: T(msg(`form.${id}`)) })), progress: o.progress, feeds: o.feeds })),

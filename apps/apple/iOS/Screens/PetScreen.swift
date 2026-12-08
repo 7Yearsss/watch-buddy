@@ -547,6 +547,9 @@ struct PetScreen: View {
         let goal = d.stage == .juvenile ? e.options.first(where: { $0.variant == e.target }) : nil
         VStack(alignment: .leading, spacing: 14) {
             PixelHead(icon: "Upgrade", title: Text("进化"), right: e.nextStageName.map { "→ \($0.localizedCapitalized)" })
+            if let eta = e.eta, e.nextStage != nil {
+                GrowthRoad(starter: d.starter.rawValue, stage: d.stage.rawValue, look: .init(d), adultForm: e.paths.first?.forms.first?.id, next: eta.days, adult: e.adultEta, shown: statsShown)
+            }
             if e.nextStage != nil {
                 // Two things to fill, no words: the bar (growth) and one dot per day it has to spend in this stage.
                 HStack(spacing: 14) {
@@ -1161,5 +1164,59 @@ private struct FacetPicker: View {
             }
         }
         .sensoryFeedback(.selection, trigger: facet)
+    }
+}
+
+/// The way ahead (docs/design/39 §1.6): where it is now, lit, then the shadows of what's next, each with about how
+/// many days from today. A baby sees both steps; the adult's shadow keeps a "?" until a path is chosen.
+private struct GrowthRoad: View {
+    let starter: String
+    let stage: String
+    let look: PetFigure.Look
+    /// A grown form to draw as the adult's shadow (the plain path's first).
+    let adultForm: String?
+    let next: Int
+    let adult: Int?
+    let shown: Bool
+
+    var body: some View {
+        HStack(alignment: .bottom, spacing: 6) {
+            step(PetFigure(look: look, size: 52), days: nil)
+            arrow
+            if stage == "baby" {
+                step(PetFigure(look: .pet(starter: starter, stage: "juvenile", variant: nil, shiny: false), size: 52, dim: true), days: next)
+                arrow
+                step(adultShadow, days: adult)
+            } else {
+                step(adultShadow, days: next)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .surface()
+        .opacity(shown ? 1 : 0)
+        .animation(Motion.slow, value: shown)
+    }
+
+    private var adultShadow: some View {
+        PetFigure(look: .pet(starter: starter, stage: "adult", variant: adultForm, shiny: false), size: 60, dim: true)
+            .overlay { PixelGlyph(kind: .question, color: Paper.card, size: 16) }
+    }
+
+    private var arrow: some View {
+        PixelGlyph(kind: .arrow, color: Paper.soft, size: 12).padding(.bottom, 30)
+    }
+
+    private func step<V: View>(_ figure: V, days: Int?) -> some View {
+        VStack(spacing: 6) {
+            figure.frame(height: 60)
+            Group {
+                if let days { days == 0 ? Text("可以进化") : days == 1 ? Text("明天") : Text("≈ \(days) 天") }
+                else { Text("现在") }
+            }
+            .font(PixelFont.font(12)).monospacedDigit()
+            .foregroundStyle(days == nil ? Paper.ink : Paper.soft)
+            .lineLimit(1).minimumScaleFactor(0.7)
+        }
+        .frame(maxWidth: .infinity)
     }
 }

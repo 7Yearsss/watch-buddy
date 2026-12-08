@@ -40,3 +40,32 @@ enum BedtimeNudge {
         UserDefaults.standard.removeObject(forKey: "bedtime.scheduled")
     }
 }
+
+/// The evening before it can evolve (docs/design/39 §1.6): one notification at eight, under the morning switch.
+@MainActor
+enum EvolutionNudge {
+    private static let id = "evolve-eve"
+
+    static func update(_ view: PetView) async {
+        let center = UNUserNotificationCenter.current()
+        let on = UserDefaults.standard.object(forKey: "notify.morning") as? Bool ?? true
+        let e = view.display.evolution
+        guard on, e.nextStage != nil, e.eta?.days == 1 else {
+            center.removePendingNotificationRequests(withIdentifiers: [id])
+            return
+        }
+        var at = Calendar.current.dateComponents([.year, .month, .day], from: .now)
+        at.hour = 20
+        guard let when = Calendar.current.date(from: at), when > .now else { return }
+        let key = view.today
+        let pending = await center.pendingNotificationRequests().contains { $0.identifier == id }
+        guard UserDefaults.standard.string(forKey: "evolve.scheduled") != key || !pending else { return }
+        let content = UNMutableNotificationContent()
+        content.title = view.petName ?? view.display.stageName
+        content.body = String(localized: "明天它要变了 ✨")
+        content.sound = .default
+        NotificationPicture.attach(to: content, look: .init(view.display), starter: view.display.starter.rawValue)
+        try? await center.add(UNNotificationRequest(identifier: id, content: content, trigger: UNCalendarNotificationTrigger(dateMatching: at, repeats: false)))
+        UserDefaults.standard.set(key, forKey: "evolve.scheduled")
+    }
+}

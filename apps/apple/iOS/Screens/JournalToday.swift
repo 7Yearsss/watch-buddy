@@ -1,3 +1,4 @@
+import Pow
 import PulselingKit
 import SwiftUI
 
@@ -28,10 +29,11 @@ struct JournalToday: View {
                 header
                 JournalScene(page: .today, pet: .init(view.display))
                 if firstDay != FirstDay.over { FirstDayStamps(done: FirstDay.done(firstDay)) }
-                if view.world?.needs != nil {
+                if view.world?.needs != nil || view.display.evolution.eta != nil {
                     VStack(alignment: .leading, spacing: 10) {
                         SectionHeader(title: "它现在")
-                        CareCard(model: model, view: view) { boardShown = true }
+                        if view.world?.needs != nil { CareCard(model: model, view: view) { boardShown = true } }
+                        evolutionRow
                     }
                 }
                 // This morning's readiness (whether today is for pushing or for resting), then today's training stimulus.
@@ -301,6 +303,30 @@ struct JournalToday: View {
                  trend: Self.trend(move, usualMove), usual: moveUsual,
                  earn: earn.flatMap { e in move.map { e.workout($0, load: model.todayRow?.trimp) } }, status: Self.status(move, moveRange, settled: false))
         }
+    }
+
+    /// The next form and about when (§1.6). Baby: the juvenile's shadow. Juvenile: the form it's aiming at, else the
+    /// path furthest along.
+    @ViewBuilder private var evolutionRow: some View {
+        let d = view.display
+        let e = d.evolution
+        if let eta = e.eta, e.nextStage != nil {
+            EvolutionRow(look: nextLook, progress: e.progress, days: eta.days, byDays: eta.by.rawValue == "days",
+                         gain: e.todayGain, morning: view.today) { model.tab = .pet }
+        }
+    }
+
+    private var nextLook: PetFigure.Look {
+        let d = view.display
+        let e = d.evolution
+        let starter = d.starter.rawValue
+        if e.nextStage?.rawValue == "juvenile" { return .pet(starter: starter, stage: "juvenile", variant: nil, shiny: false) }
+        var best = e.options.first { $0.variant == e.target }
+        if best == nil {
+            let paths = e.options.filter { $0.variant != "pure" }
+            best = paths.max { $0.progress < $1.progress } ?? e.options.first
+        }
+        return .pet(starter: starter, stage: "adult", variant: best?.forms.first?.id, shiny: false)
     }
 
     /// Today's stimulus: the server's lines for today, and today's load as the phone reads it (TRIMP, or guide minutes
@@ -662,5 +688,75 @@ struct BeanEarn {
             return Earned(beans: got, toNext: got == 0 ? toFlat : nil)
         }
         return Earned(beans: got, toNext: max(toFlat, min(1, load / next.at)))
+    }
+}
+
+/// Where it's growing to (docs/design/39 §1.6), on Today from the first day: the next form's shadow, the bar, and about
+/// how many days. Ready, the shadow lights up. Tap for the pet's page. A new morning's growth floats up once as "+N".
+struct EvolutionRow: View {
+    let look: PetFigure.Look
+    let progress: Double
+    /// About how many days; 0 when ready. `byDays`: the stage's minimum days hold it, not the points.
+    let days: Int
+    let byDays: Bool
+    var gain: Int? = nil
+    /// The morning `gain` belongs to: it floats up once per morning.
+    var morning: String = ""
+    let open: () -> Void
+
+    @AppStorage("evoGainSeen") private var gainSeen = ""
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var shown = false
+    @State private var floating = false
+
+    private var ready: Bool { days == 0 }
+
+    var body: some View {
+        Button(action: open) {
+            HStack(spacing: 12) {
+                PetFigure(look: look, size: 48, dim: !ready)
+                    .opacity(ready ? 1 : 0.85)
+                    .conditionalEffect(.repeat(.glow(color: Palette.good, radius: 10), every: 1.8), condition: ready && !reduceMotion)
+                    .frame(width: 52, height: 52)
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(spacing: 6) {
+                        Text("进化").font(.subheadline.weight(.bold))
+                        Spacer(minLength: 4)
+                        if !ready { PixelIcon(name: byDays ? "Sun" : "Upgrade", size: 14) }
+                        label.font(.subheadline.weight(.bold).monospacedDigit())
+                            .foregroundStyle(ready ? Paper.good : Paper.ink)
+                            .contentTransition(.numericText(value: Double(days)))
+                    }
+                    PixelBar(value: shown ? progress : 0, color: Paper.good, segments: 20, height: 10)
+                        .overlay(alignment: .trailing) {
+                            if floating, let gain {
+                                Text(verbatim: "+\(gain)").font(.caption.weight(.heavy).monospacedDigit()).foregroundStyle(Paper.good)
+                                    .offset(y: -16)
+                                    .transition(.asymmetric(insertion: .opacity.combined(with: .offset(y: 8)), removal: .opacity.combined(with: .offset(y: -8))))
+                            }
+                        }
+                }
+                Image(systemName: "chevron.right").font(.caption.weight(.bold)).foregroundStyle(Paper.soft)
+            }
+            .paperCard(padding: 10)
+        }
+        .buttonStyle(PressScale())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("进化"))
+        .accessibilityValue(label)
+        .task {
+            if reduceMotion { shown = true } else { withAnimation(Motion.slow) { shown = true } }
+            guard let gain, gain > 0, !morning.isEmpty, gainSeen != morning else { return }
+            gainSeen = morning
+            guard !reduceMotion else { return }
+            try? await Task.sleep(for: .milliseconds(500))
+            withAnimation(Motion.base) { floating = true }
+            try? await Task.sleep(for: .seconds(1.6))
+            withAnimation(Motion.base) { floating = false }
+        }
+    }
+
+    private var label: Text {
+        ready ? Text("可以进化") : days == 1 ? Text("明天") : Text("≈ \(days) 天")
     }
 }

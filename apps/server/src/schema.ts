@@ -313,6 +313,7 @@ const PetDisplay = z
       daysInStage: z.number().int(),
       minDays: z.number().int(),
       eta: z.object({ days: z.number().int(), by: z.enum(["points", "days"]), avgGain: z.number().int() }).nullable().openapi({ description: "About how many days to the next stage (0 when ready) and what holds it back; null when there is none" }),
+      adultEta: z.number().int().nullable().openapi({ description: "About how many days until adult, counting the stage between; null once there" }),
       todayGain: z.number().int().nullable().openapi({ description: "Growth the last settled day gave" }),
       target: z.string().nullable(),
       options: z.array(

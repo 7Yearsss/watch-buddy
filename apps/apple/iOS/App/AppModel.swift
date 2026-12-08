@@ -25,6 +25,9 @@ final class AppModel {
             if view.usualBedtime != oldValue?.usualBedtime || view.petName != oldValue?.petName {
                 Task { await BedtimeNudge.update(view) }
             }
+            if view.display.evolution.eta?.days != oldValue?.display.evolution.eta?.days {
+                Task { await EvolutionNudge.update(view) }
+            }
             // Its rarity went up with this answer: play it (unless a bigger moment is already on screen).
             if let before = oldValue?.display.rarityStars, view.display.rarityStars > before, ceremony == nil {
                 ceremony = .rarity(look: .init(view.display), from: before, to: view.display.rarityStars)

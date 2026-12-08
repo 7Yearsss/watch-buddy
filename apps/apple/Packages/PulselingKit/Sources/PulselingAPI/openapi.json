@@ -2191,6 +2191,13 @@
                 ],
                 "description": "About how many days to the next stage (0 when ready) and what holds it back; null when there is none"
               },
+              "adultEta": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "description": "About how many days until adult, counting the stage between; null once there"
+              },
               "todayGain": {
                 "type": [
                   "integer",
@@ -2346,6 +2353,7 @@
               "daysInStage",
               "minDays",
               "eta",
+              "adultEta",
               "todayGain",
               "target",
               "options",
