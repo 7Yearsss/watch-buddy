@@ -203,7 +203,8 @@ const CLAIM = /研究|一般来说|一般來說|指南|科学|科學|research|st
 /** The line if it's fit to show, otherwise why not (a short code: what failed, never the words around it). */
 export function verdict(scene: Scene, text: string | null, facts: Facts, lang: Lang = "zh", max = SCENES[scene].max): { line: string } | { why: string } {
   if (!text) return { why: "empty" };
-  const line = text.replace(/^["“”'「」\s]+|["“”'「」\s]+$/g, "").replace(/\s*\n\s*/g, " ");
+  // quotes round it, and the end of a JSON it half-wrote ("} left on the line)
+  const line = text.replace(/^["“”'「」\s]+|["“”'「」\s}]+$/g, "").replace(/\s*\n\s*/g, " ");
   if (!line) return { why: "empty" };
   if ([...line].length > Math.round(max * ROOM[lang]) + 10) return { why: "too_long" };
   const word = line.match(BANNED)?.[0] ?? line.match(BANNED_EN)?.[0] ?? (scene === "talk" ? line.match(TALK_BANNED)?.[0] : undefined);
