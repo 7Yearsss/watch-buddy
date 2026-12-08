@@ -1429,22 +1429,62 @@
                         },
                         "score": {
                           "type": "integer"
+                        },
+                        "band": {
+                          "type": [
+                            "array",
+                            "null"
+                          ],
+                          "items": {
+                            "type": "number"
+                          },
+                          "description": "Your usual range, [25th, 75th percentile] of the month before; null under seven readings"
+                        },
+                        "week": {
+                          "type": "array",
+                          "items": {
+                            "type": "number"
+                          },
+                          "description": "The last seven worn nights' readings, oldest first, last night last"
                         }
                       },
                       "required": [
                         "key",
                         "value",
                         "usual",
-                        "score"
+                        "score",
+                        "band",
+                        "week"
                       ]
                     }
+                  },
+                  "date": {
+                    "type": "string",
+                    "description": "The night it reads"
+                  },
+                  "deep": {
+                    "type": [
+                      "number",
+                      "null"
+                    ],
+                    "description": "That night's deep share of sleep (0–1), when staged"
+                  },
+                  "rem": {
+                    "type": [
+                      "number",
+                      "null"
+                    ],
+                    "description": "That night's REM share of sleep (0–1), when staged"
                   }
                 },
                 "required": [
                   "score",
                   "grade",
                   "rest",
-                  "parts"
+                  "parts",
+                  "date",
+                  "deep",
+                  "rem"
                 ]
               },
               "bedtimeSpread": {

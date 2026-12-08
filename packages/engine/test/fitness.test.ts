@@ -29,6 +29,17 @@ describe("readiness", () => {
     const r = readiness([...month, day("2026-11-21", { nightHrvMs: 38, restingHr: 66, sleepMinutes: 240 })])!;
     expect(r.grade).toBe("low");
   });
+  it("gives each part your usual range, its last seven nights and the night's sleep stages", () => {
+    const varied = days("2026-11-01", 20, (i) => ({ nightHrvMs: 40 + i, restingHr: 60, sleepMinutes: 450 }));
+    const r = readiness([...varied, day("2026-11-21", { nightHrvMs: 70, restingHr: 58, sleepMinutes: 420, deepSleepRatio: 0.18, remSleepRatio: 0.22 })])!;
+    const hrv = r.parts.find((p) => p.key === "hrv")!;
+    expect(hrv.band).toEqual([45, 54]);
+    expect(hrv.week).toEqual([54, 55, 56, 57, 58, 59, 70]);
+    expect(r.parts.find((p) => p.key === "rhr")!.band).toEqual([60, 60]);
+    expect(r).toMatchObject({ date: "2026-11-21", deep: 0.18, rem: 0.22 });
+    const few = readiness([...varied.slice(-5), day("2026-11-21", { nightHrvMs: 50 })])!;
+    expect(few.parts.find((p) => p.key === "hrv")!.band).toBeNull();
+  });
   it("needs data to compare with", () => {
     expect(readiness([day("2026-11-21", { nightHrvMs: 50 })])).toBeUndefined();
   });

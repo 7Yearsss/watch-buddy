@@ -866,6 +866,15 @@ final class AppModel {
         return (try? await reader.stepsByHourToday()) ?? []
     }
 
+    /// Your usual running step total at each hour's end (25th–75th percentile of the four weeks before); empty early on.
+    func usualStepsByHour() async -> [ClosedRange<Double>] {
+        if demo {
+            let lo: [Double] = [0, 0, 0, 0, 0, 0, 0, 150, 600, 1100, 1500, 1900, 2600, 3300, 3800, 4800, 5600, 6300, 6800, 7200, 7400, 7500, 7600, 7600]
+            return lo.map { $0...($0 * 1.25) }
+        }
+        return (try? await reader.usualStepsByHour()) ?? []
+    }
+
     /// Steps so far today, for the wish's progress. Local only.
     func refreshToday() async {
         guard !demo, HealthReader.isAvailable else { return }

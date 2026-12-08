@@ -141,6 +141,45 @@ public final class HealthReader: @unchecked Sendable { // HKHealthStore is docum
         }
     }
 
+    /// Your usual steps by each hour's end (docs/design/42 §5.2): over the `days` days before today, each day's running
+    /// total at the end of every hour, then the 25th and 75th percentile per hour. Days with under 500 steps (the watch
+    /// left in a drawer) stay out. Empty with fewer than seven days.
+    public func usualStepsByHour(days: Int = 28) async throws -> [ClosedRange<Double>] {
+        let today = calendar.startOfDay(for: .now)
+        guard let from = calendar.date(byAdding: .day, value: -days, to: today) else { return [] }
+        let p = HKQuery.predicateForSamples(withStart: from, end: today, options: .strictStartDate)
+        let q = HKStatisticsCollectionQueryDescriptor(
+            predicate: .quantitySample(type: HKQuantityType(.stepCount), predicate: notTyped(p)),
+            options: .cumulativeSum,
+            anchorDate: today,
+            intervalComponents: DateComponents(hour: 1)
+        )
+        let collection = try await q.result(for: store)
+        var runs: [[Double]] = []
+        for d in 0..<days {
+            guard let start = calendar.date(byAdding: .day, value: d, to: from) else { continue }
+            var total = 0.0
+            let run: [Double] = (0..<24).map { h in
+                if let hour = calendar.date(byAdding: .hour, value: h, to: start) {
+                    total += collection.statistics(for: hour)?.sumQuantity()?.doubleValue(for: .count()) ?? 0
+                }
+                return total
+            }
+            if total >= 500 { runs.append(run) }
+        }
+        guard runs.count >= 7 else { return [] }
+        func pct(_ s: [Double], _ q: Double) -> Double {
+            let p = Double(s.count - 1) * q
+            let lo = Int(p)
+            let hi = min(lo + 1, s.count - 1)
+            return s[lo] + (s[hi] - s[lo]) * (p - Double(lo))
+        }
+        return (0..<24).map { h in
+            let s = runs.map { $0[h] }.sorted()
+            return pct(s, 0.25)...pct(s, 0.75)
+        }
+    }
+
     /// Whether the watch has counted a stand in the current hour (the pet nudges you when it hasn't).
     public func stoodThisHour() async throws -> Bool {
         guard let start = calendar.dateInterval(of: .hour, for: .now)?.start else { return true }

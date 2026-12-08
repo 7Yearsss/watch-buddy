@@ -62,11 +62,19 @@ export interface ReadinessPart {
   /** Your usual (the month's median), or for sleep what a good night needs. */
   usual: number;
   score: number;
+  /** Your usual range: 25th–75th percentile of the month before (null under seven readings). For sleep, of your nights. */
+  band: [number, number] | null;
+  /** The last seven worn nights' readings, oldest first, last night last (nights without one left out). */
+  week: number[];
 }
 export interface Readiness {
   score: number;
   grade: "high" | "ok" | "low";
   parts: ReadinessPart[];
+  /** The night it reads, and that night's deep and REM shares of sleep when the watch staged it. */
+  date: string;
+  deep: number | null;
+  rem: number | null;
 }
 /** Below this, rest counts: the day's workout beans come for resting too. */
 export const REST_BELOW = 40;
@@ -83,27 +91,43 @@ export function readiness(history: DailyHealth[]): Readiness | undefined {
   if (!last) return undefined;
   const before = worn.filter((d) => d.date < last.date && d.date >= addDays(last.date, -30));
   const parts: ReadinessPart[] = [];
+  const of = (k: "nightHrvMs" | "restingHr" | "nightRespiratoryRate" | "sleepMinutes") => (d: DailyHealth) => (typeof d[k] === "number" ? [d[k]!] : []);
+  const band = (v: number[], dp = 0): [number, number] | null => {
+    if (v.length < 7) return null;
+    const s = [...v].sort((a, b) => a - b);
+    const r = (x: number) => Math.round(x * 10 ** dp) / 10 ** dp;
+    return [r(quantile(s, 0.25)), r(quantile(s, 0.75))];
+  };
+  const week = (k: Parameters<typeof of>[0]) => worn.slice(-7).flatMap(of(k));
+  const extra = (k: Parameters<typeof of>[0], dp = 0) => ({ band: band(before.flatMap(of(k)), dp), week: week(k) });
   const hrvUsual = median(before.flatMap((d) => (typeof d.nightHrvMs === "number" ? [d.nightHrvMs] : [])));
   if (typeof last.nightHrvMs === "number" && hrvUsual && before.filter((d) => typeof d.nightHrvMs === "number").length >= 5) {
-    parts.push({ key: "hrv", value: last.nightHrvMs, usual: Math.round(hrvUsual), score: clamp(50 + (last.nightHrvMs / hrvUsual - 1) * 250) });
+    parts.push({ key: "hrv", value: last.nightHrvMs, usual: Math.round(hrvUsual), score: clamp(50 + (last.nightHrvMs / hrvUsual - 1) * 250), ...extra("nightHrvMs") });
   }
   const rhrUsual = median(before.flatMap((d) => (typeof d.restingHr === "number" ? [d.restingHr] : [])));
   if (typeof last.restingHr === "number" && rhrUsual && before.filter((d) => typeof d.restingHr === "number").length >= 5) {
-    parts.push({ key: "rhr", value: last.restingHr, usual: Math.round(rhrUsual), score: clamp(50 - (last.restingHr - rhrUsual) * 10) });
+    parts.push({ key: "rhr", value: last.restingHr, usual: Math.round(rhrUsual), score: clamp(50 - (last.restingHr - rhrUsual) * 10), ...extra("restingHr") });
   }
   // Breathing faster than usual in sleep is an early sign of strain or a cold: +2 a minute is the floor.
   const breathUsual = median(before.flatMap((d) => (typeof d.nightRespiratoryRate === "number" ? [d.nightRespiratoryRate] : [])));
   if (typeof last.nightRespiratoryRate === "number" && breathUsual && before.filter((d) => typeof d.nightRespiratoryRate === "number").length >= 5) {
-    parts.push({ key: "breath", value: last.nightRespiratoryRate, usual: Math.round(breathUsual * 10) / 10, score: clamp(70 - (last.nightRespiratoryRate - breathUsual) * 35) });
+    parts.push({ key: "breath", value: last.nightRespiratoryRate, usual: Math.round(breathUsual * 10) / 10, score: clamp(70 - (last.nightRespiratoryRate - breathUsual) * 35), ...extra("nightRespiratoryRate", 1) });
   }
   if (typeof last.sleepMinutes === "number") {
     const need = goodNightAt(median(before.flatMap((d) => (typeof d.sleepMinutes === "number" ? [d.sleepMinutes] : []))));
-    parts.push({ key: "sleep", value: last.sleepMinutes, usual: need, score: clamp((last.sleepMinutes / need) * 100) });
+    parts.push({ key: "sleep", value: last.sleepMinutes, usual: need, score: clamp((last.sleepMinutes / need) * 100), ...extra("sleepMinutes") });
   }
   if (!parts.length) return undefined;
   const w = parts.reduce((a, p) => a + WEIGHT[p.key], 0);
   const score = clamp(parts.reduce((a, p) => a + p.score * WEIGHT[p.key], 0) / w);
-  return { score, grade: score >= 70 ? "high" : score >= REST_BELOW ? "ok" : "low", parts };
+  return {
+    score,
+    grade: score >= 70 ? "high" : score >= REST_BELOW ? "ok" : "low",
+    parts,
+    date: last.date,
+    deep: last.deepSleepRatio ?? null,
+    rem: last.remSleepRatio ?? null,
+  };
 }
 
 /** The new best cardio fitness, if `vo2` beats `best` by VO2_STEP (the first reading only sets the mark). */

@@ -586,7 +586,19 @@ export const PetView = z
             score: z.number().int(),
             grade: z.enum(["high", "ok", "low"]),
             rest: z.boolean().openapi({ description: "Low enough that resting today earns the workout beans" }),
-            parts: z.array(z.object({ key: z.enum(["hrv", "rhr", "sleep", "breath"]), value: z.number(), usual: z.number(), score: z.number().int() })),
+            parts: z.array(
+              z.object({
+                key: z.enum(["hrv", "rhr", "sleep", "breath"]),
+                value: z.number(),
+                usual: z.number(),
+                score: z.number().int(),
+                band: z.array(z.number()).nullable().openapi({ description: "Your usual range, [25th, 75th percentile] of the month before; null under seven readings" }),
+                week: z.array(z.number()).openapi({ description: "The last seven worn nights' readings, oldest first, last night last" }),
+              }),
+            ),
+            date: z.string().openapi({ description: "The night it reads" }),
+            deep: z.number().nullable().openapi({ description: "That night's deep share of sleep (0–1), when staged" }),
+            rem: z.number().nullable().openapi({ description: "That night's REM share of sleep (0–1), when staged" }),
           })
           .nullable(),
         bedtimeSpread: z.number().int().nullable().openapi({ description: "How far bedtimes wandered over the last seven nights (minutes, standard deviation)" }),

@@ -3,10 +3,11 @@ import PulselingKit
 import StoreKit
 import SwiftUI
 
-/// The journal's Today page (docs/design/16, "1 今天"): how yesterday and today went, and how much it grew for it.
-/// The morning's draw plays by itself the first time on a new morning, then folds into the "last night" card. Below:
-/// steps, sleep and workouts against your usual, today's wish, and letters. What happens *now* (the pet on its hill,
-/// snacks, visitors) lives in the world, not here. Drawn on the journal's paper, so always in its light inks.
+/// The journal's Today page (docs/design/16, "1 今天"; laid out by docs/design/42): at a glance the pet's line, the
+/// morning's readiness and three rings (steps to the wish, training to enough, last night's sleep), each opening its
+/// professional view; then what there's something to do about, the week, and the rest folded under "更多". The
+/// morning's draw plays by itself the first time on a new morning, then folds into "last night". Drawn on the
+/// journal's paper, so always in its light inks.
 struct JournalToday: View {
     @Bindable var model: AppModel
     let view: PetView
@@ -20,7 +21,14 @@ struct JournalToday: View {
     @State private var boardShown = false
     @State private var showStory = false
     @State private var openLetter: String?
-    @State private var showSteps = false
+    /// The professional views (docs/design/42 §5) and the training ring's card.
+    @State private var bodyShown = false
+    @State private var stepsShown = false
+    @State private var trainShown = false
+    /// Folded rows under "更多" that are open; last night starts open in the morning, while the tally prints.
+    @State private var opened: Set<String> = Calendar.current.component(.hour, from: .now) < 12 ? ["night"] : []
+    /// Your usual running step total at each hour's end, for the steps ring's word.
+    @State private var usualByHour: [ClosedRange<Double>] = []
     /// Milestones whose balloon has played (ids, comma separated), and the one on screen.
     @AppStorage("milestonesSeen") private var milestonesSeen = ""
     @State private var moment: Moment?
@@ -48,65 +56,20 @@ struct JournalToday: View {
 
     var body: some View {
         ScrollView {
+            // docs/design/42: at a glance first (the pet's line, readiness, three rings), what to do only when there is
+            // something, the week, then the rest folded; a tap on readiness or a ring opens its professional view.
             VStack(alignment: .leading, spacing: 14) {
                 header
-                JournalScene(page: .today, pet: .init(view.display))
-                Button { chatShown = true } label: {
-                    HStack(spacing: 8) {
-                        PixelIcon(name: "Talk", size: 22)
-                        Text("和它聊聊")
-                    }
-                    .frame(maxWidth: .infinity)
-                }
-                .otherButtonSmall()
+                scene
                 if firstDay != FirstDay.over { FirstDayStamps(done: FirstDay.done(firstDay)) }
-                if let r = view.rest {
-                    RestBanner(why: r.why.rawValue, days: r.days, maxDays: r.maxDays) { Task { await model.setRest(nil) } }
-                        .transition(.opacity.combined(with: .scale(scale: 0.96)))
+                if let r = view.fitness?.readiness {
+                    ReadinessSummary(score: r.score, grade: r.grade.rawValue, parts: bodyParts, advice: advice) { bodyShown = true }
                 }
-                if view.world?.needs != nil || view.display.evolution.eta != nil {
-                    VStack(alignment: .leading, spacing: 10) {
-                        SectionHeader(title: "它现在")
-                        if view.world?.needs != nil { CareCard(model: model, view: view) { boardShown = true } }
-                        evolutionRow
-                    }
-                }
-                // This morning's readiness (whether today is for pushing or for resting), then today's training stimulus.
-                if let f = view.fitness {
-                    VStack(alignment: .leading, spacing: 10) {
-                        SectionHeader(title: "今天的身体", trailing: easyDay ? String(localized: "🌙 轻松日") : nil)
-                        weather
-                        if let r = f.readiness {
-                            ReadinessCard(score: r.score, grade: r.grade.rawValue, rest: r.rest,
-                                          parts: r.parts.map { .init(key: $0.key.rawValue, value: $0.value, usual: $0.usual, score: $0.score) },
-                                          restBeans: view.beanRules?.workout ?? 5)
-                        }
-                        stimulus(effective: f.stimulus.effective, enough: f.stimulus.enough, over: f.stimulus.over, estimate: f.stimulus.estimate,
-                                 trimp: f.stimulus.unit.rawValue == "trimp", perMinute: f.stimulus.perMinute,
-                                 grewOn: f.grew?.date, grewLevel: f.grew?.level.rawValue)
-                    }
-                }
-                // What there's something to do about comes first: today's wish (its stamp lands in place, no jump), an unread letter.
-                if let wish = view.wish { wishSection(wish.kind, wish.target, wish.text, wish.kept) }
-                if hasUnread { letters }
-                // Last night leads in the morning; by afternoon it has had its moment and goes below the week.
-                if morning, let card = view.card { lastNight(card) }
-                if view.world?.visits?.isEmpty == false {
-                    VStack(alignment: .leading, spacing: 10) {
-                        SectionHeader(title: "昨天来做客")
-                        visitors
-                        visitLine
-                    }
-                }
-                // How today stands against your own usual: the three numbers, then each type's bar.
-                VStack(alignment: .leading, spacing: 10) {
-                    SectionHeader(title: "和你平时比")
-                    tiles
-                    if !model.echoesToday.isEmpty { EchoCard(echoes: model.echoesToday, names: typeNames) }
-                }
+                rings
+                todo
                 if let rings = guideRings {
                     VStack(alignment: .leading, spacing: 10) {
-                        SectionHeader(title: "本周达标")
+                        SectionHeader(title: "本周")
                         GuideRings(rings: rings, beans: view.fitness?.targets.beans ?? 30, days: weekDots,
                                    streak: view.fitness?.streak.weeks ?? 0, freezes: view.fitness?.streak.freezes ?? 0,
                                    freezePrice: view.fitness?.streak.freezePrice ?? 40, wallet: view.world?.beans ?? 0) {
@@ -114,18 +77,53 @@ struct JournalToday: View {
                         }
                     }
                 }
-                if !morning, let card = view.card { lastNight(card) }
-                if !view.letters.isEmpty, !hasUnread { letters }
+                more
             }
             .padding(.horizontal, 14)
             .padding(.bottom, 24)
             .animation(Motion.base, value: view.rest?.days)
+            .animation(Motion.base, value: needy)
         }
         .scrollIndicators(.hidden)
         .task(id: view.world?.visits?.first?.date) {
             guard let day = view.world?.visits?.first?.date else { return }
             let text = await model.line("visit", key: day)
             withAnimation(Motion.base) { visitWords = text }
+        }
+        .sheet(isPresented: $bodyShown) {
+            if let r = view.fitness?.readiness, let f = view.fitness {
+                ReadinessSheet(score: r.score, grade: r.grade.rawValue, advice: advice, night: Self.nightLabel(r.date),
+                               parts: bodyParts, deep: r.deep, rem: r.rem,
+                               load: f.load.map { (ratio: $0.ratio, trend: $0.trend.rawValue, week: $0.week, usual: $0.usual, trimp: $0.unit.rawValue == "trimp") },
+                               vo2: f.vo2.map(\.value), vo2Best: f.vo2Best)
+                    .presentationDetents([.large])
+                    .presentationBackground(Paper.sheet)
+                    .environment(\.colorScheme, .light)
+            }
+        }
+        .sheet(isPresented: $stepsShown) {
+            StepsSheet(model: model, view: model.view ?? view, target: stepTarget, wishTarget: walkTarget != nil)
+                .presentationDetents([.large])
+                .presentationBackground(Paper.sheet)
+                .environment(\.colorScheme, .light)
+        }
+        .sheet(isPresented: $trainShown) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 10) {
+                    SectionHeader(title: "有效训练", trailing: easyDay ? String(localized: "🌙 轻松日") : nil)
+                    if let f = view.fitness {
+                        stimulus(effective: f.stimulus.effective, enough: f.stimulus.enough, over: f.stimulus.over, estimate: f.stimulus.estimate,
+                                 trimp: f.stimulus.unit.rawValue == "trimp", perMinute: f.stimulus.perMinute,
+                                 grewOn: f.grew?.date, grewLevel: f.grew?.level.rawValue)
+                    }
+                }
+                .padding(16)
+            }
+            .foregroundStyle(Paper.ink)
+            .environment(\.inJournal, true)
+            .presentationDetents([.medium, .large])
+            .presentationBackground(Paper.sheet)
+            .environment(\.colorScheme, .light)
         }
         .sheet(isPresented: $boardShown) {
             OutingSheet(model: model, view: model.view ?? view)
@@ -232,7 +230,7 @@ struct JournalToday: View {
         }
     }
 
-    private func lastNight(_ card: MorningCard) -> some View {
+    private func lastNight(_ card: MorningCard, titled: Bool = true) -> some View {
         let home = tallyHome()
         var rows: [AnyView] = []
         // Last night against a good night (docs/design/39 §2.4): a ring round the night's icon, full and green at the line.
@@ -290,7 +288,7 @@ struct JournalToday: View {
             }))
         }
         return VStack(alignment: .leading, spacing: 10) {
-            SectionHeader(title: "昨晚")
+            if titled { SectionHeader(title: "昨晚") }
             Button { showStory = true } label: {
                 VStack(alignment: .leading, spacing: 10) {
                     ForEach(rows.indices, id: \.self) { n in
@@ -372,47 +370,185 @@ struct JournalToday: View {
         }
     }
 
-    /// Steps, sleep and workouts, each one day (today, or last night) against your own usual day: one footing for all
-    /// three. The weeks are the Data page's.
-    private var tiles: some View {
-        let steps = model.stepsSoFar
-        let usualSteps = view.usual?.steps
-        let sleep = view.calendar.last?.sleep.map(Double.init)
-        let usualSleep = view.usual?.sleepMinutes
-        let move = model.moveSoFar
-        let usualMove = view.usual.map { $0.cardioMinutes + $0.strengthMinutes }
-        let range = view.fitness?.usualRange
-        let stepsRange = Self.band(range?.steps)
-        let sleepRange = Self.band(range?.sleepMinutes)
-        let moveRange = Self.band(range?.moveMinutes)
-        // Your usual as a range once there are seven days of it, else the single usual figure.
-        let stepsUsual: String? = stepsRange.map { "\(Self.short($0.lowerBound))–\(Self.short($0.upperBound))" } ?? usualSteps.map { Self.short($0) }
-        let sleepUsual: String? = sleepRange.map { "\(Self.hours($0.lowerBound))–\(Self.hours($0.upperBound))" } ?? usualSleep.map { Self.hours($0) }
-        let moveUsual: String? = moveRange.map { String(localized: "\(Int($0.lowerBound))–\(Int($0.upperBound)) 分") } ?? usualMove.map { String(localized: "\(Int($0.rounded())) 分") }
-        let earn = view.beanRules.flatMap {
-            BeanEarn(stepsPer: $0.stepsPer, stepsMax: $0.stepsMax, night: $0.night, workout: $0.workout, workoutAt: $0.workoutAt, goodNightAt: $0.goodNightAt,
-                     tiers: $0.loadTiers.map { BeanEarn.Tier(at: Double($0.at), beans: $0.beans) })
+    // MARK: - At a glance (docs/design/42 §3)
+
+    /// The pet on its page, its line for the day over it, and talking to it from its corner.
+    private var scene: some View {
+        JournalScene(page: .today, pet: .init(view.display))
+            .overlay(alignment: .top) {
+                if let line = headline {
+                    line.font(.subheadline.weight(.heavy))
+                        .padding(.horizontal, 12).padding(.vertical, 6)
+                        .background(Capsule().fill(Paper.card))
+                        .padding(.top, 10)
+                        .transition(.opacity)
+                }
+            }
+            .overlay(alignment: .bottomTrailing) {
+                Button { chatShown = true } label: {
+                    PixelIcon(name: "Talk", size: 22)
+                        .frame(width: 44, height: 44)
+                        .background(Circle().fill(Paper.card))
+                }
+                .buttonStyle(PressScale())
+                .padding(8)
+                .accessibilityLabel(Text("和它聊聊"))
+            }
+    }
+
+    /// The day in a few words, from rules: resting, an easy day, the body's weather, then readiness.
+    private var headline: Text? {
+        if view.rest != nil { return Text("在休息") }
+        if easyDay { return Text("轻松日 · 慢慢来") }
+        if let w = view.fitness?.weather, w.level >= 2 { return Text("有点累 · 歇歇吧") }
+        switch view.fitness?.readiness?.grade.rawValue {
+        case "high": return Text("状态好 · 适合练")
+        case "ok": return Text("一般 · 动一动")
+        case "low": return Text("该歇歇 · 歇着也算")
+        default: return nil
         }
+    }
+
+    private var bodyParts: [BodyPart] {
+        (view.fitness?.readiness?.parts ?? []).map { p in
+            BodyPart(key: p.key.rawValue, value: p.value, usual: p.usual, score: p.score,
+                     band: p.band.flatMap { $0.count == 2 && $0[0] <= $0[1] ? $0[0]...$0[1] : nil }, week: p.week)
+        }
+    }
+
+    /// What to do with the day: how many more minutes of training get it to "enough" (the stimulus lines, in guide
+    /// minutes), done once it's there; resting counts on a low morning.
+    private var advice: Text? {
+        guard let f = view.fitness else { return nil }
+        if view.rest != nil { return nil }
+        if f.readiness?.rest == true { return Text("歇着也算 +\(view.beanRules?.workout ?? 5)") }
+        let per = Double(max(1, f.stimulus.perMinute))
+        let k = easyDay ? 0.6 : 1.0
+        let done = StimulusCard.load(model.todayRow, trimp: f.stimulus.unit.rawValue == "trimp", perMinute: per)
+        let enough = Double(f.stimulus.enough) * k
+        if done >= enough { return Text("今天练够了") }
+        let round5 = { (x: Double) in max(5, Int((x / 5).rounded()) * 5) }
+        let lo = round5(max(0, Double(f.stimulus.effective) * k - done) / per)
+        let hi = round5((enough - done) / per)
+        if done >= Double(f.stimulus.effective) * k || lo >= hi { return Text("再练 \(hi) 分就够") }
+        return Text("建议 · 练 \(lo)–\(hi) 分")
+    }
+
+    /// Today's goal for steps: the walking wish, else the guideline's day.
+    private var stepTarget: Double { walkTarget ?? Double(view.fitness?.targets.stepsAt ?? 7000) }
+
+    /// Steps, training and last night (§3.4), each as a ring towards its goal with a word against your usual.
+    private var rings: some View {
+        let steps = model.stepsSoFar ?? 0
+        let hour = Calendar.current.component(.hour, from: .now)
+        // Against your usual at this hour when the phone has it; else against your usual day once the day is past it.
+        let stepWord: (LocalizedStringKey, Color)? = {
+            if usualByHour.indices.contains(hour) {
+                let r = usualByHour[hour]
+                return steps > r.upperBound ? ("比平常多", Paper.good) : steps < r.lowerBound ? ("比平常少", Paper.fire) : ("平常", Paper.soft)
+            }
+            if let r = Self.band(view.fitness?.usualRange.steps), steps > r.upperBound { return ("比平常多", Paper.good) }
+            return nil
+        }()
+        let f = view.fitness
+        let per = Double(max(1, f?.stimulus.perMinute ?? 1))
+        let k = easyDay ? 0.6 : 1.0
+        let load = f.map { StimulusCard.load(model.todayRow, trimp: $0.stimulus.unit.rawValue == "trimp", perMinute: per) } ?? 0
+        let enough = Double(f?.stimulus.enough ?? 0) * k
+        let slept = view.calendar.last?.sleep.map(Double.init)
+        let need = Double(view.beanRules?.goodNightAt ?? 420)
+        let wishKept = view.wish.map { $0.kind == "walk" && ($0.kept == true || steps >= $0.target) } ?? false
         return HStack(alignment: .top, spacing: 8) {
-            Button { showSteps = true } label: {
-                Tile(icon: "Boot", tint: Paper.walk, value: steps.map { Self.short($0) } ?? "—", caption: "步数", scope: "今天",
-                     trend: Self.trend(steps, usualSteps), usual: stepsUsual,
-                     earn: earn.flatMap { e in steps.map { e.steps($0) } }, status: Self.status(steps, stepsRange, settled: false))
+            TodayRing(icon: "Boot", tint: Paper.walk, progress: steps / max(1, stepTarget), value: Self.short(steps), name: "步数",
+                      goal: walkTarget != nil ? String(localized: "心愿 \(Self.short(stepTarget))") : String(localized: "目标 \(Self.short(stepTarget))"),
+                      word: stepWord?.0, wordColor: stepWord?.1 ?? Paper.soft, kept: wishKept) { stepsShown = true }
+            TodayRing(icon: "Workout", tint: Paper.fire, progress: enough > 0 ? load / enough : 0,
+                      value: String(localized: "\(Int((load / per).rounded())) 分"), name: "有效训练",
+                      goal: enough > 0 ? String(localized: "够了 \(Int((enough / per).rounded()))") : nil,
+                      word: enough > 0 && load >= enough ? "够了" : nil, wordColor: Paper.good) { trainShown = true }
+            TodayRing(icon: "Moon", tint: Paper.night, progress: slept.map { $0 / need } ?? 0, value: slept.map { Self.hours($0) } ?? "—", name: "昨晚睡眠",
+                      goal: String(localized: "好觉 \(Self.hours(need))"),
+                      word: slept.map { s -> LocalizedStringKey in s >= need ? "睡够了" : "偏少" }, wordColor: (slept ?? 0) >= need ? Paper.good : Paper.fire) {
+                if view.fitness?.readiness != nil { bodyShown = true }
             }
-            .buttonStyle(PressScale())
-            .popover(isPresented: $showSteps) {
-                StepChart(target: walkTarget) { await model.stepsByHour() }
-                    .presentationCompactAdaptation(.popover)
-            }
-            Tile(icon: "Moon", tint: Paper.night, value: sleep.map { Self.hours($0) } ?? "—", caption: "睡眠", scope: "昨晚",
-                 trend: Self.trend(sleep, usualSleep), usual: sleepUsual,
-                 earn: earn.flatMap { e in sleep.map { e.sleep($0) } }, status: Self.status(sleep, sleepRange, settled: true))
-            Tile(icon: "Workout", tint: Paper.fire, value: move.map { String(localized: "\(Int($0.rounded())) 分") } ?? "—", caption: "运动", scope: "今天",
-                 trend: Self.trend(move, usualMove), usual: moveUsual,
-                 earn: earn.flatMap { e in move.map { e.workout($0, load: model.todayRow?.trimp) } }, status: Self.status(move, moveRange, settled: false))
         }
-        // Three tiles, one height: the row is as tall as the tallest and each fills it.
         .fixedSize(horizontal: false, vertical: true)
+        .task { if usualByHour.isEmpty { usualByHour = await model.usualStepsByHour() } }
+    }
+
+    /// Something needs it: hungry, dirty or low (under 40 of 100).
+    private var needy: Bool {
+        guard view.world?.needs != nil else { return false }
+        let n = Needs(view.world, demo: model.demo)
+        return min(n.full, n.clean, n.mood) < 40
+    }
+
+    /// What there's something to do about (§3.5), and only then: resting, a heavy body, a wish that isn't steps, an
+    /// unread letter, a need.
+    @ViewBuilder private var todo: some View {
+        let otherWish = view.wish.flatMap { $0.kind == "walk" ? nil : $0 }
+        let bad = (view.fitness?.weather?.level ?? 0) > 0
+        if view.rest != nil || bad || otherWish != nil || hasUnread || needy {
+            VStack(alignment: .leading, spacing: 10) {
+                SectionHeader(title: "要做的")
+                if let r = view.rest {
+                    RestBanner(why: r.why.rawValue, days: r.days, maxDays: r.maxDays) { Task { await model.setRest(nil) } }
+                        .transition(.opacity.combined(with: .scale(scale: 0.96)))
+                }
+                weather
+                if let wish = otherWish { wishCard(kind: wish.kind, target: wish.target, text: wish.text, kept: wish.kept) }
+                if hasUnread { letters }
+                if needy { CareCard(model: model, view: view) { boardShown = true } }
+            }
+            .transition(.opacity)
+        }
+    }
+
+    /// The rest, folded (§3.7): a row each with one number; open in place.
+    private var more: some View {
+        let echoesUp = model.echoesToday.values.filter { $0 > 0.05 }.count
+        return VStack(alignment: .leading, spacing: 8) {
+            SectionHeader(title: "更多")
+            if let card = view.card {
+                MoreRow(title: "昨晚", value: Text(verbatim: "+\(Int(card.gain.rounded()))").foregroundColor(Paper.good), open: binding("night")) {
+                    lastNight(card, titled: false)
+                }
+            }
+            if !needy, view.world?.needs != nil {
+                MoreRow(title: "它现在", value: nil, open: binding("care")) {
+                    CareCard(model: model, view: view) { boardShown = true }
+                }
+            }
+            if let visits = view.world?.visits, !visits.isEmpty {
+                MoreRow(title: "昨天来做客", value: Text(verbatim: "\(visits.count)"), open: binding("visits")) {
+                    VStack(alignment: .leading, spacing: 8) {
+                        visitors
+                        visitLine
+                    }
+                }
+            }
+            if !model.echoesToday.isEmpty {
+                MoreRow(title: "八项和平常比", value: echoesUp > 0 ? Text("\(echoesUp) 项偏多").foregroundColor(Paper.soft) : nil, open: binding("echo")) {
+                    EchoCard(echoes: model.echoesToday, names: typeNames)
+                }
+            }
+            if !view.letters.isEmpty, !hasUnread {
+                MoreRow(title: "信", value: Text(verbatim: "\(view.letters.count)"), open: binding("letters")) { letters }
+            }
+            evolutionRow
+        }
+    }
+
+    private func binding(_ key: String) -> Binding<Bool> {
+        Binding { opened.contains(key) } set: { on in
+            if on { opened.insert(key) } else { opened.remove(key) }
+        }
+    }
+
+    /// "11/21 夜" for the night readiness reads.
+    static func nightLabel(_ date: String) -> String {
+        guard let d = QualityCalendar.parse(date) else { return date }
+        return String(localized: "\(d.formatted(.dateTime.month(.defaultDigits).day())) 夜 · Apple Watch")
     }
 
     /// The next form and about when (§1.6). Baby: the juvenile's shadow. Juvenile: the form it's aiming at, else the
@@ -495,13 +631,6 @@ struct JournalToday: View {
 
     private var letters: some View {
         LettersSection(letters: view.letters.map { .init(date: $0.date, read: $0.read) }, plus: model.account?.plus == true) { openLetter = $0 }
-    }
-
-    private func wishSection(_ kind: String, _ target: Double, _ text: String, _ kept: Bool?) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            SectionHeader(title: "今天的心愿")
-            wishCard(kind: kind, target: target, text: text, kept: kept)
-        }
     }
 
     /// Today's wish: what it hopes for, how far along, and a stamp once kept.
@@ -601,75 +730,6 @@ struct JournalToday: View {
         guard let now, let usual, usual > 0 else { return nil }
         let r = now / usual
         return r > 1.05 ? .up : r < 0.95 ? .down : .level
-    }
-}
-
-/// One of Today's three: a big number, what it is, and an arrow against your usual.
-struct Tile: View {
-    enum Trend { case up, down, level }
-    /// Against your usual range (docs/design/39 §1.4): a word in place of the arrow.
-    enum Status { case usual, more, less }
-    let icon: String
-    let tint: Color
-    let value: String
-    let caption: LocalizedStringKey
-    /// The span the number covers (today, the week), so three tiles with different spans still read the same way.
-    let scope: LocalizedStringKey
-    let trend: Trend?
-    /// The usual it's measured against, and its name (平常, or 上周 when it's last week).
-    var usual: String? = nil
-    var usualName: LocalizedStringKey = "平常"
-    /// The beans it has earned, and how far to the next ones (nil: none more to earn from it today).
-    var earn: BeanEarn.Earned? = nil
-    var status: Status? = nil
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 5) {
-            HStack(spacing: 4) {
-                PixelIcon(name: icon, size: 20)
-                Text(caption).font(.caption.weight(.bold)).lineLimit(1).minimumScaleFactor(0.7)
-            }
-            Text(scope).font(.caption2.weight(.semibold)).foregroundStyle(Paper.soft).lineLimit(1).minimumScaleFactor(0.7)
-            Text(value).font(PixelFont.font(22).monospacedDigit()).lineLimit(1).minimumScaleFactor(0.6)
-                .contentTransition(.numericText())
-            HStack(spacing: 3) {
-                if let status {
-                    Text(status == .more ? "偏多" : status == .less ? "偏少" : "平常")
-                        .font(.caption2.weight(.bold)).lineLimit(1)
-                        .foregroundStyle(status == .more ? Paper.good : status == .less ? Paper.fire : Paper.soft)
-                        .contentTransition(.opacity)
-                } else if let trend {
-                    PixelGlyph(kind: trend == .up ? .up : trend == .down ? .down : .level, color: trend == .up ? Paper.good : Paper.soft, size: 10)
-                }
-                if let usual {
-                    if status == nil { Text(usualName).lineLimit(1) }
-                    Text(verbatim: usual).monospacedDigit().lineLimit(1)
-                }
-            }
-            .font(.caption2.weight(.semibold)).foregroundStyle(Paper.soft).minimumScaleFactor(0.7)
-            if let earn {
-                HStack(spacing: 4) {
-                    BeanIcon(size: 12)
-                    Text(verbatim: "+\(earn.beans)").font(.caption2.weight(.bold)).monospacedDigit()
-                        .contentTransition(.numericText())
-                        .foregroundStyle(earn.beans > 0 ? Paper.ink : Paper.soft)
-                    if let next = earn.toNext {
-                        Capsule().fill(Paper.soft.opacity(0.25))
-                            .overlay(alignment: .leading) {
-                                Capsule().fill(tint).scaleEffect(x: max(0.04, next), anchor: .leading)
-                            }
-                            .frame(height: 4)
-                            .animation(Motion.base, value: next)
-                    }
-                }
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(Text("豆子"))
-                .accessibilityValue(Text(verbatim: "+\(earn.beans)"))
-            }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .paperCard(padding: 10)
-        .accessibilityElement(children: .combine)
     }
 }
 
