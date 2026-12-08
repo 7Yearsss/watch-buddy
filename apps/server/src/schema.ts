@@ -79,6 +79,8 @@ export const ReactBody = z.object({ emoji: z.enum(["grr", "respect", "lol"]) }).
 export const Account = z.object({ userId: z.string(), token: z.string() }).openapi("Account");
 
 /** The small world's things (docs/design/14): the pocket, what's put down, the garden, today's mounds. */
+/** A friend's island as a guest sees it: what they've built and planted, and how far it has grown. */
+export const friendIslandFields = { placed: true, plots: true, walked: true, grown: true, stageSteps: true, growSteps: true, spots: true } as const;
 export const WorldView = z
   .object({
     pocket: z.array(z.object({ item: z.string(), count: z.number().int() })),
@@ -709,3 +711,7 @@ export const SquadJoinBody = z.object({ squadId: z.string() }).openapi("SquadJoi
 export const CatchOutcome = z
   .object({ item: z.string().nullable(), itemName: z.string().nullable(), growth: z.number().int(), best: z.boolean(), pet: PetView })
   .openapi("CatchOutcome");
+
+export const FriendIsland = WorldView.pick(friendIslandFields)
+  .extend({ name: z.string().openapi({ description: "Whose island (their pet's name)" }) })
+  .openapi("FriendIsland");

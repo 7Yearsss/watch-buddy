@@ -217,6 +217,8 @@ export interface GameState {
   cheers: number;
   /** Friends who waved at this pet (newest first, one per friend per day): their pets come to the hill, waving. */
   waves: { from: string; date: string }[];
+  /** Friends who came to look round the island (newest first; one a day each). */
+  callers?: { from: string; date: string }[];
   /** "friendId:date" for each wave this player sent, so it's once per friend per day. */
   waved: string[];
   /** "friendId:monday" for each week's walk-together ring this player has taken the reward from. */
@@ -1009,6 +1011,16 @@ export function receiveWave(prev: GameState, fromId: string, name: Parameters<ty
   const s: GameState = structuredClone(prev);
   s.waves = [{ from: fromId, date: s.today }, ...s.waves.filter((w) => w.from !== fromId)].slice(0, 30);
   s.feed.unshift({ date: s.today, text: msg("feed.wave", { name: raw(name) }), kind: "info" });
+  s.feed = s.feed.slice(0, 200);
+  return s;
+}
+
+/** A friend came to look round the island: a line in the feed, once a day each. */
+export function receiveCaller(prev: GameState, fromId: string, name: Parameters<typeof raw>[0]): GameState {
+  if ((prev.callers ?? []).some((c) => c.from === fromId && c.date === prev.today)) return prev;
+  const s: GameState = structuredClone(prev);
+  s.callers = [{ from: fromId, date: s.today }, ...(s.callers ?? []).filter((c) => c.from !== fromId)].slice(0, 30);
+  s.feed.unshift({ date: s.today, text: msg("feed.caller", { name: raw(name) }), kind: "info" });
   s.feed = s.feed.slice(0, 200);
   return s;
 }

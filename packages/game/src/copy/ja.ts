@@ -253,6 +253,7 @@ export const ja: Record<string, string> = {
   "item.friend-band": "友情のバンド",
   "feed.cheer": "{name}が応援してくれたよ！",
   "feed.wave": "{name}が手をふりに来てくれたよ",
+  "feed.caller": "{name}が島に遊びに来た",
   "feed.together": "今週は{name}といっしょにリングを全部歩いたよ！",
   "feed.gift": "{name}からのプレゼント：{item}",
   "feed.catch": "くだものを{n}個キャッチ",

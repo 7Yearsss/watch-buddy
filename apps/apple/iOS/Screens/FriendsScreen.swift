@@ -10,6 +10,8 @@ struct FriendsScreen: View {
     let view: PetView
     @State private var sparring: Friend?
     @State private var profile: String?
+    /// The friend whose card was held: its little paper menu.
+    @State private var menuFor: String?
     @State private var naming = false
     @State private var name = ""
 
@@ -169,10 +171,17 @@ struct FriendsScreen: View {
                 .transition(.scale(scale: 0.92).combined(with: .opacity))
                 .contentShape(.rect)
                 .onTapGesture { profile = friend.id }
-                .contextMenu {
-                    Button("删除好友", systemImage: "person.badge.minus", role: .destructive) {
+                .onLongPressGesture(minimumDuration: 0.4) { menuFor = friend.id }
+                .popover(isPresented: Binding(get: { menuFor == friend.id }, set: { if !$0 { menuFor = nil } }), arrowEdge: .top) {
+                    FriendMenu(name: friend.name) {
+                        menuFor = nil
+                        model.pendingVisit = friend.id
+                    } remove: {
+                        menuFor = nil
                         Task { await model.removeFriend(friend.id) }
                     }
+                    .presentationCompactAdaptation(.popover)
+                    .presentationBackground(Paper.card)
                 }
             }
         }
@@ -1063,5 +1072,50 @@ private struct WeekPodium: View {
         }
         .surface()
         .onAppear { shown = true }
+    }
+}
+
+/// Held on a friend's card: go and look round their island, or remove them. Removing takes a second tap (it can't be
+/// undone), and the second tap's ask lapses by itself.
+private struct FriendMenu: View {
+    let name: String
+    let visit: () -> Void
+    let remove: () -> Void
+    @State private var armed = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(verbatim: name).font(PixelFont.font(14)).foregroundStyle(Paper.soft)
+                .padding(.horizontal, 12).padding(.top, 10).padding(.bottom, 2)
+            row("去岛上逛逛", icon: "sailboat.fill", tint: Paper.ink, action: visit)
+            Divider().overlay(Paper.soft.opacity(0.3)).padding(.horizontal, 12)
+            row(armed ? "再点一下删除" : "删除好友", icon: "person.badge.minus", tint: Palette.bad) {
+                if armed { remove() } else { withAnimation(Motion.fast) { armed = true } }
+            }
+            .contentTransition(.opacity)
+        }
+        .padding(.bottom, 6)
+        .frame(minWidth: 200)
+        .sensoryFeedback(.warning, trigger: armed) { _, on in on }
+        .task(id: armed) {
+            guard armed else { return }
+            try? await Task.sleep(for: .seconds(3))
+            withAnimation(Motion.fast) { armed = false }
+        }
+    }
+
+    private func row(_ title: LocalizedStringKey, icon: String, tint: Color, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 10) {
+                Image(systemName: icon).frame(width: 22)
+                Text(title)
+                Spacer(minLength: 0)
+            }
+            .font(.body.weight(.semibold))
+            .foregroundStyle(tint)
+            .padding(.horizontal, 12).frame(height: 44)
+            .contentShape(.rect)
+        }
+        .buttonStyle(PressScale())
     }
 }

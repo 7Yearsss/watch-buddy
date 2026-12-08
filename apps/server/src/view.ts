@@ -412,6 +412,20 @@ export function petView(s: GameState, locale: Locale = "zh") {
 
 export type PetView = ReturnType<typeof petView>;
 
+/** A friend's island as a guest sees it (docs/design/14): built, planted, grown. Nothing of their health. */
+export function islandView(s: GameState, name: string) {
+  return {
+    name,
+    placed: s.world.placed,
+    plots: s.world.plots.map((p) => ({ crop: p?.crop ?? null, at: p?.at ?? 0 })),
+    walked: walkedBefore(s),
+    grown: grownBefore(s),
+    stageSteps: STAGE_STEPS,
+    growSteps: GROW_STEPS,
+    spots: LURE_SPOTS.map((spot) => ({ spot, items: s.world.spots[spot] ?? [], open: worldStage(s) >= SPOT_STAGE[spot] })),
+  };
+}
+
 /** The middle bedtime of the last 14 worn nights that have one (at least 4), for the bedtime nudge. */
 function usualBedtime(history: { worn: boolean; bedtimeMinutes?: number }[]): number | null {
   const beds = history.slice(-14).filter((d) => d.worn && typeof d.bedtimeMinutes === "number").map((d) => d.bedtimeMinutes!).sort((a, b) => a - b);

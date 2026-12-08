@@ -4094,6 +4094,117 @@
           "emoji"
         ]
       },
+      "FriendIsland": {
+        "type": "object",
+        "properties": {
+          "placed": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "integer"
+                },
+                "item": {
+                  "type": "string"
+                },
+                "x": {
+                  "type": "number"
+                },
+                "y": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "id",
+                "item",
+                "x",
+                "y"
+              ]
+            }
+          },
+          "plots": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "crop": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "at": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "crop",
+                "at"
+              ]
+            },
+            "description": "The vegetable beds; `at` is the step count (since hatching) when it was planted"
+          },
+          "walked": {
+            "type": "number",
+            "description": "Steps since hatching, before today; crops grow with this plus today's"
+          },
+          "grown": {
+            "type": "number",
+            "description": "Growth steps since hatching, before today (past 15,000 a day count half); the world's stage follows"
+          },
+          "stageSteps": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "description": "Growth steps each stage opens at (stage 0 is 0)"
+          },
+          "growSteps": {
+            "type": "integer",
+            "description": "Steps from seed to harvest"
+          },
+          "spots": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "spot": {
+                  "type": "string"
+                },
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "open": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "spot",
+                "items",
+                "open"
+              ]
+            },
+            "description": "Newer servers only. The four places to set things out for visitors (fire, pond, garden, rock), what's there, and whether the world has grown to it"
+          },
+          "name": {
+            "type": "string",
+            "description": "Whose island (their pet's name)"
+          }
+        },
+        "required": [
+          "placed",
+          "plots",
+          "walked",
+          "grown",
+          "stageSteps",
+          "growSteps",
+          "name"
+        ]
+      },
       "GiftOpened": {
         "type": "object",
         "properties": {
@@ -6482,6 +6593,59 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/FriendsView"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or unknown token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not a friend",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/friends/{id}/visit": {
+      "post": {
+        "operationId": "visitFriend",
+        "summary": "Look round a friend's island: what they've built and planted; they get a line that you came",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Their island",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FriendIsland"
                 }
               }
             }

@@ -151,6 +151,7 @@ export const en: Record<string, string> = {
   "item.friend-band": "Friendship band",
   "feed.cheer": "{name} cheered for you!",
   "feed.wave": "{name} came over to wave",
+  "feed.caller": "{name} came to look round your island",
   "feed.together": "Walked the whole ring with {name} this week!",
   "feed.gift": "A gift from {name}: {item}",
   "feed.catch": "Caught {n} fruit",

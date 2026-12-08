@@ -384,7 +384,9 @@ final class WorldEngine {
     }
     private var visitorBorn: [String: Double] = [:]
     /// On a friend's island: their mailbox takes a letter from your pet instead of opening (`giftsWaiting` 1: today's letter not sent yet).
-    var visiting: Bool { map.island != .home }
+    var visiting: Bool { map.island != .home || guest }
+    /// A friend's own island, drawn from their things on the home map: everything as on a visit.
+    var guest = false
 
     private(set) var map: WorldMap
     var pet: Pet

@@ -19,6 +19,7 @@ public typealias SquadView = Components.Schemas.SquadView
 public typealias Gift = Components.Schemas.Gift
 public typealias FriendNews = Components.Schemas.FriendNews
 public typealias GiftOpened = Components.Schemas.GiftOpened
+public typealias FriendIsland = Components.Schemas.FriendIsland
 
 /// One thing done in the small world (POST /v1/world).
 public enum WorldAction: Equatable, Sendable {
@@ -442,6 +443,15 @@ public struct PulselingService: Sendable {
     /// Today's gift to a friend (one per friend per day).
     public func sendGift(to id: String) async throws -> FriendsView {
         switch try await client.sendGift(path: .init(id: id)) {
+        case .ok(let r): return try r.body.json
+        case .undocumented(let status, _): throw PulselingError.server(status: status)
+        case let other: throw PulselingError.rejected("\(other)")
+        }
+    }
+
+    /// Look round a friend's island (they get a line that you came).
+    public func visitFriend(_ id: String) async throws -> FriendIsland {
+        switch try await client.visitFriend(path: .init(id: id)) {
         case .ok(let r): return try r.body.json
         case .undocumented(let status, _): throw PulselingError.server(status: status)
         case let other: throw PulselingError.rejected("\(other)")

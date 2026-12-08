@@ -28,6 +28,8 @@ struct WorldView: View {
     /// A friend's island (with their pet as `host`) instead of your own.
     var island: WorldMap.Island = .home
     var host: String? = nil
+    /// On a friend's real island (their things on the home map): nothing of yours is touched, the stage just is.
+    var guest = false
     /// The pet reached the sign.
     var onSign: (() -> Void)? = nil
     /// One of the four places to set things out for visitors was tapped.
@@ -78,6 +80,7 @@ struct WorldView: View {
             if engine == nil {
                 let e = WorldEngine(petSheet: Self.sheetBase(look), island: island, host: host)
                 e.density = 2
+                e.guest = guest
                 if let eggs { e.showEggs(eggs) }
                 engine = e
                 onEngine?(e)
@@ -95,7 +98,7 @@ struct WorldView: View {
             engine?.onSpot = onSpot
             engine?.onBoard = onBoard
             engine?.onTent = onTent
-            engine?.onStageSeen = { seenStage = $0 }
+            engine?.onStageSeen = guest ? nil : { seenStage = $0 }
             engine?.quiet = host != nil
             let voice = Self.sheetBase(look)
             engine?.onSpeak = { text in Babble.speak(text, seed: voice) }
@@ -151,7 +154,7 @@ struct WorldView: View {
         engine.pocket = w.pocket
         engine.setThings(digs: w.digs.map { (spot: $0.spot, u: $0.u, side: $0.side, item: $0.item) }, placed: w.placed, beds: w.beds)
         engine.walked = w.walked + todaySteps
-        engine.setGrowth(grownSteps(w, today: todaySteps), stageSteps: w.stageSteps, seen: seenStage < 0 ? nil : seenStage)
+        engine.setGrowth(guest ? w.grown : grownSteps(w, today: todaySteps), stageSteps: w.stageSteps, seen: guest || seenStage < 0 ? nil : seenStage)
     }
 
     /// How far it has grown, or the start of the stage being looked at.

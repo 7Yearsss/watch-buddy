@@ -65,6 +65,8 @@ final class AppModel {
     /// Invite links: pulseling://f/CODE or https://…/f/CODE; the boss Live Activity: pulseling://boss.
     /// Where a tapped notification leads; Today picks up the morning story and letters.
     var pendingOpen: String?
+    /// A friend whose island to go to (from their card on the Friends page): the book shuts, the iris takes you there.
+    var pendingVisit: String?
 
     func openNotification(_ target: String) {
         switch target {
@@ -459,6 +461,23 @@ final class AppModel {
         } else if let j = friends?.friends.firstIndex(where: { $0.id == friendID }) {
             friends?.friends[j].giftedToday = false
         }
+    }
+
+    /// A friend's own island as their world's things (nil in the demo or offline: the visit falls back to a stock island).
+    func visitIsland(_ friendID: String) async -> WorldThings? {
+        guard !demo, let i = try? await service.visitFriend(friendID) else { return nil }
+        return WorldThings(
+            digs: [],
+            placed: i.placed.map { .init(id: $0.id, item: $0.item, x: $0.x, y: $0.y) },
+            beds: i.plots.map { .init(crop: $0.crop, at: $0.at) },
+            pocket: [:],
+            walked: i.walked,
+            growSteps: Double(i.growSteps),
+            grown: i.grown,
+            stageSteps: i.stageSteps,
+            lure: Dictionary((i.spots ?? []).map { ($0.spot, $0.items) }, uniquingKeysWith: { a, _ in a }),
+            lureOpen: Set((i.spots ?? []).filter(\.open).map(\.spot))
+        )
     }
 
     /// Unwrap a friend's gift; returns what was inside (nil if it didn't go through).

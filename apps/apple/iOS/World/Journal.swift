@@ -87,7 +87,8 @@ struct WorldHome: View {
                     look: PetFigure.Look(view.display), goalMet: bloom >= 1,
                     giftsWaiting: model.friends?.friends.first { $0.id == visit.id }?.giftedToday == false ? 1 : 0,
                     onMailbox: { Task { await model.sendGift(visit.id) } },
-                    island: visit.island, host: visit.sheet,
+                    things: visit.things,
+                    island: visit.things == nil ? visit.island : .home, host: visit.sheet, guest: visit.things != nil,
                     onSign: { go(to: nil) }
                 )
                 .id(visit.id)
@@ -96,10 +97,20 @@ struct WorldHome: View {
             }
         }
         .overlay { IrisShape(open: iris).fill(Color.black, style: FillStyle(eoFill: true)).ignoresSafeArea().opacity(iris < 1 ? 1 : 0).allowsHitTesting(iris < 1) }
+        .onChange(of: model.pendingVisit) { _, id in
+            guard let id, let f = model.friends?.friends.first(where: { $0.id == id }) else { return }
+            model.pendingVisit = nil
+            let shutting = stage == .open
+            closeBook()
+            Task {
+                if shutting && !reduceMotion { try? await Task.sleep(for: .milliseconds(700)) }
+                go(to: Visit(f), loading: f.id)
+            }
+        }
         .sheet(isPresented: $picking) {
             FriendPicker(friends: model.friends?.friends ?? []) { f in
                 picking = false
-                go(to: Visit(f))
+                go(to: Visit(f), loading: f.id)
             }
         }
         .overlay(alignment: .bottomTrailing) { if visit == nil { pocketButton.animation(Motion.pop, value: view.world?.pocket.isEmpty ?? true) } }
@@ -253,14 +264,27 @@ struct WorldHome: View {
     }
 
     /// Into a friend's island (nil: home): the iris closes on this one and opens on the other.
-    private func go(to next: Visit?) {
+    /// Their own island is asked for while the iris closes, so the other side opens on it (or on a stock island if
+    /// it can't be had).
+    private func go(to next: Visit?, loading id: String? = nil) {
+        let fetch = id.map { id in Task { await model.visitIsland(id) } }
+        // Never left in the dark: past 3 seconds the visit goes ahead on a stock island.
+        if let fetch { Task { try? await Task.sleep(for: .seconds(3)); fetch.cancel() } }
         if reduceMotion {
-            withAnimation(Motion.base) { visit = next }
+            Task {
+                var v = next
+                v?.things = await fetch?.value
+                withAnimation(Motion.base) { visit = v }
+            }
             return
         }
         withAnimation(.easeIn(duration: 0.4)) { iris = 0 } completion: {
-            visit = next
-            withAnimation(.easeOut(duration: 0.5).delay(0.08)) { iris = 1 }
+            Task {
+                var v = next
+                v?.things = await fetch?.value
+                visit = v
+                withAnimation(.easeOut(duration: 0.5).delay(0.08)) { iris = 1 }
+            }
         }
     }
 
@@ -959,6 +983,8 @@ struct Visit: Equatable {
     let name: String
     let sheet: String
     let island: WorldMap.Island
+    /// Their own island, once it has come in.
+    var things: WorldThings?
 
     init(_ f: Friend) {
         id = f.id

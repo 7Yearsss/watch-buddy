@@ -171,6 +171,27 @@ describe("waves", () => {
   });
 });
 
+describe("island visits", () => {
+  it("a friend's island shows what they built, and they hear you came once a day", async () => {
+    const t = setup();
+    await t.player("water");
+    const b = await t.player("fire");
+    const code = (await t.call("GET", "/v1/friends")).body.code as string;
+    t.as(0);
+    await t.call("POST", "/v1/friends", { code });
+    const seen = await t.call("POST", `/v1/friends/${b}/visit`);
+    expect(seen.status).toBe(200);
+    expect(seen.body.stageSteps.length).toBeGreaterThan(1);
+    expect(Array.isArray(seen.body.placed)).toBe(true);
+    expect(seen.body.pocket).toBeUndefined();
+    await t.call("POST", `/v1/friends/${b}/visit`);
+    t.as(1);
+    const feed = (await t.call("GET", "/v1/game")).body.feed as { text: string }[];
+    expect(feed.filter((f) => f.text.includes("逛了一圈")).length).toBe(1);
+    expect((await t.call("POST", "/v1/friends/nobody/visit")).status).toBe(404);
+  });
+});
+
 describe("invite page", () => {
   it("shows whose pet it is and opens the app", async () => {
     const store = memoryStore();

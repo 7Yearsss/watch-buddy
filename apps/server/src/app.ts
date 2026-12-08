@@ -19,6 +19,7 @@ import {
   noteCheer,
   receiveCheer,
   receiveWave,
+  receiveCaller,
   sendWave,
   setSky,
   openGift,
@@ -63,9 +64,10 @@ import { friendsView, nameOf, namesOf, TOGETHER_GOAL, togetherKey, weekSteps, re
 import { squadView, SQUAD_MAX } from "./squads";
 import { privacyPage } from "./legal";
 import { AccountInfo, AppleNoticeBody, AppleSignInBody, PlusSyncBody, WorldActionBody } from "./schema";
+import { FriendIsland } from "./schema";
 import { TopperBody, SkyBody, CatchBody, CatchOutcome, GiftOpened, PartnerBody, SquadInviteBody, SquadJoinBody, SquadView, TitleBody } from "./schema";
 import type { DayRow, Store } from "./store";
-import { petView, weeks } from "./view";
+import { islandView, petView, weeks } from "./view";
 import { say, talk, isHeavy, heavyReply, type Facts, type Gateway, type Promise_ } from "./ai";
 
 export interface Deps {
@@ -1051,6 +1053,21 @@ export function createApp(deps: Deps) {
         await mutate(friendId, (s) => ({ state: receiveWave(s, userId, namesOf(me)), result: null }));
       }
       return c.json(await friendsFor(userId, c.get("locale")), 200);
+    },
+  );
+
+  // ───── look round a friend's island (they hear who came, once a day) ─────
+
+  app.openapi(
+    createRoute({ method: "post", path: "/v1/friends/{id}/visit", operationId: "visitFriend", summary: "Look round a friend's island: what they've built and planted; they get a line that you came", ...authed, request: { params: z.object({ id: z.string() }) }, responses: { 200: json(FriendIsland, "Their island"), 401: errors[401], 404: err("Not a friend") } }),
+    async (c) => {
+      const userId = c.get("userId");
+      const friendId = c.req.valid("param").id;
+      if (!(await store.friendIds(userId)).includes(friendId)) throw new ApiFailure(404, "not_friend", "Not on your friends list");
+      if (!(await store.getGame(friendId))) throw new ApiFailure(404, "no_game", "They have no pet");
+      const me = (await load(userId)).state;
+      const them = await mutate<GameState>(friendId, (s) => { const next = receiveCaller(s, userId, namesOf(me)); return next === s ? { done: s } : { state: next, result: next }; });
+      return c.json(islandView(them, nameOf(them, c.get("locale"))), 200);
     },
   );
 
