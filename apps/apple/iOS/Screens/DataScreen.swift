@@ -711,7 +711,7 @@ struct DayCard: View {
                 HStack(spacing: 8) {
                     measure("shoeprints.fill", "步数", day.steps.map { "\($0)" }, usual: view.usual?.steps, value: day.steps.map(Double.init))
                     measure("moon.fill", "睡眠", day.sleep.map(Self.hm), usual: view.usual?.sleepMinutes, value: day.sleep.map(Double.init))
-                    measure("figure.run", "运动", day.move.map { String(localized: "\($0) 分") }, usual: nil, value: nil)
+                    measure("figure.run", "运动", day.move.map { String(localized: "\($0) 分") }, usual: view.usual.map { $0.cardioMinutes + $0.strengthMinutes }, value: day.move.map(Double.init))
                 }
                 Divider().overlay(Palette.faint.opacity(0.5))
                 HStack(spacing: 14) {
@@ -731,6 +731,17 @@ struct DayCard: View {
         .surface()
     }
 
+    private struct Trend { let icon: String; let color: Color; let name: LocalizedStringKey }
+
+    /// Above, below or about your usual (within 10%); nil when there's nothing to compare.
+    private static func trend(_ value: Double?, _ usual: Double?) -> Trend? {
+        guard let value, let usual, usual > 0 else { return nil }
+        let r = value / usual
+        if r >= 1.1 { return Trend(icon: "arrow.up", color: Palette.good, name: "比平时多") }
+        if r <= 0.9 { return Trend(icon: "arrow.down", color: Palette.bad, name: "比平时少") }
+        return Trend(icon: "equal", color: Tone.muted, name: "和平时差不多")
+    }
+
     /// A measure: its icon and name, the number, and how it sat against your usual.
     private func measure(_ icon: String, _ name: LocalizedStringKey, _ text: String?, usual: Double?, value: Double?) -> some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -738,12 +749,11 @@ struct DayCard: View {
                 .font(.caption.weight(.semibold)).foregroundStyle(Tone.muted)
             HStack(spacing: 4) {
                 Text(verbatim: text ?? "—").font(.headline.monospacedDigit()).lineLimit(1).minimumScaleFactor(0.7)
-                if let usual, let value, usual > 0 {
-                    let r = value / usual
-                    Image(systemName: r >= 1.1 ? "arrow.up" : r <= 0.9 ? "arrow.down" : "equal")
+                if let trend = Self.trend(value, usual) {
+                    Image(systemName: trend.icon)
                         .font(.caption2.weight(.bold))
-                        .foregroundStyle(r >= 1.1 ? Palette.good : r <= 0.9 ? Palette.bad : Tone.muted)
-                        .accessibilityLabel(Text(r >= 1.1 ? "比平时多" : r <= 0.9 ? "比平时少" : "和平时差不多"))
+                        .foregroundStyle(trend.color)
+                        .accessibilityLabel(Text(trend.name))
                 }
             }
         }
