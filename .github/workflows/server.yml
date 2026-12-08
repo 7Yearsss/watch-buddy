@@ -67,6 +67,8 @@ jobs:
             echo "== $1 effort=${2:-unset}: status $code in $(( ($(date +%s%N) - start) / 1000000 )) ms"
             jq -c '{content: .choices[0].message.content, finish: .choices[0].finish_reason, usage, error: .error.message}' out.json 2>/dev/null || head -c 300 out.json; echo
           }
+          # every model the gateway offers this key (OpenAI-compatible /models)
+          curl -s -m 20 "${AI_URL%/chat/completions}/models" -H "authorization: Bearer $AI_KEY" | jq -r '.data[]?.id' | sed 's/^/model: /'
           case "$AI_MODEL" in *gemini*lite*) eff=minimal;; *gemini*) eff=none;; *gpt-oss*) eff=low;; *) eff=;; esac
           ask "$AI_MODEL" "$eff"
           # on Groq, also the neighbours, so a switch is a measured one
