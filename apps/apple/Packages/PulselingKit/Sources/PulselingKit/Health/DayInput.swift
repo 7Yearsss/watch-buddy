@@ -26,6 +26,12 @@ public struct DayInput: Codable, Equatable, Sendable {
     public var respiratory: [Reading]?
     /// Cardio fitness estimated that day (`vo2Max`, mL/kg/min), if the watch made one.
     public var vo2Max: Double?
+    /// Landmarks (docs/design/39 §3): minutes in daylight, mindful minutes, whether a mood was logged, and the heart
+    /// rate's drop one minute after a workout (bpm). Read only once their permission was asked for.
+    public var daylightMinutes: Double?
+    public var mindfulMinutes: Double?
+    public var moodLogged: Bool?
+    public var hrRecovery: Double?
 
     public init(
         date: String, steps: Double? = nil, activeEnergyKcal: Double? = nil, flightsClimbed: Double? = nil, distanceKm: Double? = nil,

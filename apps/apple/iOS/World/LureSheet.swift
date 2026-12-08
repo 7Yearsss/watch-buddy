@@ -36,6 +36,9 @@ struct LureSheet: View {
                 if !visitors.isEmpty { guests }
                 if !pocket.isEmpty { pocketRow }
                 shop
+                if let lms = world?.landmarks, !lms.isEmpty {
+                    LandmarkShop(model: model, landmarks: lms.map { .init(id: $0.id.rawValue, price: $0.price, built: $0.built, lit: model.landmarkLit($0.id.rawValue) || $0.litYesterday) }, beans: beans)
+                }
             }
             .padding(20)
         }

@@ -583,6 +583,30 @@ final class AppModel {
     // MARK: The small world's things (docs/design/14)
 
     /// Set something out for visitors, take it back, or buy in the shop. Today's visitors are drawn again.
+    /// Whether today (as the phone reads it) lights a landmark: the same lines as the server's (game landmarks.ts).
+    func landmarkLit(_ id: String) -> Bool {
+        guard let d = todayRow else { return false }
+        switch id {
+        case "sunflower": return (d.daylightMinutes ?? 0) >= 30
+        case "lantern": return (d.mindfulMinutes ?? 0) >= 3 || d.moodLogged == true
+        case "vane": return (d.hrRecovery ?? 0) > 0
+        default: return false
+        }
+    }
+
+    /// Build a landmark (docs/design/39 §3), then ask for the one kind of health data that lights it, and read today again.
+    func build(_ landmark: String) async {
+        await lure(.buy(item: "landmark-\(landmark)"))
+        let extra: HealthReader.Extra? = switch landmark {
+        case "sunflower": .daylight
+        case "lantern": .mindful
+        case "vane": .recovery
+        default: nil
+        }
+        if let extra, !demo, HealthReader.isAvailable { try? await reader.requestAccess(extra) }
+        await refreshToday()
+    }
+
     func lure(_ action: WorldAction) async {
         if demo { return }
         do {

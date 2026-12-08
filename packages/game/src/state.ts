@@ -87,6 +87,7 @@ import { gatheredToday, greetedToday, LAND_RESIDENTS, landItem, landOpen, reside
 import { bump as bumpNeeds, CATCH_MOOD, comeHome, FOOD_FULL, goOut, OutingRefusal, stroke, type Needs, type Outing, type Return } from "./outing";
 import { CHALLENGE_GROWTH, CHALLENGE_ITEMS, stepChallenge, type Challenge } from "./challenge";
 import { badges } from "./badges";
+import { landmarkOf, LANDMARKS, LANDMARK_BEANS, lit as landmarkLit, vaneGain, VANE_BEANS } from "./landmarks";
 import { checkMilestones, FREEZE_MAX, FREEZE_PRICE, seedMilestones, type Milestone } from "./streak";
 import { fits, furnitureOf, FURNITURE_EACH_MAX, roomCare, roomSlots, STARTER_ROOM } from "./room";
 import { firstWish, pickWish, wishKept, wishResultLine, wishReward, WISH_GROWTH, type Wish } from "./wish";
@@ -482,6 +483,7 @@ export function liveDay(prev: GameState, input: DayInput): GameState {
   s.world.beans += dayBeans(day, usualSleep(s.history, date), !!ready && ready.score < REST_BELOW);
   closeGuideWeeks(s, date);
   vo2Record(s, day.vo2Max);
+  landmarkDay(s, day);
   checkMilestones(s);
   // Last night's rod: one left unreeled is brought in now, and tonight's goes down.
   if (s.world.rod && !s.world.rod.reeled) reelIn(s);
@@ -1257,6 +1259,8 @@ export interface WorldState {
   /** What's set out at each of the four places to bring visitors (docs/design/18). */
   spots: Partial<Record<LureSpot, string[]>>;
   /** Heartbeat beans: earned by living (steps, sleep, workouts) and from visitors, spent in the shop. */
+  /** Landmarks built (docs/design/39 §3). */
+  landmarks?: string[];
   beans: number;
   /** Species id → hearts from visits; HEARTS_TO_CAPTURE befriends it for good. */
   hearts: Record<string, number>;
@@ -1382,6 +1386,20 @@ function closeGuideWeeks(s: GameState, date: string) {
     s.guideMet = (s.guideMet ?? 0) + 1;
     s.world.beans += GUIDE_BEANS;
     s.feed.unshift({ date: s.today, text: msg("feed.guide", { n: GUIDE_BEANS }), kind: "info" });
+  }
+}
+
+/** Landmarks lit by the day just settled pay their beans; on the first of a month a quicker recovery moves the vane. */
+function landmarkDay(s: GameState, day: DailyHealth) {
+  const built = s.world.landmarks ?? [];
+  if (!built.length || !day.worn) return;
+  for (const l of LANDMARKS) if (built.includes(l.id) && landmarkLit(l.id, day)) s.world.beans += LANDMARK_BEANS;
+  if (built.includes("vane")) {
+    const gain = vaneGain(s.history, s.today);
+    if (gain !== null && gain >= 1) {
+      s.world.beans += VANE_BEANS;
+      s.feed.unshift({ date: s.today, text: msg("feed.vane", { v: Math.round(gain), n: VANE_BEANS }), kind: "info" });
+    }
   }
 }
 
@@ -1643,6 +1661,14 @@ export function worldAct(prev: GameState, a: WorldAction, now = Date.now()): Gam
       break;
     }
     case "buy": {
+      const lm = landmarkOf(a.item);
+      if (lm) {
+        if ((w.landmarks ?? []).includes(lm.id)) throw new WorldRefusal("enough");
+        if (w.beans < lm.price) throw new WorldRefusal("not_enough_beans");
+        w.beans -= lm.price;
+        w.landmarks = [...(w.landmarks ?? []), lm.id];
+        break;
+      }
       if (a.item === "freeze") {
         if ((s.freezes ?? 0) >= FREEZE_MAX) throw new WorldRefusal("enough");
         if (w.beans < FREEZE_PRICE) throw new WorldRefusal("not_enough_beans");

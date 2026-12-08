@@ -64,6 +64,11 @@ export interface DailyHealth {
   /** Training load: minutes weighted by heart-rate reserve band (1 at 50–60% … 5 at 90%+). */
   trimp?: number;
   workouts?: WorkoutLog[];
+  /** Landmarks (docs/design/39 §3): daylight minutes, mindful minutes, a mood logged, heart-rate drop a minute after a workout. */
+  daylightMinutes?: number;
+  mindfulMinutes?: number;
+  moodLogged?: boolean;
+  hrRecovery?: number;
 }
 
 export interface WorkoutLog {

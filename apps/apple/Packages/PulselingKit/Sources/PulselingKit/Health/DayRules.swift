@@ -96,6 +96,10 @@ public enum DayRules {
         }
         if !log.isEmpty { out.workouts = log }
         out.vo2Max = input.vo2Max.map(round1)
+        out.daylightMinutes = input.daylightMinutes.map(round0)
+        out.mindfulMinutes = input.mindfulMinutes.map(round0)
+        out.moodLogged = input.moodLogged == true ? true : nil
+        out.hrRecovery = input.hrRecovery.map(round0)
         out.cardioMinutes = round0(cardioMinutes)
         out.strengthMinutes = round0(strengthMinutes)
         out.intervalMinutes = round0(intervalMinutes)

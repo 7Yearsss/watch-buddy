@@ -31,6 +31,19 @@ public final class HealthReader: @unchecked Sendable { // HKHealthStore is docum
         HKQuantityType(.vo2Max),
     ]
 
+    /// Asked only when a landmark that needs them is built (docs/design/39 §3), so nobody is asked up front.
+    public enum Extra: String, Sendable { case daylight, mindful, recovery }
+    public static func types(_ e: Extra) -> Set<HKObjectType> {
+        switch e {
+        case .daylight: [HKQuantityType(.timeInDaylight)]
+        case .mindful: [HKCategoryType(.mindfulSession), HKSampleType.stateOfMindType()]
+        case .recovery: [HKQuantityType(.heartRateRecoveryOneMinute)]
+        }
+    }
+    public func requestAccess(_ e: Extra) async throws {
+        try await store.requestAuthorization(toShare: [], read: Self.types(e))
+    }
+
     /// True when some of `readTypes` have never been asked for (a newer version reads more): ask again, in context.
     public func needsAsking() async -> Bool {
         (try? await store.statusForAuthorizationRequest(toShare: [], read: Self.readTypes)) == .shouldRequest
@@ -79,6 +92,13 @@ public final class HealthReader: @unchecked Sendable { // HKHealthStore is docum
             .init(minute: minute($0.startDate), value: $0.quantity.doubleValue(for: .count().unitDivided(by: .minute())), manual: manual($0))
         }
         input.vo2Max = try await average(.vo2Max, HKUnit(from: "ml/kg*min"), day)
+        // Landmark data: nothing comes back until its permission was given, which is fine.
+        input.daylightMinutes = try? await sum(.timeInDaylight, .minute(), day)
+        let mindful = (try? await categorySamples(.mindfulSession, day)) ?? []
+        input.mindfulMinutes = mindful.isEmpty ? nil : mindful.reduce(0) { $0 + $1.endDate.timeIntervalSince($1.startDate) / 60 }
+        let moods = try? await HKSampleQueryDescriptor(predicates: [.sample(type: HKSampleType.stateOfMindType(), predicate: day)], sortDescriptors: []).result(for: store)
+        input.moodLogged = (moods?.isEmpty == false) ? true : nil
+        input.hrRecovery = try? await average(.heartRateRecoveryOneMinute, .count().unitDivided(by: .minute()), day)
         input.workouts = try await workouts(day).map {
             .init(activity: Self.activityName($0.workoutActivityType), start: minute($0.startDate), end: minute($0.endDate), manual: manual($0))
         }

@@ -34,6 +34,11 @@ public struct DailyHealth: Codable, Equatable, Sendable {
     public var trimp: Double?
     /// The day's workouts one by one (started that day, typed-in ones left out).
     public var workouts: [Workout]?
+    /// Minutes in daylight (watch), mindful minutes, a mood logged, the heart rate's drop a minute after a workout.
+    public var daylightMinutes: Double?
+    public var mindfulMinutes: Double?
+    public var moodLogged: Bool?
+    public var hrRecovery: Double?
 
     public struct Workout: Codable, Equatable, Sendable {
         /// The `HKWorkoutActivityType` case name.

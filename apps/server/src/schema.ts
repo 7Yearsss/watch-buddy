@@ -44,6 +44,10 @@ export const DayHealth = z
       .max(20)
       .optional()
       .openapi({ description: "The day's workouts one by one" }),
+    daylightMinutes: n(1_440).openapi({ description: "Minutes in daylight (watch)" }),
+    mindfulMinutes: n(1_440).openapi({ description: "Mindful minutes" }),
+    moodLogged: z.boolean().optional().openapi({ description: "A mood or emotion was logged" }),
+    hrRecovery: n(120).openapi({ description: "Heart rate drop one minute after a workout (bpm), the day's average" }),
   })
   .strict()
   .openapi("DayHealth");
@@ -110,6 +114,10 @@ export const WorldView = z
     stageSteps: z.array(z.number()).openapi({ description: "Growth steps each stage opens at (stage 0 is 0)" }),
     growSteps: z.number().int().openapi({ description: "Steps from seed to harvest" }),
     bitesLeft: z.number().int().openapi({ description: "How many more things it can eat today (snacks and crops share it)" }),
+    landmarks: z
+      .array(z.object({ id: z.enum(["sunflower", "lantern", "vane"]), price: z.number().int(), built: z.boolean(), litYesterday: z.boolean() }))
+      .optional()
+      .openapi({ description: "Landmarks (docs/design/39 §3): buy with the world action buy, item landmark-<id>; the body lights them" }),
     spots: z.array(z.object({ spot: z.string(), items: z.array(z.string()), open: z.boolean() })).optional().openapi({ description: "Newer servers only. The four places to set things out for visitors (fire, pond, garden, rock), what's there, and whether the world has grown to it" }),
     beans: z.number().int().optional().openapi({ description: "Heartbeat beans to spend in the shop" }),
     hearts: z.array(z.object({ species: z.string(), n: z.number().int() })).optional().openapi({ description: "Hearts from visits per species; three befriend it" }),
@@ -561,6 +569,7 @@ export const PetView = z
               minutes: z.number(),
               avgHr: z.number().nullable(),
               trimp: z.number().nullable(),
+              recovery: z.number().nullable().openapi({ description: "That day's heart-rate drop a minute after a workout (bpm)" }),
             }),
           )
           .openapi({ description: "Workouts over the last 14 days, newest first" }),

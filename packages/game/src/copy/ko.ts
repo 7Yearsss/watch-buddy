@@ -257,6 +257,7 @@ export const ko: Record<string, string> = {
   "feed.guide": "이번 주 네 가지 모두 달성: 운동·근력·걸음·수면, 콩 +{n}",
   "feed.vo2": "심폐 체력 최고 기록: VO₂max {v}, 콩 +{n}",
   "feed.freeze": "프리즈로 이번 주를 지켰어요, 연속 유지 ❄️",
+  "feed.vane": "운동 후 심박 회복이 {v}회/분 빨라졌어요, 풍향계가 더 빨리 돌아요. 콩 +{n}",
   "feed.together": "이번 주에 {name}님과 함께 링을 전부 채웠어요!",
   "feed.gift": "{name}님의 선물: {item}",
   "feed.catch": "과일 {n}개를 잡았어요",

@@ -359,7 +359,7 @@ struct RhythmCard: View {
 /// The last two weeks' workouts, newest first: what, how long, how hard the heart worked (average), and the training
 /// load it carried (TRIMP: minutes weighted by heart-rate zone), which is what earns the bigger workout beans.
 struct WorkoutLog: View {
-    struct Item: Hashable { let date: String; let activity: String; let kind: String; let minutes: Double; let avgHr: Double?; let trimp: Double? }
+    struct Item: Hashable { let date: String; let activity: String; let kind: String; let minutes: Double; let avgHr: Double?; let trimp: Double?; var recovery: Double? = nil }
     let items: [Item]
     let tiers: [BeanEarn.Tier]
     var limit = 6
@@ -412,6 +412,17 @@ struct WorkoutLog: View {
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(Text("平均心率"))
                 .accessibilityValue(Text(verbatim: "\(Int(hr.rounded()))"))
+            }
+            if let rec = w.recovery {
+                // How far the heart rate fell in the minute after (docs/design/39 §3.2): quicker is fitter.
+                HStack(spacing: 1) {
+                    Image(systemName: "arrow.down").font(.system(size: 8, weight: .heavy))
+                    Text(verbatim: "\(Int(rec.rounded()))").font(.caption.monospacedDigit())
+                }
+                .foregroundStyle(Palette.good)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text("心率恢复"))
+                .accessibilityValue(Text(verbatim: "\(Int(rec.rounded()))"))
             }
             load(w.trimp)
         }

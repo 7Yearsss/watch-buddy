@@ -155,6 +155,7 @@ export const en: Record<string, string> = {
   "feed.guide": "All four this week: activity, strength, steps, sleep. +{n} beans",
   "feed.vo2": "Cardio fitness at a new best: VO₂max {v}. +{n} beans",
   "feed.freeze": "A freeze kept the week: the run goes on ❄️",
+  "feed.vane": "Heart rate settles {v} bpm quicker after workouts: the vane spins faster. +{n} beans",
   "feed.together": "Walked the whole ring with {name} this week!",
   "feed.gift": "A gift from {name}: {item}",
   "feed.catch": "Caught {n} fruit",

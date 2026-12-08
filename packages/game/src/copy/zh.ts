@@ -155,6 +155,7 @@ export const zh: Record<string, string> = {
   "feed.guide": "这周四项都达标了：运动、力量、步数、睡眠，+{n} 豆",
   "feed.vo2": "心肺适能创新高：VO₂max {v}，+{n} 豆",
   "feed.freeze": "冰冻保住了这周，连续没断 ❄️",
+  "feed.vane": "运动后心率回落快了 {v} 次/分，风向标转得更快了，+{n} 豆",
   "feed.together": "和{name}这周一起走满了！",
   "feed.gift": "{name}送来一份礼物：「{item}」",
   "feed.catch": "接住了 {n} 个果子",

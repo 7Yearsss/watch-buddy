@@ -83,7 +83,8 @@ struct WorldHome: View {
                 active: visit == nil && stage != .open,  // hidden under the open book: let it rest
                 onBoard: { boardShown = true },
                 onTent: { roomShown = true },
-                health: health
+                health: health,
+                landmarks: Dictionary((view.world?.landmarks ?? []).filter(\.built).map { ($0.id.rawValue, model.landmarkLit($0.id.rawValue) || $0.litYesterday) }, uniquingKeysWith: { a, _ in a })
             )
             if let visit {
                 WorldView(

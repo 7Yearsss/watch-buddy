@@ -257,6 +257,7 @@ export const ja: Record<string, string> = {
   "feed.guide": "今週は4つとも達成：運動・筋トレ・歩数・睡眠、豆 +{n}",
   "feed.vo2": "心肺フィットネスが自己ベスト：VO₂max {v}、豆 +{n}",
   "feed.freeze": "フリーズで今週をキープ、連続は続くよ ❄️",
+  "feed.vane": "運動後の心拍の戻りが {v} 拍/分 速くなった、風見鶏がよく回る。豆 +{n}",
   "feed.together": "今週は{name}といっしょにリングを全部歩いたよ！",
   "feed.gift": "{name}からのプレゼント：{item}",
   "feed.catch": "くだものを{n}個キャッチ",

@@ -99,7 +99,7 @@ struct DataScreen: View {
                 if let f = view.fitness, !f.workouts.isEmpty {
                     VStack(alignment: .leading, spacing: 12) {
                         SectionHeader(title: "最近两周的训练")
-                        WorkoutLog(items: f.workouts.map { .init(date: $0.date, activity: $0.activity, kind: $0.kind.rawValue, minutes: $0.minutes, avgHr: $0.avgHr, trimp: $0.trimp) },
+                        WorkoutLog(items: f.workouts.map { .init(date: $0.date, activity: $0.activity, kind: $0.kind.rawValue, minutes: $0.minutes, avgHr: $0.avgHr, trimp: $0.trimp, recovery: $0.recovery) },
                                    tiers: (view.beanRules?.loadTiers ?? []).map { BeanEarn.Tier(at: Double($0.at), beans: $0.beans) })
                             .surface()
                     }

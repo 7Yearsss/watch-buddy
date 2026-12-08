@@ -33,3 +33,17 @@ describe("weeks in a row and freezes (docs/design/39 §2.1)", () => {
     expect(ids).toContain("day-7");
   });
 });
+
+describe("landmarks (docs/design/39 §3)", () => {
+  it("are built with beans and pay when the body lights them", () => {
+    let s: GameState = createGame({ userId: "lm-1", starter: "fire", installDate: "2026-03-02", history: [] });
+    s.world.beans = 120;
+    s = worldAct(s, { action: "buy", item: "landmark-sunflower" }, Date.now());
+    expect(s.world.landmarks).toEqual(["sunflower"]);
+    expect(s.world.beans).toBe(0);
+    expect(() => worldAct(s, { action: "buy", item: "landmark-sunflower" }, Date.now())).toThrow();
+    const dark = liveDay(s, { ...lazy, daylightMinutes: 5 } as never).world.beans;
+    const sunny = liveDay(s, { ...lazy, daylightMinutes: 45 } as never).world.beans;
+    expect(sunny - dark).toBe(3);
+  });
+});

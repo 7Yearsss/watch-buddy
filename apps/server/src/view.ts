@@ -77,6 +77,8 @@ import {
   landOpen,
   LANDS,
   guideStreak,
+  LANDMARKS,
+  lit as landmarkLit,
   FREEZE_MAX,
   FREEZE_PRICE,
 } from "@pulseling/game";
@@ -154,7 +156,7 @@ function fitnessView(s: GameState) {
     vo2Beans: VO2_BEANS,
     workouts: s.history
       .filter((d) => d.date >= addDays(s.today, -14))
-      .flatMap((d) => (d.workouts ?? []).map((w) => ({ date: d.date, activity: w.activity, kind: w.kind, minutes: w.minutes, avgHr: w.avgHr ?? null, trimp: w.trimp ?? null })))
+      .flatMap((d) => (d.workouts ?? []).map((w) => ({ date: d.date, activity: w.activity, kind: w.kind, minutes: w.minutes, avgHr: w.avgHr ?? null, trimp: w.trimp ?? null, recovery: d.hrRecovery ?? null })))
       .reverse(),
     stimulus: { ...stimulusLines(s.history, s.today, ready?.grade), perMinute: STIM_PER_MIN },
     grew: grewFrom(s.history.filter((d) => d.date < s.today), usualSleep(s.history, addDays(s.today, -1))),
@@ -434,6 +436,10 @@ export function petView(s: GameState, locale: Locale = "zh") {
       hearts: Object.entries(s.world.hearts).map(([species, n]) => ({ species, n })),
       visits: s.world.visits.list.map((v) => ({ ...v, date: s.world.visits.date, ate: v.ate ?? null, beans: v.gift && "beans" in v.gift ? v.gift.beans : 0, item: v.gift && "item" in v.gift ? v.gift.item : null, gift: undefined })),
       shop: SHOP,
+      landmarks: LANDMARKS.map((l) => {
+        const y = s.history.filter((d) => d.date < s.today).at(-1);
+        return { id: l.id, price: l.price, built: (s.world.landmarks ?? []).includes(l.id), litYesterday: y ? landmarkLit(l.id, y) : false };
+      }),
       room: (() => {
         const r = roomOf(s.world);
         return {

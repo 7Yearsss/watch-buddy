@@ -352,6 +352,10 @@ final class WorldEngine {
     /// Full, clean and happy, 0–100 (docs/design/19): they only change how it looks.
     var needs: (full: Double, clean: Double, mood: Double) = (80, 80, 80)
 
+    /// Landmarks built (docs/design/39 §3) and whether the body lit each today. Home island only.
+    var landmarks: [String: Bool] = [:]
+    private static let landmarkSpots: [String: (x: Double, y: Double)] = ["sunflower": (206, 392), "lantern": (112, 352), "vane": (64, 276)]
+
     /// The body today (docs/design/39 §1.1, §1.6): the training stimulus zone (0 warm-up, 1 effective, 2 enough,
     /// 3 over), whether last night made it stronger (shown once), and days until it can evolve.
     struct Body: Equatable { var zone = 0; var grew = false; var evolveIn: Int? = nil }
@@ -1775,6 +1779,9 @@ final class WorldEngine {
         }
         if stage >= 1 { for i in beds.indices where i < map.beds.count { list.append((map.beds[i].y, { self.drawBed(i, c) })) } }
         for e in extras where e.kind != .lily && e.kind != .boat { list.append((e.y, { self.drawExtra(e, c) })) }
+        if map.island == .home && !guest {
+            for (id, on) in landmarks { if let p = Self.landmarkSpots[id] { list.append((p.y, { self.drawLandmark(id, on, p, c) })) } }
+        }
         if pet.mode != .sleep && !pet.unborn && !away { list.append((pet.y, { self.drawPet(c) })) }
         for item in list.sorted(by: { $0.y < $1.y }) { item.draw() }
         // butterflies flutter above everything on the ground
@@ -2389,6 +2396,58 @@ final class WorldEngine {
             c.ctx.restoreGState()
         }
         c.setAlpha(1)
+    }
+
+    /// Landmarks in pixels (no art to use): a sunflower patch whose heads follow the day when lit and droop when not;
+    /// a stone lantern that glows at night when lit, with a streak on the water; a vane that spins when lit.
+    private func drawLandmark(_ id: String, _ on: Bool, _ p: (x: Double, y: Double), _ c: PixelCanvas) {
+        let x = p.x.rounded(), y = p.y.rounded()
+        switch id {
+        case "sunflower":
+            let stem = CGColor.hex("#4f9a3c"), leaf = CGColor.hex("#62b04a")
+            let petal = on ? CGColor.hex("#f8c62a") : CGColor.hex("#c4a052"), seed = CGColor.hex("#6b4420")
+            let hour = Double(Calendar.current.component(.hour, from: .now))
+            // Lit heads lean toward the sun (east in the morning, west in the evening); unlit ones droop.
+            let lean = on ? max(-2, min(2, ((hour - 13) / 3).rounded())) : 0
+            for (i, o) in [(-14.0, 0.0), (-4.0, -4.0), (6.0, 1.0), (14.0, -3.0), (-9.0, 8.0), (9.0, 9.0)].enumerated() {
+                let sx = x + o.0, sy = y + o.1, h = 13.0 + Double(i % 3) * 2
+                shadow(c, sx, sy, 4, 1)
+                c.rect(sx, sy - h, 1, h, stem)
+                c.rect(sx + 1, sy - h / 2, 2, 1, leaf)
+                let hx = sx + lean, hy = sy - h - (on ? 4 : 1)
+                c.rect(hx - 2, hy - 1, 5, 5, petal); c.rect(hx - 3, hy, 7, 3, petal)
+                c.rect(hx - 1, hy, 3, 3, seed)
+            }
+        case "lantern":
+            let stone = CGColor.hex("#9a968c"), dark = CGColor.hex("#6e6a62")
+            shadow(c, x, y, 7, 2)
+            c.rect(x - 5, y - 3, 10, 3, dark)
+            c.rect(x - 1, y - 9, 3, 6, stone)
+            c.rect(x - 4, y - 16, 9, 7, stone)
+            let night = time == .night || time == .dawn
+            let glow = on && night
+            c.rect(x - 2, y - 15, 5, 5, glow ? CGColor.hex("#ffd760") : dark)
+            c.rect(x - 6, y - 18, 13, 2, stone); c.rect(x - 1, y - 20, 3, 2, stone)
+            if glow {
+                c.setAlpha(0.18 + 0.06 * sin(t * 2))
+                c.oval(x, y - 13, 14, 12, .hex("#ffe08a"))
+                c.setAlpha(0.35)
+                c.rect(x - 14, y + 4, 10, 1, .hex("#ffe08a")); c.rect(x - 11, y + 6, 6, 1, .hex("#ffe08a"))
+                c.setAlpha(1)
+            }
+        default:
+            let iron = CGColor.hex("#4a4448")
+            shadow(c, x, y, 5, 1)
+            c.rect(x, y - 26, 1, 26, iron)
+            c.rect(x - 2, y - 2, 5, 2, iron)
+            // The arrow spins when lit, else points the way the wind last blew.
+            let a = on && !reduceMotion ? t * 2.4 : 0.6
+            let dx = cos(a) * 7, dy = sin(a) * 2
+            c.rect(x + min(0, dx), y - 24 + min(0, dy), max(1, abs(dx)), 1, iron)
+            c.rect(x + dx - 1, y - 25 + dy, 3, 3, .hex("#d9503f"))
+            c.rect(x - dx - 1, y - 24 - dy, 2, 2, iron)
+            c.rect(x - 1, y - 28, 3, 2, iron)
+        }
     }
 
     private func heart(_ c: PixelCanvas, _ x: Double, _ y: Double) {

@@ -42,6 +42,8 @@ struct WorldView: View {
     var onTent: (() -> Void)? = nil
     /// Today's training, last night's growth and the days to evolving, for its reactions (WorldEngine.Body).
     var health = WorldEngine.Body()
+    /// Landmarks built, and whether each is lit today.
+    var landmarks: [String: Bool] = [:]
 
     @State private var engine: WorldEngine?
     /// The world's stage already seen opening (-1: never), so each opening plays once.
@@ -89,6 +91,7 @@ struct WorldView: View {
             }
             engine?.reduceMotion = reduceMotion
             engine?.setBody(health)
+            engine?.landmarks = landmarks
             engine?.bloom = bloom
             engine?.goalMet = goalMet
             engine?.giftsWaiting = giftsWaiting
@@ -120,6 +123,7 @@ struct WorldView: View {
         }
         .onChange(of: giftsWaiting) { _, n in engine?.giftsWaiting = n }
         .onChange(of: health) { _, b in engine?.setBody(b) }
+        .onChange(of: landmarks) { _, l in engine?.landmarks = l }
         .onChange(of: snacks) { _, n in engine?.snacks = n }
         .onChange(of: feedsLeft) { _, n in engine?.feedsLeft = n }
         .onChange(of: reduceMotion) { _, on in engine?.reduceMotion = on }

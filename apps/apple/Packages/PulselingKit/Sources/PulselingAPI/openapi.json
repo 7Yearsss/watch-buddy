@@ -1419,6 +1419,13 @@
                         "number",
                         "null"
                       ]
+                    },
+                    "recovery": {
+                      "type": [
+                        "number",
+                        "null"
+                      ],
+                      "description": "That day's heart-rate drop a minute after a workout (bpm)"
                     }
                   },
                   "required": [
@@ -1427,7 +1434,8 @@
                     "kind",
                     "minutes",
                     "avgHr",
-                    "trimp"
+                    "trimp",
+                    "recovery"
                   ]
                 },
                 "description": "Workouts over the last 14 days, newest first"
@@ -2707,6 +2715,38 @@
             "type": "integer",
             "description": "How many more things it can eat today (snacks and crops share it)"
           },
+          "landmarks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "enum": [
+                    "sunflower",
+                    "lantern",
+                    "vane"
+                  ]
+                },
+                "price": {
+                  "type": "integer"
+                },
+                "built": {
+                  "type": "boolean"
+                },
+                "litYesterday": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "id",
+                "price",
+                "built",
+                "litYesterday"
+              ]
+            },
+            "description": "Landmarks (docs/design/39 §3): buy with the world action buy, item landmark-<id>; the body lights them"
+          },
           "spots": {
             "type": "array",
             "items": {
@@ -3873,6 +3913,28 @@
             },
             "maxItems": 20,
             "description": "The day's workouts one by one"
+          },
+          "daylightMinutes": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1440,
+            "description": "Minutes in daylight (watch)"
+          },
+          "mindfulMinutes": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1440,
+            "description": "Mindful minutes"
+          },
+          "moodLogged": {
+            "type": "boolean",
+            "description": "A mood or emotion was logged"
+          },
+          "hrRecovery": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 120,
+            "description": "Heart rate drop one minute after a workout (bpm), the day's average"
           }
         },
         "required": [
