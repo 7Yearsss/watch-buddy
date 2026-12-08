@@ -105,12 +105,31 @@ const key = env.AI_KEY;
 const models = (env.EVAL_MODELS || env.AI_MODEL || "").split(",").map((m) => m.trim()).filter(Boolean);
 const RUNS = 2;
 
+/** Rate limits (429): wait as long as the gateway says, then ask again; its message is printed once, since a limit
+ *  that stops the exam stops the app too. */
+let told = false;
+const patient: typeof fetch = async (input, init) => {
+  for (let i = 0; ; i++) {
+    const res = await fetch(input, init);
+    if (res.status !== 429 || i >= 4) return res;
+    const h = res.headers;
+    if (!told) {
+      told = true;
+      const limits = [...h.entries()].filter(([k]) => k.startsWith("x-ratelimit") || k === "retry-after").map(([k, v]) => `${k}=${v}`);
+      console.log(`429 from the gateway: ${(await res.text()).slice(0, 300)}
+  ${limits.join(" ")}`);
+    }
+    const after = Number(h.get("retry-after")) || 10;
+    await new Promise((r) => setTimeout(r, Math.min(65, after + 1) * 1000));
+  }
+};
+
 const results: { model: string; name: string; passed: number; ms: number; reply: string; why: string[] }[] = [];
 
 describe.skipIf(!url || !key || !models.length)("talk exam", () => {
   for (const model of models) {
     describe(model, () => {
-      const gateway = openAiGateway(url!, key!, model, fetch, 20000);
+      const gateway = openAiGateway(url!, key!, model, patient, 60000);
       for (const c of CASES) {
         it(c.name, async () => {
           const lang = c.lang ?? "zh";
@@ -136,7 +155,7 @@ describe.skipIf(!url || !key || !models.length)("talk exam", () => {
           }
           results.push({ model, name: c.name, passed, ms: Math.round(ms / RUNS), reply, why });
           expect(why, why.join("\n")).toEqual([]);
-        }, 60000);
+        }, 600000);
       }
     });
   }
