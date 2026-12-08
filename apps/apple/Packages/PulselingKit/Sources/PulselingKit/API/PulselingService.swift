@@ -730,6 +730,9 @@ public struct TalkNote: Codable, Identifiable, Hashable, Sendable {
 public struct TalkNotes: Codable, Sendable {
     public let notes: [TalkNote]
     public let left: Int
+    /// Turns a day (free 5; Plus a quiet ceiling) and characters a turn (free 60, Plus 500).
+    public let limit: Int
+    public let max: Int
 }
 
 /// The pet's answer to something typed.
@@ -737,6 +740,8 @@ public struct Talk: Codable, Sendable {
     public let reply: String?
     public let heavy: Bool
     public let left: Int
+    public let limit: Int
+    public let max: Int
     public let note: TalkNote?
     /// What it wrote down for tomorrow ("走 8000 步"), checked against the real day the morning after.
     public let promise: String?
