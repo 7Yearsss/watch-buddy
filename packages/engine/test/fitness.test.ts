@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDays, bedtimeSpread, dayBeans, guideMet, guideOf, readiness, trainingLoad, loadBeans, sleepMix, stimulusLines, stimulusZone, grewFrom, formLine, usualRange, evolutionEta, type DailyHealth } from "../src";
+import { addDays, bedtimeSpread, dayBeans, guideMet, guideOf, readiness, trainingLoad, loadBeans, sleepMix, stimulusLines, stimulusZone, grewFrom, formLine, usualRange, evolutionEta, bodyWeather, type DailyHealth } from "../src";
 
 const day = (date: string, x: Partial<DailyHealth> = {}): DailyHealth => ({ date, worn: true, ...x });
 const days = (from: string, n: number, x: (i: number) => Partial<DailyHealth>) => Array.from({ length: n }, (_, i) => day(addDays(from, i), x(i)));
@@ -149,5 +149,19 @@ describe("evolution eta (39 §1.6)", () => {
     expect(evolutionEta({ ...st, ready: true }, [], 15)?.days).toBe(0);
     expect(evolutionEta({ ...st, nextStage: null }, [], 15)).toBeNull();
     expect(evolutionEta(st, [], 15)?.avgGain).toBe(15);
+  });
+});
+
+describe("body weather (docs/design/39 §5.2)", () => {
+  const base = (i: number) => ({ date: addDays("2026-03-01", i), worn: true, restingHr: 58 + (i % 3), nightHrvMs: 50 + (i % 5), nightRespiratoryRate: 14 + (i % 2) * 0.4 });
+  it("is clear on a usual night, and counts the signals that sit far off", () => {
+    const usual = Array.from({ length: 28 }, (_, i) => base(i));
+    const asOf = addDays("2026-03-01", 29);
+    expect(bodyWeather([...usual, base(28)], asOf)?.level).toBe(0);
+    const off = { ...base(28), restingHr: 70, nightHrvMs: 30, nightRespiratoryRate: 17 };
+    const w = bodyWeather([...usual, off], asOf);
+    expect(w?.level).toBe(3);
+    expect(w?.signals.map((s) => s.id)).toEqual(["hr", "hrv", "resp"]);
+    expect(bodyWeather(usual.slice(0, 5).concat(off), asOf)).toBeNull();
   });
 });

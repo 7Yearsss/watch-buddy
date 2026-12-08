@@ -20,6 +20,7 @@ struct SettingsScreen: View {
     @AppStorage(Sound.enabledKey) private var sound = true
     @AppStorage(Babble.enabledKey) private var voice = true
     @AppStorage(SkyReader.enabledKey) private var sky = false
+    @AppStorage(HealthReader.cycleKey) private var cycle = false
     @State private var confirmDelete = false
     @State private var plusShown = false
     /// Held on the version line: a few things for looking at what is a long way off (the island at a later stage).
@@ -38,12 +39,17 @@ struct SettingsScreen: View {
                     soundGroup
                     group("Ring", "图标") { IconPicker() }
                     group("Heal", "健康数据") {
-                        Button {
-                            if let url = URL(string: "x-apple-health://") { UIApplication.shared.open(url) }
-                        } label: {
-                            Text("在「健康」App 里管理权限").frame(maxWidth: .infinity)
+                        VStack(spacing: 10) {
+                            // Easy days (docs/design/39 §5.4): off until turned on here; only "easy day" leaves the phone.
+                            switchRow("Moon", "经期", $cycle)
+                                .onChange(of: cycle) { _, on in if on { Task { await model.enableCycle() } } }
+                            Button {
+                                if let url = URL(string: "x-apple-health://") { UIApplication.shared.open(url) }
+                            } label: {
+                                Text("在「健康」App 里管理权限").frame(maxWidth: .infinity)
+                            }
+                            .otherButtonSmall()
                         }
-                        .otherButtonSmall()
                     }
                     if let export {
                         ShareLink(item: export, preview: SharePreview(Text(verbatim: export.name))) {

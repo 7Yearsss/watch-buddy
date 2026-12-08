@@ -29,6 +29,7 @@ import {
   toppersUnlocked,
   TOPPERS,
   saidGoodnight,
+  REST_MAX_DAYS,
   TOGETHER_ITEM,
   challengeKind,
   weekOf,
@@ -82,7 +83,7 @@ import {
   FREEZE_MAX,
   FREEZE_PRICE,
 } from "@pulseling/game";
-import { adultForm, ADULT_FORMS, computeBaseline, ECHO_TYPES, STEP_GROWTH, TYPE_SKILL, WEAKNESS_BONUS, addDays, getSkill, stageThreshold, knownSkills, petStats, petTypes, RARITIES, ALL_WILD, LIKES, LURE_SPOTS, SPOT_STAGE, weeklyEnergy, weeklyEnergyFraction, prepEffects, PREP, chargeOf, WEAK_CHARGE, usualSleep, dayBeans, BEAN_RULES, goodNightAt, workoutMinutes, GUIDE, GUIDE_BEANS, guideOf, readiness, REST_BELOW, bedtimeSpread, trainingLoad, weekStart, sleepMix, VO2_STEP, VO2_BEANS, stimulusLines, grewFrom, formLine, usualRange, STIM_PER_MIN, evolutionEta, dayCounts } from "@pulseling/engine";
+import { adultForm, ADULT_FORMS, computeBaseline, ECHO_TYPES, STEP_GROWTH, TYPE_SKILL, WEAKNESS_BONUS, addDays, getSkill, stageThreshold, knownSkills, petStats, petTypes, RARITIES, ALL_WILD, LIKES, LURE_SPOTS, SPOT_STAGE, weeklyEnergy, weeklyEnergyFraction, prepEffects, PREP, chargeOf, WEAK_CHARGE, usualSleep, dayBeans, BEAN_RULES, goodNightAt, workoutMinutes, GUIDE, GUIDE_BEANS, guideOf, readiness, REST_BELOW, bedtimeSpread, trainingLoad, weekStart, sleepMix, VO2_STEP, VO2_BEANS, stimulusLines, grewFrom, formLine, usualRange, STIM_PER_MIN, evolutionEta, dayCounts, daysBetween, bodyWeather, afterTraining } from "@pulseling/engine";
 
 const REPLY_IDS: ReplyId[] = ["pet", "cheer", "sleep-early", "move", "tired"];
 const STAT_IDS = ["hp", "recovery", "attack", "speed", "defense"] as const;
@@ -159,6 +160,8 @@ function fitnessView(s: GameState) {
       .flatMap((d) => (d.workouts ?? []).map((w) => ({ date: d.date, activity: w.activity, kind: w.kind, minutes: w.minutes, avgHr: w.avgHr ?? null, trimp: w.trimp ?? null, recovery: d.hrRecovery ?? null })))
       .reverse(),
     stimulus: { ...stimulusLines(s.history, s.today, ready?.grade), perMinute: STIM_PER_MIN },
+    weather: bodyWeather(s.history, s.today),
+    after: afterTraining(s.history, s.today, ready?.grade),
     grew: grewFrom(s.history.filter((d) => d.date < s.today), usualSleep(s.history, addDays(s.today, -1))),
     form: (() => {
       const f = formLine(s.history, s.today);
@@ -419,6 +422,8 @@ export function petView(s: GameState, locale: Locale = "zh") {
     weeks: weeks(s.history),
     usualBedtime: usualBedtime(s.history),
     saidGoodnight: saidGoodnight(s),
+    rest: s.rest ? { why: s.rest.why, since: s.rest.since, days: daysBetween(s.rest.since, s.today) + 1, maxDays: REST_MAX_DAYS } : null,
+    restBack: s.restBack === s.today,
     album: s.album ?? [],
     feedsLeft: feedsLeft(s),
     world: {

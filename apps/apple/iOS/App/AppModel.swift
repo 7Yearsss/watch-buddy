@@ -524,6 +524,12 @@ final class AppModel {
 
     /// Wear a badge as a title, or take it off (tap the worn one again).
     /// Put a topper on (or take it off: the worn one again).
+    /// Resting (ill / away) or back: the run and the boss wait while it lasts.
+    func setRest(_ why: String?) async {
+        if demo { return }
+        await act("rest") { try await self.service.setRest(why) }
+    }
+
     func setTopper(_ id: String?) async {
         view?.topper = id
         if demo { return }
@@ -600,6 +606,12 @@ final class AppModel {
     }
 
     /// Build a landmark (docs/design/39 §3), then ask for the one kind of health data that lights it, and read today again.
+    /// Easy days: ask for period data once, then read today again.
+    func enableCycle() async {
+        if !demo, HealthReader.isAvailable { try? await reader.requestAccess(.cycle) }
+        await refreshToday()
+    }
+
     func build(_ landmark: String) async {
         await lure(.buy(item: "landmark-\(landmark)"))
         let extra: HealthReader.Extra? = switch landmark {

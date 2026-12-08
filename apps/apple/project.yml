@@ -84,7 +84,7 @@ targets:
         CFBundleURLTypes:
           - CFBundleURLName: $(PRODUCT_BUNDLE_IDENTIFIER)
             CFBundleURLSchemes: [pulseling]
-        NSHealthShareUsageDescription: "Pulseling 只读取步数、睡眠、心率和运动记录，用来养你的宠物。不会写入，也不会上传原始记录。"
+        NSHealthShareUsageDescription: "Pulseling 读取步数、睡眠、心率、运动、日照、正念，以及你打开后才读的经期记录，用来养你的宠物。不会写入，原始记录不上传；经期只上传\"轻松日\"这一项。"
         NSHealthUpdateUsageDescription: "Pulseling 不会写入健康数据。"
         NSLocationWhenInUseUsageDescription: "只用来看你那里是晴天还是下雨，位置不会上传。"
         NSLocationDefaultAccuracyReduced: true

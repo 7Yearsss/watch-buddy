@@ -873,3 +873,89 @@ struct FormLineCard: View {
             .background(Capsule().fill(t.color.opacity(0.14)))
     }
 }
+
+/// Body weather (docs/design/39 §5.2): last night's signals against your four weeks, as weather. Clear isn't shown.
+/// Each signal that sits off gets its arrow and name; two or more offer a rest right here (§5.1).
+struct WeatherStrip: View {
+    struct Signal: Hashable { let id: String; let delta: Double }
+    let level: Int
+    let signals: [Signal]
+    let resting: Bool
+    let rest: () -> Void
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: Self.icon(level))
+                .font(.title3.weight(.semibold))
+                .symbolRenderingMode(.multicolor)
+                .frame(width: 30)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(Self.word(level)).font(.headline)
+                HStack(spacing: 8) {
+                    ForEach(signals, id: \.self) { s in
+                        HStack(spacing: 2) {
+                            Text(verbatim: s.delta > 0 ? "↑" : "↓")
+                            Text(Self.name(s.id))
+                        }
+                    }
+                }
+                .font(.caption.weight(.bold))
+                .foregroundStyle(Paper.soft)
+            }
+            Spacer(minLength: 0)
+            if level >= 2 && !resting {
+                Button(action: rest) {
+                    Text("休息").font(.subheadline.weight(.bold))
+                }
+                .buttonStyle(LeatherButtonStyle())
+            }
+        }
+        .paperCard()
+        .accessibilityElement(children: .combine)
+    }
+
+    static func icon(_ level: Int) -> String {
+        switch level {
+        case 1: "cloud.fog.fill"
+        case 2: "cloud.drizzle.fill"
+        default: "thermometer.medium"
+        }
+    }
+    static func word(_ level: Int) -> LocalizedStringKey {
+        switch level {
+        case 1: "起雾"
+        case 2: "小雨"
+        default: "裹毯子"
+        }
+    }
+    static func name(_ id: String) -> LocalizedStringKey {
+        switch id {
+        case "hr": "心率"
+        case "hrv": "HRV"
+        default: "呼吸"
+        }
+    }
+}
+
+/// Resting (§5.1): which kind, how many days of the most, and the way back.
+struct RestBanner: View {
+    let why: String
+    let days: Int
+    let maxDays: Int
+    let back: () -> Void
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Text(verbatim: why == "sick" ? "🤒" : "🧳").font(.title2)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(why == "sick" ? "养病中" : "出门中").font(.headline)
+                Text("第 \(days) 天 / \(maxDays)").font(.caption.weight(.semibold).monospacedDigit()).foregroundStyle(Paper.soft)
+            }
+            Spacer(minLength: 0)
+            Button(action: back) { Text("回来").font(.subheadline.weight(.bold)) }
+                .buttonStyle(LeatherButtonStyle())
+        }
+        .paperCard()
+        .accessibilityElement(children: .combine)
+    }
+}

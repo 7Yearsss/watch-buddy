@@ -28,6 +28,17 @@ struct JournalToday: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var morning: Bool { Calendar.current.component(.hour, from: .now) < 12 }
+    /// An easy day (§5.4): the phone read a period day today; the stimulus lines ease off as on a low morning.
+    private var easyDay: Bool { model.todayRow?.easyDay == true }
+
+    /// Body weather (§5.2), only when it isn't clear.
+    @ViewBuilder private var weather: some View {
+        if let w = view.fitness?.weather, w.level > 0 {
+            WeatherStrip(level: w.level, signals: w.signals.map { .init(id: $0.id.rawValue, delta: $0.delta) }, resting: view.rest != nil) {
+                Task { await model.setRest("sick") }
+            }
+        }
+    }
 
     var body: some View {
         ScrollView {
@@ -35,6 +46,10 @@ struct JournalToday: View {
                 header
                 JournalScene(page: .today, pet: .init(view.display))
                 if firstDay != FirstDay.over { FirstDayStamps(done: FirstDay.done(firstDay)) }
+                if let r = view.rest {
+                    RestBanner(why: r.why.rawValue, days: r.days, maxDays: r.maxDays) { Task { await model.setRest(nil) } }
+                        .transition(.opacity.combined(with: .scale(scale: 0.96)))
+                }
                 if view.world?.needs != nil || view.display.evolution.eta != nil {
                     VStack(alignment: .leading, spacing: 10) {
                         SectionHeader(title: "它现在")
@@ -45,7 +60,8 @@ struct JournalToday: View {
                 // This morning's readiness (whether today is for pushing or for resting), then today's training stimulus.
                 if let f = view.fitness {
                     VStack(alignment: .leading, spacing: 10) {
-                        SectionHeader(title: "今天的身体")
+                        SectionHeader(title: "今天的身体", trailing: easyDay ? String(localized: "🌙 轻松日") : nil)
+                        weather
                         if let r = f.readiness {
                             ReadinessCard(score: r.score, grade: r.grade.rawValue, rest: r.rest,
                                           parts: r.parts.map { .init(key: $0.key.rawValue, value: $0.value, usual: $0.usual, score: $0.score) },
@@ -89,6 +105,7 @@ struct JournalToday: View {
             }
             .padding(.horizontal, 14)
             .padding(.bottom, 24)
+            .animation(Motion.base, value: view.rest?.days)
         }
         .scrollIndicators(.hidden)
         .task(id: view.world?.visits?.first?.date) {
@@ -396,13 +413,15 @@ struct JournalToday: View {
     private func stimulus(effective: Int, enough: Int, over: Int, estimate: Bool, trimp: Bool, perMinute: Int, grewOn: String?, grewLevel: String?) -> some View {
         let per = Double(perMinute)
         let row = model.todayRow
+        // An easy day eases the lines like a low morning (×0.6); the server's lines don't know about today yet.
+        let k = easyDay ? 0.6 : 1.0
         let load = StimulusCard.load(row, trimp: trimp, perMinute: per)
         let sessions: [StimulusCard.Session] = (row?.workouts ?? []).compactMap { w in
             guard let start = w.start else { return nil }
             return .init(start: start, load: trimp ? (w.trimp ?? 0) : w.minutes * per, activity: w.activity, kind: w.kind)
         }
         let fresh = grewOn.map { StimulusCard.isYesterday($0, today: view.today) } ?? false
-        return StimulusCard(lines: .init(effective: Double(effective), enough: Double(enough), over: Double(over), estimate: estimate, perMinute: per),
+        return StimulusCard(lines: .init(effective: Double(effective) * k, enough: Double(enough) * k, over: Double(over) * k, estimate: estimate, perMinute: per),
                             load: load, sessions: sessions, grew: fresh ? grewLevel : nil)
     }
 

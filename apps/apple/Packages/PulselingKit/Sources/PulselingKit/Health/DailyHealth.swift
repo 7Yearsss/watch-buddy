@@ -38,6 +38,8 @@ public struct DailyHealth: Codable, Equatable, Sendable {
     public var daylightMinutes: Double?
     public var mindfulMinutes: Double?
     public var moodLogged: Bool?
+    /// An easy day (§5.4): a period day was logged. Only this flag is uploaded.
+    public var easyDay: Bool?
     public var hrRecovery: Double?
 
     public struct Workout: Codable, Equatable, Sendable {

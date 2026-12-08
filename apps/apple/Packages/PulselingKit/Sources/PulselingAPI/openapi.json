@@ -843,6 +843,41 @@
             "type": "boolean",
             "description": "Tonight's goodnight is said (a promise to sleep well)"
           },
+          "rest": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "why": {
+                "type": "string",
+                "enum": [
+                  "sick",
+                  "away"
+                ]
+              },
+              "since": {
+                "type": "string"
+              },
+              "days": {
+                "type": "integer"
+              },
+              "maxDays": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "why",
+              "since",
+              "days",
+              "maxDays"
+            ],
+            "description": "Resting (docs/design/39 §5.1): the run and the boss wait; null when not"
+          },
+          "restBack": {
+            "type": "boolean",
+            "description": "It came back from a rest today (the welcome)"
+          },
           "usualBedtime": {
             "type": [
               "integer",
@@ -1480,6 +1515,67 @@
                 ],
                 "description": "Today's training stimulus lines (docs/design/39 §1.1), in TRIMP or guide minutes × perMinute"
               },
+              "weather": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "level": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 3
+                  },
+                  "signals": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "enum": [
+                            "hr",
+                            "hrv",
+                            "resp"
+                          ]
+                        },
+                        "delta": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "delta"
+                      ]
+                    }
+                  },
+                  "date": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "level",
+                  "signals",
+                  "date"
+                ],
+                "description": "Body weather from last night against your four weeks (§5.2): 0 clear … 3 blanket; null without enough readings"
+              },
+              "after": {
+                "type": "object",
+                "properties": {
+                  "plaster": {
+                    "type": "boolean"
+                  },
+                  "spring": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "plaster",
+                  "spring"
+                ],
+                "description": "After yesterday's training (§5.3): a plaster after strength, the hot spring after an over day"
+              },
               "grew": {
                 "type": [
                   "object",
@@ -1664,6 +1760,8 @@
               "vo2Beans",
               "workouts",
               "stimulus",
+              "weather",
+              "after",
               "grew",
               "form",
               "usualRange",
@@ -1885,6 +1983,8 @@
           "allToppers",
           "weeks",
           "saidGoodnight",
+          "rest",
+          "restBack",
           "usualBedtime",
           "album",
           "feedsLeft",
@@ -3930,6 +4030,10 @@
             "type": "boolean",
             "description": "A mood or emotion was logged"
           },
+          "easyDay": {
+            "type": "boolean",
+            "description": "An easy day (the phone saw a period day); no other detail is sent"
+          },
           "hrRecovery": {
             "type": "number",
             "minimum": 0,
@@ -4350,6 +4454,25 @@
         },
         "required": [
           "kind"
+        ]
+      },
+      "RestBody": {
+        "type": "object",
+        "properties": {
+          "why": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "sick",
+              "away",
+              null
+            ]
+          }
+        },
+        "required": [
+          "why"
         ]
       },
       "CatchOutcome": {
@@ -6494,6 +6617,59 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/Sky"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PetView"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or unknown token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No pet yet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/rest": {
+      "put": {
+        "operationId": "setRest",
+        "summary": "Start resting (sick or away) or come back (null)",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RestBody"
               }
             }
           }

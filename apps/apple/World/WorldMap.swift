@@ -164,6 +164,8 @@ struct WorldMap {
     /// Where the landmarks stand (docs/design/39 §3), on ground nothing else uses: east of the path below the rock, below
     /// the pond's west shore, and beside the vegetable patch. Kept clear of bushes whether built or not.
     static let landmarkSpots: [String: (x: Double, y: Double)] = ["sunflower": (200, 352), "lantern": (62, 400), "vane": (170, 268)]
+    /// The hot spring after a day over the line (§5.3): west of the path, below the pond. Kept clear too.
+    static let springSpot = (x: 100.0, y: 452.0)
     /// The hen's patch (none on the beach).
     var henHome: (x: Double, y: Double)? { island == .home ? (50, 236) : island == .autumn ? (190, 236) : nil }
     /// Where the frog sits round the pond.
@@ -224,7 +226,9 @@ struct WorldMap {
             }
         }
         if island == .home {
-            things.removeAll { e in Self.landmarkSpots.values.contains { hypot($0.x - e.x, $0.y - e.y) < 24 } }
+            things.removeAll { e in
+                Self.landmarkSpots.values.contains { hypot($0.x - e.x, $0.y - e.y) < 24 } || hypot(Self.springSpot.x - e.x, Self.springSpot.y - e.y) < 28
+            }
         }
         things.append(Thing(kind: .tent, x: tent.x, y: tent.y))
         things.append(Thing(kind: .mailbox, x: 180, y: 168))

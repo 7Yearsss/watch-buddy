@@ -106,6 +106,32 @@ struct PetScreen: View {
         }
     }
 
+    /// Resting (docs/design/39 §5.1): ill or away, the run and the boss wait. One tap each way.
+    private var restRow: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            PixelHead(icon: "Bedtime", title: Text("休息"), right: view.rest.map { String(localized: "第 \($0.days) 天 / \($0.maxDays)") })
+            HStack(spacing: 10) {
+                if view.rest != nil {
+                    Button { Task { await model.setRest(nil) } } label: { Text("回来").frame(maxWidth: .infinity) }
+                        .buttonStyle(LeatherButtonStyle())
+                } else {
+                    ForEach([("sick", "🤒", "生病"), ("away", "🧳", "出门")], id: \.0) { item in
+                        Button { Task { await model.setRest(item.0) } } label: {
+                            HStack(spacing: 6) {
+                                Text(verbatim: item.1)
+                                Text(LocalizedStringKey(item.2))
+                            }
+                            .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(LeatherButtonStyle())
+                    }
+                }
+            }
+            .animation(Motion.base, value: view.rest == nil)
+        }
+        .surface()
+    }
+
     @ViewBuilder
     private func facetBlock(_ f: Facet) -> some View {
         VStack(spacing: 28) {
@@ -119,6 +145,7 @@ struct PetScreen: View {
                 growth.padding(.horizontal, 16)
             case .record:
                 JournalBattle(model: model, view: view).padding(.horizontal, 16)
+                restRow.padding(.horizontal, 16)
             }
         }
         .id(f)

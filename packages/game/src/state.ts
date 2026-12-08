@@ -89,6 +89,7 @@ import { CHALLENGE_GROWTH, CHALLENGE_ITEMS, stepChallenge, type Challenge } from
 import { badges } from "./badges";
 import { landmarkOf, LANDMARKS, LANDMARK_BEANS, lit as landmarkLit, vaneGain, VANE_BEANS } from "./landmarks";
 import { checkMilestones, FREEZE_MAX, FREEZE_PRICE, seedMilestones, type Milestone } from "./streak";
+import { restDay, restingOn, restTouches, type Rest } from "./rest";
 import { fits, furnitureOf, FURNITURE_EACH_MAX, roomCare, roomSlots, STARTER_ROOM } from "./room";
 import { firstWish, pickWish, wishKept, wishResultLine, wishReward, WISH_GROWTH, type Wish } from "./wish";
 import { CAPSULE_DAYS, capsuleLetter, CHATS_PER_DAY, mondayLetter, promiseKept, promiseLine, replyLabel, replyLine, weeklyLetter, type PromiseKind, type ReplyId } from "./talk";
@@ -237,6 +238,12 @@ export interface GameState {
   freezes?: number;
   /** Milestones reached, oldest first: each gets a balloon on its morning (§2.2). */
   milestones?: Milestone[];
+  /** Resting (ill or away, §5.1): the run and the boss wait; null or absent when not. */
+  rest?: Rest | null;
+  /** Rests that ended, newest first: their weeks stay skipped by the run. */
+  restSpans?: { from: string; to: string }[];
+  /** The day it last came back from a rest (the welcome). */
+  restBack?: string;
   /** Best cardio fitness (VO2max) seen so far; beating it by VO2_STEP earns VO2_BEANS. */
   vo2Best?: number;
   /** Friends who came to look round the island (newest first; one a day each). */
@@ -481,6 +488,7 @@ export function liveDay(prev: GameState, input: DayInput): GameState {
   // A low-readiness morning (engine fitness.ts): resting that day earns the workout beans too.
   const ready = readiness(s.history.filter((d) => d.date < date));
   s.world.beans += dayBeans(day, usualSleep(s.history, date), !!ready && ready.score < REST_BELOW);
+  restDay(s);
   closeGuideWeeks(s, date);
   vo2Record(s, day.vo2Max);
   landmarkDay(s, day);
@@ -598,7 +606,7 @@ export function liveDay(prev: GameState, input: DayInput): GameState {
     },
   };
 
-  if (isBossDay(morning, s.pet.hatchedOn)) {
+  if (isBossDay(morning, s.pet.hatchedOn) && !restingOn(s, morning)) {
     const type = bossTypeForWeek(s.userId, morning);
     s.bossPending = { date: morning, type };
     s.feed.unshift({ date: morning, text: msg("feed.boss.arrived", { type: typeMsg(type) }), kind: "boss" });
@@ -1372,6 +1380,8 @@ function closeGuideWeeks(s: GameState, date: string) {
   for (const wk of weeks) {
     if ((s.guideWeeks ?? []).includes(wk)) continue;
     s.guideWeeks = [wk, ...(s.guideWeeks ?? [])].slice(0, 8);
+    // A week a rest touched is skipped: neither kept nor broken (guideStreak steps over it).
+    if (restTouches(s, wk)) continue;
     const g = guideOf(s.history.filter((d) => d.date >= wk && d.date <= addDays(wk, 6)), usualSleep(s.history, wk));
     if (!guideMet(g)) {
       // A freeze keeps the run going (used by itself, only when there's a run to keep).

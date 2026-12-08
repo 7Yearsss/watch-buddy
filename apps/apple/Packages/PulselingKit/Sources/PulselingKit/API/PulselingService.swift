@@ -481,6 +481,17 @@ public struct PulselingService: Sendable {
 
     /// Wear an earned badge as a title (nil: none).
     /// Wear an unlocked head topper (nil: none).
+    /// Start resting ("sick" / "away") or come back (nil): docs/design/39 §5.1.
+    public func setRest(_ why: String?) async throws -> PetView {
+        let json = why.map { #"{"why":"\#($0)"}"# } ?? #"{"why":null}"#
+        let body: Components.Schemas.RestBody = try Self.decode(Data(json.utf8))
+        switch try await client.setRest(body: .json(body)) {
+        case .ok(let r): return try r.body.json
+        case .undocumented(let status, _): throw PulselingError.server(status: status)
+        case let other: throw PulselingError.rejected("\(other)")
+        }
+    }
+
     public func setTopper(_ id: String?) async throws -> PetView {
         let json = id.map { #"{"id":"\#($0)"}"# } ?? #"{"id":null}"#
         let body: Components.Schemas.Topper = try Self.decode(Data(json.utf8))

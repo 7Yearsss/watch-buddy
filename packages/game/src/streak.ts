@@ -1,5 +1,6 @@
 import { addDays, weekStart } from "@pulseling/engine";
 import type { GameState } from "./state";
+import { restTouches } from "./rest";
 
 /**
  * Keeping it up (docs/design/39 §2.1–2.2): weeks in a row with all four guideline rings closed (a freeze, bought in
@@ -9,12 +10,14 @@ export const FREEZE_PRICE = 40;
 export const FREEZE_MAX = 1;
 
 /** Weeks in a row kept, counting back from the last finished week. */
-export function guideStreak(s: Pick<GameState, "guideKept" | "today">): number {
+export function guideStreak(s: Pick<GameState, "guideKept" | "today" | "rest" | "restSpans">): number {
   const kept = new Set(s.guideKept ?? []);
   let wk = weekStart(addDays(weekStart(s.today), -1));
   let n = 0;
-  while (kept.has(wk)) {
-    n++;
+  // Weeks a rest touched are stepped over: they neither add to the run nor break it (§5.1).
+  for (let guard = 0; guard < 520; guard++) {
+    if (kept.has(wk)) n++;
+    else if (!restTouches(s, wk)) break;
     wk = addDays(wk, -7);
   }
   return n;

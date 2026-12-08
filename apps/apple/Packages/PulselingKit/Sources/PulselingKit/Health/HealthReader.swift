@@ -32,12 +32,15 @@ public final class HealthReader: @unchecked Sendable { // HKHealthStore is docum
     ]
 
     /// Asked only when a landmark that needs them is built (docs/design/39 §3), so nobody is asked up front.
-    public enum Extra: String, Sendable { case daylight, mindful, recovery }
+    public enum Extra: String, Sendable { case daylight, mindful, recovery, cycle }
+    /// The settings switch for easy days: period data is read only while it's on.
+    public static let cycleKey = "health.cycle"
     public static func types(_ e: Extra) -> Set<HKObjectType> {
         switch e {
         case .daylight: [HKQuantityType(.timeInDaylight)]
         case .mindful: [HKCategoryType(.mindfulSession), HKSampleType.stateOfMindType()]
         case .recovery: [HKQuantityType(.heartRateRecoveryOneMinute)]
+        case .cycle: [HKCategoryType(.menstrualFlow)]
         }
     }
     public func requestAccess(_ e: Extra) async throws {
@@ -99,6 +102,9 @@ public final class HealthReader: @unchecked Sendable { // HKHealthStore is docum
         let moods = try? await HKSampleQueryDescriptor(predicates: [.sample(type: HKSampleType.stateOfMindType(), predicate: day)], sortDescriptors: []).result(for: store)
         input.moodLogged = (moods?.isEmpty == false) ? true : nil
         input.hrRecovery = try? await average(.heartRateRecoveryOneMinute, .count().unitDivided(by: .minute()), day)
+        // An easy day (docs/design/39 §5.4): only whether a period day was logged; nothing else leaves the phone.
+        let flow = UserDefaults.standard.bool(forKey: Self.cycleKey) ? ((try? await categorySamples(.menstrualFlow, day)) ?? []) : []
+        input.easyDay = flow.contains { $0.value != HKCategoryValueVaginalBleeding.none.rawValue } ? true : nil
         input.workouts = try await workouts(day).map {
             .init(activity: Self.activityName($0.workoutActivityType), start: minute($0.startDate), end: minute($0.endDate), manual: manual($0))
         }

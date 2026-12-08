@@ -99,6 +99,7 @@ public enum DayRules {
         out.daylightMinutes = input.daylightMinutes.map(round0)
         out.mindfulMinutes = input.mindfulMinutes.map(round0)
         out.moodLogged = input.moodLogged == true ? true : nil
+        out.easyDay = input.easyDay == true ? true : nil
         out.hrRecovery = input.hrRecovery.map(round0)
         out.cardioMinutes = round0(cardioMinutes)
         out.strengthMinutes = round0(strengthMinutes)

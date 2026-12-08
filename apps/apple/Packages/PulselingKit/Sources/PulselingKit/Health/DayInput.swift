@@ -31,6 +31,7 @@ public struct DayInput: Codable, Equatable, Sendable {
     public var daylightMinutes: Double?
     public var mindfulMinutes: Double?
     public var moodLogged: Bool?
+    public var easyDay: Bool?
     public var hrRecovery: Double?
 
     public init(

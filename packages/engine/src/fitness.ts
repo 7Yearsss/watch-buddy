@@ -294,6 +294,51 @@ export function usualRange(history: DailyHealth[], asOf: string) {
   };
 }
 
-/** The day helped at least one of the week's rings (docs/design/39 §2.1, the week's seven dots). */
+/** The day helped at least one of the week's rings (docs/design/39 §2.1, the week's seven dots); an easy day (§5.4) counts. */
 export const dayCounts = (d: DailyHealth, usualSleepMin?: number) =>
-  d.worn && (guideMinutes(d) >= 10 || (d.strengthMinutes ?? 0) >= GUIDE.strengthAt || (d.steps ?? 0) >= GUIDE.stepsAt || goodNight(d.sleepMinutes, usualSleepMin));
+  d.worn && (d.easyDay === true || guideMinutes(d) >= 10 || (d.strengthMinutes ?? 0) >= GUIDE.strengthAt || (d.steps ?? 0) >= GUIDE.stepsAt || goodNight(d.sleepMinutes, usualSleepMin));
+
+/** Body weather (docs/design/39 §5.2): which of last night's signals sit well off your own last four weeks. */
+export const WEATHER = { z: 1.5, minHr: 3, minHrvShare: 0.1, minResp: 1, minReadings: 10 };
+export type WeatherSignal = "hr" | "hrv" | "resp";
+export interface BodyWeather {
+  /** 0 clear, 1 mist, 2 drizzle, 3 blanket. */
+  level: 0 | 1 | 2 | 3;
+  signals: { id: WeatherSignal; delta: number }[];
+  date: string;
+}
+
+export function bodyWeather(history: DailyHealth[], asOf: string): BodyWeather | null {
+  const night = history.find((d) => d.date === addDays(asOf, -1));
+  if (!night) return null;
+  const before = history.filter((d) => d.date < night.date && d.date >= addDays(night.date, -28));
+  const check = (pick: (d: DailyHealth) => number | undefined, up: boolean, min: (mean: number) => number) => {
+    const v = pick(night);
+    const xs = before.map(pick).filter((x): x is number => typeof x === "number" && x > 0);
+    if (typeof v !== "number" || v <= 0 || xs.length < WEATHER.minReadings) return { known: false, off: 0 };
+    const mean = xs.reduce((a, b) => a + b, 0) / xs.length;
+    const sd = Math.sqrt(xs.reduce((a, b) => a + (b - mean) ** 2, 0) / xs.length);
+    const delta = v - mean;
+    const far = up ? delta >= Math.max(WEATHER.z * sd, min(mean)) : -delta >= Math.max(WEATHER.z * sd, min(mean));
+    return { known: true, off: far ? delta : 0 };
+  };
+  const hr = check((d) => d.restingHr, true, () => WEATHER.minHr);
+  const hrv = check((d) => d.nightHrvMs, false, (m) => m * WEATHER.minHrvShare);
+  const resp = check((d) => d.nightRespiratoryRate, true, () => WEATHER.minResp);
+  if (!hr.known && !hrv.known && !resp.known) return null;
+  const signals: BodyWeather["signals"] = [];
+  if (hr.off) signals.push({ id: "hr", delta: Math.round(hr.off) });
+  if (hrv.off) signals.push({ id: "hrv", delta: Math.round(hrv.off) });
+  if (resp.off) signals.push({ id: "resp", delta: Math.round(resp.off * 10) / 10 });
+  return { level: signals.length as BodyWeather["level"], signals, date: night.date };
+}
+
+/** After yesterday's training (docs/design/39 §5.3): a plaster after 20+ minutes of strength, the hot spring after a
+ * day over the line. */
+export const PLASTER_AT = 20;
+export function afterTraining(history: DailyHealth[], asOf: string, grade?: "high" | "ok" | "low") {
+  const y = history.find((d) => d.date === addDays(asOf, -1));
+  if (!y || !y.worn) return { plaster: false, spring: false };
+  const lines = stimulusLines(history, asOf, grade);
+  return { plaster: (y.strengthMinutes ?? 0) >= PLASTER_AT, spring: stimulusOf(y, lines.unit) >= lines.over };
+}

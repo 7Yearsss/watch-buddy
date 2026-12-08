@@ -69,6 +69,8 @@ export interface DailyHealth {
   mindfulMinutes?: number;
   moodLogged?: boolean;
   hrRecovery?: number;
+  /** An easy day (docs/design/39 §5.4): the phone saw a period day. Only this flag is uploaded. */
+  easyDay?: boolean;
 }
 
 export interface WorkoutLog {

@@ -357,7 +357,17 @@ final class WorldEngine {
 
     /// The body today (docs/design/39 §1.1, §1.6): the training stimulus zone (0 warm-up, 1 effective, 2 enough,
     /// 3 over), whether last night made it stronger (shown once), and days until it can evolve.
-    struct Body: Equatable { var zone = 0; var grew = false; var evolveIn: Int? = nil }
+    struct Body: Equatable {
+        var zone = 0; var grew = false; var evolveIn: Int? = nil
+        /// Body weather (§5.2): 0 clear, 1 mist, 2 drizzle, 3 blanket; drawn as its own little cloud, not the sky's.
+        var weather = 0
+        /// After strength yesterday (§5.3): a plaster on it till the evening.
+        var plaster = false
+        /// After a day over the line: the hot spring is out, and in the evening it soaks.
+        var spring = false
+        /// Resting (§5.1): a sign on the tent, and it naps there now and then.
+        var resting = false
+    }
     private(set) var body = Body()
     private var bodyPrimed = false
     private var grewShown = false
@@ -418,6 +428,30 @@ final class WorldEngine {
             }
         }
         let hour = Calendar.current.component(.hour, from: .now)
+        if !reduceMotion, body.spring, map.island == .home, !guest {
+            effects.append(Effect(kind: .steam, x: WorldMap.springSpot.x + Double.random(in: -10...10), y: WorldMap.springSpot.y - 6, vy: -8, d: 1.6))
+        }
+        // The evening soak after a day over the line, in place of the nap in the tent.
+        if body.spring, map.island == .home, hour >= 18, pet.mode == .idle, pet.target == nil, route.isEmpty, opening == nil, t - restedAt > 900 {
+            restedAt = t
+            walk(to: WorldMap.springSpot.x, WorldMap.springSpot.y) { [weak self] in
+                guard let self else { return }
+                self.pet.mode = .nap
+                self.pet.nap = 240
+                self.emote("heart", 1.4)
+            }
+            return
+        }
+        // Resting: in the tent for a lie-down every so often, any time of day.
+        if body.resting, pet.mode == .idle, pet.target == nil, route.isEmpty, opening == nil, t - restedAt > 600 {
+            restedAt = t
+            walk(to: map.tent.x, map.tent.y + 12) { [weak self] in
+                guard let self else { return }
+                self.pet.mode = .nap
+                self.pet.nap = 180
+            }
+            return
+        }
         if body.zone >= 3, hour >= 18, pet.mode == .idle, pet.target == nil, route.isEmpty, opening == nil, t - restedAt > 900 {
             restedAt = t
             walk(to: map.tent.x, map.tent.y + 12) { [weak self] in
@@ -1781,6 +1815,12 @@ final class WorldEngine {
         if map.island == .home && !guest {
             for (id, on) in landmarks { if let p = WorldMap.landmarkSpots[id] { list.append((p.y, { self.drawLandmark(id, on, p, c) })) } }
         }
+        if map.island == .home && !guest && body.spring {
+            let sp = WorldMap.springSpot
+            list.append((sp.y - 1, { self.drawSpring(back: true, c) }))
+            list.append((sp.y + 2, { self.drawSpring(back: false, c) }))
+        }
+        if map.island == .home && !guest && body.resting { list.append((map.tent.y + 6, { self.drawRestSign(c) })) }
         if pet.mode != .sleep && !pet.unborn && !away { list.append((pet.y, { self.drawPet(c) })) }
         for item in list.sorted(by: { $0.y < $1.y }) { item.draw() }
         // butterflies flutter above everything on the ground
@@ -2255,8 +2295,62 @@ final class WorldEngine {
             }
         }
         drawLine(c)
+        if !swim { drawBodyMarks(c, headY: pet.y - max(36, head + 4) - b, footY: pet.y - b) }
         // Over its head, however tall it has grown (the blob's head was 36 up).
         drawEmote(pet.emote, x: pet.x, headY: pet.y - max(36, head + 4) - b + (swim ? 8 : 0), c)
+    }
+
+    /// What the body says, on the pet (§5.2–5.3): a plaster on its side; a blanket round it on a blanket day; and over
+    /// its head its own small cloud, misty, or with a few drops falling.
+    private func drawBodyMarks(_ c: PixelCanvas, headY: Double, footY: Double) {
+        let x = pet.x.rounded()
+        if body.plaster {
+            let px = x + 7, py = (footY - 16).rounded()
+            c.rect(px - 3, py, 7, 3, .hex("#f2d0a4"))
+            c.rect(px, py - 2, 1, 7, .hex("#f2d0a4"))
+            c.rect(px - 1, py + 1, 3, 1, .hex("#d9a877"))
+        }
+        if body.weather >= 3 {
+            let w = 26.0, y = (footY - 13).rounded()
+            c.rect(x - w / 2, y, w, 11, .hex("#c0504d"))
+            for i in stride(from: 0.0, to: w, by: 6) { c.rect(x - w / 2 + i, y, 2, 11, .hex("#e8c26a", 0.8)) }
+            c.rect(x - w / 2, y + 4, w, 2, .hex("#e8c26a", 0.8))
+        }
+        guard body.weather >= 1, pet.mode != .nap else { return }
+        let cy = (headY - 14 + (reduceMotion ? 0 : sin(t * 1.5) * 1.5)).rounded()
+        let grey: CGColor = body.weather >= 2 ? .hex("#9aa3ad") : .hex("#d8dde2", 0.9)
+        c.oval(x - 6, cy, 7, 4, grey); c.oval(x + 5, cy + 1, 6, 4, grey); c.oval(x, cy - 3, 6, 4, grey)
+        if body.weather >= 2 {
+            for i in 0..<3 {
+                let phase = reduceMotion ? 0.5 : (t * 1.6 + Double(i) * 0.33).truncatingRemainder(dividingBy: 1)
+                c.rect(x - 6 + Double(i) * 6, cy + 5 + (phase * 12).rounded(), 1, 2, .hex("#5aa7e6", 1 - phase))
+            }
+        }
+    }
+
+    /// The hot spring: the rim and water behind the pet, then the front lip over its lower half when it soaks.
+    private func drawSpring(back: Bool, _ c: PixelCanvas) {
+        let p = WorldMap.springSpot, stone = CGColor.hex("#9a968c"), dark = CGColor.hex("#6e6a62")
+        if back {
+            c.oval(p.x, p.y, 20, 10, dark)
+            c.oval(p.x, p.y, 18, 8, stone)
+            c.oval(p.x, p.y, 15, 6, .hex("#7fd0d8"))
+            c.oval(p.x - 4, p.y - 2, 6, 2, .hex("#c4eef2"))
+        } else {
+            c.rect(p.x - 18, p.y + 2, 36, 4, stone)
+            c.rect(p.x - 15, p.y + 1, 30, 2, .hex("#7fd0d8", 0.85))
+            c.rect(p.x - 18, p.y + 6, 36, 1, dark)
+        }
+    }
+
+    /// A little board by the tent while resting: a bed and "Zz".
+    private func drawRestSign(_ c: PixelCanvas) {
+        let x = map.tent.x + 26, y = map.tent.y + 6, wood = CGColor.hex("#a0703c"), ink = CGColor.hex("#3d2a18")
+        c.rect(x, y - 14, 2, 14, wood)
+        c.rect(x - 7, y - 22, 16, 10, wood)
+        c.rect(x - 6, y - 21, 14, 8, .hex("#d9b27c"))
+        c.rect(x - 4, y - 17, 6, 2, ink); c.rect(x - 4, y - 19, 2, 2, ink)
+        c.rect(x + 3, y - 20, 3, 1, ink); c.rect(x + 4, y - 19, 1, 1, ink); c.rect(x + 3, y - 18, 3, 1, ink)
     }
 
     private func drawCritter(_ m: WorldEngine.Critter, _ c: PixelCanvas) {

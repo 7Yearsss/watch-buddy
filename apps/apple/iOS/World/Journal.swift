@@ -577,6 +577,11 @@ struct WorldHome: View {
             b.grew = true
         }
         b.evolveIn = view.display.evolution.eta?.days
+        b.weather = view.fitness?.weather?.level ?? 0
+        let hour = Calendar.current.component(.hour, from: .now)
+        b.plaster = (view.fitness?.after.plaster ?? false) && hour < 20
+        b.spring = view.fitness?.after.spring ?? false
+        b.resting = view.rest != nil
         return b
     }
 

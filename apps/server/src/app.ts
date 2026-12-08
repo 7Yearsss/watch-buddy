@@ -14,6 +14,7 @@ import {
   feedSnack,
   setTopper,
   goodnight,
+  setRest,
   feedsLeft,
   claimTogether,
   noteCheer,
@@ -65,7 +66,7 @@ import { squadView, SQUAD_MAX } from "./squads";
 import { privacyPage } from "./legal";
 import { AccountInfo, AppleNoticeBody, AppleSignInBody, PlusSyncBody, WorldActionBody } from "./schema";
 import { FriendIsland } from "./schema";
-import { TopperBody, SkyBody, CatchBody, CatchOutcome, GiftOpened, PartnerBody, SquadInviteBody, SquadJoinBody, SquadView, TitleBody } from "./schema";
+import { RestBody, TopperBody, SkyBody, CatchBody, CatchOutcome, GiftOpened, PartnerBody, SquadInviteBody, SquadJoinBody, SquadView, TitleBody } from "./schema";
 import type { DayRow, Store } from "./store";
 import { islandView, petView, weeks } from "./view";
 import { say, talk, isHeavy, heavyReply, type Facts, type Gateway, type Promise_ } from "./ai";
@@ -838,6 +839,12 @@ export function createApp(deps: Deps) {
   app.openapi(
     createRoute({ method: "put", path: "/v1/sky", operationId: "setSky", summary: "The sky where you are now (kind only, no location): it leans the next morning's wild monsters", ...authed, request: body(SkyBody), responses: { 200: json(PetView, "Saved"), 401: errors[401], 404: errors[404] } }),
     async (c) => c.json(await viewAfter(c.get("locale"), c.get("userId"), (s) => setSky(s, c.req.valid("json").kind)), 200),
+  );
+
+  // ───── rest (ill or away: the run and the boss wait) ─────
+  app.openapi(
+    createRoute({ method: "put", path: "/v1/rest", operationId: "setRest", summary: "Start resting (sick or away) or come back (null)", ...authed, request: body(RestBody), responses: { 200: json(PetView, "Saved"), 401: errors[401], 404: errors[404] } }),
+    async (c) => c.json(await viewAfter(c.get("locale"), c.get("userId"), (s) => setRest(s, c.req.valid("json").why)), 200),
   );
 
   // ───── goodnight (a promise to sleep well tonight) ─────

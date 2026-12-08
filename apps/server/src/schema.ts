@@ -47,6 +47,7 @@ export const DayHealth = z
     daylightMinutes: n(1_440).openapi({ description: "Minutes in daylight (watch)" }),
     mindfulMinutes: n(1_440).openapi({ description: "Mindful minutes" }),
     moodLogged: z.boolean().optional().openapi({ description: "A mood or emotion was logged" }),
+    easyDay: z.boolean().optional().openapi({ description: "An easy day (the phone saw a period day); no other detail is sent" }),
     hrRecovery: n(120).openapi({ description: "Heart rate drop one minute after a workout (bpm), the day's average" }),
   })
   .strict()
@@ -461,6 +462,11 @@ export const PetView = z
       .array(z.object({ metric: z.enum(["steps", "sleep", "workouts", "stand"]), thisWeek: z.number(), lastWeek: z.number() }))
       .openapi({ description: "The last 7 settled days against the 7 before: steps/day, sleep minutes/night, workouts, stand hours/day" }),
     saidGoodnight: z.boolean().openapi({ description: "Tonight's goodnight is said (a promise to sleep well)" }),
+    rest: z
+      .object({ why: z.enum(["sick", "away"]), since: z.string(), days: z.number().int(), maxDays: z.number().int() })
+      .nullable()
+      .openapi({ description: "Resting (docs/design/39 §5.1): the run and the boss wait; null when not" }),
+    restBack: z.boolean().openapi({ description: "It came back from a rest today (the welcome)" }),
     usualBedtime: z.number().int().nullable().openapi({ description: "Usual bedtime, minutes from midnight (negative = before), from the last two weeks; null with too few nights" }),
     album: z.array(z.object({ stage: z.string(), variant: z.string().nullable(), form: z.string().nullable().optional(), date })).openapi({ description: "Each form it has had and when, oldest first" }),
     feedsLeft: z.number().int().openapi({ description: "Snacks it can still eat today" }),
@@ -576,6 +582,17 @@ export const PetView = z
         stimulus: z
           .object({ unit: z.enum(["trimp", "min"]), effective: z.number().int(), enough: z.number().int(), over: z.number().int(), factor: z.number(), estimate: z.boolean(), perMinute: z.number().int() })
           .openapi({ description: "Today's training stimulus lines (docs/design/39 §1.1), in TRIMP or guide minutes × perMinute" }),
+        weather: z
+          .object({
+            level: z.number().int().min(0).max(3),
+            signals: z.array(z.object({ id: z.enum(["hr", "hrv", "resp"]), delta: z.number() })),
+            date: z.string(),
+          })
+          .nullable()
+          .openapi({ description: "Body weather from last night against your four weeks (§5.2): 0 clear … 3 blanket; null without enough readings" }),
+        after: z
+          .object({ plaster: z.boolean(), spring: z.boolean() })
+          .openapi({ description: "After yesterday's training (§5.3): a plaster after strength, the hot spring after an over day" }),
         grew: z.object({ date: z.string(), level: z.enum(["full", "half"]) }).nullable().openapi({ description: "Last night turned yesterday's training into strength" }),
         form: z
           .object({
@@ -805,6 +822,7 @@ export const SquadView = z
 
 export const TitleBody = z.object({ id: z.string().nullable() }).openapi("Title");
 export const TopperBody = z.object({ id: z.string().nullable() }).openapi("Topper");
+export const RestBody = z.object({ why: z.enum(["sick", "away"]).nullable() }).openapi("RestBody");
 export const PartnerBody = z.object({ starter: z.enum(["grass", "water", "fire"]) }).openapi("Partner");
 export const SkyBody = z.object({ kind: z.enum(["clear", "cloudy", "rain", "snow", "storm"]) }).openapi("Sky");
 export const CatchBody = z.object({ caught: z.number().int().min(0).max(100) }).openapi("Catch");
