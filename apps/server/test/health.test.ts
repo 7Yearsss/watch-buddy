@@ -96,25 +96,26 @@ describe("checking a health answer", () => {
   });
 });
 
-describe("/v1/talk about your numbers", () => {
-  async function talking(gateway: Gateway) {
-    const store = memoryStore();
-    let clock = "2027-03-01";
-    const app = createApp({ store, now: () => new Date(`${clock}T12:00:00Z`), gateway });
-    const { token } = (await (await app.request("/v1/accounts", { method: "POST" })).json()) as { token: string };
-    const call = async (method: string, path: string, body?: unknown) => {
-      const res = await app.request(path, { method, headers: { "content-type": "application/json", authorization: `Bearer ${token}`, "accept-language": "zh" }, body: body === undefined ? undefined : JSON.stringify(body) });
-      return { status: res.status, body: (await res.json()) as any };
-    };
-    await call("POST", "/v1/game", { starter: "grass", installDate: clock, history: [] });
-    await call("PUT", "/v1/ai", { on: true });
-    for (const d of days(10)) {
-      const { date, ...health } = d;
-      await call("POST", "/v1/days", { date, health });
-      clock = new Date(Date.parse(`${date}T12:00:00Z`) + 86400000).toISOString().slice(0, 10);
-    }
-    return call;
+async function talking(gateway: Gateway) {
+  const store = memoryStore();
+  let clock = "2027-03-01";
+  const app = createApp({ store, now: () => new Date(`${clock}T12:00:00Z`), gateway });
+  const { token } = (await (await app.request("/v1/accounts", { method: "POST" })).json()) as { token: string };
+  const call = async (method: string, path: string, body?: unknown) => {
+    const res = await app.request(path, { method, headers: { "content-type": "application/json", authorization: `Bearer ${token}`, "accept-language": "zh" }, body: body === undefined ? undefined : JSON.stringify(body) });
+    return { status: res.status, body: (await res.json()) as any };
+  };
+  await call("POST", "/v1/game", { starter: "grass", installDate: clock, history: [] });
+  await call("PUT", "/v1/ai", { on: true });
+  for (const d of days(10)) {
+    const { date, ...health } = d;
+    await call("POST", "/v1/days", { date, health });
+    clock = new Date(Date.parse(`${date}T12:00:00Z`) + 86400000).toISOString().slice(0, 10);
   }
+  return call;
+}
+
+describe("/v1/talk about your numbers", () => {
 
   it("hands the model your numbers and the lines it may quote, and shows where they came from", async () => {
     const seen: { system: string; user: string }[] = [];
@@ -145,5 +146,18 @@ describe("/v1/talk about your numbers", () => {
     const b = await call("POST", "/v1/talk", { text: "我想减肥，每天吃多少卡路里" });
     expect(b.body.reply).toContain("睡眠和走路");
     expect(calls).toBe(0);
+  });
+});
+
+describe("flagging an answer", () => {
+  it("keeps only that turn, twenty a day, and forgets it with everything else", async () => {
+    const call = await talking({ complete: async () => '{"reply":"嗯","memory":null,"promise":null}' });
+    expect((await call("POST", "/v1/talk/report", { you: "我昨晚睡得怎么样", it: "你睡了 9 小时" })).body).toEqual({ ok: true });
+    expect((await call("POST", "/v1/talk/report", { you: "", it: "" })).status).toBe(422);
+    for (let i = 0; i < 19; i++) await call("POST", "/v1/talk/report", { you: "", it: `第${i}句` });
+    expect((await call("POST", "/v1/talk/report", { you: "", it: "再一句" })).body).toEqual({ ok: false });
+    await call("DELETE", "/v1/talk/memory");
+    // forgotten: today's count starts over
+    expect((await call("POST", "/v1/talk/report", { you: "", it: "又一句" })).body).toEqual({ ok: true });
   });
 });

@@ -1153,6 +1153,9 @@ struct ChatSection: View {
         let text: String
         var promise: String? = nil
         var basis: [TalkBasis]? = nil
+        /// One of its free-talk answers (it can be flagged), and whether it was.
+        var talk: UUID? = nil
+        var flagged = false
     }
     /// The answer the one-time "not a doctor" slip sits under: the first with numbers (docs/design/44 §4).
     @AppStorage("talk.notDoctor") private var notDoctor = ""
@@ -1189,6 +1192,19 @@ struct ChatSection: View {
                         petRow(face: face == line.id) {
                             VStack(alignment: .leading, spacing: 6) {
                                 PetBubble(text: line.text, write: writing == line.id, voice: WorldEngine.sheetBase(PetFigure.Look(view.display)))
+                                    .contextMenu {
+                                        if let id = line.talk, !line.flagged {
+                                            Button("这句不对", systemImage: "flag") {
+                                                withAnimation(reduceMotion ? nil : Motion.base) { model.flagTalk(id) }
+                                            }
+                                        }
+                                    }
+                                if line.flagged {
+                                    Label("已标记", systemImage: "flag.fill")
+                                        .font(.caption2)
+                                        .foregroundStyle(Palette.faint)
+                                        .transition(.opacity)
+                                }
                                 if let promise = line.promise { PromiseSlip(text: promise) }
                                 if let basis = line.basis {
                                     BasisChips(basis: basis)
@@ -1320,7 +1336,7 @@ extension ChatSection {
         let chat = view.chat.prefix(shown ?? view.chat.count).enumerated().map { i, line in
             Said(id: "c\(i)", mine: line.from == .me, text: line.text)
         }
-        return chat + model.talk.lines.map { Said(id: $0.id.uuidString, mine: $0.mine, text: $0.text, promise: $0.promise, basis: $0.basis) }
+        return chat + model.talk.lines.map { Said(id: $0.id.uuidString, mine: $0.mine, text: $0.text, promise: $0.promise, basis: $0.basis, talk: $0.id, flagged: $0.flagged == true) }
     }
 
     private func bubble(_ text: String, mine: Bool) -> some View {

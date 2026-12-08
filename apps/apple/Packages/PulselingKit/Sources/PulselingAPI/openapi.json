@@ -4561,6 +4561,38 @@
           }
         }
       },
+      "Report": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "description": "False once today's flags are used up (20)"
+          }
+        },
+        "required": [
+          "ok"
+        ]
+      },
+      "ReportRequest": {
+        "type": "object",
+        "properties": {
+          "you": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "What the owner said (empty when it spoke first)"
+          },
+          "it": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 600,
+            "description": "Its answer, the one flagged"
+          }
+        },
+        "required": [
+          "you",
+          "it"
+        ]
+      },
       "Chat": {
         "type": "object",
         "properties": {
@@ -6722,6 +6754,59 @@
           },
           "422": {
             "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/talk/report": {
+      "post": {
+        "operationId": "reportTalk",
+        "summary": "Flag one of its answers as wrong (docs/design/44 §3.4): only that turn is kept, for review, 90 days",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Kept, or not (today's flags used up)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Report"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or unknown token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No pet yet",
             "content": {
               "application/json": {
                 "schema": {

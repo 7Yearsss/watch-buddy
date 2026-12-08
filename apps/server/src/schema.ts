@@ -85,6 +85,13 @@ const TalkNoteView = z.object({
 const TalkProfileView = z.object({ text: z.string(), at: z.string(), by: z.enum(["pet", "owner"]) });
 export const NoteBody = z.object({ text: z.string().trim().min(1).max(30) }).openapi("NoteRequest");
 export const ProfileBody = z.object({ text: z.string().trim().min(1).max(300).nullable().optional() }).openapi("ProfileRequest");
+export const ReportBody = z
+  .object({
+    you: z.string().max(500).openapi({ description: "What the owner said (empty when it spoke first)" }),
+    it: z.string().min(1).max(600).openapi({ description: "Its answer, the one flagged" }),
+  })
+  .openapi("ReportRequest");
+export const ReportView = z.object({ ok: z.boolean().openapi({ description: "False once today's flags are used up (20)" }) }).openapi("Report");
 export const TalkView = z
   .object({
     reply: z.string().nullable().openapi({ description: "What it says back; null if it didn't catch that (not counted)" }),

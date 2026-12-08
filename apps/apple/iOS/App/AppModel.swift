@@ -325,6 +325,12 @@ final class AppModel {
         roomForTalk(left: r.left, limit: r.limit, max: r.max)
     }
 
+    /// "这句不对": marks its answer at once, then sends only that turn for review.
+    func flagTalk(_ id: UUID) {
+        guard let turn = talk.flag(id), !demo else { return }
+        Task { _ = try? await service.reportTalk(you: String(turn.you.prefix(500)), it: String(turn.it.prefix(600))) }
+    }
+
     /// Tell it something to remember yourself.
     func remember(_ text: String) async {
         let words = text.trimmingCharacters(in: .whitespacesAndNewlines)

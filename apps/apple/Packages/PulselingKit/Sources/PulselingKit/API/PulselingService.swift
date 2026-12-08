@@ -245,6 +245,16 @@ public struct PulselingService: Sendable {
         }
     }
 
+    /// Flag one of its answers as wrong: only that turn goes for review. False once today's flags are used up.
+    public func reportTalk(you: String, it: String) async throws -> Bool {
+        let body: Components.Schemas.ReportRequest = try Self.decode(JSONEncoder().encode(["you": you, "it": it]))
+        switch try await client.reportTalk(body: .json(body)) {
+        case .ok(let r): return try r.body.json.ok
+        case .undocumented(let status, _): throw PulselingError.server(status: status)
+        case let other: throw PulselingError.rejected("\(other)")
+        }
+    }
+
     /// Correct something it remembers.
     public func editTalkNote(_ id: String, text: String) async throws -> TalkNotes {
         let body: Components.Schemas.NoteRequest = try Self.decode(JSONEncoder().encode(["text": text]))

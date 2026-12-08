@@ -21,6 +21,8 @@ final class PetTalk {
         var promise: String? = nil
         /// Where the numbers in a health answer came from (docs/design/43 §5).
         var basis: [TalkBasis]? = nil
+        /// You flagged it as wrong (docs/design/44 §3.4).
+        var flagged: Bool? = nil
     }
 
     /// Turns a day and characters a turn (docs/design/43), as the server last said: free 5 of 60, Plus more and
@@ -49,6 +51,15 @@ final class PetTalk {
     }
 
     init() { load() }
+
+    /// Marks its answer as flagged; returns what you'd said just before it, for the report.
+    func flag(_ id: UUID) -> (you: String, it: String)? {
+        guard let i = lines.firstIndex(where: { $0.id == id && !$0.mine }), lines[i].flagged != true else { return nil }
+        lines[i].flagged = true
+        save()
+        let you = lines[..<i].last(where: \.mine)?.text ?? ""
+        return (you, lines[i].text)
+    }
 
     /// Forgotten with everything else: today's lines go too (the server still counts today's turns).
     func clear() {

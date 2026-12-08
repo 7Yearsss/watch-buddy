@@ -1,4 +1,5 @@
 import type { DayInput, GameState } from "@pulseling/game";
+import { addDays } from "@pulseling/engine";
 
 export interface DayRow {
   date: string;
@@ -56,6 +57,8 @@ export interface PurchaseRow {
 /** Everything the API needs from storage. D1 in production, an in-memory map in tests. */
 export interface TalkTurn { day: string; n: number; you: string; it: string }
 export interface TalkPromise { day: string; kind: string; target: number }
+/** A turn the owner flagged: what they said and what it answered. */
+export interface TalkReport { day: string; you: string; it: string }
 /** What a note is about (docs/design/43 §4): a fact, a like, a goal, a plan of theirs, or an event that passes. */
 export type NoteKind = "fact" | "like" | "goal" | "plan" | "event";
 export const NOTE_KINDS: readonly NoteKind[] = ["fact", "like", "goal", "plan", "event"];
@@ -108,6 +111,10 @@ export interface Store {
   searchTurns(userId: string, before: string, words: string[], limit: number): Promise<TalkTurn[]>;
   /** Everything it remembers: notes, profile and the conversation. */
   forgetAll(userId: string): Promise<void>;
+  /** A turn the owner flagged as wrong (docs/design/44 §3.4); false once they've flagged `perDay` today. Drops ones
+   * older than 90 days. */
+  addTalkReport(userId: string, r: TalkReport, perDay: number): Promise<boolean>;
+  talkReports(userId: string): Promise<TalkReport[]>;
   /** One promise per kind per day: a new one replaces it. */
   addTalkPromise(userId: string, p: TalkPromise): Promise<void>;
   talkPromises(userId: string, day: string): Promise<TalkPromise[]>;
@@ -285,7 +292,21 @@ export function d1Store(db: D1Database): Store {
         db.prepare("DELETE FROM talk_notes WHERE user_id = ?").bind(userId),
         db.prepare("DELETE FROM talk_turns WHERE user_id = ?").bind(userId),
         db.prepare("DELETE FROM talk_profile WHERE user_id = ?").bind(userId),
+        db.prepare("DELETE FROM talk_reports WHERE user_id = ?").bind(userId),
       ]);
+    },
+    async addTalkReport(userId, r, perDay) {
+      const n = await db.prepare("SELECT COUNT(*) AS n FROM talk_reports WHERE user_id = ? AND day = ?").bind(userId, r.day).first<{ n: number }>();
+      if ((n?.n ?? 0) >= perDay) return false;
+      await db.batch([
+        db.prepare("DELETE FROM talk_reports WHERE day < ?").bind(addDays(r.day, -90)),
+        db.prepare("INSERT INTO talk_reports (user_id, day, you, it) VALUES (?, ?, ?, ?)").bind(userId, r.day, r.you, r.it),
+      ]);
+      return true;
+    },
+    async talkReports(userId) {
+      const { results } = await db.prepare("SELECT day, you, it FROM talk_reports WHERE user_id = ? ORDER BY day").bind(userId).all<TalkReport>();
+      return results;
     },
     async addTalkPromise(userId, p) {
       await db.prepare("INSERT OR REPLACE INTO talk_promises (user_id, day, kind, target) VALUES (?, ?, ?, ?)").bind(userId, p.day, p.kind, p.target).run();
@@ -355,6 +376,7 @@ export function d1Store(db: D1Database): Store {
         db.prepare("DELETE FROM talk_turns WHERE user_id = ?").bind(userId),
         db.prepare("DELETE FROM talk_promises WHERE user_id = ?").bind(userId),
         db.prepare("DELETE FROM talk_profile WHERE user_id = ?").bind(userId),
+        db.prepare("DELETE FROM talk_reports WHERE user_id = ?").bind(userId),
         db.prepare("DELETE FROM games WHERE user_id = ?").bind(userId),
         db.prepare("DELETE FROM tokens WHERE user_id = ?").bind(userId),
         db.prepare("DELETE FROM purchases WHERE user_id = ?").bind(userId),
@@ -517,6 +539,7 @@ export function memoryStore(): Store {
   const notes = new Map<string, TalkNote[]>();
   const profiles = new Map<string, TalkProfile>();
   const promises = new Map<string, TalkPromise[]>();
+  const reports = new Map<string, TalkReport[]>();
   const copy = <T>(x: T): T => structuredClone(x);
   return {
     async createUser(id, tokenHash) {
@@ -598,6 +621,16 @@ export function memoryStore(): Store {
       notes.delete(userId);
       turns.delete(userId);
       profiles.delete(userId);
+      reports.delete(userId);
+    },
+    async addTalkReport(userId, r, perDay) {
+      const mine = (reports.get(userId) ?? []).filter((x) => x.day >= addDays(r.day, -90));
+      if (mine.filter((x) => x.day === r.day).length >= perDay) return false;
+      reports.set(userId, [...mine, copy(r)]);
+      return true;
+    },
+    async talkReports(userId) {
+      return (reports.get(userId) ?? []).map(copy);
     },
     async addTalkPromise(userId, p) {
       promises.set(userId, [...(promises.get(userId) ?? []).filter((x) => !(x.day === p.day && x.kind === p.kind)), copy(p)]);
@@ -655,6 +688,7 @@ export function memoryStore(): Store {
       notes.delete(userId);
       profiles.delete(userId);
       promises.delete(userId);
+      reports.delete(userId);
       for (const k of lines.keys()) if (k.startsWith(`${userId}|`)) lines.delete(k);
       codes.delete(userId);
       friendships.delete(userId);

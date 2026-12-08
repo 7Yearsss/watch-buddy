@@ -68,7 +68,7 @@ import {
 } from "@pulseling/game";
 import { hashToken, newToken } from "./auth";
 import { AppleProofError, verifyIdentityToken, verifyNotice, verifyTransaction, type AppleKeys, type AppStoreNotice, type AppStoreTransaction } from "./apple";
-import { AiBody, Beacon, LineBody, LineView, NoteBody, ProfileBody, TalkBody, TalkView, TalkNotes, Account, ApiError, ConfigBody, PublicConfig, Charge, ChatBody, DayResponse, DayUpload, EvolveBody, LoadoutBody, NewGame, PetView, TargetBody, AddFriendBody, DefenceBody, GiftPickBody, FriendsView, NameBody, ReactBody, SparBody, SparOutcome } from "./schema";
+import { AiBody, Beacon, LineBody, LineView, NoteBody, ProfileBody, ReportBody, ReportView, TalkBody, TalkView, TalkNotes, Account, ApiError, ConfigBody, PublicConfig, Charge, ChatBody, DayResponse, DayUpload, EvolveBody, LoadoutBody, NewGame, PetView, TargetBody, AddFriendBody, DefenceBody, GiftPickBody, FriendsView, NameBody, ReactBody, SparBody, SparOutcome } from "./schema";
 import { friendsView, nameOf, namesOf, TOGETHER_GOAL, togetherKey, weekSteps, record, sparSummary, type StoredSpar } from "./friends";
 import { squadView, SQUAD_MAX } from "./squads";
 import { privacyPage, supportPage } from "./legal";
@@ -933,6 +933,24 @@ export function createApp(deps: Deps) {
       const s = (await load(userId)).state;
       await store.setTalkProfile(userId, text ? { text, at: s.today, by: "owner" } : null);
       return c.json(await memoryView(userId, s), 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: "post",
+      path: "/v1/talk/report",
+      operationId: "reportTalk",
+      summary: "Flag one of its answers as wrong (docs/design/44 §3.4): only that turn is kept, for review, 90 days",
+      ...authed,
+      request: body(ReportBody),
+      responses: { 200: json(ReportView, "Kept, or not (today's flags used up)"), 401: errors[401], 404: errors[404] },
+    }),
+    async (c) => {
+      const userId = c.get("userId");
+      const { you, it } = c.req.valid("json");
+      const s = (await load(userId)).state;
+      return c.json({ ok: await store.addTalkReport(userId, { day: s.today, you, it }, 20) }, 200);
     },
   );
 
