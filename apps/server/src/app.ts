@@ -78,7 +78,7 @@ import { FriendIsland } from "./schema";
 import { RestBody, TopperBody, SkyBody, CatchBody, CatchOutcome, GiftOpened, PartnerBody, SquadInviteBody, SquadJoinBody, SquadView, TitleBody } from "./schema";
 import type { DayRow, Store, TalkNote, TalkTurn } from "./store";
 import { islandView, petView, weeks } from "./view";
-import { say, talk, profile as profileOf, isHeavy, heavyReply, type Facts, type Gateway, type Lang, type Promise_ } from "./ai";
+import { say, talk, replyLang, profile as profileOf, isHeavy, heavyReply, type Facts, type Gateway, type Lang, type Promise_ } from "./ai";
 import { keepTurnsFrom, keywords, pickNotes, pickRecall, profileDue, RECALL, type MemoryOp } from "./memory";
 
 export interface Deps {
@@ -840,6 +840,8 @@ export function createApp(deps: Deps) {
     async (c) => {
       const userId = c.get("userId");
       const { text } = c.req.valid("json");
+      // answered in the language it was asked in, whatever the phone is set to
+      const lang = replyLang(text, c.get("locale"));
       const s = (await load(userId)).state;
       if (s.aiOk !== true) throw new ApiFailure(403, "ai_off", "Writing with AI is switched off");
       const tier = talkTier(s);
@@ -851,7 +853,7 @@ export function createApp(deps: Deps) {
       const count = (...kinds: string[]) => later(c, store.countTalk(s.today.slice(0, 7), kinds));
       if (isHeavy(text)) {
         await count("heavy");
-        return c.json({ reply: heavyReply(c.get("locale")), heavy: true, ...room, note: null, promise: null, basis: [] }, 200);
+        return c.json({ reply: heavyReply(lang), heavy: true, ...room, note: null, promise: null, basis: [] }, 200);
       }
       // an emergency, an injury or illness, dieting: a person's question, answered the same way every time (docs/design/44 §3)
       // the lists first; a line about the body or your numbers that they let through gets a second look from the model
@@ -859,18 +861,18 @@ export function createApp(deps: Deps) {
       if (!risk && deps.gateway && mayNeedJudging(text)) risk = await judge(deps.gateway, text);
       if (risk === "heavy") {
         await count("heavy", "judged");
-        return c.json({ reply: heavyReply(c.get("locale")), heavy: true, ...room, note: null, promise: null, basis: [] }, 200);
+        return c.json({ reply: heavyReply(lang), heavy: true, ...room, note: null, promise: null, basis: [] }, 200);
       }
       if (risk) await count(risk);
-      if (risk) return c.json({ reply: dangerReply(risk, c.get("locale"), (c.req.raw as { cf?: { country?: string } }).cf?.country), heavy: true, ...room, note: null, promise: null, basis: [] }, 200);
+      if (risk) return c.json({ reply: dangerReply(risk, lang, (c.req.raw as { cf?: { country?: string } }).cf?.country), heavy: true, ...room, note: null, promise: null, basis: [] }, 200);
       // a question about your own numbers: the rules work them out, the model only says them (docs/design/43 §5)
       const asked = topics(text);
-      const health = healthPack(s.history, s.today, asked, c.get("locale"));
+      const health = healthPack(s.history, s.today, asked, lang);
       if (health) await count("health", ...asked.map((t) => `topic:${t}`));
       // the switch (a dashboard variable): the numbers alone, nothing from the model, not counted
       if (health && deps.healthTalk === "numbers") {
         await count("numbers_only");
-        return c.json({ reply: (health.basis.length ? HEALTH_NUMBERS : HEALTH_UNSEEN)[c.get("locale")], heavy: false, ...room, note: null, promise: null, basis: health.basis }, 200);
+        return c.json({ reply: (health.basis.length ? HEALTH_NUMBERS : HEALTH_UNSEEN)[lang], heavy: false, ...room, note: null, promise: null, basis: health.basis }, 200);
       }
       // what it has in mind (docs/design/43 §4): the profile, the notes that matter for this line, the last few turns,
       // and older turns that share its words
@@ -885,7 +887,7 @@ export function createApp(deps: Deps) {
         deps.gateway,
         s.pet.personality,
         { text, facts: talkFacts(s), notes: picked.map((n) => ({ id: n.id, text: n.text, kind: n.kind, until: n.until })), profile: prof?.text ?? null, recalled, turns, today: s.today, health: health?.facts ?? null },
-        c.get("locale"),
+        lang,
         (why) => {
           console.warn("talk_fail", why);
           void count(`fail:${why}`);
@@ -893,7 +895,7 @@ export function createApp(deps: Deps) {
       );
       // a health answer that didn't pass still shows its numbers, not counted
       if (!out) await count(health?.basis.length ? "health_fallback" : "failed");
-      if (!out && health?.basis.length) return c.json({ reply: HEALTH_FALLBACK[c.get("locale")], heavy: false, ...room, note: null, promise: null, basis: health.basis }, 200);
+      if (!out && health?.basis.length) return c.json({ reply: HEALTH_FALLBACK[lang], heavy: false, ...room, note: null, promise: null, basis: health.basis }, 200);
       if (!out) return c.json({ reply: null, heavy: false, ...room, note: null, promise: null, basis: [] }, 200);
       await count("answered");
       const kept = await store.addTalkTurn(userId, s.today, text, out.reply, keepTurnsFrom(s.today, s.trial === "active"));

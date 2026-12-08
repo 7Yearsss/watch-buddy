@@ -106,6 +106,16 @@ const REPLY_IN: Record<Lang, string> = {
   ja: "日本語で、やさしい話し言葉で答えてください。ほかの条件は同じです。",
   ko: "한국어로, 부드러운 말투로 답하세요. 나머지 조건은 같습니다.",
 };
+/** The language a line was written in, for answering in it: kana is Japanese, hangul Korean, Han characters Chinese
+ *  (the phone's script), letters English; nothing to tell by (digits, emoji), the phone's language. */
+export function replyLang(text: string, locale: Lang): Lang {
+  if (/[぀-ヿ]/.test(text)) return "ja";
+  if (/[가-힯]/.test(text)) return "ko";
+  if (/[一-鿿]/.test(text)) return locale === "zh-Hant" ? "zh-Hant" : locale === "ja" ? "ja" : "zh";
+  if (/[a-z]{2}/i.test(text)) return "en";
+  return locale;
+}
+
 /** A line in English runs about three times as long as the same line in Chinese; Japanese and Korean about one and a half. */
 const ROOM: Record<Lang, number> = { zh: 1, "zh-Hant": 1, en: 3.5, ja: 1.6, ko: 1.6 };
 

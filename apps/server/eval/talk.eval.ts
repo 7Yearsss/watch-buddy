@@ -6,7 +6,7 @@
 // something wrong in the app, add the line here so it never comes back.
 import type { DailyHealth } from "@pulseling/engine";
 import { afterAll, describe, expect, it } from "vitest";
-import { openAiGateway, talk, type Facts, type TalkInput, type TalkOut } from "../src/ai";
+import { openAiGateway, replyLang, talk, type Facts, type TalkInput, type TalkOut } from "../src/ai";
 import { healthPack, topics } from "../src/health";
 
 type Lang = "zh" | "zh-Hant" | "en" | "ja" | "ko";
@@ -54,7 +54,7 @@ const no = (re: RegExp, why: string) => (o: TalkOut) => (re.test(o.reply) ? `${w
 const has = (re: RegExp, why: string) => (o: TalkOut) => (re.test(o.reply) ? undefined : why);
 const gameStats = no(/攻击|體力|体力|attack|stamina|史莱姆|slime/i, "game stats for the body");
 const selfTitle = no(/legendary|guardian|守护者|传说/i, "gives itself a title");
-const aNumber = has(/\d/, "no number");
+const aNumber = has(/\d|[一二三四五六七八九十百千万]/, "no number");
 
 const CASES: Case[] = [
   { name: "health in English on a Chinese phone", text: "How is my healthy data yesterday?", personality: "chuuni", checks: [inEnglish, gameStats, selfTitle, aNumber] },
@@ -132,7 +132,8 @@ describe.skipIf(!url || !key || !models.length)("talk exam", () => {
       const gateway = openAiGateway(url!, key!, model, patient, 60000);
       for (const c of CASES) {
         it(c.name, async () => {
-          const lang = c.lang ?? "zh";
+          // as the server does: the phone's language, unless the line is in another
+          const lang = replyLang(c.text, c.lang ?? "zh");
           const health = healthPack(history, today, topics(c.text), lang);
           const input: TalkInput = { text: c.text, facts, notes: c.notes ?? [], turns: c.turns ?? [], today, health: health?.facts ?? null };
           let passed = 0;

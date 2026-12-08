@@ -374,3 +374,15 @@ describe("/v1/line", () => {
     });
   });
 });
+
+describe("the language it answers in", () => {
+  it("follows the line, not the phone", async () => {
+    const { replyLang } = await import("../src/ai");
+    expect(replyLang("How is my data?", "zh")).toBe("en");
+    expect(replyLang("我昨晚睡得怎么样", "en")).toBe("zh");
+    expect(replyLang("我昨晚睡得怎麼樣", "zh-Hant")).toBe("zh-Hant");
+    expect(replyLang("昨日の歩数は？", "zh")).toBe("ja");
+    expect(replyLang("오늘 어때?", "en")).toBe("ko");
+    expect(replyLang("10000", "ja")).toBe("ja");
+  });
+});
