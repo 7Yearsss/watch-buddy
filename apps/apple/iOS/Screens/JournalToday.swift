@@ -716,21 +716,6 @@ struct JournalToday: View {
         guard let v, v.count == 2, v[0] <= v[1] else { return nil }
         return Double(v[0])...Double(v[1])
     }
-
-    /// Against your usual range. A day still under way isn't "less" yet: only a finished one (last night) can be.
-    static func status(_ v: Double?, _ range: ClosedRange<Double>?, settled: Bool) -> Tile.Status? {
-        guard let v, let range else { return nil }
-        if v > range.upperBound { return .more }
-        if v < range.lowerBound { return settled ? .less : nil }
-        return .usual
-    }
-
-    /// Up, down or level against the usual (within 5% counts as level).
-    static func trend(_ now: Double?, _ usual: Double?) -> Tile.Trend? {
-        guard let now, let usual, usual > 0 else { return nil }
-        let r = now / usual
-        return r > 1.05 ? .up : r < 0.95 ? .down : .level
-    }
 }
 
 /// Today so far against your usual, for each of the eight types (the engine's echoes, worked out on the phone): a bar
