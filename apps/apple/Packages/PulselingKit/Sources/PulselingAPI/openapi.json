@@ -1164,6 +1164,176 @@
             ],
             "description": "This week's weakness for the weekly boss (docs/design/31): do more of this and the boss is easier"
           },
+          "fitness": {
+            "type": "object",
+            "properties": {
+              "week": {
+                "type": "object",
+                "properties": {
+                  "minutes": {
+                    "type": "integer"
+                  },
+                  "strengthDays": {
+                    "type": "integer"
+                  },
+                  "stepDays": {
+                    "type": "integer"
+                  },
+                  "nights": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "minutes",
+                  "strengthDays",
+                  "stepDays",
+                  "nights"
+                ],
+                "description": "This week's settled days against the guidelines; the phone adds today's"
+              },
+              "targets": {
+                "type": "object",
+                "properties": {
+                  "minutes": {
+                    "type": "integer"
+                  },
+                  "strengthDays": {
+                    "type": "integer"
+                  },
+                  "strengthAt": {
+                    "type": "integer"
+                  },
+                  "stepDays": {
+                    "type": "integer"
+                  },
+                  "stepsAt": {
+                    "type": "integer"
+                  },
+                  "nights": {
+                    "type": "integer"
+                  },
+                  "beans": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "minutes",
+                  "strengthDays",
+                  "strengthAt",
+                  "stepDays",
+                  "stepsAt",
+                  "nights",
+                  "beans"
+                ]
+              },
+              "readiness": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "score": {
+                    "type": "integer"
+                  },
+                  "grade": {
+                    "type": "string",
+                    "enum": [
+                      "high",
+                      "ok",
+                      "low"
+                    ]
+                  },
+                  "rest": {
+                    "type": "boolean",
+                    "description": "Low enough that resting today earns the workout beans"
+                  },
+                  "parts": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "key": {
+                          "type": "string",
+                          "enum": [
+                            "hrv",
+                            "rhr",
+                            "sleep"
+                          ]
+                        },
+                        "value": {
+                          "type": "number"
+                        },
+                        "usual": {
+                          "type": "number"
+                        },
+                        "score": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "key",
+                        "value",
+                        "usual",
+                        "score"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "score",
+                  "grade",
+                  "rest",
+                  "parts"
+                ]
+              },
+              "bedtimeSpread": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "description": "How far bedtimes wandered over the last seven nights (minutes, standard deviation)"
+              },
+              "load": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "week": {
+                    "type": "integer"
+                  },
+                  "usual": {
+                    "type": "integer"
+                  },
+                  "ratio": {
+                    "type": "number"
+                  },
+                  "trend": {
+                    "type": "string",
+                    "enum": [
+                      "spike",
+                      "steady",
+                      "dip"
+                    ]
+                  }
+                },
+                "required": [
+                  "week",
+                  "usual",
+                  "ratio",
+                  "trend"
+                ]
+              }
+            },
+            "required": [
+              "week",
+              "targets",
+              "readiness",
+              "bedtimeSpread",
+              "load"
+            ],
+            "description": "Fitness against WHO guidelines and yourself (docs/design/36)"
+          },
           "beanRules": {
             "type": "object",
             "properties": {

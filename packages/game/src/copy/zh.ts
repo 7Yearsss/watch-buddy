@@ -152,6 +152,7 @@ export const zh: Record<string, string> = {
   "feed.cheer": "{name}为你喝彩！",
   "feed.wave": "{name}跑来打了个招呼",
   "feed.caller": "{name}来你的岛上逛了一圈",
+  "feed.guide": "这周四项都达标了：运动、力量、步数、睡眠，+{n} 豆",
   "feed.together": "和{name}这周一起走满了！",
   "feed.gift": "{name}送来一份礼物：「{item}」",
   "feed.catch": "接住了 {n} 个果子",

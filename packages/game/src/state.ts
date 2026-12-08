@@ -38,6 +38,12 @@ import {
   runWeeklyBoss,
   prepCharges,
   usualSleep,
+  readiness,
+  REST_BELOW,
+  guideOf,
+  guideMet,
+  GUIDE_BEANS,
+  isSunday,
   chargeOf,
   DUPLICATE_BEANS,
   echoRanking,
@@ -217,6 +223,8 @@ export interface GameState {
   cheers: number;
   /** Friends who waved at this pet (newest first, one per friend per day): their pets come to the hill, waving. */
   waves: { from: string; date: string }[];
+  /** Weeks (their Mondays) already checked against the guidelines, newest first. */
+  guideWeeks?: string[];
   /** Friends who came to look round the island (newest first; one a day each). */
   callers?: { from: string; date: string }[];
   /** "friendId:date" for each wave this player sent, so it's once per friend per day. */
@@ -456,7 +464,10 @@ export function liveDay(prev: GameState, input: DayInput): GameState {
   }
   // The day's visitors to what was set out, and the beans the day earned (docs/design/18).
   settleVisits(s, dayVisits({ userId: s.userId, date, spots: s.world.spots, echoes: settled.result.echoes, weekly: weeklyEnergyFraction(weeklyEnergy(s.results, date), E()), shinyOdds: rollCfg.encounter.shinyOdds, friends: residentFriends(s) }), date, morning);
-  s.world.beans += dayBeans(day, usualSleep(s.history, date));
+  // A low-readiness morning (engine fitness.ts): resting that day earns the workout beans too.
+  const ready = readiness(s.history.filter((d) => d.date < date));
+  s.world.beans += dayBeans(day, usualSleep(s.history, date), !!ready && ready.score < REST_BELOW);
+  closeGuideWeeks(s, date);
   // Last night's rod: one left unreeled is brought in now, and tonight's goes down.
   if (s.world.rod && !s.world.rod.reeled) reelIn(s);
   s.world.rod = { date: morning, ...nightCatch(s.userId, morning, day, s.history.filter((d) => d.date < date)) };
@@ -1329,6 +1340,23 @@ function tripEgg(s: GameState) {
   s.world.hearts[sp] = Math.max(HEARTS_TO_CAPTURE, s.world.hearts[sp] ?? 0);
   befriend(s, sp, s.today, "egg");
   m.egg = sp;
+}
+
+/**
+ * The week against the guidelines (engine fitness.ts): when a week is over (its Sunday settled, or a later day if
+ * Sunday never came in), all four met brings GUIDE_BEANS and a line in the feed. Each week is looked at once.
+ */
+function closeGuideWeeks(s: GameState, date: string) {
+  const weeks = [weekStart(addDays(weekStart(date), -1))];
+  if (isSunday(date)) weeks.push(weekStart(date));
+  for (const wk of weeks) {
+    if ((s.guideWeeks ?? []).includes(wk)) continue;
+    s.guideWeeks = [wk, ...(s.guideWeeks ?? [])].slice(0, 8);
+    const g = guideOf(s.history.filter((d) => d.date >= wk && d.date <= addDays(wk, 6)), usualSleep(s.history, wk));
+    if (!guideMet(g)) continue;
+    s.world.beans += GUIDE_BEANS;
+    s.feed.unshift({ date: s.today, text: msg("feed.guide", { n: GUIDE_BEANS }), kind: "info" });
+  }
 }
 
 /** Three hearts: in the dex for good, its skill learned, a line in the feed. */

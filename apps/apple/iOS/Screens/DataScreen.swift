@@ -64,6 +64,13 @@ struct DataScreen: View {
                             .surface()
                     }
                 }
+                if let f = view.fitness, f.bedtimeSpread != nil || f.load != nil {
+                    VStack(alignment: .leading, spacing: 12) {
+                        SectionHeader(title: "节律")
+                        RhythmCard(bedtimeSpread: f.bedtimeSpread, loadWeek: f.load?.week, loadUsual: f.load?.usual, loadTrend: f.load?.trend.rawValue)
+                            .surface()
+                    }
+                }
                 if !inJournal {
                 VStack(alignment: .leading, spacing: 12) {
                     SectionHeader(title: "最近 14 天的成长", trailing: String(localized: "合计 \(view.growth.reduce(0) { $0 + $1.gain })"))

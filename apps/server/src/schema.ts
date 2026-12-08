@@ -512,6 +512,23 @@ export const PetView = z
         days: z.array(z.number().int()).openapi({ description: "The last seven days of that habit, 0–100 each (0 = no better than usual), oldest first" }),
       })
       .openapi({ description: "This week's weakness for the weekly boss (docs/design/31): do more of this and the boss is easier" }),
+    fitness: z
+      .object({
+        week: z.object({ minutes: z.number().int(), strengthDays: z.number().int(), stepDays: z.number().int(), nights: z.number().int() }).openapi({ description: "This week's settled days against the guidelines; the phone adds today's" }),
+        targets: z.object({ minutes: z.number().int(), strengthDays: z.number().int(), strengthAt: z.number().int(), stepDays: z.number().int(), stepsAt: z.number().int(), nights: z.number().int(), beans: z.number().int() }),
+        readiness: z
+          .object({
+            score: z.number().int(),
+            grade: z.enum(["high", "ok", "low"]),
+            rest: z.boolean().openapi({ description: "Low enough that resting today earns the workout beans" }),
+            parts: z.array(z.object({ key: z.enum(["hrv", "rhr", "sleep"]), value: z.number(), usual: z.number(), score: z.number().int() })),
+          })
+          .nullable(),
+        bedtimeSpread: z.number().int().nullable().openapi({ description: "How far bedtimes wandered over the last seven nights (minutes, standard deviation)" }),
+        load: z.object({ week: z.number().int(), usual: z.number().int(), ratio: z.number(), trend: z.enum(["spike", "steady", "dip"]) }).nullable(),
+      })
+      .optional()
+      .openapi({ description: "Fitness against WHO guidelines and yourself (docs/design/36)" }),
     beanRules: z
       .object({
         stepsPer: z.number().int(),

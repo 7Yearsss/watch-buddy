@@ -59,9 +59,10 @@ final class RulesEngine {
 
     /// Heartbeat beans today has earned so far.
     /// `usualSleep`: your usual night in minutes (a good night is seven hours or half an hour over it).
-    func beans(_ today: DailyHealth, usualSleep: Double? = nil) -> Int {
+    /// `rest`: this morning's readiness was low, so resting earns the workout beans too.
+    func beans(_ today: DailyHealth, usualSleep: Double? = nil, rest: Bool = false) -> Int {
         guard let engine, let json = try? String(decoding: JSONEncoder().encode(today), as: UTF8.self) else { return 0 }
-        return Int(engine.invokeMethod("beans", withArguments: [json, usualSleep ?? 0])?.toInt32() ?? 0)
+        return Int(engine.invokeMethod("beans", withArguments: [json, usualSleep ?? 0, rest])?.toInt32() ?? 0)
     }
 
     /// Today so far against your usual: one echo per type in -1…1 (0 is usual). `history`: the days before today.

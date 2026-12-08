@@ -23,3 +23,4 @@ export * from "./lure";
 export * from "./forms";
 export * from "./prep";
 export * from "./night";
+export * from "./fitness";

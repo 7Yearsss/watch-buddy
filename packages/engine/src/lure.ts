@@ -214,10 +214,11 @@ export const BEAN_RULES = { stepsPer: 1000, stepsMax: 15, night: 5, workout: 5, 
 /** A day's workout minutes, the same sum everywhere (the usual day is measured the same way). */
 export const workoutMinutes = (day: { cardioMinutes?: number; strengthMinutes?: number }) => (day.cardioMinutes ?? 0) + (day.strengthMinutes ?? 0);
 
-export function dayBeans(day: { steps?: number; sleepMinutes?: number; cardioMinutes?: number; strengthMinutes?: number }, usualSleep?: number): number {
+/** `rest`: the morning's readiness was low (fitness.ts), so resting earns the workout beans too. */
+export function dayBeans(day: { steps?: number; sleepMinutes?: number; cardioMinutes?: number; strengthMinutes?: number }, usualSleep?: number, rest = false): number {
   const steps = Math.min(BEAN_RULES.stepsMax, Math.floor((day.steps ?? 0) / BEAN_RULES.stepsPer));
   const sleep = goodNight(day.sleepMinutes, usualSleep) ? BEAN_RULES.night : 0;
-  const workout = workoutMinutes(day) >= BEAN_RULES.workoutAt ? BEAN_RULES.workout : 0;
+  const workout = rest || workoutMinutes(day) >= BEAN_RULES.workoutAt ? BEAN_RULES.workout : 0;
   return steps + sleep + workout;
 }
 

@@ -105,6 +105,8 @@ final class AppModel {
     }
     /// Today so far, read on the phone (docs/design/11, "白天这层"); never uploaded.
     var stepsSoFar: Double?
+    /// Today so far as a row (the rules' own reading), for the week's guideline rings. Local only.
+    var todayRow: DailyHealth?
     /// Workout minutes so far today (cardio, strength, high intensity), for the today page's tile.
     var moveSoFar: Double?
     /// Today so far against your usual, one echo per type (-1…1), worked out on the phone by the engine itself
@@ -808,6 +810,7 @@ final class AppModel {
         stepsSoFar = input.steps
         if let hr = input.restingHr { restingHr = hr }
         let day = DayRules.day(input)
+        todayRow = day
         moveSoFar = (day.cardioMinutes ?? 0) + (day.strengthMinutes ?? 0)
         await refreshEchoes(today: day)
     }
@@ -827,7 +830,7 @@ final class AppModel {
             }
         }
         echoesToday = RulesEngine.shared.todayEchoes(today, history: history)
-        beansToday = RulesEngine.shared.beans(today, usualSleep: view?.usual?.sleepMinutes)
+        beansToday = RulesEngine.shared.beans(today, usualSleep: view?.usual?.sleepMinutes, rest: view?.fitness?.readiness?.rest == true)
         refreshVisitors()
     }
 

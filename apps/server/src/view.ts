@@ -77,7 +77,7 @@ import {
   landOpen,
   LANDS,
 } from "@pulseling/game";
-import { adultForm, ADULT_FORMS, computeBaseline, ECHO_TYPES, STEP_GROWTH, TYPE_SKILL, WEAKNESS_BONUS, addDays, getSkill, stageThreshold, knownSkills, petStats, petTypes, RARITIES, ALL_WILD, LIKES, LURE_SPOTS, SPOT_STAGE, weeklyEnergy, weeklyEnergyFraction, prepEffects, PREP, chargeOf, WEAK_CHARGE, usualSleep, dayBeans, BEAN_RULES, goodNightAt, workoutMinutes } from "@pulseling/engine";
+import { adultForm, ADULT_FORMS, computeBaseline, ECHO_TYPES, STEP_GROWTH, TYPE_SKILL, WEAKNESS_BONUS, addDays, getSkill, stageThreshold, knownSkills, petStats, petTypes, RARITIES, ALL_WILD, LIKES, LURE_SPOTS, SPOT_STAGE, weeklyEnergy, weeklyEnergyFraction, prepEffects, PREP, chargeOf, WEAK_CHARGE, usualSleep, dayBeans, BEAN_RULES, goodNightAt, workoutMinutes, GUIDE, GUIDE_BEANS, guideOf, readiness, REST_BELOW, bedtimeSpread, trainingLoad, weekStart } from "@pulseling/engine";
 
 const REPLY_IDS: ReplyId[] = ["pet", "cheer", "sleep-early", "move", "tired"];
 const STAT_IDS = ["hp", "recovery", "attack", "speed", "defense"] as const;
@@ -130,6 +130,20 @@ function usual(s: GameState) {
     sleepMinutes: r(usualSleep(s.history, s.today) ?? (nights.length ? nights.reduce((a, x) => a + x, 0) / nights.length : 450)),
     deepSleepRatio: r(b.daily.deepSleepRatio, 1000),
     nightHrvMs: r(b.nightHrvMs, 10),
+  };
+}
+
+/** Against the guidelines and yourself (engine fitness.ts): this week so far (settled days; the phone adds today),
+ * this morning's readiness, how regular bedtimes are, and this week's load against the four before. */
+function fitnessView(s: GameState) {
+  const from = weekStart(s.today);
+  const ready = readiness(s.history.filter((d) => d.date < s.today));
+  return {
+    week: guideOf(s.history.filter((d) => d.date >= from && d.date < s.today), usualSleep(s.history, from)),
+    targets: { ...GUIDE, beans: GUIDE_BEANS },
+    readiness: ready ? { ...ready, rest: ready.score < REST_BELOW } : null,
+    bedtimeSpread: bedtimeSpread(s.history) ?? null,
+    load: trainingLoad(s.history, addDays(s.today, -1)) ?? null,
   };
 }
 
@@ -401,6 +415,7 @@ export function petView(s: GameState, locale: Locale = "zh") {
     calendar: calendarView(s),
     weakness: weakness(s),
     usual: usual(s),
+    fitness: fitnessView(s),
     beanRules: { ...BEAN_RULES, goodNightAt: goodNightAt(usualSleep(s.history, s.today)) },
     steps: steps(s, T),
     petName: s.petName,

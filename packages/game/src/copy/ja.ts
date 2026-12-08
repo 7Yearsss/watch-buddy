@@ -254,6 +254,7 @@ export const ja: Record<string, string> = {
   "feed.cheer": "{name}が応援してくれたよ！",
   "feed.wave": "{name}が手をふりに来てくれたよ",
   "feed.caller": "{name}が島に遊びに来た",
+  "feed.guide": "今週は4つとも達成：運動・筋トレ・歩数・睡眠、豆 +{n}",
   "feed.together": "今週は{name}といっしょにリングを全部歩いたよ！",
   "feed.gift": "{name}からのプレゼント：{item}",
   "feed.catch": "くだものを{n}個キャッチ",

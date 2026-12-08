@@ -34,6 +34,15 @@ struct JournalToday: View {
                         CareCard(model: model, view: view) { boardShown = true }
                     }
                 }
+                // This morning's readiness: whether today is for pushing or for resting.
+                if let r = view.fitness?.readiness {
+                    VStack(alignment: .leading, spacing: 10) {
+                        SectionHeader(title: "今天的身体")
+                        ReadinessCard(score: r.score, grade: r.grade.rawValue, rest: r.rest,
+                                      parts: r.parts.map { .init(key: $0.key.rawValue, value: $0.value, usual: $0.usual, score: $0.score) },
+                                      restBeans: view.beanRules?.workout ?? 5)
+                    }
+                }
                 // What there's something to do about comes first: today's wish (its stamp lands in place, no jump), an unread letter.
                 if let wish = view.wish { wishSection(wish.kind, wish.target, wish.text, wish.kept) }
                 if hasUnread { letters }
@@ -50,6 +59,12 @@ struct JournalToday: View {
                     SectionHeader(title: "和你平时比")
                     tiles
                     if !model.echoesToday.isEmpty { EchoCard(echoes: model.echoesToday, names: typeNames) }
+                }
+                if let rings = guideRings {
+                    VStack(alignment: .leading, spacing: 10) {
+                        SectionHeader(title: "本周达标")
+                        GuideRings(rings: rings, beans: view.fitness?.targets.beans ?? 30)
+                    }
                 }
                 if !view.letters.isEmpty, !hasUnread { letters }
             }
@@ -272,6 +287,22 @@ struct JournalToday: View {
                  trend: Self.trend(move, usualMove), usual: usualMove.map { String(localized: "\(Int($0.rounded())) 分") },
                  earn: earn.flatMap { e in move.map { e.workout($0) } })
         }
+    }
+
+    /// The week so far against the guidelines: the server's settled days plus today as the phone reads it.
+    private var guideRings: [GuideRings.Ring]? {
+        guard let f = view.fitness else { return nil }
+        let t = f.targets
+        let today = model.todayRow
+        let minutes = (today?.highIntensityMinutes ?? 0) + (today?.highHrZoneMinutes ?? 0)
+        let strength = (today?.strengthMinutes ?? 0) >= Double(t.strengthAt) ? 1 : 0
+        let steps = (today?.steps ?? 0) >= Double(t.stepsAt) ? 1 : 0
+        return [
+            .init(key: "minutes", done: f.week.minutes + Int(minutes.rounded()), target: t.minutes),
+            .init(key: "strength", done: f.week.strengthDays + strength, target: t.strengthDays),
+            .init(key: "steps", done: f.week.stepDays + steps, target: t.stepDays),
+            .init(key: "nights", done: f.week.nights, target: t.nights),
+        ]
     }
 
     private var hasUnread: Bool { view.letters.contains { !$0.read } }

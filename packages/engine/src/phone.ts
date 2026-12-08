@@ -20,7 +20,7 @@ export function visits(inputJSON: string): string {
   return JSON.stringify(dayVisits(JSON.parse(inputJSON) as LureInput));
 }
 
-/** Heartbeat beans today has earned so far. */
-export function beans(todayJSON: string, usualSleep?: number): number {
-  return dayBeans(JSON.parse(todayJSON) as DailyHealth, typeof usualSleep === "number" && usualSleep > 0 ? usualSleep : undefined);
+/** Heartbeat beans today has earned so far (`rest`: a low-readiness morning, when resting earns the workout beans). */
+export function beans(todayJSON: string, usualSleep?: number, rest?: boolean): number {
+  return dayBeans(JSON.parse(todayJSON) as DailyHealth, typeof usualSleep === "number" && usualSleep > 0 ? usualSleep : undefined, rest === true);
 }

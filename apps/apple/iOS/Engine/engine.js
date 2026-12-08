@@ -557,10 +557,10 @@ var PulselingEngine = (() => {
   var FRIEND_ODDS = 0.35;
   var BEAN_RULES = { stepsPer: 1e3, stepsMax: 15, night: 5, workout: 5, workoutAt: 20 };
   var workoutMinutes = (day) => (day.cardioMinutes ?? 0) + (day.strengthMinutes ?? 0);
-  function dayBeans(day, usualSleep) {
+  function dayBeans(day, usualSleep, rest = false) {
     const steps = Math.min(BEAN_RULES.stepsMax, Math.floor((day.steps ?? 0) / BEAN_RULES.stepsPer));
     const sleep = goodNight(day.sleepMinutes, usualSleep) ? BEAN_RULES.night : 0;
-    const workout = workoutMinutes(day) >= BEAN_RULES.workoutAt ? BEAN_RULES.workout : 0;
+    const workout = rest || workoutMinutes(day) >= BEAN_RULES.workoutAt ? BEAN_RULES.workout : 0;
     return steps + sleep + workout;
   }
 
@@ -573,8 +573,8 @@ var PulselingEngine = (() => {
   function visits(inputJSON) {
     return JSON.stringify(dayVisits(JSON.parse(inputJSON)));
   }
-  function beans(todayJSON, usualSleep) {
-    return dayBeans(JSON.parse(todayJSON), typeof usualSleep === "number" && usualSleep > 0 ? usualSleep : void 0);
+  function beans(todayJSON, usualSleep, rest) {
+    return dayBeans(JSON.parse(todayJSON), typeof usualSleep === "number" && usualSleep > 0 ? usualSleep : void 0, rest === true);
   }
   return __toCommonJS(phone_exports);
 })();
