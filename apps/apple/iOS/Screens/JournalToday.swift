@@ -20,6 +20,10 @@ struct JournalToday: View {
     @State private var showStory = false
     @State private var openLetter: String?
     @State private var showSteps = false
+    /// Milestones whose balloon has played (ids, comma separated), and the one on screen.
+    @AppStorage("milestonesSeen") private var milestonesSeen = ""
+    @State private var moment: Moment?
+    struct Moment: Identifiable { let id: String; let n: Int }
     @State private var visitWords: String?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -70,7 +74,11 @@ struct JournalToday: View {
                 if let rings = guideRings {
                     VStack(alignment: .leading, spacing: 10) {
                         SectionHeader(title: "本周达标")
-                        GuideRings(rings: rings, beans: view.fitness?.targets.beans ?? 30)
+                        GuideRings(rings: rings, beans: view.fitness?.targets.beans ?? 30, days: weekDots,
+                                   streak: view.fitness?.streak.weeks ?? 0, freezes: view.fitness?.streak.freezes ?? 0,
+                                   freezePrice: view.fitness?.streak.freezePrice ?? 40, wallet: view.world?.beans ?? 0) {
+                            Task { await model.lure(.buy(item: "freeze")); JournalSound.world("coin") }
+                        }
                     }
                 }
                 if !view.letters.isEmpty, !hasUnread { letters }
@@ -139,6 +147,26 @@ struct JournalToday: View {
                 .nameTag("心跳豆", id: "beans")
         }
         .padding(.top, 8)
+        // A milestone that came this morning (or yesterday) gets its balloon once, after the morning's draw.
+        .task(id: "\(showStory)|\(view.today)") {
+            guard !showStory, moment == nil, model.fixedScreen == nil else { return }
+            if let card = view.card, storySeen != card.date { return }
+            guard let m = pendingMilestone else { return }
+            try? await Task.sleep(for: .milliseconds(600))
+            guard !showStory else { return }
+            milestonesSeen = (milestonesSeen.split(separator: ",").map(String.init) + [m.id]).suffix(40).joined(separator: ",")
+            moment = Moment(id: m.id, n: m.n)
+        }
+        .fullScreenCover(item: $moment) { m in
+            MilestoneMoment(id: m.id, n: m.n, look: .init(view.display)) { moment = nil }
+        }
+    }
+
+    private var pendingMilestone: Moment? {
+        let seen = Set(milestonesSeen.split(separator: ",").map(String.init))
+        guard let today = QualityCalendar.parse(view.today), let yesterday = Calendar.current.date(byAdding: .day, value: -1, to: today) else { return nil }
+        let since = QualityCalendar.key(yesterday)
+        return (view.milestones ?? []).last { $0.date >= since && !seen.contains($0.id) }.map { Moment(id: $0.id, n: $0.n) }
     }
 
     /// The tally (the morning's shipping slip): how it slept, how much it grew, what the visitors left, what it
@@ -146,9 +174,26 @@ struct JournalToday: View {
     private func lastNight(_ card: MorningCard) -> some View {
         let home = tallyHome()
         var rows: [AnyView] = []
+        // Last night against a good night (docs/design/39 §2.4): a ring round the night's icon, full and green at the line.
+        let slept = view.calendar.last?.sleep.map(Double.init)
+        let need = Double(view.beanRules?.goodNightAt ?? 420)
         rows.append(AnyView(HStack(spacing: 10) {
-            PixelIcon(name: Self.nightIcon(card.night.icon.rawValue), size: 28)
-            Text(card.night.text).font(.headline).lineLimit(2)
+            ZStack {
+                if let slept {
+                    Circle().stroke(Paper.night.opacity(0.15), lineWidth: 4)
+                    Circle().trim(from: 0, to: min(1, slept / need))
+                        .stroke(slept >= need ? Paper.good : Paper.night, style: StrokeStyle(lineWidth: 4, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                }
+                PixelIcon(name: Self.nightIcon(card.night.icon.rawValue), size: slept == nil ? 28 : 20)
+            }
+            .frame(width: 36, height: 36)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(card.night.text).font(.headline).lineLimit(2)
+                if let slept {
+                    Text(verbatim: "\(Self.hours(slept)) / \(Self.hours(need))").font(.caption.weight(.semibold).monospacedDigit()).foregroundStyle(Paper.soft)
+                }
+            }
             Spacer()
             Text("+\(Int(card.gain.rounded()))")
                 .font(PixelFont.font(24).monospacedDigit())
@@ -358,6 +403,25 @@ struct JournalToday: View {
             .init(key: "steps", done: f.week.stepDays + steps, target: t.stepDays),
             .init(key: "nights", done: f.week.nights, target: t.nights),
         ]
+    }
+
+    /// Monday to Sunday: the server's settled days, today as the phone reads it (it helped a ring), the rest not yet.
+    private var weekDots: [Bool?] {
+        guard let s = view.fitness?.streak, let today = QualityCalendar.parse(view.today) else { return [] }
+        let cal = Calendar(identifier: .iso8601)
+        guard let monday = cal.dateInterval(of: .weekOfYear, for: today)?.start else { return [] }
+        let lit = Dictionary(s.days.map { ($0.date, $0.lit) }, uniquingKeysWith: { a, _ in a })
+        let t = view.fitness?.targets
+        let row = model.todayRow
+        let todayLit = ((row?.highIntensityMinutes ?? 0) + (row?.highHrZoneMinutes ?? 0)) >= 10
+            || (row?.strengthMinutes ?? 0) >= Double(t?.strengthAt ?? 10)
+            || (row?.steps ?? model.stepsSoFar ?? 0) >= Double(t?.stepsAt ?? 7000)
+        return (0..<7).map { i -> Bool? in
+            guard let d = cal.date(byAdding: .day, value: i, to: monday) else { return nil }
+            if cal.isDate(d, inSameDayAs: today) { return todayLit ? true : nil }
+            if d > today { return nil }
+            return lit[QualityCalendar.key(d)] ?? false
+        }
     }
 
     private var hasUnread: Bool { view.letters.contains { !$0.read } }

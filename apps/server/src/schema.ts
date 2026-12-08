@@ -578,9 +578,22 @@ export const PetView = z
         usualRange: z
           .object({ steps: z.array(z.number().int()).nullable(), sleepMinutes: z.array(z.number().int()).nullable(), moveMinutes: z.array(z.number().int()).nullable() })
           .openapi({ description: "Usual range, [25th, 75th percentile] of the last 28 worn days; null under seven (§1.4)" }),
+        streak: z
+          .object({
+            weeks: z.number().int().openapi({ description: "Weeks in a row with all four rings closed (or saved by a freeze)" }),
+            freezes: z.number().int(),
+            freezeMax: z.number().int(),
+            freezePrice: z.number().int().openapi({ description: "Beans for a freeze (buy it with the world action buy, item freeze)" }),
+            days: z.array(z.object({ date: z.string(), lit: z.boolean() })).openapi({ description: "This week's settled days: whether each helped a ring" }),
+          })
+          .openapi({ description: "Keeping it up (docs/design/39 §2.1)" }),
       })
       .optional()
       .openapi({ description: "Fitness against WHO guidelines and yourself (docs/design/36)" }),
+    milestones: z
+      .array(z.object({ id: z.string(), n: z.number().int(), date: z.string() }))
+      .optional()
+      .openapi({ description: "Milestones reached in the last 30 days, oldest first: a balloon on the morning each came (docs/design/39 §2.2)" }),
     beanRules: z
       .object({
         stepsPer: z.number().int(),

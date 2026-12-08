@@ -15,6 +15,12 @@ struct DataScreen: View {
     /// In the journal the growth chart is on the pet's page.
     @Environment(\.inJournal) private var inJournal
 
+    /// Days that reached the step guideline (7,000): a little leaf on the calendar (docs/design/39 §2.3).
+    private var wreathDays: Set<String> {
+        let at = view.fitness?.targets.stepsAt ?? 7000
+        return Set(view.calendar.filter { ($0.steps ?? 0) >= at }.map(\.date))
+    }
+
     /// The form line's days, dated for the chart.
     private var formDays: [FormLineCard.Day] {
         guard let form = view.fitness?.form else { return [] }
@@ -45,7 +51,7 @@ struct DataScreen: View {
                     VStack(alignment: .leading, spacing: 12) {
                         SectionHeader(title: "每天的状态", trailing: String(localized: "\(QualityCalendar.weeks(view.calendar.map { ($0.date, $0.quality) })) 周"))
                         VStack(spacing: 10) {
-                            QualityCalendar(days: view.calendar.map { ($0.date, $0.quality) }, tint: Palette.type(view.display.starter.rawValue), selected: $pickedDay)
+                            QualityCalendar(days: view.calendar.map { ($0.date, $0.quality) }, tint: Palette.type(view.display.starter.rawValue), selected: $pickedDay, wreaths: wreathDays)
                             ScaleLegend(low: "差", high: "好", tint: Palette.type(view.display.starter.rawValue))
                         }
                         .surface()
@@ -508,6 +514,8 @@ struct QualityCalendar: View {
     let tint: Color
     /// The day looked at (nil: the latest); a tap picks another.
     @Binding var selected: String?
+    /// Days with a leaf in the corner (7,000 steps).
+    var wreaths: Set<String> = []
     @State private var shown = false
 
     private struct Cell: Identifiable { let id: Int; let quality: Int?; let last: Bool; var date: String? = nil }
@@ -562,6 +570,14 @@ struct QualityCalendar: View {
                                 if cell.quality == -1 { Rectangle().strokeBorder(Palette.faint, lineWidth: 1) }
                                 if cell.date != nil, cell.date == (selected ?? days.last?.date) { Rectangle().strokeBorder(Palette.ink, lineWidth: 2.5) }
                             }
+                            .overlay(alignment: .topTrailing) {
+                                if let d = cell.date, wreaths.contains(d) {
+                                    Image(systemName: "leaf.fill").font(.system(size: 7, weight: .bold)).foregroundStyle(Paper.walk)
+                                        .padding(1).background(Circle().fill(.white.opacity(0.85)))
+                                        .offset(x: 3, y: -3)
+                                        .accessibilityHidden(true)
+                                }
+                            }
                             .aspectRatio(1, contentMode: .fit)
                             .scaleEffect(picked == cell.id ? 1.2 : 1)
                             .animation(.spring(duration: 0.25, bounce: 0.4), value: picked)
@@ -599,6 +615,15 @@ struct QualityCalendar: View {
         let s = Calendar.current.veryShortStandaloneWeekdaySymbols
         return Array(s[1...] + s[..<1])
     }()
+
+    /// yyyy-MM-dd for a date (the server's day keys).
+    static func key(_ d: Date) -> String {
+        let f = DateFormatter()
+        f.calendar = Calendar(identifier: .gregorian)
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "yyyy-MM-dd"
+        return f.string(from: d)
+    }
 
     static func parse(_ s: String) -> Date? {
         let f = DateFormatter()
@@ -864,6 +889,10 @@ struct TrendChart: View {
     private func value(_ d: Day) -> Int? { metric == .steps ? d.steps : d.move }
     private var usual: Double? { metric == .steps ? usualSteps : usualMove }
     private var band: ClosedRange<Double>? { metric == .steps ? stepsBand : moveBand }
+    /// The best of the last seven days wears a crown (docs/design/39 §2.3).
+    private var crown: Date? {
+        days.suffix(7).filter { (value($0) ?? 0) > 0 }.max { (value($0) ?? 0) < (value($1) ?? 0) }?.date
+    }
     private func text(_ n: Double) -> String {
         metric == .steps ? n.formatted(.number.precision(.fractionLength(0))) : String(localized: "\(Int(n.rounded())) 分")
     }
@@ -897,6 +926,13 @@ struct TrendChart: View {
                             : AnyShapeStyle(Palette.accent.opacity(0.45).gradient)
                         )
                         .opacity(pick == nil || pick == d ? 1 : 0.4)
+                        .annotation(position: .top, spacing: 2) {
+                            if d.date == crown {
+                                Image(systemName: "crown.fill").font(.system(size: 10, weight: .bold))
+                                    .foregroundStyle(Color(red: 0.92, green: 0.68, blue: 0.12))
+                                    .opacity(shown ? 1 : 0)
+                            }
+                        }
                         .accessibilityLabel(Text(d.date, format: .dateTime.month(.wide).day()))
                         .accessibilityValue(Text(verbatim: v.map { text(Double($0)) } ?? "–"))
                 }

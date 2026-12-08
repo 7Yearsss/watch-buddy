@@ -1595,6 +1595,52 @@
                   "moveMinutes"
                 ],
                 "description": "Usual range, [25th, 75th percentile] of the last 28 worn days; null under seven (§1.4)"
+              },
+              "streak": {
+                "type": "object",
+                "properties": {
+                  "weeks": {
+                    "type": "integer",
+                    "description": "Weeks in a row with all four rings closed (or saved by a freeze)"
+                  },
+                  "freezes": {
+                    "type": "integer"
+                  },
+                  "freezeMax": {
+                    "type": "integer"
+                  },
+                  "freezePrice": {
+                    "type": "integer",
+                    "description": "Beans for a freeze (buy it with the world action buy, item freeze)"
+                  },
+                  "days": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "date": {
+                          "type": "string"
+                        },
+                        "lit": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "date",
+                        "lit"
+                      ]
+                    },
+                    "description": "This week's settled days: whether each helped a ring"
+                  }
+                },
+                "required": [
+                  "weeks",
+                  "freezes",
+                  "freezeMax",
+                  "freezePrice",
+                  "days"
+                ],
+                "description": "Keeping it up (docs/design/39 §2.1)"
               }
             },
             "required": [
@@ -1612,9 +1658,33 @@
               "stimulus",
               "grew",
               "form",
-              "usualRange"
+              "usualRange",
+              "streak"
             ],
             "description": "Fitness against WHO guidelines and yourself (docs/design/36)"
+          },
+          "milestones": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "n": {
+                  "type": "integer"
+                },
+                "date": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "n",
+                "date"
+              ]
+            },
+            "description": "Milestones reached in the last 30 days, oldest first: a balloon on the morning each came (docs/design/39 §2.2)"
           },
           "beanRules": {
             "type": "object",

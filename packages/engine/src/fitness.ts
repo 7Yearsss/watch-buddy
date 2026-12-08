@@ -293,3 +293,7 @@ export function usualRange(history: DailyHealth[], asOf: string) {
     moveMinutes: range(days.map((d) => (d.cardioMinutes ?? 0) + (d.strengthMinutes ?? 0))),
   };
 }
+
+/** The day helped at least one of the week's rings (docs/design/39 §2.1, the week's seven dots). */
+export const dayCounts = (d: DailyHealth, usualSleepMin?: number) =>
+  d.worn && (guideMinutes(d) >= 10 || (d.strengthMinutes ?? 0) >= GUIDE.strengthAt || (d.steps ?? 0) >= GUIDE.stepsAt || goodNight(d.sleepMinutes, usualSleepMin));

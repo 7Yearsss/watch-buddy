@@ -76,8 +76,11 @@ import {
   landOf,
   landOpen,
   LANDS,
+  guideStreak,
+  FREEZE_MAX,
+  FREEZE_PRICE,
 } from "@pulseling/game";
-import { adultForm, ADULT_FORMS, computeBaseline, ECHO_TYPES, STEP_GROWTH, TYPE_SKILL, WEAKNESS_BONUS, addDays, getSkill, stageThreshold, knownSkills, petStats, petTypes, RARITIES, ALL_WILD, LIKES, LURE_SPOTS, SPOT_STAGE, weeklyEnergy, weeklyEnergyFraction, prepEffects, PREP, chargeOf, WEAK_CHARGE, usualSleep, dayBeans, BEAN_RULES, goodNightAt, workoutMinutes, GUIDE, GUIDE_BEANS, guideOf, readiness, REST_BELOW, bedtimeSpread, trainingLoad, weekStart, sleepMix, VO2_STEP, VO2_BEANS, stimulusLines, grewFrom, formLine, usualRange, STIM_PER_MIN, evolutionEta } from "@pulseling/engine";
+import { adultForm, ADULT_FORMS, computeBaseline, ECHO_TYPES, STEP_GROWTH, TYPE_SKILL, WEAKNESS_BONUS, addDays, getSkill, stageThreshold, knownSkills, petStats, petTypes, RARITIES, ALL_WILD, LIKES, LURE_SPOTS, SPOT_STAGE, weeklyEnergy, weeklyEnergyFraction, prepEffects, PREP, chargeOf, WEAK_CHARGE, usualSleep, dayBeans, BEAN_RULES, goodNightAt, workoutMinutes, GUIDE, GUIDE_BEANS, guideOf, readiness, REST_BELOW, bedtimeSpread, trainingLoad, weekStart, sleepMix, VO2_STEP, VO2_BEANS, stimulusLines, grewFrom, formLine, usualRange, STIM_PER_MIN, evolutionEta, dayCounts } from "@pulseling/engine";
 
 const REPLY_IDS: ReplyId[] = ["pet", "cheer", "sleep-early", "move", "tired"];
 const STAT_IDS = ["hp", "recovery", "attack", "speed", "defense"] as const;
@@ -160,6 +163,14 @@ function fitnessView(s: GameState) {
       return { ...f, days: f.days.map((d) => ({ ...d, kind: d.kind ?? null })) };
     })(),
     usualRange: usualRange(s.history, s.today),
+    streak: {
+      weeks: guideStreak(s),
+      freezes: s.freezes ?? 0,
+      freezeMax: FREEZE_MAX,
+      freezePrice: FREEZE_PRICE,
+      // This week's settled days and whether each helped a ring; the phone adds today.
+      days: s.history.filter((d) => d.date >= from && d.date < s.today).map((d) => ({ date: d.date, lit: dayCounts(d, usualSleep(s.history, from)) })),
+    },
   };
 }
 
@@ -445,6 +456,7 @@ export function petView(s: GameState, locale: Locale = "zh") {
     weakness: weakness(s),
     usual: usual(s),
     fitness: fitnessView(s),
+    milestones: (s.milestones ?? []).filter((m) => m.date && m.date >= addDays(s.today, -30)),
     beanRules: { ...BEAN_RULES, loadTiers: [...BEAN_RULES.loadTiers], goodNightAt: goodNightAt(usualSleep(s.history, s.today)) },
     steps: steps(s, T),
     petName: s.petName,

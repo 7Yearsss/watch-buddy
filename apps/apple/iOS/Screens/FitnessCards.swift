@@ -137,6 +137,14 @@ struct GuideRings: View {
     struct Ring: Hashable { let key: String; let done: Int; let target: Int }
     let rings: [Ring]
     let beans: Int
+    /// Keeping it up (docs/design/39 §2.1): this week's seven days (true: it helped a ring; nil: not yet), the run
+    /// of kept weeks, and the freeze (held / can buy at `freezePrice`, with `wallet` beans to spend).
+    var days: [Bool?] = []
+    var streak = 0
+    var freezes = 0
+    var freezePrice = 40
+    var wallet = 0
+    var buyFreeze: (() -> Void)? = nil
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var shown = false
@@ -145,6 +153,7 @@ struct GuideRings: View {
 
     var body: some View {
         VStack(spacing: 10) {
+            if !days.isEmpty { weekRow.animation(reduceMotion ? nil : Motion.base, value: freezes) }
             HStack(spacing: 6) {
                 ForEach(rings, id: \.key) { ring($0) }
             }
@@ -163,6 +172,57 @@ struct GuideRings: View {
         .paperCard(padding: 12)
         .onAppear {
             if reduceMotion { shown = true } else { withAnimation(.spring(duration: 0.8, bounce: 0.2)) { shown = true } }
+        }
+    }
+
+    /// Seven dots, Monday first, lit for days that helped a ring; the run of weeks and the freeze on the right.
+    private var weekRow: some View {
+        HStack(spacing: 6) {
+            ForEach(Array(days.enumerated()), id: \.offset) { i, lit in
+                VStack(spacing: 3) {
+                    Circle()
+                        .fill(lit == true ? Paper.fire : Paper.soft.opacity(lit == nil ? 0.12 : 0.28))
+                        .frame(width: 12, height: 12)
+                        .overlay { if lit == true { Image(systemName: "checkmark").font(.system(size: 7, weight: .heavy)).foregroundStyle(.white) } }
+                        .scaleEffect(lit == true && shown ? 1 : 0.85)
+                    Text(verbatim: QualityCalendar.weekdays[i]).font(.system(size: 9, weight: .semibold)).foregroundStyle(Paper.soft)
+                }
+                .animation(reduceMotion ? nil : .spring(duration: 0.4, bounce: 0.4).delay(Double(i) * 0.04), value: shown)
+            }
+            Spacer(minLength: 6)
+            if streak > 0 {
+                HStack(spacing: 3) {
+                    Image(systemName: "flame.fill").foregroundStyle(Paper.fire)
+                    Text("\(streak) 周").font(.caption.weight(.bold).monospacedDigit()).contentTransition(.numericText(value: Double(streak)))
+                }
+                .accessibilityElement(children: .combine)
+            }
+            freeze
+        }
+    }
+
+    /// Held: a blue snowflake. Not held: a faint one that buys it (grey when there aren't enough beans).
+    @ViewBuilder private var freeze: some View {
+        if freezes > 0 {
+            Image(systemName: "snowflake").font(.caption.weight(.bold)).foregroundStyle(Paper.night)
+                .transition(.scale.combined(with: .opacity))
+                .accessibilityLabel(Text("冰冻"))
+        } else if let buyFreeze, streak > 0 {
+            Button(action: buyFreeze) {
+                HStack(spacing: 2) {
+                    Image(systemName: "snowflake").font(.caption2.weight(.bold))
+                    BeanIcon(size: 11)
+                    Text(verbatim: "\(freezePrice)").font(.caption2.weight(.bold).monospacedDigit())
+                }
+                .foregroundStyle(Paper.soft)
+                .padding(.horizontal, 6).padding(.vertical, 3)
+                .background(Capsule().strokeBorder(Paper.soft.opacity(0.4)))
+            }
+            .buttonStyle(PressScale())
+            .disabled(wallet < freezePrice)
+            .opacity(wallet < freezePrice ? 0.45 : 1)
+            .accessibilityLabel(Text("冰冻"))
+            .accessibilityValue(Text(verbatim: "\(freezePrice)"))
         }
     }
 

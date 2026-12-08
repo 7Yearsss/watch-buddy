@@ -87,6 +87,7 @@ import { gatheredToday, greetedToday, LAND_RESIDENTS, landItem, landOpen, reside
 import { bump as bumpNeeds, CATCH_MOOD, comeHome, FOOD_FULL, goOut, OutingRefusal, stroke, type Needs, type Outing, type Return } from "./outing";
 import { CHALLENGE_GROWTH, CHALLENGE_ITEMS, stepChallenge, type Challenge } from "./challenge";
 import { badges } from "./badges";
+import { checkMilestones, FREEZE_MAX, FREEZE_PRICE, seedMilestones, type Milestone } from "./streak";
 import { fits, furnitureOf, FURNITURE_EACH_MAX, roomCare, roomSlots, STARTER_ROOM } from "./room";
 import { firstWish, pickWish, wishKept, wishResultLine, wishReward, WISH_GROWTH, type Wish } from "./wish";
 import { CAPSULE_DAYS, capsuleLetter, CHATS_PER_DAY, mondayLetter, promiseKept, promiseLine, replyLabel, replyLine, weeklyLetter, type PromiseKind, type ReplyId } from "./talk";
@@ -227,6 +228,14 @@ export interface GameState {
   waves: { from: string; date: string }[];
   /** Weeks (their Mondays) already checked against the guidelines, newest first. */
   guideWeeks?: string[];
+  /** Weeks (Mondays) kept: all four rings closed, or saved by a freeze; newest first (docs/design/39 §2.1). */
+  guideKept?: string[];
+  /** How many weeks ever closed all four rings. */
+  guideMet?: number;
+  /** Freezes held (bought in the shop): one keeps a missed week from breaking the run. */
+  freezes?: number;
+  /** Milestones reached, oldest first: each gets a balloon on its morning (§2.2). */
+  milestones?: Milestone[];
   /** Best cardio fitness (VO2max) seen so far; beating it by VO2_STEP earns VO2_BEANS. */
   vo2Best?: number;
   /** Friends who came to look round the island (newest first; one a day each). */
@@ -473,6 +482,7 @@ export function liveDay(prev: GameState, input: DayInput): GameState {
   s.world.beans += dayBeans(day, usualSleep(s.history, date), !!ready && ready.score < REST_BELOW);
   closeGuideWeeks(s, date);
   vo2Record(s, day.vo2Max);
+  checkMilestones(s);
   // Last night's rod: one left unreeled is brought in now, and tonight's goes down.
   if (s.world.rod && !s.world.rod.reeled) reelIn(s);
   s.world.rod = { date: morning, ...nightCatch(s.userId, morning, day, s.history.filter((d) => d.date < date)) };
@@ -1189,6 +1199,7 @@ export function migrate(s: GameState): GameState {
       }),
   ];
   s.fed ??= { date: s.today, n: 0 };
+  s.milestones ??= seedMilestones(s);
   s.bestCatch ??= 0;
   s.moves ??= [];
   s.friendBattles ??= [];
@@ -1358,7 +1369,17 @@ function closeGuideWeeks(s: GameState, date: string) {
     if ((s.guideWeeks ?? []).includes(wk)) continue;
     s.guideWeeks = [wk, ...(s.guideWeeks ?? [])].slice(0, 8);
     const g = guideOf(s.history.filter((d) => d.date >= wk && d.date <= addDays(wk, 6)), usualSleep(s.history, wk));
-    if (!guideMet(g)) continue;
+    if (!guideMet(g)) {
+      // A freeze keeps the run going (used by itself, only when there's a run to keep).
+      if ((s.freezes ?? 0) > 0 && (s.guideKept ?? []).includes(addDays(wk, -7))) {
+        s.freezes = (s.freezes ?? 0) - 1;
+        s.guideKept = [wk, ...(s.guideKept ?? [])].slice(0, 60);
+        s.feed.unshift({ date: s.today, text: msg("feed.freeze"), kind: "info" });
+      }
+      continue;
+    }
+    s.guideKept = [wk, ...(s.guideKept ?? [])].slice(0, 60);
+    s.guideMet = (s.guideMet ?? 0) + 1;
     s.world.beans += GUIDE_BEANS;
     s.feed.unshift({ date: s.today, text: msg("feed.guide", { n: GUIDE_BEANS }), kind: "info" });
   }
@@ -1375,6 +1396,7 @@ function vo2Record(s: GameState, vo2?: number) {
   s.vo2Best = vo2;
   s.world.beans += VO2_BEANS;
   s.feed.unshift({ date: s.today, text: msg("feed.vo2", { v: vo2.toFixed(1), n: VO2_BEANS }), kind: "info" });
+  if (!(s.milestones ??= []).some((m) => m.id === "vo2")) s.milestones.push({ id: "vo2", n: Math.round(vo2), date: s.today });
 }
 
 /** Three hearts: in the dex for good, its skill learned, a line in the feed. */
@@ -1621,6 +1643,13 @@ export function worldAct(prev: GameState, a: WorldAction, now = Date.now()): Gam
       break;
     }
     case "buy": {
+      if (a.item === "freeze") {
+        if ((s.freezes ?? 0) >= FREEZE_MAX) throw new WorldRefusal("enough");
+        if (w.beans < FREEZE_PRICE) throw new WorldRefusal("not_enough_beans");
+        w.beans -= FREEZE_PRICE;
+        s.freezes = (s.freezes ?? 0) + 1;
+        break;
+      }
       const f = furnitureOf(a.item);
       if (f) {
         if (worldStage(s) < f.stage) throw new WorldRefusal("locked");
