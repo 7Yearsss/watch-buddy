@@ -449,6 +449,7 @@ export const PetView = z
           .openapi({ description: "The three charges, 0–100: sleep (a rest held back), workouts (attack), walking (first move)" }),
         heal: z.number().int().optional().openapi({ description: "Max HP it gets back once when low, in percent" }),
         lead: z.number().int().optional().openapi({ description: "Turns it moves first" }),
+        weak: z.enum(["rest", "power", "walk"]).optional().openapi({ description: "The charge this week's boss is weak to: it counts half again" }),
       })
       .optional()
       .openapi({ description: "Getting ready for the weekly boss (docs/design/26): what the days before it add to the fight" }),

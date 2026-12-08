@@ -3,7 +3,7 @@
  * back for when it's low, working out fills its attack, walking lets it move first. Each is 0…1, from the last three
  * worn days' echoes against your usual.
  */
-import type { EchoScores } from "./types";
+import type { EchoScores, EchoType } from "./types";
 
 export interface PrepCharges {
   rest: number;
@@ -28,10 +28,23 @@ export function prepCharges(days: EchoScores[]): PrepCharges {
   };
 }
 
-export function prepEffects(c: PrepCharges) {
+export type ChargeKey = keyof PrepCharges;
+
+/** Which charge a habit (echo) fills: sleep the rest, the workouts the attack, walking and moving about the first move. */
+export function chargeOf(echo: EchoType): ChargeKey {
+  return echo === "water" || echo === "shadow" ? "rest" : echo === "grass" || echo === "ground" ? "walk" : "power";
+}
+
+/** The boss's weakness (weakness.ts picks the habit): that charge counts this much more against it. */
+export const WEAK_CHARGE = 1.5;
+
+/** What the charges give in a fight; `weak`, the charge the boss is weak to, counts WEAK_CHARGE times. */
+export function prepEffects(c: PrepCharges, weak?: ChargeKey) {
+  const k = (key: ChargeKey) => clamp01(c[key]) * (key === weak ? WEAK_CHARGE : 1);
+  const walk = k("walk");
   return {
-    damage: 1 + PREP.damage * clamp01(c.power),
-    heal: PREP.heal * clamp01(c.rest),
-    lead: c.walk >= 0.75 ? PREP.lead : c.walk >= 0.4 ? 1 : 0,
+    damage: 1 + PREP.damage * k("power"),
+    heal: PREP.heal * k("rest"),
+    lead: walk >= 1.1 ? PREP.lead + 1 : walk >= 0.75 ? PREP.lead : walk >= 0.4 ? 1 : 0,
   };
 }

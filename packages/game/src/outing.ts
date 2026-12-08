@@ -32,6 +32,8 @@ export interface Outing {
   stepsAt: number;
   /** A food from the pocket packed for the way: it won't get hungry out there, and it looks around more. */
   lunch?: string | null;
+  /** Set out in good spirits (caredFor): twice as likely to bring something back. */
+  cared?: boolean;
 }
 
 /** What the last outing brought back, for the phone to unpack when it's home. */
@@ -56,7 +58,10 @@ export const CATCH_MOOD = 20;
 /** What it may pick up on the way home (the last is rare). */
 export const FINDS = ["seed", "clover", "shell", "acorn", "star"];
 /** How often it brings something home, with a packed lunch and without. */
-export const FIND_CHANCE = { lunch: 1, none: 0.3 } as const;
+export const FIND_CHANCE = { lunch: 1, cared: 0.6, none: 0.3 } as const;
+/** Fed, clean and happy, each at least this, when it sets out: it's in good spirits and looks around more. */
+export const CARED_AT = 60;
+export const caredFor = (n: Pick<Needs, "full" | "clean" | "mood">) => n.full >= CARED_AT && n.clean >= CARED_AT && n.mood >= CARED_AT;
 
 /** `rate`: beans for each thousand steps you walk while it's out. Work pays for walking, not for waiting: beans
  * are meant to say how the week moved, so a shift left to run on its own brings home only `WORK_BASE`. */
@@ -168,9 +173,9 @@ export function goOut(s: GameState, now: number, kind: "work" | "study", id: str
     cost = COURSE_COST;
     s.world.studied = s.today;
   }
-  void n;
+  const cared = caredFor(n);
   bump(s, now, { full: lunch ? 0 : -cost.full, mood: -cost.mood });
-  s.world.outing = { kind, id, hours, start: now, end: now + hours * HOUR, day: s.today, stepsAt: Math.max(0, Math.round(todaySteps)), lunch };
+  s.world.outing = { kind, id, hours, start: now, end: now + hours * HOUR, day: s.today, stepsAt: Math.max(0, Math.round(todaySteps)), lunch, cared };
 }
 
 /**
@@ -205,7 +210,7 @@ export function comeHome(s: GameState, now: number, todaySteps: number, early: b
   let found: string | null = null;
   if (!recalled) {
     const h = hash(`${s.userId}:${o.start}:find`);
-    if ((h % 1000) / 1000 < (o.lunch ? FIND_CHANCE.lunch : FIND_CHANCE.none)) {
+    if ((h % 1000) / 1000 < (o.lunch ? FIND_CHANCE.lunch : o.cared ? FIND_CHANCE.cared : FIND_CHANCE.none)) {
       // the star is a fifth as likely as the rest
       const r = (h >>> 10) % 21;
       found = r >= 20 ? FINDS[4]! : FINDS[r % 4]!;

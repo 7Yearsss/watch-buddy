@@ -77,7 +77,7 @@ import {
   landOpen,
   LANDS,
 } from "@pulseling/game";
-import { adultForm, ADULT_FORMS, computeBaseline, ECHO_TYPES, STEP_GROWTH, TYPE_SKILL, WEAKNESS_BONUS, addDays, getSkill, stageThreshold, knownSkills, petStats, petTypes, RARITIES, ALL_WILD, LIKES, LURE_SPOTS, SPOT_STAGE, weeklyEnergy, weeklyEnergyFraction, prepEffects, PREP } from "@pulseling/engine";
+import { adultForm, ADULT_FORMS, computeBaseline, ECHO_TYPES, STEP_GROWTH, TYPE_SKILL, WEAKNESS_BONUS, addDays, getSkill, stageThreshold, knownSkills, petStats, petTypes, RARITIES, ALL_WILD, LIKES, LURE_SPOTS, SPOT_STAGE, weeklyEnergy, weeklyEnergyFraction, prepEffects, PREP, chargeOf, WEAK_CHARGE } from "@pulseling/engine";
 
 const REPLY_IDS: ReplyId[] = ["pet", "cheer", "sleep-early", "move", "tired"];
 const STAT_IDS = ["hp", "recovery", "attack", "speed", "defense"] as const;
@@ -136,28 +136,34 @@ function usual(s: GameState) {
 function prepView(s: GameState) {
   const date = s.bossPending?.date ?? s.today;
   const c = bossPrep(s, date);
-  const fx = prepEffects(c);
+  const type = s.bossPending?.type ?? nextBossType(s);
+  const weak = chargeOf(weaknessOn(s, type, date).echo);
+  const fx = prepEffects(c, weak);
   const pct = (v: number) => Math.round(v * 100);
   return {
     bonus: pct(fx.damage - 1),
-    max: pct(PREP.damage),
+    max: pct(PREP.damage * (weak === "power" ? WEAK_CHARGE : 1)),
     counted: s.results.filter((r) => r.worn && r.date < date).slice(-PREP.days).map((r) => r.date),
     charges: { rest: pct(c.rest), power: pct(c.power), walk: pct(c.walk) },
     heal: pct(fx.heal),
     lead: fx.lead,
+    weak,
   };
 }
 
 /** This week's weakness (docs/design/31) for the weekly boss: the habit, the gauge and what it adds on boss day. */
 function weakness(s: GameState) {
   const type = s.bossPending?.type ?? nextBossType(s);
-  const w = weaknessOn(s, type, s.bossPending?.date ?? s.today);
+  const date = s.bossPending?.date ?? s.today;
+  const w = weaknessOn(s, type, date);
+  // The weakness is a charge now (prep.ts): its gauge is that charge's, and it counts half again.
+  const fill = bossPrep(s, date)[chargeOf(w.echo)];
   return {
     bossType: type as string,
     echo: w.echo as string,
-    blocks: Math.round(w.fill * 10),
-    bonus: Math.round(WEAKNESS_BONUS * w.fill * 100),
-    max: Math.round(WEAKNESS_BONUS * 100),
+    blocks: Math.round(fill * 10),
+    bonus: Math.round((WEAK_CHARGE - 1) * 100),
+    max: Math.round((WEAK_CHARGE - 1) * 100),
     days: w.days.map((d) => Math.round(d * 100)),
   };
 }

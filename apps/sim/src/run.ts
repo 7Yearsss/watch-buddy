@@ -1,6 +1,7 @@
 import {
   adultOptions,
   prepCharges,
+  chargeOf,
   bossMatchup,
   bossTypeForWeek,
   createRng,
@@ -179,7 +180,7 @@ export function simulateUser(user: SimUser, days: number, seed: string, cfg: Eng
     daysSinceEncounter = encounter ? 0 : daysSinceEncounter + 1;
     prevEchoes = settled.result.echoes;
 
-    const trial = runDailyTrial(pet, { userId: user.id, date: day.date, wild: encounter?.species ?? null, recentQualities: qualities.slice(-3) }, cfg);
+    const trial = runDailyTrial(pet, { userId: user.id, date: day.date, wild: encounter?.species ?? null, recentQualities: qualities.slice(-3), ...(process.env.OLD_PREP ? {} : { prep: prepCharges(results.filter((r) => r.worn).map((r) => r.echoes)) }) }, cfg);
     if (encounter) {
       out.encounters++;
       out.wild.push({ rarity: encounter.species.rarity, won: trial.captured });
@@ -198,7 +199,7 @@ export function simulateUser(user: SimUser, days: number, seed: string, cfg: Eng
       const fill = process.env.NO_WEAK ? 0 : weaknessFill(echo, week);
       const { result } = runWeeklyBoss(
         pet,
-        { userId: user.id, date: day.date, type, recentQualities: qualities.slice(-3), loadout, weakness: fill, ...(process.env.OLD_PREP ? {} : { prep: prepCharges(results.filter((r) => r.worn).map((r) => r.echoes)) }) },
+        { userId: user.id, date: day.date, type, recentQualities: qualities.slice(-3), loadout, weakness: fill, ...(process.env.OLD_PREP ? {} : { prep: prepCharges(results.filter((r) => r.worn).map((r) => r.echoes)), weak: chargeOf(echo) }) },
         cfg,
       );
       out.bosses.push({ matchup: bossMatchup(type, petTypes(pet)), won: result.winner === "a", countered, fill });

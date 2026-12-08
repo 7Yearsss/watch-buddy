@@ -943,6 +943,15 @@
               "lead": {
                 "type": "integer",
                 "description": "Turns it moves first"
+              },
+              "weak": {
+                "type": "string",
+                "enum": [
+                  "rest",
+                  "power",
+                  "walk"
+                ],
+                "description": "The charge this week's boss is weak to: it counts half again"
               }
             },
             "required": [

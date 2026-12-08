@@ -152,7 +152,7 @@ struct OutingSheet: View {
             .animation(reduceMotion ? nil : Motion.base, value: w?.outing == nil && w?.trip == nil)
         }
         .walkthrough([
-            GuideStep(id: "meters", line: "饱、干净、心情：低了就照顾我"),
+            GuideStep(id: "meters", line: "饱、干净、心情都过六成：出门捡到东西翻倍"),
             GuideStep(id: "beans", line: "心跳豆：打工赚，商店里花"),
             GuideStep(id: "work", line: "打工：它出门时你走路，走越多豆越多"),
             GuideStep(id: "study", line: "上课：练属性，打架更强"),
@@ -162,13 +162,33 @@ struct OutingSheet: View {
 
     // MARK: How it's doing
 
+    /// Fed, clean and happy, each 60 or more (packages/game outing.ts CARED_AT): out in good spirits, it brings
+    /// something back twice as often.
+    private var spirited: Bool { needs.full >= 60 && needs.clean >= 60 && needs.mood >= 60 }
+
     private var meters: some View {
+        VStack(spacing: 10) {
         HStack(spacing: 14) {
             meter("full", NeedMeter(art: "world-i-onigiri", symbol: nil, value: needs.full, tint: Color(red: 0.86, green: 0.55, blue: 0.2), helper: careHelper(w, "full")), Text("饱"))
             meter("clean", NeedMeter(art: nil, symbol: "Water", value: needs.clean, tint: Color(red: 0.3, green: 0.6, blue: 0.85), helper: careHelper(w, "clean")), Text("干净"))
             meter("mood", NeedMeter(art: "heart", symbol: nil, value: needs.mood, tint: Color(red: 0.86, green: 0.3, blue: 0.35), helper: careHelper(w, "mood")), Text("心情"))
         }
         .frame(maxWidth: .infinity)
+            // What being looked after does: the find on the way doubles. Lit when it holds, faint when it doesn't.
+            HStack(spacing: 6) {
+                Image(systemName: spirited ? "sparkles" : "sparkle").font(.caption.weight(.bold))
+                Text("精神").font(.caption.weight(.semibold))
+                Image(systemName: "bag.fill").font(.caption)
+                Text(verbatim: "×2").font(.caption.monospacedDigit().weight(.bold))
+            }
+            .foregroundStyle(spirited ? Paper.ink : Paper.soft.opacity(0.6))
+            .padding(.horizontal, 10).frame(height: 26)
+            .background(Capsule().fill(spirited ? ItemLook.gold.opacity(0.35) : Paper.well.opacity(0.3)))
+            .animation(reduceMotion ? nil : Motion.base, value: spirited)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text("精神"))
+            .accessibilityValue(Text(verbatim: spirited ? "×2" : "—"))
+        }
     }
 
     /// A meter is also the way to fill it: tapped, the board closes and it's done (food: the pocket opens).

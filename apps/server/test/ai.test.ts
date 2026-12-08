@@ -146,9 +146,11 @@ describe("/v1/line", () => {
   it("tells how the days before the boss add to the fight", async () => {
     const t = await hatched();
     const pet = await t.call("GET", "/v1/game");
-    expect(pet.body.prep).toMatchObject({ max: 12, counted: ["2027-03-01"] });
+    expect(pet.body.prep).toMatchObject({ counted: ["2027-03-01"] });
+    expect([12, 18]).toContain(pet.body.prep.max);
     expect(pet.body.prep.bonus).toBeGreaterThanOrEqual(0);
-    expect(pet.body.prep.bonus).toBeLessThanOrEqual(12);
+    expect(pet.body.prep.bonus).toBeLessThanOrEqual(pet.body.prep.max);
+    expect(["rest", "power", "walk"]).toContain(pet.body.prep.weak);
     expect(Object.keys(pet.body.prep.charges)).toEqual(["rest", "power", "walk"]);
     expect(pet.body.prep.lead).toBeLessThanOrEqual(2);
   });

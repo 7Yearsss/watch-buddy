@@ -87,6 +87,25 @@ describe("outings", () => {
   });
 });
 
+describe("good spirits", () => {
+  it("fed, clean and happy when it sets out: it brings something back more often", () => {
+    let cared = 0;
+    let plain = 0;
+    for (let i = 0; i < 60; i++) {
+      for (const n of [80, 30]) {
+        let s = worldAct(game(), { action: "bathe" }, T0);
+        s.world.needs = { full: n, clean: n, mood: n, at: T0 + i * 10 * H, petted: 0 };
+        s.world.worked = undefined;
+        s = worldAct(s, { action: "go", kind: "work", id: "courier", hours: 1, todaySteps: 0 }, T0 + i * 10 * H);
+        expect(s.world.outing!.cared).toBe(n === 80);
+        s = worldAct(s, { action: "claim", todaySteps: 0 }, T0 + i * 10 * H + H);
+        if (s.world.back!.found) n === 80 ? cared++ : plain++;
+      }
+    }
+    expect(cared).toBeGreaterThan(plain);
+  });
+});
+
 describe("trips (docs/design/25)", () => {
   const go = (s: GameState, dest = "meadow", steps = 0) => worldAct(s, { action: "travel", dest, todaySteps: steps }, T0);
 

@@ -16,10 +16,10 @@ struct JournalBattle: View {
             VStack(alignment: .leading, spacing: 14) {
                 SectionHeader(title: "对战")
                 bossCard
-                weaknessCard
+                // The three charges count in every fight; against the boss, the one it's weak to counts half again.
+                if let prep = view.prep { PrepStrip(days: view.calendar.suffix(7).map { (date: $0.date, quality: $0.quality) }, bonus: prep.bonus, most: prep.max, counted: Set(prep.counted),
+                                                                    charges: prep.charges.map { PrepStrip.Charges(rest: $0.rest, power: $0.power, walk: $0.walk, heal: prep.heal ?? 0, lead: prep.lead ?? 0, weak: prep.weak?.rawValue) }) }
                 power
-                if pendingType != nil, let prep = view.prep { PrepStrip(days: view.calendar.suffix(7).map { (date: $0.date, quality: $0.quality) }, bonus: prep.bonus, most: prep.max, counted: Set(prep.counted),
-                                                                    charges: prep.charges.map { PrepStrip.Charges(rest: $0.rest, power: $0.power, walk: $0.walk, heal: prep.heal ?? 0, lead: prep.lead ?? 0) }) }
                 loadout
                 if let c = view.challenge { challenge(kind: c.kind, name: c.name, week: c.week, today: c.today, done: c.done, item: c.item, itemName: c.itemName) }
                 if let f = model.friends {
@@ -87,39 +87,6 @@ struct JournalBattle: View {
         }
         .buttonStyle(PressScale())
         .accessibilityHint(waiting ? Text("迎战") : Text("回放"))
-    }
-
-    /// This week's weakness (docs/design/31): the habit that makes this boss easier, the gauge it has filled over the last
-    /// seven days and what that adds on boss day. Symbols and blocks only; the gauge animates when it changes.
-    private var weaknessCard: some View {
-        let w = view.weakness
-        let tint = Palette.type(w.echo)
-        return VStack(alignment: .leading, spacing: 10) {
-            PixelHead(icon: EchoLook.pixel(w.echo), title: Text("弱点"), right: "+\(w.bonus)% / \(w.max)%")
-            HStack(spacing: 12) {
-                PixelIcon(name: EchoLook.pixel(w.echo), size: 28)
-                    .frame(width: 48, height: 48)
-                    .pixelBox(fill: tint.opacity(0.22), border: Paper.soft.opacity(0.6), notch: 4)
-                VStack(alignment: .leading, spacing: 8) {
-                    PixelPill(text: typeName(w.echo), color: tint)
-                    PixelBar(value: Double(w.blocks) / 10, color: tint, segments: 10, height: 12)
-                        .animation(reduceMotion ? nil : Motion.slow, value: w.blocks)
-                }
-            }
-            HStack(spacing: 6) {
-                ForEach(Array(w.days.enumerated()), id: \.offset) { _, v in
-                    Rectangle()
-                        .fill(v > 0 ? tint.opacity(0.3 + 0.7 * Double(v) / 100) : Paper.well.opacity(0.45))
-                        .overlay(Rectangle().strokeBorder(Paper.ink.opacity(v > 0 ? 0.7 : 0.25), lineWidth: 2))
-                        .frame(maxWidth: 30).frame(height: 18)
-                        .frame(maxWidth: .infinity)
-                }
-            }
-            .animation(reduceMotion ? nil : Motion.slow, value: w.days)
-        }
-        .pixelCard()
-        .accessibilityElement(children: .combine)
-        .accessibilityValue(Text(verbatim: "+\(w.bonus)%"))
     }
 
     /// Its five stats (the same bars as on its own page); tap one for what grows it.
@@ -303,7 +270,7 @@ struct PaperTactics: View {
 /// the days that count in the fight ringed in gold; and what they add to the fight, rising as the ringed boxes fill.
 struct PrepStrip: View {
     /// The three charges (board ㊿), 0–100, and what they give on the day.
-    struct Charges: Equatable { let rest: Int, power: Int, walk: Int, heal: Int, lead: Int }
+    struct Charges: Equatable { let rest: Int, power: Int, walk: Int, heal: Int, lead: Int; var weak: String? = nil }
 
     let days: [(date: String, quality: Int)]
     let bonus: Int
@@ -350,9 +317,9 @@ struct PrepStrip: View {
             }
             if let charges {
                 HStack(spacing: 10) {
-                    meter("bed.double.fill", "回血", charges.rest, value: "+\(charges.heal)%", tint: Palette.type("water"))
-                    meter("figure.run", "攻击", charges.power, value: "+\(bonus)%", tint: Paper.fire)
-                    meter("shoeprints.fill", "先手", charges.walk, value: "×\(charges.lead)", tint: Palette.type("grass"))
+                    meter("bed.double.fill", "回血", charges.rest, value: "+\(charges.heal)%", tint: Palette.type("water"), weak: charges.weak == "rest")
+                    meter("figure.run", "攻击", charges.power, value: "+\(bonus)%", tint: Paper.fire, weak: charges.weak == "power")
+                    meter("shoeprints.fill", "先手", charges.walk, value: "×\(charges.lead)", tint: Palette.type("grass"), weak: charges.weak == "walk")
                 }
                 .animation(reduceMotion ? nil : Motion.slow, value: charges)
             }
@@ -363,8 +330,12 @@ struct PrepStrip: View {
     }
 
     /// One charge: its habit, its name, how full, what it gives.
-    private func meter(_ icon: String, _ name: LocalizedStringKey, _ fill: Int, value: String, tint: Color) -> some View {
+    private func meter(_ icon: String, _ name: LocalizedStringKey, _ fill: Int, value: String, tint: Color, weak: Bool) -> some View {
         VStack(alignment: .leading, spacing: 6) {
+            // The boss's weakness: this charge counts half again against it.
+            Text("弱点 ×1.5").font(.caption2.weight(.bold)).foregroundStyle(ItemLook.gold)
+                .opacity(weak ? 1 : 0)
+                .accessibilityHidden(!weak)
             HStack(spacing: 4) {
                 Image(systemName: icon).font(.caption.weight(.semibold))
                 Text(name).font(.caption.weight(.semibold))
