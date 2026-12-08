@@ -69,7 +69,14 @@ struct Room: View {
         .overlay(alignment: .topLeading) {
             // The fish it has caught at night (board ㊽), in a tank by the wall; out of the way while moving furniture.
             if let tank = world?.tank, !tank.isEmpty, !editing {
-                FishTank(fish: tank)
+                VStack(alignment: .leading, spacing: 3) {
+                    FishTank(fish: tank)
+                    // Its name and how many kinds so far.
+                    Text("鱼缸 \(tank.count)/\(Fish.all.count)")
+                        .font(.caption2.weight(.bold).monospacedDigit())
+                        .foregroundStyle(.white.opacity(0.85))
+                        .accessibilityHidden(true)
+                }
                     .padding(.top, chrome.top + 10).padding(.leading, 14)
                     .transition(.opacity)
                     .allowsHitTesting(false)
@@ -95,7 +102,15 @@ struct Room: View {
         GeometryReader { g in
             let s = max(2, min(g.size.width / RoomPlan.width, g.size.height / RoomPlan.height).rounded(.down))
             ZStack {
-                Color(red: 0.13, green: 0.09, blue: 0.07)
+                // The room is drawn at a whole-pixel scale, so on a tall phone there's room left above and below:
+                // the wall carries on up in shadow and the floor down, instead of black bands.
+                VStack(spacing: 0) {
+                    Color(red: 0.42, green: 0.36, blue: 0.28)
+                    Color(red: 0.36, green: 0.25, blue: 0.14)
+                }
+                .overlay {
+                    LinearGradient(colors: [.black.opacity(0.45), .clear, .clear, .black.opacity(0.45)], startPoint: .top, endPoint: .bottom)
+                }
                 scene(s)
                     .frame(width: RoomPlan.width * s, height: RoomPlan.height * s)
             }

@@ -80,7 +80,15 @@ struct PetScreen: View {
                             withAnimation(reduceMotion ? nil : Motion.slow) { proxy.scrollTo(f, anchor: UnitPoint(x: 0.5, y: 0.09)) }
                         }
                         .padding(.horizontal, 16).padding(.vertical, 8)
-                        .background(Tone.bg)
+                        .background {
+                            // The page scrolls under the chips: cover it (up to the page's top) and fade out below.
+                            if inJournal {
+                                LinearGradient(stops: [.init(color: Paper.sheet, location: 0.8), .init(color: Paper.sheet.opacity(0), location: 1)], startPoint: .top, endPoint: .bottom)
+                                    .padding(.top, -80).padding(.bottom, -12)
+                            } else {
+                                Tone.bg
+                            }
+                        }
                     }
                 }
                 .padding(.bottom, 32)
@@ -216,7 +224,8 @@ struct PetScreen: View {
             }
             .padding(.bottom, 4)
         }
-        .frame(height: inJournal ? 360 : 420)
+        // On the page there's no sky to fill: just the pet, so the growth road comes up on the first screen.
+        .frame(height: inJournal ? 290 : 420)
         .overlay(alignment: .topTrailing) {
             ShareCardButton(view: view, kind: .pet)
                 .glassCircle()
@@ -354,7 +363,7 @@ struct PetScreen: View {
                                     .colorMultiply(open ? .white : .black)
                                     .opacity(open ? 1 : 0.28)
                                     .frame(width: 58, height: 58)
-                                    .background(worn ? AnyShapeStyle(Palette.accent.opacity(0.18)) : AnyShapeStyle(Palette.chip), in: .circle)
+                                    .background(worn ? AnyShapeStyle(Palette.accent.opacity(0.18)) : AnyShapeStyle(Tone.chip), in: .circle)
                                     .overlay {
                                         Circle().strokeBorder(worn ? Palette.accent : .clear, lineWidth: 2)
                                     }
@@ -371,7 +380,14 @@ struct PetScreen: View {
                         }
                     }
                     .padding(.vertical, 6)
-                    .padding(.trailing, 4)
+                    .padding(.horizontal, 4)
+                }
+                // More to the right: the row fades out at the edge instead of cutting a chip in half.
+                .mask {
+                    HStack(spacing: 0) {
+                        Rectangle()
+                        LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing).frame(width: 28)
+                    }
                 }
             }
             .surface()
@@ -551,16 +567,18 @@ struct PetScreen: View {
                 GrowthRoad(starter: d.starter.rawValue, stage: d.stage.rawValue, look: .init(d), adultForm: e.paths.first?.forms.first?.id, next: eta.days, adult: e.adultEta, shown: statsShown)
             }
             if e.nextStage != nil {
-                // Two things to fill, no words: the bar (growth) and one dot per day it has to spend in this stage.
+                // Two things to fill, each named: the bar (growth) and one dot per day it has to spend in this stage.
                 HStack(spacing: 14) {
                     VStack(alignment: .leading, spacing: 10) {
                         PixelBar(value: statsShown ? e.progress : 0, color: Paper.good, segments: 20, height: 14)
                             .conditionalEffect(.repeat(.glow(color: Palette.good, radius: 12), every: 1.8), condition: e.ready)
                         DayDots(days: e.daysInStage, needed: e.minDays, shown: statsShown)
                         HStack(spacing: 6) {
+                            Text("成长")
                             Text(verbatim: "\(e.points) / \(e.threshold)").contentTransition(.numericText())
                             Spacer(minLength: 0)
                             PixelIcon(name: "Sun", size: 16)
+                            Text("天")
                             Text(verbatim: "\(e.daysInStage) / \(e.minDays)")
                         }
                         .font(PixelFont.font(12)).monospacedDigit()
@@ -668,7 +686,8 @@ struct PetScreen: View {
                         }
                     }
                     if let next = d.evolution.rarityProgress {
-                        Text(verbatim: "\(Int((next * 100).rounded()))%")
+                        // The half-filled star is the one the next evolution could add; say so, not a bare percent.
+                        Group { if next >= 1 { Text("进化时 +1") } else { Text("下一颗 \(Int((next * 100).rounded()))%") } }
                             .font(PixelFont.font(12)).monospacedDigit()
                             .foregroundStyle(Paper.soft)
                             .padding(.leading, 4)

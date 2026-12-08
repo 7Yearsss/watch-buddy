@@ -27,6 +27,8 @@ struct JournalToday: View {
     @State private var visitWords: String?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    private var morning: Bool { Calendar.current.component(.hour, from: .now) < 12 }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
@@ -57,7 +59,8 @@ struct JournalToday: View {
                 // What there's something to do about comes first: today's wish (its stamp lands in place, no jump), an unread letter.
                 if let wish = view.wish { wishSection(wish.kind, wish.target, wish.text, wish.kept) }
                 if hasUnread { letters }
-                if let card = view.card { lastNight(card) }
+                // Last night leads in the morning; by afternoon it has had its moment and goes below the week.
+                if morning, let card = view.card { lastNight(card) }
                 if view.world?.visits?.isEmpty == false {
                     VStack(alignment: .leading, spacing: 10) {
                         SectionHeader(title: "昨天来做客")
@@ -81,6 +84,7 @@ struct JournalToday: View {
                         }
                     }
                 }
+                if !morning, let card = view.card { lastNight(card) }
                 if !view.letters.isEmpty, !hasUnread { letters }
             }
             .padding(.horizontal, 14)
@@ -171,6 +175,15 @@ struct JournalToday: View {
 
     /// The tally (the morning's shipping slip): how it slept, how much it grew, what the visitors left, what it
     /// brought home and what it says, printed a line at a time the first time on a new morning. Tap to play the draw again.
+    static func nightWord(_ icon: String) -> LocalizedStringKey {
+        switch icon {
+        case "good": "睡得好"
+        case "ok": "还行"
+        case "short": "偏少"
+        default: "没戴表"
+        }
+    }
+
     private func lastNight(_ card: MorningCard) -> some View {
         let home = tallyHome()
         var rows: [AnyView] = []
@@ -189,7 +202,9 @@ struct JournalToday: View {
             }
             .frame(width: 36, height: 36)
             VStack(alignment: .leading, spacing: 2) {
-                Text(card.night.text).font(.headline).lineLimit(2)
+                // A word for the night, not the pet's sentence (that stays for VoiceOver and the morning story).
+                Text(Self.nightWord(card.night.icon.rawValue)).font(.headline).lineLimit(1)
+                    .accessibilityLabel(Text(card.night.text))
                 if let slept {
                     Text(verbatim: "\(Self.hours(slept)) / \(Self.hours(need))").font(.caption.weight(.semibold).monospacedDigit()).foregroundStyle(Paper.soft)
                 }
@@ -330,7 +345,7 @@ struct JournalToday: View {
             BeanEarn(stepsPer: $0.stepsPer, stepsMax: $0.stepsMax, night: $0.night, workout: $0.workout, workoutAt: $0.workoutAt, goodNightAt: $0.goodNightAt,
                      tiers: $0.loadTiers.map { BeanEarn.Tier(at: Double($0.at), beans: $0.beans) })
         }
-        return HStack(spacing: 8) {
+        return HStack(alignment: .top, spacing: 8) {
             Button { showSteps = true } label: {
                 Tile(icon: "Boot", tint: Paper.walk, value: steps.map { Self.short($0) } ?? "—", caption: "步数", scope: "今天",
                      trend: Self.trend(steps, usualSteps), usual: stepsUsual,
@@ -348,6 +363,8 @@ struct JournalToday: View {
                  trend: Self.trend(move, usualMove), usual: moveUsual,
                  earn: earn.flatMap { e in move.map { e.workout($0, load: model.todayRow?.trimp) } }, status: Self.status(move, moveRange, settled: false))
         }
+        // Three tiles, one height: the row is as tall as the tallest and each fills it.
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     /// The next form and about when (§1.6). Baby: the juvenile's shadow. Juvenile: the form it's aiming at, else the
@@ -560,7 +577,7 @@ struct Tile: View {
         VStack(alignment: .leading, spacing: 5) {
             HStack(spacing: 4) {
                 PixelIcon(name: icon, size: 20)
-                Text(caption).font(.caption.weight(.bold)).lineLimit(1)
+                Text(caption).font(.caption.weight(.bold)).lineLimit(1).minimumScaleFactor(0.7)
             }
             Text(scope).font(.caption2.weight(.semibold)).foregroundStyle(Paper.soft).lineLimit(1).minimumScaleFactor(0.7)
             Text(value).font(PixelFont.font(22).monospacedDigit()).lineLimit(1).minimumScaleFactor(0.6)
@@ -600,7 +617,7 @@ struct Tile: View {
                 .accessibilityValue(Text(verbatim: "+\(earn.beans)"))
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .paperCard(padding: 10)
         .accessibilityElement(children: .combine)
     }
@@ -629,47 +646,49 @@ struct EchoCard: View {
         }
     }
 
+    /// One row a habit (eight squeezed into one line came out in 9-point type): its icon and name, then a bar out
+    /// from the middle line, your usual: right and in its colour above it, left and lighter below.
     var body: some View {
-        HStack(alignment: .bottom, spacing: 6) {
+        VStack(spacing: 7) {
+            HStack {
+                Spacer().frame(width: 74)
+                Text("偏少").frame(maxWidth: .infinity, alignment: .leading)
+                Text("平常")
+                Text("偏多").frame(maxWidth: .infinity, alignment: .trailing)
+            }
+            .font(.caption2.weight(.bold)).foregroundStyle(Paper.soft)
             ForEach(Self.order, id: \.self) { type in
                 let v = max(-1, min(1, echoes[type] ?? 0))
-                VStack(spacing: 5) {
+                HStack(spacing: 8) {
+                    HStack(spacing: 5) {
+                        Image(systemName: Self.habit(type).icon)
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(Palette.type(type))
+                            .frame(width: 18)
+                        Text(Self.habit(type).name).font(.caption.weight(.semibold)).foregroundStyle(Paper.ink)
+                            .lineLimit(1).minimumScaleFactor(0.7)
+                    }
+                    .frame(width: 66, alignment: .leading)
                     GeometryReader { g in
-                        let half = g.size.height / 2
+                        let half = g.size.width / 2
                         ZStack {
-                            Rectangle().fill(Paper.well).frame(height: 2)
-                            Rectangle()
-                                .fill(Palette.type(type).opacity(v >= 0 ? 1 : 0.4))
-                                .frame(height: max(3, abs(v) * half))
-                                .offset(y: v >= 0 ? -abs(v) * half / 2 : abs(v) * half / 2)
+                            Capsule().fill(Paper.well.opacity(0.35))
+                            Rectangle().fill(Paper.soft.opacity(0.6)).frame(width: 2)
+                            Capsule()
+                                .fill(Palette.type(type).opacity(v >= 0 ? 1 : 0.55))
+                                .frame(width: max(4, abs(v) * half))
+                                .offset(x: v >= 0 ? abs(v) * half / 2 : -abs(v) * half / 2)
                         }
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                     }
-                    .frame(height: 64)
-                    .opacity(echoes[type] == nil ? 0.3 : 1)
-                    Image(systemName: Self.habit(type).icon)
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(Palette.type(type))
-                        .frame(height: 20)
-                        .opacity(echoes[type] == nil ? 0.4 : 1)
-                    Text(Self.habit(type).name)
-                        .font(.system(size: 9, weight: .semibold)).foregroundStyle(Paper.soft)
-                        .lineLimit(1).minimumScaleFactor(0.6)
+                    .frame(height: 10)
                 }
-                .frame(maxWidth: .infinity)
+                .opacity(echoes[type] == nil ? 0.35 : 1)
                 .accessibilityElement()
                 .accessibilityLabel(Text(Self.habit(type).name))
                 .accessibilityValue(v > 0.05 ? Text("比平时高") : v < -0.05 ? Text("比平时低") : Text("和平时一样"))
             }
         }
-        .overlay(alignment: .topLeading) {
-            // The middle line is your usual; above it is more than usual today.
-            Text("平常").font(.system(size: 9, weight: .semibold)).foregroundStyle(Paper.soft)
-                .fixedSize()
-                .frame(width: 22)
-                .offset(x: -24, y: 27)
-        }
-        .padding(.leading, 24)
         .animation(reduceMotion ? nil : .spring(duration: 0.5, bounce: 0.2), value: echoes)
         .paperCard(padding: 12)
     }
@@ -694,6 +713,8 @@ enum Paper {
     static let card = Color(red: 0.98, green: 0.94, blue: 0.84)
     static let soft = Color(red: 0.42, green: 0.33, blue: 0.24)
     static let well = Color(red: 0.82, green: 0.70, blue: 0.50)
+    /// The page itself (its art's flat colour): behind headers that stay put while the page scrolls under them.
+    static let sheet = Color(red: 229 / 255, green: 204 / 255, blue: 153 / 255)
     static let good = Color(red: 0.20, green: 0.50, blue: 0.22)
     static let walk = Color(red: 0.31, green: 0.56, blue: 0.23)
     static let night = Color(red: 0.25, green: 0.37, blue: 0.70)

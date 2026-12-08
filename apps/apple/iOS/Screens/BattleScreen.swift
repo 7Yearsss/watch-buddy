@@ -7,7 +7,9 @@ import SwiftUI
 /// (sparks, confetti, fireworks); the screen only decides when each one fires.
 struct BattleScreen: View {
     @Bindable var model: AppModel
-    let view: PetView
+    /// The game as it was when the screen opened; the live one once the fight comes back (it carries the replay).
+    let opened: PetView
+    private var view: PetView { model.view ?? opened }
     let close: () -> Void
 
     enum Stage: Equatable { case prep, fight, result }
@@ -15,10 +17,11 @@ struct BattleScreen: View {
 
     init(model: AppModel, view: PetView, close: @escaping () -> Void) {
         self.model = model
-        self.view = view
+        self.opened = view
         self.close = close
         let fixed = model.fixedScreen
-        _stage = State(initialValue: fixed == "battle-result" ? .result : fixed == "battle" || view.bossPending == nil ? .fight : .prep)
+        // A boss waiting: get ready. Otherwise the last fight's replay; with neither, the line-up to change skills.
+        _stage = State(initialValue: fixed == "battle-result" ? .result : fixed == "battle" ? .fight : view.bossPending == nil && view.battle != nil ? .fight : .prep)
     }
 
     var body: some View {
@@ -45,7 +48,28 @@ struct BattleScreen: View {
                     .transition(.opacity)
                 }
             }
+            // Never a blank screen: no replay to show means back to the line-up, always with a way out.
+            if stage != .prep && view.battle == nil {
+                VStack {
+                    HStack { Spacer(); CloseButton(action: close) }.padding(20)
+                    Spacer()
+                    ProgressView().tint(.white)
+                    Spacer()
+                }
+                .task {
+                    try? await Task.sleep(for: .seconds(1.5))
+                    if view.battle == nil { withAnimation(Motion.base) { stage = .prep } }
+                }
+            }
         }
+        .overlay(alignment: .top) {
+            // The world's error banner sits under this cover; a failed fight says so here.
+            if let error = model.error {
+                ErrorBanner(text: error) { model.error = nil }
+                    .transition(.move(edge: .top).combined(with: .opacity))
+            }
+        }
+        .animation(Motion.base, value: model.error)
         .statusBarHidden()
     }
 
@@ -293,10 +317,13 @@ private struct BattlePrep: View {
             }
             .padding(.horizontal, 16)
 
-            fightButton
-                .padding(.horizontal, 24)
-                .padding(.top, 18)
-                .padding(.bottom, 12)
+            // Only when a boss is waiting; opened to change skills, there's nothing to fight.
+            if view.bossPending != nil || charging {
+                fightButton
+                    .padding(.horizontal, 24)
+                    .padding(.top, 18)
+                    .padding(.bottom, 12)
+            }
         }
         .foregroundStyle(.white)
         // The VS landing lights the screen for an instant.

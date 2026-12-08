@@ -289,7 +289,7 @@ private final class WorldLayerView: UIView {
     // from this MARK to `record`'s closing brace, the `lastStamp = 0` line in `relink` and the `record` call in `step`.
     // Set `diagnose` to false to hide it without removing anything.
 
-    private static let diagnose = true
+    private static let diagnose = false
 
     /// One second of frames: how many, how many arrived late (more than half a frame after they were due), the
     /// work each took (drawing and handing the picture over; seconds) and the worst of them.

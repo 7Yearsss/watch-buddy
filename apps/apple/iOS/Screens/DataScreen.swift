@@ -65,7 +65,8 @@ struct DataScreen: View {
                     }
                     .animation(Motion.base, value: pickedDay)
                 }
-                let weeks = view.weeks.filter { $0.thisWeek > 0 || $0.lastWeek > 0 }.map { WeekCompare.Row(metric: $0.metric.rawValue, now: $0.thisWeek, before: $0.lastWeek) }
+                // Only what there is a last week for: against nothing, "上周 0" and a green arrow said nothing.
+                let weeks = view.weeks.filter { $0.lastWeek > 0 }.map { WeekCompare.Row(metric: $0.metric.rawValue, now: $0.thisWeek, before: $0.lastWeek) }
                 if !weeks.isEmpty {
                     VStack(alignment: .leading, spacing: 12) {
                         SectionHeader(title: "这周和上周")

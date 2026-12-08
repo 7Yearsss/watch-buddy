@@ -398,9 +398,9 @@ struct CareCard: View {
         Button(action: openBoard) {
             HStack(spacing: 14) {
                 VStack(spacing: 8) {
-                    NeedMeter(art: "world-i-onigiri", symbol: nil, value: needs.full, tint: Color(red: 0.86, green: 0.55, blue: 0.2), helper: careHelper(view.world, "full"))
-                    NeedMeter(art: nil, symbol: "Water", value: needs.clean, tint: Color(red: 0.3, green: 0.6, blue: 0.85), helper: careHelper(view.world, "clean"))
-                    NeedMeter(art: "heart", symbol: nil, value: needs.mood, tint: Color(red: 0.86, green: 0.3, blue: 0.35), helper: careHelper(view.world, "mood"))
+                    NeedMeter(art: "world-i-onigiri", symbol: nil, name: "饱", value: needs.full, tint: Color(red: 0.86, green: 0.55, blue: 0.2), helper: careHelper(view.world, "full"))
+                    NeedMeter(art: nil, symbol: "Water", name: "干净", value: needs.clean, tint: Color(red: 0.3, green: 0.6, blue: 0.85), helper: careHelper(view.world, "clean"))
+                    NeedMeter(art: "heart", symbol: nil, name: "心情", value: needs.mood, tint: Color(red: 0.86, green: 0.3, blue: 0.35), helper: careHelper(view.world, "mood"))
                 }
                 .frame(maxWidth: .infinity)
                 Rectangle().fill(Paper.well).frame(width: 1, height: 54)
@@ -423,8 +423,11 @@ struct CareCard: View {
                             PixelBar(value: min(1, t.road / max(1, t.goal)), color: Paper.good, segments: 8, height: 8).frame(width: 56)
                         }
                     } else if let ui = UIImage(named: "world-i-letter") {
-                        Image(uiImage: ui).interpolation(.none).resizable().frame(width: 28, height: 28)
-                            .phaseAnimator([0.0, -8, 8, 0]) { c, a in c.rotationEffect(.degrees(a)) } animation: { _ in .easeInOut(duration: 0.14).delay(2.4) }
+                        VStack(spacing: 4) {
+                            Image(uiImage: ui).interpolation(.none).resizable().frame(width: 28, height: 28)
+                                .phaseAnimator([0.0, -8, 8, 0]) { c, a in c.rotationEffect(.degrees(a)) } animation: { _ in .easeInOut(duration: 0.14).delay(2.4) }
+                            Text("布告栏").font(.caption2.weight(.bold)).foregroundStyle(Paper.soft).lineLimit(1).minimumScaleFactor(0.7)
+                        }
                     }
                 }
                 .frame(width: 72)
@@ -443,6 +446,8 @@ struct CareCard: View {
 struct NeedMeter: View {
     let art: String?
     let symbol: String?
+    /// Its one word, beside the picture.
+    var name: LocalizedStringKey? = nil
     let value: Double
     let tint: Color
     /// The piece in the room that's looking after this need (board ㉔), in a dashed gold box at the end.
@@ -454,6 +459,9 @@ struct NeedMeter: View {
                 Image(uiImage: ui).interpolation(.none).resizable().frame(width: 18, height: 18)
             } else if let symbol {
                 PixelIcon(name: symbol, size: 18)
+            }
+            if let name {
+                Text(name).font(.caption2.weight(.bold)).foregroundStyle(Paper.soft).lineLimit(1).minimumScaleFactor(0.7).frame(width: 30, alignment: .leading)
             }
             PixelBar(value: value / 100, color: value < 30 ? Paper.fire : tint, segments: 10, height: 8)
                 .animation(Motion.slow, value: value)
@@ -467,7 +475,7 @@ struct NeedMeter: View {
         }
         .animation(Motion.pop, value: helper)
         .frame(maxWidth: .infinity)
-        .accessibilityElement(children: .ignore)
+        .accessibilityElement(children: .combine)
         .accessibilityValue(Text("\(Int(value))"))
     }
 }

@@ -679,18 +679,36 @@ struct StimulusCard: View {
         }
     }
 
-    /// Twenty blocks, each tinted by the zone it stands in: lit up to today's load, faint beyond.
+    /// Twenty blocks: lit in the colour of the zone each stands in, up to today's load; plain paper beyond (a tinted
+    /// empty block read as filled). A tick and its name where effective and enough begin.
     private var bar: some View {
         let step = top / Double(Self.segments)
         let lit = shown ? Int((load / step).rounded(.down)) : 0
-        return HStack(spacing: 2) {
-            ForEach(0..<Self.segments, id: \.self) { i in
-                let z = Self.zone((Double(i) + 0.5) * step, lines)
-                Rectangle()
-                    .fill(Self.tint(z).opacity(i < lit || (i == 0 && load > 0 && shown) ? 1 : 0.18))
+        return VStack(spacing: 3) {
+            HStack(spacing: 2) {
+                ForEach(0..<Self.segments, id: \.self) { i in
+                    let z = Self.zone((Double(i) + 0.5) * step, lines)
+                    let on = i < lit || (i == 0 && load > 0 && shown)
+                    Rectangle().fill(on ? AnyShapeStyle(Self.tint(z)) : AnyShapeStyle(Paper.well.opacity(0.35)))
+                }
             }
+            .frame(height: 14)
+            .overlay {
+                GeometryReader { g in
+                    ForEach([lines.effective, lines.enough], id: \.self) { mark in
+                        Rectangle().fill(Paper.ink.opacity(0.7)).frame(width: 2, height: 20)
+                            .position(x: g.size.width * min(1, mark / top), y: g.size.height / 2)
+                    }
+                }
+            }
+            GeometryReader { g in
+                ForEach([(lines.effective, Zone.effective), (lines.enough, Zone.enough)], id: \.0) { m in
+                    Text(Self.name(m.1)).font(.caption2.weight(.bold)).foregroundStyle(Paper.soft).fixedSize()
+                        .position(x: g.size.width * min(1, m.0 / top), y: 6)
+                }
+            }
+            .frame(height: 12)
         }
-        .frame(height: 14)
         .animation(reduceMotion ? nil : .spring(duration: 0.5, bounce: 0.15), value: lit)
     }
 
@@ -774,10 +792,15 @@ struct FormLineCard: View {
 
     var body: some View {
         if need > 0 || days.isEmpty {
-            HStack(spacing: 8) {
-                Image(systemName: "hourglass").foregroundStyle(Palette.muted)
-                Text(verbatim: "\(max(0, 28 - need))/28").font(.headline.monospacedDigit())
-                Spacer()
+            // Not drawn yet: how many more worn days, and the days so far filling a bar.
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 8) {
+                    Image(systemName: "hourglass").foregroundStyle(Palette.muted)
+                    Text("还要 \(max(1, need)) 天").font(.headline.monospacedDigit())
+                    Spacer()
+                    Text(verbatim: "\(max(0, 28 - need))/28").font(.caption.weight(.semibold).monospacedDigit()).foregroundStyle(Palette.muted)
+                }
+                PixelBar(value: Double(max(0, 28 - need)) / 28, color: Paper.good, segments: 28, height: 8)
             }
             .accessibilityElement(children: .combine)
         } else {

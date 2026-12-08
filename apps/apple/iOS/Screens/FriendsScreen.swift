@@ -142,6 +142,19 @@ struct FriendsScreen: View {
                 PetFigure(look: .pet(starter: "grass", stage: "baby", variant: nil, shiny: false), size: 96, dim: true)
                     .scaleEffect(x: -1)
             }
+            // What a friend brings, an icon and a word each (no sentence), so the empty page says why to add one.
+            HStack(spacing: 0) {
+                ForEach([("Spar", "切磋"), ("Gift", "礼物"), ("Trophy", "周榜"), ("Wave", "打招呼")], id: \.0) { item in
+                    VStack(spacing: 5) {
+                        PixelIcon(name: item.0, size: 26)
+                            .frame(width: 44, height: 44)
+                            .pixelBox(fill: Paper.well.opacity(0.3), border: Paper.soft.opacity(0.5), notch: 4)
+                        Text(LocalizedStringKey(item.1)).font(.caption.weight(.bold)).foregroundStyle(Paper.soft)
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+            }
+            .accessibilityElement(children: .combine)
             Button { model.addingFriend = true } label: {
                 HStack(spacing: 8) {
                     PixelGlyph(kind: .plus, color: Color(red: 1, green: 0.94, blue: 0.80), size: 14)
@@ -151,8 +164,8 @@ struct FriendsScreen: View {
             }
             .mainButton()
         }
-        .padding(.vertical, 12)
         .frame(maxWidth: .infinity)
+        .surface()
     }
 
     private func list(_ f: FriendsView) -> some View {
@@ -282,20 +295,30 @@ private struct CodeTicket: View {
                 .font(PixelFont.font(20))
                 .foregroundStyle(Paper.ink)
                 .tracking(3)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+                .layoutPriority(1)
                 .textSelection(.enabled)
             Button {
                 UIPasteboard.general.string = code
                 copied.toggle()
             } label: {
-                PixelIcon(name: "Invite", size: 20).frame(width: 32, height: 32).contentShape(.rect)
+                VStack(spacing: 1) {
+                    PixelIcon(name: "Invite", size: 18)
+                    Text("复制").font(PixelFont.font(10)).foregroundStyle(Paper.soft)
+                }
+                .frame(minWidth: 32, minHeight: 36).contentShape(.rect)
             }
             .buttonStyle(PressScale())
             .changeEffect(.rise(origin: .top) { PixelGlyph(kind: .check, color: Paper.good, size: 12) }, value: copied)
             .accessibilityLabel(Text("复制"))
             ShareLink(item: URL(string: "https://api.pulseling.workers.dev/f/\(code)")!) {
-                PixelIcon(name: "Arrow", size: 20).frame(width: 32, height: 32).contentShape(.rect)
+                VStack(spacing: 1) {
+                    PixelIcon(name: "Arrow", size: 18)
+                    Text("分享").font(PixelFont.font(10)).foregroundStyle(Paper.soft)
+                }
+                .frame(minWidth: 32, minHeight: 36).contentShape(.rect)
             }
-            .accessibilityLabel(Text("分享"))
         }
         .padding(.horizontal, 10).padding(.vertical, 4)
         .pixelBox(fill: Paper.well.opacity(0.3), border: Paper.soft.opacity(0.5), notch: 4)

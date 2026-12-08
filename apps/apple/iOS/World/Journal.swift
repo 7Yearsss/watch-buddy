@@ -24,6 +24,8 @@ struct WorldHome: View {
     @State private var frame = 0
     @State private var slide: CGFloat = 0
     @State private var spread: CGFloat = 0
+    /// The page's writing coming up while the page finishes growing (0…1), so the page is never seen blank.
+    @State private var reveal: Double = 0
     @State private var dim: CGFloat = 0
     /// Bumped by each open or close, so a newer one stops an older one's steps.
     @State private var bookRun = 0
@@ -225,7 +227,7 @@ struct WorldHome: View {
                     // grown its writing is already there and the swap is invisible, not a blank page that then fills in.
                     if stage == .turning || stage == .spreading || stage == .open {
                         JournalBook(model: model, view: view, check: check, page: $bookPage) { closeBook() }
-                            .opacity(stage == .open ? 1 : 0)
+                            .opacity(stage == .open ? 1 : stage == .spreading ? reveal : 0)
                             .allowsHitTesting(stage == .open)
                             .accessibilityHidden(stage != .open)
                     }
@@ -355,8 +357,9 @@ struct WorldHome: View {
         if view.world != nil {
             Button { pocketShown = true } label: {
                 ZStack(alignment: .topTrailing) {
-                    Image(systemName: "bag.fill").font(.title3.weight(.semibold)).frame(width: 52, height: 52)
-                        .symbolEffect(.bounce, value: n)
+                    // The pixel bag, like the book across the way (the system's glyph vanished on the paper chip).
+                    PixelIcon(name: "Bag", size: 30).frame(width: 52, height: 52)
+                        .phaseAnimator([1.0, 1.18, 1.0], trigger: n) { c, k in c.scaleEffect(reduceMotion ? 1 : k) } animation: { _ in .spring(duration: 0.25, bounce: 0.5) }
                     if n > 0 {
                     Text(n, format: .number)
                         .font(.caption2.weight(.bold).monospacedDigit())
@@ -368,10 +371,9 @@ struct WorldHome: View {
                         .transition(.scale.combined(with: .opacity))
                     }
                 }
-                .opacity(n > 0 ? 1 : 0.45)
+                .opacity(n > 0 ? 1 : 0.55)
             }
-            .buttonStyle(.plain)
-            .foregroundStyle(Palette.ink)
+            .buttonStyle(PressScale())
             .glassCircle()
             .chrome("pocket", shown: !roomShown)
             .padding(.trailing, 20)
@@ -496,8 +498,11 @@ struct WorldHome: View {
                 guard run == bookRun else { return }
             }
             spread = 0
+            reveal = 0
             stage = .spreading
             await Task.yield()
+            // The writing fades in over the last part of the grow, not after it.
+            withAnimation(.easeIn(duration: 0.18).delay(0.17)) { reveal = 1 }
             await animate(.timingCurve(0.2, 0.8, 0.2, 1, duration: 0.35)) { spread = 1 }
             guard run == bookRun else { return }
             // The book beneath is the page's twin: it takes over in the same frame (no fade, nothing to blink).
