@@ -153,6 +153,7 @@ export const en: Record<string, string> = {
   "feed.wave": "{name} came over to wave",
   "feed.caller": "{name} came to look round your island",
   "feed.guide": "All four this week: activity, strength, steps, sleep. +{n} beans",
+  "feed.vo2": "Cardio fitness at a new best: VO₂max {v}. +{n} beans",
   "feed.together": "Walked the whole ring with {name} this week!",
   "feed.gift": "A gift from {name}: {item}",
   "feed.catch": "Caught {n} fruit",

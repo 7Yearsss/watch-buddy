@@ -267,7 +267,8 @@ struct JournalToday: View {
         let move = model.moveSoFar
         let usualMove = view.usual.map { $0.cardioMinutes + $0.strengthMinutes }
         let earn = view.beanRules.flatMap {
-            BeanEarn(stepsPer: $0.stepsPer, stepsMax: $0.stepsMax, night: $0.night, workout: $0.workout, workoutAt: $0.workoutAt, goodNightAt: $0.goodNightAt)
+            BeanEarn(stepsPer: $0.stepsPer, stepsMax: $0.stepsMax, night: $0.night, workout: $0.workout, workoutAt: $0.workoutAt, goodNightAt: $0.goodNightAt,
+                     tiers: $0.loadTiers.map { BeanEarn.Tier(at: Double($0.at), beans: $0.beans) })
         }
         return HStack(spacing: 8) {
             Button { showSteps = true } label: {
@@ -285,7 +286,7 @@ struct JournalToday: View {
                  earn: earn.flatMap { e in sleep.map { e.sleep($0) } })
             Tile(icon: "Workout", tint: Paper.fire, value: move.map { String(localized: "\(Int($0.rounded())) 分") } ?? "—", caption: "运动", scope: "今天",
                  trend: Self.trend(move, usualMove), usual: usualMove.map { String(localized: "\(Int($0.rounded())) 分") },
-                 earn: earn.flatMap { e in move.map { e.workout($0) } })
+                 earn: earn.flatMap { e in move.map { e.workout($0, load: model.todayRow?.trimp) } })
         }
     }
 
@@ -579,12 +580,16 @@ extension View {
 /// far to the next beans from it.
 struct BeanEarn {
     struct Earned: Equatable { let beans: Int; let toNext: Double? }
+    /// Training load (TRIMP) that earns more workout beans than the flat rule.
+    struct Tier { let at: Double; let beans: Int }
     let stepsPer: Int, stepsMax: Int, night: Int, workout: Int, workoutAt: Int, goodNightAt: Int
+    let tiers: [Tier]
 
-    init?(stepsPer: Int, stepsMax: Int, night: Int, workout: Int, workoutAt: Int, goodNightAt: Int) {
+    init?(stepsPer: Int, stepsMax: Int, night: Int, workout: Int, workoutAt: Int, goodNightAt: Int, tiers: [Tier] = []) {
         guard stepsPer > 0, workoutAt > 0, goodNightAt > 0 else { return nil }
         self.stepsPer = stepsPer; self.stepsMax = stepsMax; self.night = night; self.workout = workout
         self.workoutAt = workoutAt; self.goodNightAt = goodNightAt
+        self.tiers = tiers.filter { $0.at > 0 }.sorted { $0.at < $1.at }
     }
 
     func steps(_ n: Double) -> Earned {
@@ -596,7 +601,15 @@ struct BeanEarn {
         minutes >= Double(goodNightAt) ? Earned(beans: night, toNext: nil) : Earned(beans: 0, toNext: minutes / Double(goodNightAt))
     }
 
-    func workout(_ minutes: Double) -> Earned {
-        minutes >= Double(workoutAt) ? Earned(beans: workout, toNext: nil) : Earned(beans: 0, toNext: minutes / Double(workoutAt))
+    /// The best of the flat rule (workoutAt minutes) and the load tiers; the bar runs to the next tier that pays more.
+    func workout(_ minutes: Double, load: Double? = nil) -> Earned {
+        let flat = minutes >= Double(workoutAt) ? workout : 0
+        let tier = tiers.last { (load ?? 0) >= $0.at }?.beans ?? 0
+        let got = max(flat, tier)
+        let toFlat = got == 0 ? minutes / Double(workoutAt) : 0
+        guard let next = tiers.first(where: { $0.beans > got }), let load else {
+            return Earned(beans: got, toNext: got == 0 ? toFlat : nil)
+        }
+        return Earned(beans: got, toNext: max(toFlat, min(1, load / next.at)))
     }
 }

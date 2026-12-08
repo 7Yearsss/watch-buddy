@@ -57,6 +57,21 @@ export interface DailyHealth {
   highIntensityMinutes?: number;
   cardioMinutes?: number;
   distanceKm?: number;
+  remSleepRatio?: number;
+  nightRespiratoryRate?: number;
+  /** Cardio fitness estimate (mL/kg/min), on days the watch made one. */
+  vo2Max?: number;
+  /** Training load: minutes weighted by heart-rate reserve band (1 at 50–60% … 5 at 90%+). */
+  trimp?: number;
+  workouts?: WorkoutLog[];
+}
+
+export interface WorkoutLog {
+  activity: string;
+  kind: "cardio" | "strength" | "interval" | "walk" | "other";
+  minutes: number;
+  avgHr?: number;
+  trimp?: number;
 }
 
 export const DAILY_METRICS = [

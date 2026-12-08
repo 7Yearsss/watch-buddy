@@ -64,10 +64,27 @@ struct DataScreen: View {
                             .surface()
                     }
                 }
-                if let f = view.fitness, f.bedtimeSpread != nil || f.load != nil {
+                if let f = view.fitness, f.bedtimeSpread != nil || f.load != nil || f.sleepMix != nil {
                     VStack(alignment: .leading, spacing: 12) {
                         SectionHeader(title: "节律")
-                        RhythmCard(bedtimeSpread: f.bedtimeSpread, loadWeek: f.load?.week, loadUsual: f.load?.usual, loadTrend: f.load?.trend.rawValue)
+                        RhythmCard(bedtimeSpread: f.bedtimeSpread, loadWeek: f.load?.week, loadUsual: f.load?.usual, loadTrend: f.load?.trend.rawValue,
+                                   loadIsTrimp: f.load?.unit.rawValue == "trimp", deep: f.sleepMix?.deep, rem: f.sleepMix?.rem)
+                            .surface()
+                    }
+                }
+                if let f = view.fitness, !f.workouts.isEmpty {
+                    VStack(alignment: .leading, spacing: 12) {
+                        SectionHeader(title: "最近两周的训练")
+                        WorkoutLog(items: f.workouts.map { .init(date: $0.date, activity: $0.activity, kind: $0.kind.rawValue, minutes: $0.minutes, avgHr: $0.avgHr, trimp: $0.trimp) },
+                                   tiers: (view.beanRules?.loadTiers ?? []).map { BeanEarn.Tier(at: Double($0.at), beans: $0.beans) })
+                            .surface()
+                    }
+                }
+                if let f = view.fitness, !f.vo2.isEmpty {
+                    VStack(alignment: .leading, spacing: 12) {
+                        SectionHeader(title: "心肺适能")
+                        Vo2Card(points: f.vo2.compactMap { p in QualityCalendar.parse(p.date).map { Vo2Card.Point(date: $0, value: p.value) } },
+                                best: f.vo2Best, step: f.vo2Step, beans: f.vo2Beans)
                             .surface()
                     }
                 }

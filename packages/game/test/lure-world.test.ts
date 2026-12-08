@@ -81,3 +81,20 @@ describe("the room (docs/design/28)", () => {
     expect(roomOf(s.world).room.at(-1)).toMatchObject({ item: "f_frame", x: 48, y: 30 });
   });
 });
+
+describe("cardio fitness records (docs/design/36)", () => {
+  it("the first VO2max sets the mark; a clear new best earns beans and a line", () => {
+    let s: GameState = createGame({ userId: "vo2-1", starter: "water", installDate: "2026-03-01", history: [] });
+    s = liveDay(s, { ...day, vo2Max: 40 });
+    expect(s.vo2Best).toBe(40);
+    const before = s.world.beans;
+    s = liveDay(s, { ...day, vo2Max: 40.3 });
+    const flat = s.world.beans - before;
+    expect(s.vo2Best).toBe(40);
+    const mid = s.world.beans;
+    s = liveDay(s, { ...day, vo2Max: 41 });
+    expect(s.vo2Best).toBe(41);
+    expect(s.world.beans - mid).toBeGreaterThanOrEqual(flat + 20);
+    expect(s.feed.some((f) => JSON.stringify(f.text).includes("feed.vo2"))).toBe(true);
+  });
+});

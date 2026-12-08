@@ -24,6 +24,33 @@ public struct DailyHealth: Codable, Equatable, Sendable {
     public var highIntensityMinutes: Double?
     public var cardioMinutes: Double?
     public var distanceKm: Double?
+    /// Share of the night in REM sleep.
+    public var remSleepRatio: Double?
+    /// Mean breaths a minute while asleep.
+    public var nightRespiratoryRate: Double?
+    /// Cardio fitness estimate (mL/kg/min), on days the watch made one.
+    public var vo2Max: Double?
+    /// The day's training load: minutes weighted by heart-rate reserve band (1 point a minute at 50–60% … 5 at 90%+).
+    public var trimp: Double?
+    /// The day's workouts one by one (started that day, typed-in ones left out).
+    public var workouts: [Workout]?
+
+    public struct Workout: Codable, Equatable, Sendable {
+        /// The `HKWorkoutActivityType` case name.
+        public var activity: String
+        /// cardio, strength, interval, walk or other.
+        public var kind: String
+        public var minutes: Double
+        public var avgHr: Double?
+        public var trimp: Double?
+        public init(activity: String, kind: String, minutes: Double, avgHr: Double? = nil, trimp: Double? = nil) {
+            self.activity = activity
+            self.kind = kind
+            self.minutes = minutes
+            self.avgHr = avgHr
+            self.trimp = trimp
+        }
+    }
 
     public init(date: String, worn: Bool) {
         self.date = date

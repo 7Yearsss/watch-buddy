@@ -40,6 +40,8 @@ import {
   usualSleep,
   readiness,
   REST_BELOW,
+  VO2_STEP,
+  VO2_BEANS,
   guideOf,
   guideMet,
   GUIDE_BEANS,
@@ -225,6 +227,8 @@ export interface GameState {
   waves: { from: string; date: string }[];
   /** Weeks (their Mondays) already checked against the guidelines, newest first. */
   guideWeeks?: string[];
+  /** Best cardio fitness (VO2max) seen so far; beating it by VO2_STEP earns VO2_BEANS. */
+  vo2Best?: number;
   /** Friends who came to look round the island (newest first; one a day each). */
   callers?: { from: string; date: string }[];
   /** "friendId:date" for each wave this player sent, so it's once per friend per day. */
@@ -468,6 +472,7 @@ export function liveDay(prev: GameState, input: DayInput): GameState {
   const ready = readiness(s.history.filter((d) => d.date < date));
   s.world.beans += dayBeans(day, usualSleep(s.history, date), !!ready && ready.score < REST_BELOW);
   closeGuideWeeks(s, date);
+  vo2Record(s, day.vo2Max);
   // Last night's rod: one left unreeled is brought in now, and tonight's goes down.
   if (s.world.rod && !s.world.rod.reeled) reelIn(s);
   s.world.rod = { date: morning, ...nightCatch(s.userId, morning, day, s.history.filter((d) => d.date < date)) };
@@ -1357,6 +1362,19 @@ function closeGuideWeeks(s: GameState, date: string) {
     s.world.beans += GUIDE_BEANS;
     s.feed.unshift({ date: s.today, text: msg("feed.guide", { n: GUIDE_BEANS }), kind: "info" });
   }
+}
+
+/** A new best VO2max (engine fitness.ts): the first reading only sets the mark; beating it by VO2_STEP earns beans. */
+function vo2Record(s: GameState, vo2?: number) {
+  if (typeof vo2 !== "number" || vo2 <= 0) return;
+  if (s.vo2Best === undefined) {
+    s.vo2Best = vo2;
+    return;
+  }
+  if (vo2 < s.vo2Best + VO2_STEP) return;
+  s.vo2Best = vo2;
+  s.world.beans += VO2_BEANS;
+  s.feed.unshift({ date: s.today, text: msg("feed.vo2", { v: vo2.toFixed(1), n: VO2_BEANS }), kind: "info" });
 }
 
 /** Three hearts: in the dex for good, its skill learned, a line in the feed. */

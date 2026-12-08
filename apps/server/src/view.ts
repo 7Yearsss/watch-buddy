@@ -77,7 +77,7 @@ import {
   landOpen,
   LANDS,
 } from "@pulseling/game";
-import { adultForm, ADULT_FORMS, computeBaseline, ECHO_TYPES, STEP_GROWTH, TYPE_SKILL, WEAKNESS_BONUS, addDays, getSkill, stageThreshold, knownSkills, petStats, petTypes, RARITIES, ALL_WILD, LIKES, LURE_SPOTS, SPOT_STAGE, weeklyEnergy, weeklyEnergyFraction, prepEffects, PREP, chargeOf, WEAK_CHARGE, usualSleep, dayBeans, BEAN_RULES, goodNightAt, workoutMinutes, GUIDE, GUIDE_BEANS, guideOf, readiness, REST_BELOW, bedtimeSpread, trainingLoad, weekStart } from "@pulseling/engine";
+import { adultForm, ADULT_FORMS, computeBaseline, ECHO_TYPES, STEP_GROWTH, TYPE_SKILL, WEAKNESS_BONUS, addDays, getSkill, stageThreshold, knownSkills, petStats, petTypes, RARITIES, ALL_WILD, LIKES, LURE_SPOTS, SPOT_STAGE, weeklyEnergy, weeklyEnergyFraction, prepEffects, PREP, chargeOf, WEAK_CHARGE, usualSleep, dayBeans, BEAN_RULES, goodNightAt, workoutMinutes, GUIDE, GUIDE_BEANS, guideOf, readiness, REST_BELOW, bedtimeSpread, trainingLoad, weekStart, sleepMix, VO2_STEP, VO2_BEANS } from "@pulseling/engine";
 
 const REPLY_IDS: ReplyId[] = ["pet", "cheer", "sleep-early", "move", "tired"];
 const STAT_IDS = ["hp", "recovery", "attack", "speed", "defense"] as const;
@@ -144,6 +144,15 @@ function fitnessView(s: GameState) {
     readiness: ready ? { ...ready, rest: ready.score < REST_BELOW } : null,
     bedtimeSpread: bedtimeSpread(s.history) ?? null,
     load: trainingLoad(s.history, addDays(s.today, -1)) ?? null,
+    sleepMix: sleepMix(s.history) ?? null,
+    vo2: s.history.filter((d) => d.date >= addDays(s.today, -90) && typeof d.vo2Max === "number").map((d) => ({ date: d.date, value: d.vo2Max! })),
+    vo2Best: s.vo2Best ?? null,
+    vo2Step: VO2_STEP,
+    vo2Beans: VO2_BEANS,
+    workouts: s.history
+      .filter((d) => d.date >= addDays(s.today, -14))
+      .flatMap((d) => (d.workouts ?? []).map((w) => ({ date: d.date, activity: w.activity, kind: w.kind, minutes: w.minutes, avgHr: w.avgHr ?? null, trimp: w.trimp ?? null })))
+      .reverse(),
   };
 }
 
@@ -416,7 +425,7 @@ export function petView(s: GameState, locale: Locale = "zh") {
     weakness: weakness(s),
     usual: usual(s),
     fitness: fitnessView(s),
-    beanRules: { ...BEAN_RULES, goodNightAt: goodNightAt(usualSleep(s.history, s.today)) },
+    beanRules: { ...BEAN_RULES, loadTiers: [...BEAN_RULES.loadTiers], goodNightAt: goodNightAt(usualSleep(s.history, s.today)) },
     steps: steps(s, T),
     petName: s.petName,
     defence: s.defence,

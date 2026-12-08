@@ -1257,7 +1257,8 @@
                           "enum": [
                             "hrv",
                             "rhr",
-                            "sleep"
+                            "sleep",
+                            "breath"
                           ]
                         },
                         "value": {
@@ -1299,6 +1300,13 @@
                   "null"
                 ],
                 "properties": {
+                  "unit": {
+                    "type": "string",
+                    "enum": [
+                      "trimp",
+                      "min"
+                    ]
+                  },
                   "week": {
                     "type": "integer"
                   },
@@ -1318,11 +1326,111 @@
                   }
                 },
                 "required": [
+                  "unit",
                   "week",
                   "usual",
                   "ratio",
                   "trend"
                 ]
+              },
+              "sleepMix": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "deep": {
+                    "type": "number"
+                  },
+                  "rem": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "deep",
+                  "rem"
+                ],
+                "description": "Deep and REM shares of sleep, averaged over the last seven staged nights"
+              },
+              "vo2": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "date": {
+                      "type": "string"
+                    },
+                    "value": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "date",
+                    "value"
+                  ]
+                },
+                "description": "VO2max readings over the last 90 days, oldest first"
+              },
+              "vo2Best": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "The best VO2max so far; beating it by vo2Step earns vo2Beans"
+              },
+              "vo2Step": {
+                "type": "number"
+              },
+              "vo2Beans": {
+                "type": "integer"
+              },
+              "workouts": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "date": {
+                      "type": "string"
+                    },
+                    "activity": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "cardio",
+                        "strength",
+                        "interval",
+                        "walk",
+                        "other"
+                      ]
+                    },
+                    "minutes": {
+                      "type": "number"
+                    },
+                    "avgHr": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "trimp": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "date",
+                    "activity",
+                    "kind",
+                    "minutes",
+                    "avgHr",
+                    "trimp"
+                  ]
+                },
+                "description": "Workouts over the last 14 days, newest first"
               }
             },
             "required": [
@@ -1330,7 +1438,13 @@
               "targets",
               "readiness",
               "bedtimeSpread",
-              "load"
+              "load",
+              "sleepMix",
+              "vo2",
+              "vo2Best",
+              "vo2Step",
+              "vo2Beans",
+              "workouts"
             ],
             "description": "Fitness against WHO guidelines and yourself (docs/design/36)"
           },
@@ -1356,6 +1470,25 @@
               "goodNightAt": {
                 "type": "integer",
                 "description": "Minutes of sleep a good night needs for this player (seven hours, less for a short sleeper)"
+              },
+              "loadTiers": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "at": {
+                      "type": "integer"
+                    },
+                    "beans": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "at",
+                    "beans"
+                  ]
+                },
+                "description": "Training load (TRIMP) that earns more workout beans; the best of these and the flat rule counts"
               }
             },
             "required": [
@@ -1364,7 +1497,8 @@
               "night",
               "workout",
               "workoutAt",
-              "goodNightAt"
+              "goodNightAt",
+              "loadTiers"
             ],
             "description": "How a day turns into beans: a bean per stepsPer steps (up to stepsMax), night for a good night, workout for workoutAt minutes"
           },
@@ -3384,6 +3518,73 @@
             "type": "number",
             "minimum": 0,
             "maximum": 500
+          },
+          "remSleepRatio": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "nightRespiratoryRate": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 60,
+            "description": "Mean breaths a minute while asleep"
+          },
+          "vo2Max": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100,
+            "description": "Cardio fitness estimate (mL/kg/min), on days the watch made one"
+          },
+          "trimp": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 5000,
+            "description": "Training load: minutes weighted by heart-rate reserve band (1 at 50–60% … 5 at 90%+)"
+          },
+          "workouts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "activity": {
+                  "type": "string",
+                  "maxLength": 40
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "cardio",
+                    "strength",
+                    "interval",
+                    "walk",
+                    "other"
+                  ]
+                },
+                "minutes": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1440
+                },
+                "avgHr": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 250
+                },
+                "trimp": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 5000
+                }
+              },
+              "required": [
+                "activity",
+                "kind",
+                "minutes"
+              ]
+            },
+            "maxItems": 20,
+            "description": "The day's workouts one by one"
           }
         },
         "required": [

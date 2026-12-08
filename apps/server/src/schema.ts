@@ -26,6 +26,23 @@ export const DayHealth = z
     highIntensityMinutes: n(1_440),
     cardioMinutes: n(1_440),
     distanceKm: n(500),
+    remSleepRatio: n(1),
+    nightRespiratoryRate: n(60).openapi({ description: "Mean breaths a minute while asleep" }),
+    vo2Max: n(100).openapi({ description: "Cardio fitness estimate (mL/kg/min), on days the watch made one" }),
+    trimp: n(5_000).openapi({ description: "Training load: minutes weighted by heart-rate reserve band (1 at 50–60% … 5 at 90%+)" }),
+    workouts: z
+      .array(
+        z.object({
+          activity: z.string().max(40),
+          kind: z.enum(["cardio", "strength", "interval", "walk", "other"]),
+          minutes: z.number().min(0).max(1_440),
+          avgHr: n(250),
+          trimp: n(5_000),
+        }),
+      )
+      .max(20)
+      .optional()
+      .openapi({ description: "The day's workouts one by one" }),
   })
   .strict()
   .openapi("DayHealth");
@@ -521,11 +538,28 @@ export const PetView = z
             score: z.number().int(),
             grade: z.enum(["high", "ok", "low"]),
             rest: z.boolean().openapi({ description: "Low enough that resting today earns the workout beans" }),
-            parts: z.array(z.object({ key: z.enum(["hrv", "rhr", "sleep"]), value: z.number(), usual: z.number(), score: z.number().int() })),
+            parts: z.array(z.object({ key: z.enum(["hrv", "rhr", "sleep", "breath"]), value: z.number(), usual: z.number(), score: z.number().int() })),
           })
           .nullable(),
         bedtimeSpread: z.number().int().nullable().openapi({ description: "How far bedtimes wandered over the last seven nights (minutes, standard deviation)" }),
-        load: z.object({ week: z.number().int(), usual: z.number().int(), ratio: z.number(), trend: z.enum(["spike", "steady", "dip"]) }).nullable(),
+        load: z.object({ unit: z.enum(["trimp", "min"]), week: z.number().int(), usual: z.number().int(), ratio: z.number(), trend: z.enum(["spike", "steady", "dip"]) }).nullable(),
+        sleepMix: z.object({ deep: z.number(), rem: z.number() }).nullable().openapi({ description: "Deep and REM shares of sleep, averaged over the last seven staged nights" }),
+        vo2: z.array(z.object({ date: z.string(), value: z.number() })).openapi({ description: "VO2max readings over the last 90 days, oldest first" }),
+        vo2Best: z.number().nullable().openapi({ description: "The best VO2max so far; beating it by vo2Step earns vo2Beans" }),
+        vo2Step: z.number(),
+        vo2Beans: z.number().int(),
+        workouts: z
+          .array(
+            z.object({
+              date: z.string(),
+              activity: z.string(),
+              kind: z.enum(["cardio", "strength", "interval", "walk", "other"]),
+              minutes: z.number(),
+              avgHr: z.number().nullable(),
+              trimp: z.number().nullable(),
+            }),
+          )
+          .openapi({ description: "Workouts over the last 14 days, newest first" }),
       })
       .optional()
       .openapi({ description: "Fitness against WHO guidelines and yourself (docs/design/36)" }),
@@ -537,6 +571,7 @@ export const PetView = z
         workout: z.number().int(),
         workoutAt: z.number().int().openapi({ description: "Workout minutes (cardio + strength) that earn the workout beans" }),
         goodNightAt: z.number().int().openapi({ description: "Minutes of sleep a good night needs for this player (seven hours, less for a short sleeper)" }),
+        loadTiers: z.array(z.object({ at: z.number().int(), beans: z.number().int() })).openapi({ description: "Training load (TRIMP) that earns more workout beans; the best of these and the flat rule counts" }),
       })
       .optional()
       .openapi({ description: "How a day turns into beans: a bean per stepsPer steps (up to stepsMax), night for a good night, workout for workoutAt minutes" }),

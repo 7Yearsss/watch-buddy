@@ -57,6 +57,7 @@ public enum DayRules {
                 return pair.0.value >= threshold && gap <= zoneGap ? sum + gap : sum
             }
             out.highHrZoneMinutes = round0(zone)
+            out.trimp = round0(trimp(dayHeart, rest: rest, from: 0, to: 1440))
         }
 
         // Sleep: asleep stages only, overlaps from several sources merged, clipped to the night.
@@ -66,6 +67,11 @@ public enum DayRules {
             out.sleepMinutes = round0(total)
             out.bedtimeMinutes = round0(first.lowerBound - 1440)
             out.deepSleepRatio = round2(unionLength(asleep.filter { $0.stage == .deep }) / total)
+            out.remSleepRatio = round2(unionLength(asleep.filter { $0.stage == .rem }) / total)
+            let breaths = (input.respiratory ?? []).filter { $0.manual != true && $0.minute >= first.lowerBound && $0.minute <= last.upperBound }
+            if !breaths.isEmpty {
+                out.nightRespiratoryRate = round1(breaths.map(\.value).reduce(0, +) / Double(breaths.count))
+            }
             let nightHrv = input.hrv.filter { $0.manual != true && $0.minute >= first.lowerBound && $0.minute <= last.upperBound }
             if !nightHrv.isEmpty {
                 out.nightHrvMs = round1(nightHrv.map(\.value).reduce(0, +) / Double(nightHrv.count))
@@ -74,16 +80,53 @@ public enum DayRules {
 
         // Workouts that started today, by kind. Walking is already in the steps.
         var cardioMinutes = 0.0, strengthMinutes = 0.0, intervalMinutes = 0.0
+        var log: [DailyHealth.Workout] = []
+        let rest = input.restingHr ?? fallbackRestingHr
         for w in input.workouts where w.manual != true && w.start >= 0 && w.start < 1440 {
             let minutes = max(0, w.end - w.start)
             if interval.contains(w.activity) { intervalMinutes += minutes }
             else if strength.contains(w.activity) { strengthMinutes += minutes }
             else if cardio.contains(w.activity) { cardioMinutes += minutes }
+            let during = heart.filter { $0.minute >= w.start && $0.minute <= w.end }
+            log.append(.init(
+                activity: w.activity, kind: kind(w.activity), minutes: round0(minutes),
+                avgHr: during.isEmpty ? nil : round0(during.map(\.value).reduce(0, +) / Double(during.count)),
+                trimp: during.isEmpty ? nil : round0(trimp(during, rest: rest, from: w.start, to: w.end + 0.001))
+            ))
         }
+        if !log.isEmpty { out.workouts = log }
+        out.vo2Max = input.vo2Max.map(round1)
         out.cardioMinutes = round0(cardioMinutes)
         out.strengthMinutes = round0(strengthMinutes)
         out.intervalMinutes = round0(intervalMinutes)
         return out
+    }
+
+    static func kind(_ activity: String) -> String {
+        if interval.contains(activity) { return "interval" }
+        if strength.contains(activity) { return "strength" }
+        if cardio.contains(activity) { return "cardio" }
+        return activity == "walking" ? "walk" : "other"
+    }
+
+    /// Training load (Edwards-style, on heart-rate reserve): each stretch between readings, up to `zoneGap` long,
+    /// scores its minutes times the band its start falls in. Max heart rate 190 (no birthday asked for).
+    static func trimp(_ heart: [DayInput.Reading], rest: Double, from: Double, to: Double) -> Double {
+        let span = heart.filter { $0.minute >= from && $0.minute < to }
+        return zip(span, span.dropFirst()).reduce(0.0) { sum, pair in
+            let gap = pair.1.minute - pair.0.minute
+            guard gap <= zoneGap else { return sum }
+            return sum + gap * points((pair.0.value - rest) / (190 - rest))
+        }
+    }
+
+    static func points(_ reserve: Double) -> Double {
+        if reserve >= 0.9 { return 5 }
+        if reserve >= 0.8 { return 4 }
+        if reserve >= 0.7 { return 3 }
+        if reserve >= 0.6 { return 2 }
+        if reserve >= 0.5 { return 1 }
+        return 0
     }
 
     /// Sleep spans clipped to the night and merged where they overlap or touch.

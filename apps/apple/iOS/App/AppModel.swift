@@ -806,7 +806,12 @@ final class AppModel {
 
     /// Steps so far today, for the wish's progress. Local only.
     func refreshToday() async {
-        guard !demo, HealthReader.isAvailable, let input = try? await reader.dayInput(for: Self.dayString(.now)) else { return }
+        guard !demo, HealthReader.isAvailable else { return }
+        // New kinds of Health data (breathing, VO2max) need their own yes: asked once, only of players who share Health.
+        if view?.calendar.contains(where: { $0.steps != nil }) == true, await reader.needsAsking() {
+            try? await reader.requestAccess()
+        }
+        guard let input = try? await reader.dayInput(for: Self.dayString(.now)) else { return }
         stepsSoFar = input.steps
         if let hr = input.restingHr { restingHr = hr }
         let day = DayRules.day(input)

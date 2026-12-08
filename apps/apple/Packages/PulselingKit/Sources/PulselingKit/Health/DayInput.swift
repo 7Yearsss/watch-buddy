@@ -22,6 +22,10 @@ public struct DayInput: Codable, Equatable, Sendable {
     public var hrv: [Reading]
     public var sleep: [SleepSpan]
     public var workouts: [WorkoutSpan]
+    /// Breaths a minute through the night (`respiratoryRate`); nil on older readers and in fixtures without it.
+    public var respiratory: [Reading]?
+    /// Cardio fitness estimated that day (`vo2Max`, mL/kg/min), if the watch made one.
+    public var vo2Max: Double?
 
     public init(
         date: String, steps: Double? = nil, activeEnergyKcal: Double? = nil, flightsClimbed: Double? = nil, distanceKm: Double? = nil,

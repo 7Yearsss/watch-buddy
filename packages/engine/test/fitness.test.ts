@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDays, bedtimeSpread, dayBeans, guideMet, guideOf, readiness, trainingLoad, type DailyHealth } from "../src";
+import { addDays, bedtimeSpread, dayBeans, guideMet, guideOf, readiness, trainingLoad, loadBeans, sleepMix, type DailyHealth } from "../src";
 
 const day = (date: string, x: Partial<DailyHealth> = {}): DailyHealth => ({ date, worn: true, ...x });
 const days = (from: string, n: number, x: (i: number) => Partial<DailyHealth>) => Array.from({ length: n }, (_, i) => day(addDays(from, i), x(i)));
@@ -50,5 +50,36 @@ describe("rest days", () => {
   it("earn the workout beans when readiness was low", () => {
     expect(dayBeans({ steps: 0 }, undefined, true)).toBe(5);
     expect(dayBeans({ steps: 0 })).toBe(0);
+  });
+});
+
+describe("professional data", () => {
+  const month = days("2026-11-01", 20, () => ({ nightHrvMs: 50, restingHr: 60, sleepMinutes: 450, nightRespiratoryRate: 14 }));
+  it("reads faster breathing in sleep as strain", () => {
+    const calm = readiness([...month, day("2026-11-21", { nightHrvMs: 50, restingHr: 60, sleepMinutes: 450, nightRespiratoryRate: 14 })])!;
+    const fast = readiness([...month, day("2026-11-21", { nightHrvMs: 50, restingHr: 60, sleepMinutes: 450, nightRespiratoryRate: 16.5 })])!;
+    expect(calm.parts.map((p) => p.key)).toContain("breath");
+    expect(fast.parts.find((p) => p.key === "breath")!.score).toBe(0);
+    expect(fast.score).toBeLessThan(calm.score);
+  });
+  it("pays more workout beans for a harder session, by load tier", () => {
+    expect(loadBeans(undefined)).toBe(0);
+    expect(loadBeans(29)).toBe(0);
+    expect(loadBeans(30)).toBe(5);
+    expect(loadBeans(100)).toBe(8);
+    expect(loadBeans(200)).toBe(10);
+    expect(dayBeans({ trimp: 160 })).toBe(10);
+    // The flat 20-minute rule still counts on its own.
+    expect(dayBeans({ cardioMinutes: 25, trimp: 10 })).toBe(5);
+  });
+  it("measures load in TRIMP once the days carry it, minutes otherwise", () => {
+    const withT = days("2026-11-01", 35, (i) => ({ trimp: i >= 28 ? 120 : 60, highIntensityMinutes: 30 }));
+    expect(trainingLoad(withT, "2026-12-05")!).toMatchObject({ unit: "trimp", week: 840, usual: 420, trend: "spike" });
+    const without = days("2026-11-01", 35, () => ({ highIntensityMinutes: 30 }));
+    expect(trainingLoad(without, "2026-12-05")!.unit).toBe("min");
+  });
+  it("averages deep and REM sleep over the last staged nights", () => {
+    expect(sleepMix(days("2026-11-01", 2, () => ({ deepSleepRatio: 0.2, remSleepRatio: 0.2 })))).toBeUndefined();
+    expect(sleepMix(days("2026-11-01", 5, (i) => ({ deepSleepRatio: 0.1 + i * 0.05, remSleepRatio: 0.22 })))).toEqual({ deep: 0.2, rem: 0.22 });
   });
 });

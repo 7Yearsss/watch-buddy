@@ -209,16 +209,32 @@ export const FRIEND_ODDS = 0.35;
 /** Heartbeat beans a day earns (docs/design/18, "货币和小店"): one per 1,000 steps (up to 15), five for a night's sleep
  * of seven hours or more, five for a workout of twenty minutes or more. */
 /** How a day turns into beans; the app draws its tiles' bean bars from this too. */
-export const BEAN_RULES = { stepsPer: 1000, stepsMax: 15, night: 5, workout: 5, workoutAt: 20 } as const;
+export const BEAN_RULES = {
+  stepsPer: 1000,
+  stepsMax: 15,
+  night: 5,
+  workout: 5,
+  workoutAt: 20,
+  /** Training load (TRIMP) earns more than the flat workout beans, by tier; the best of the two counts. */
+  loadTiers: [
+    { at: 30, beans: 5 },
+    { at: 90, beans: 8 },
+    { at: 150, beans: 10 },
+  ],
+} as const;
+
+/** The workout beans a day's training load earns on its own. */
+export const loadBeans = (trimp?: number) => BEAN_RULES.loadTiers.reduce((b, t) => ((trimp ?? 0) >= t.at ? t.beans : b), 0 as number);
 
 /** A day's workout minutes, the same sum everywhere (the usual day is measured the same way). */
 export const workoutMinutes = (day: { cardioMinutes?: number; strengthMinutes?: number }) => (day.cardioMinutes ?? 0) + (day.strengthMinutes ?? 0);
 
 /** `rest`: the morning's readiness was low (fitness.ts), so resting earns the workout beans too. */
-export function dayBeans(day: { steps?: number; sleepMinutes?: number; cardioMinutes?: number; strengthMinutes?: number }, usualSleep?: number, rest = false): number {
+export function dayBeans(day: { steps?: number; sleepMinutes?: number; cardioMinutes?: number; strengthMinutes?: number; trimp?: number }, usualSleep?: number, rest = false): number {
   const steps = Math.min(BEAN_RULES.stepsMax, Math.floor((day.steps ?? 0) / BEAN_RULES.stepsPer));
   const sleep = goodNight(day.sleepMinutes, usualSleep) ? BEAN_RULES.night : 0;
-  const workout = rest || workoutMinutes(day) >= BEAN_RULES.workoutAt ? BEAN_RULES.workout : 0;
+  const flat = rest || workoutMinutes(day) >= BEAN_RULES.workoutAt ? BEAN_RULES.workout : 0;
+  const workout = Math.max(flat, loadBeans(day.trimp));
   return steps + sleep + workout;
 }
 

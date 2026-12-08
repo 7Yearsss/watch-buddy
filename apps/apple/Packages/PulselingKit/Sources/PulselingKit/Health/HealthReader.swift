@@ -27,7 +27,14 @@ public final class HealthReader: @unchecked Sendable { // HKHealthStore is docum
         HKCategoryType(.appleStandHour),
         HKCategoryType(.sleepAnalysis),
         HKObjectType.workoutType(),
+        HKQuantityType(.respiratoryRate),
+        HKQuantityType(.vo2Max),
     ]
+
+    /// True when some of `readTypes` have never been asked for (a newer version reads more): ask again, in context.
+    public func needsAsking() async -> Bool {
+        (try? await store.statusForAuthorizationRequest(toShare: [], read: Self.readTypes)) == .shouldRequest
+    }
 
     /// Shows the Health permission sheet once. HealthKit never says what was denied; a denied type just reads empty.
     public func requestAccess() async throws {
@@ -68,6 +75,10 @@ public final class HealthReader: @unchecked Sendable { // HKHealthStore is docum
         input.sleep = try await categorySamples(.sleepAnalysis, night).compactMap { s in
             Self.stage(s.value).map { .init(stage: $0, start: minute(s.startDate), end: minute(s.endDate), manual: manual(s)) }
         }
+        input.respiratory = try await quantitySamples(.respiratoryRate, night).map {
+            .init(minute: minute($0.startDate), value: $0.quantity.doubleValue(for: .count().unitDivided(by: .minute())), manual: manual($0))
+        }
+        input.vo2Max = try await average(.vo2Max, HKUnit(from: "ml/kg*min"), day)
         input.workouts = try await workouts(day).map {
             .init(activity: Self.activityName($0.workoutActivityType), start: minute($0.startDate), end: minute($0.endDate), manual: manual($0))
         }

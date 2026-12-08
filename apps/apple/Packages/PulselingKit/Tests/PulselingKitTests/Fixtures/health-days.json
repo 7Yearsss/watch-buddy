@@ -43,7 +43,14 @@
     "expected": {
       "date": "2026-11-24", "worn": true, "steps": 9876, "standHours": 11, "activeEnergyKcal": 513, "flightsClimbed": 7,
       "sleepMinutes": 460, "bedtimeMinutes": -40, "deepSleepRatio": 0.2, "nightHrvMs": 50, "restingHr": 58,
-      "highHrZoneMinutes": 10, "intervalMinutes": 12, "strengthMinutes": 25, "highIntensityMinutes": 32, "cardioMinutes": 30, "distanceKm": 7.46
+      "highHrZoneMinutes": 10, "intervalMinutes": 12, "strengthMinutes": 25, "highIntensityMinutes": 32, "cardioMinutes": 30, "distanceKm": 7.46,
+      "remSleepRatio": 0.2, "trimp": 30,
+      "workouts": [
+        { "activity": "running", "kind": "cardio", "minutes": 30, "avgHr": 160, "trimp": 30 },
+        { "activity": "traditionalStrengthTraining", "kind": "strength", "minutes": 25 },
+        { "activity": "highIntensityIntervalTraining", "kind": "interval", "minutes": 12, "avgHr": 70, "trimp": 0 },
+        { "activity": "walking", "kind": "walk", "minutes": 60, "avgHr": 70, "trimp": 0 }
+      ]
     }
   },
   {
@@ -70,7 +77,8 @@
     },
     "expected": {
       "date": "2026-11-25", "worn": true, "steps": 6200, "standHours": 9, "activeEnergyKcal": 300, "flightsClimbed": 3, "restingHr": 62,
-      "highHrZoneMinutes": 0, "intervalMinutes": 0, "strengthMinutes": 0, "highIntensityMinutes": 10, "cardioMinutes": 0, "distanceKm": 4.2
+      "highHrZoneMinutes": 0, "intervalMinutes": 0, "strengthMinutes": 0, "highIntensityMinutes": 10, "cardioMinutes": 0, "distanceKm": 4.2,
+      "trimp": 0
     }
   },
   {
@@ -97,7 +105,7 @@
     },
     "expected": {
       "date": "2026-11-27", "worn": true, "steps": 15000, "sleepMinutes": 540, "bedtimeMinutes": 60, "deepSleepRatio": 0.11,
-      "intervalMinutes": 0, "strengthMinutes": 0, "cardioMinutes": 0
+      "intervalMinutes": 0, "strengthMinutes": 0, "cardioMinutes": 0, "remSleepRatio": 0
     }
   }
 ]
