@@ -25,7 +25,8 @@ export function openAiGateway(url: string, key: string, model: string, fetchImpl
             temperature: 0.9,
             // a reasoning model spends part of this thinking; keep that short so the line itself fits
             max_tokens: 500,
-            ...(model.includes("gpt-oss") ? { reasoning_effort: "low" } : {}),
+            // gpt-oss and Gemini (its OpenAI-compatible endpoint) think first: keep that short so the line fits
+            ...(model.includes("gpt-oss") || model.includes("gemini") ? { reasoning_effort: "low" } : {}),
             messages: [{ role: "system", content: system }, { role: "user", content: user }],
           }),
           signal: AbortSignal.timeout(8000),
