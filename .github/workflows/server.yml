@@ -43,6 +43,20 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: npx -y wrangler@4 d1 execute pulseling --remote --command "SELECT month, kind, n FROM talk_events ORDER BY month DESC, n DESC"
+      - name: Gateway check
+        # one tiny request with no user data: the status, how long it took, and the start of what came back
+        env:
+          AI_URL: ${{ secrets.AI_URL }}
+          AI_KEY: ${{ secrets.AI_KEY }}
+          AI_MODEL: ${{ secrets.AI_MODEL }}
+        run: |
+          test -n "$AI_URL" || { echo "no AI_URL secret"; exit 0; }
+          body=$(jq -n --arg m "$AI_MODEL" '{model:$m, max_tokens:500, temperature:0.9, messages:[{role:"system",content:"只输出一个 JSON：{\"reply\":\"……\"}"},{role:"user",content:"主人说：\"你叫什么名字\""}]}')
+          case "$AI_MODEL" in *gpt-oss*) body=$(jq '. + {reasoning_effort:"low"}' <<<"$body");; esac
+          start=$(date +%s%N)
+          code=$(curl -s -o out.json -w '%{http_code}' -m 20 "$AI_URL" -H "content-type: application/json" -H "authorization: Bearer $AI_KEY" -d "$body")
+          echo "status $code in $(( ($(date +%s%N) - start) / 1000000 )) ms, model ${AI_MODEL}"
+          jq -c '{content: .choices[0].message.content, finish: .choices[0].finish_reason, usage, error}' out.json 2>/dev/null || head -c 400 out.json
 
   test:
     if: "!(github.event_name == 'workflow_dispatch' && inputs.stats)"
