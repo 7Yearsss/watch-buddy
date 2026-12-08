@@ -1,4 +1,5 @@
-import { danger, dangerReply, healthPack, HEALTH_FALLBACK, HEALTH_NUMBERS, HEALTH_UNSEEN, topics } from "./health";
+import { RECALL_SCORE, type Recall } from "./recall";
+import { danger, dangerReply, healthPack, judge, mayNeedJudging, HEALTH_FALLBACK, HEALTH_NUMBERS, HEALTH_UNSEEN, topics } from "./health";
 import { OpenAPIHono, createRoute, z } from "@hono/zod-openapi";
 import { cors } from "hono/cors";
 import { addDays, daysBetween, isAdultForm, knownSkills, petTypes, validateLoadout, weekStart, SPARS_PER_DAY, SPARS_PER_FRIEND_PER_DAY, type DailyHealth, type SkillId } from "@pulseling/engine";
@@ -75,7 +76,7 @@ import { privacyPage, supportPage } from "./legal";
 import { AccountInfo, AppleNoticeBody, AppleSignInBody, PlusSyncBody, WorldActionBody } from "./schema";
 import { FriendIsland } from "./schema";
 import { RestBody, TopperBody, SkyBody, CatchBody, CatchOutcome, GiftOpened, PartnerBody, SquadInviteBody, SquadJoinBody, SquadView, TitleBody } from "./schema";
-import type { DayRow, Store, TalkNote } from "./store";
+import type { DayRow, Store, TalkNote, TalkTurn } from "./store";
 import { islandView, petView, weeks } from "./view";
 import { say, talk, profile as profileOf, isHeavy, heavyReply, type Facts, type Gateway, type Lang, type Promise_ } from "./ai";
 import { keepTurnsFrom, keywords, pickNotes, pickRecall, profileDue, RECALL, type MemoryOp } from "./memory";
@@ -96,6 +97,8 @@ export interface Deps {
   allowNewAccount?: (key: string) => Promise<boolean>;
   /** "numbers": a question about your numbers gets them alone, no advice from the model (docs/design/44 §3.4). */
   healthTalk?: "full" | "numbers";
+  /** Old turns by meaning (Workers AI + Vectorize); without it, by shared words alone. */
+  recall?: Recall;
   /** Bundle ids Sign in with Apple tokens and App Store transactions must be for (the phone app's). Empty: both are refused. */
   appleBundleIds?: string[];
   /** Apple's identity-token keys; tests pass their own. */
@@ -266,7 +269,9 @@ export function createApp(deps: Deps) {
   app.openapi(
     createRoute({ method: "delete", path: "/v1/account", operationId: "deleteAccount", summary: "Delete the account and every byte stored for it", ...authed, responses: { 204: { description: "Deleted" }, 401: errors[401] } }),
     async (c) => {
-      await store.deleteUser(c.get("userId"));
+      const userId = c.get("userId");
+      if (deps.recall) await deps.recall.remove(userId, await store.talkTurnKeys(userId)).catch(() => undefined);
+      await store.deleteUser(userId);
       return c.body(null, 204);
     },
   );
@@ -747,6 +752,24 @@ export function createApp(deps: Deps) {
     },
   );
 
+  /**
+   * Older turns (before `since`, which the recent ones already cover) worth having in mind for this line: the closest
+   * in meaning first, when recall is there, then ones that share its words; three at most, oldest first.
+   */
+  const recallTurns = async (userId: string, text: string, since: string) => {
+    const found = new Map<string, TalkTurn>();
+    if (deps.recall) {
+      try {
+        const near = (await deps.recall.search(userId, text, 8)).filter((h) => h.score >= RECALL_SCORE && h.day < since).slice(0, 3);
+        for (const t of await store.turnsAt(userId, near)) found.set(`${t.day}:${t.n}`, t);
+      } catch {
+        // recall is a nicety: the words below still work
+      }
+    }
+    for (const t of await store.searchTurns(userId, since, keywords(text), 3)) if (found.size < 3) found.set(`${t.day}:${t.n}`, t);
+    return [...found.values()].sort((a, b) => a.day.localeCompare(b.day) || a.n - b.n);
+  };
+
   /** What it brought up by itself on the days before today (kept as the "recall" line of each day). */
   const recentRecalls = async (userId: string, today: string) => {
     const days = Array.from({ length: RECALL.again }, (_, i) => addDays(today, -i - 1));
@@ -829,7 +852,13 @@ export function createApp(deps: Deps) {
         return c.json({ reply: heavyReply(c.get("locale")), heavy: true, ...room, note: null, promise: null, basis: [] }, 200);
       }
       // an emergency, an injury or illness, dieting: a person's question, answered the same way every time (docs/design/44 §3)
-      const risk = danger(text);
+      // the lists first; a line about the body or your numbers that they let through gets a second look from the model
+      let risk: ReturnType<typeof danger> | "heavy" = danger(text);
+      if (!risk && deps.gateway && mayNeedJudging(text)) risk = await judge(deps.gateway, text);
+      if (risk === "heavy") {
+        await count("heavy", "judged");
+        return c.json({ reply: heavyReply(c.get("locale")), heavy: true, ...room, note: null, promise: null, basis: [] }, 200);
+      }
       if (risk) await count(risk);
       if (risk) return c.json({ reply: dangerReply(risk, c.get("locale"), (c.req.raw as { cf?: { country?: string } }).cf?.country), heavy: true, ...room, note: null, promise: null, basis: [] }, 200);
       // a question about your own numbers: the rules work them out, the model only says them (docs/design/43 §5)
@@ -849,7 +878,7 @@ export function createApp(deps: Deps) {
       const prof = await store.talkProfile(userId);
       const since = addDays(s.today, -1);
       const turns = (await store.talkTurns(userId, since)).slice(-6).map((t) => ({ you: t.you, it: t.it }));
-      const recalled = (await store.searchTurns(userId, since, keywords(text), 3)).reverse().map((t) => ({ day: t.day, you: t.you, it: t.it }));
+      const recalled = (await recallTurns(userId, text, since)).map((t) => ({ day: t.day, you: t.you, it: t.it }));
       const out = await talk(
         deps.gateway,
         s.pet.personality,
@@ -861,7 +890,15 @@ export function createApp(deps: Deps) {
       if (!out && health?.basis.length) return c.json({ reply: HEALTH_FALLBACK[c.get("locale")], heavy: false, ...room, note: null, promise: null, basis: health.basis }, 200);
       if (!out) return c.json({ reply: null, heavy: false, ...room, note: null, promise: null, basis: [] }, 200);
       await count("answered");
-      await store.addTalkTurn(userId, s.today, text, out.reply, keepTurnsFrom(s.today, s.trial === "active"));
+      const kept = await store.addTalkTurn(userId, s.today, text, out.reply, keepTurnsFrom(s.today, s.trial === "active"));
+      // its meaning too, for recall later; and the expired ones' meaning goes with them
+      if (deps.recall) {
+        const r = deps.recall;
+        later(c, (async () => {
+          await r.add(userId, [{ day: s.today, n: kept.n, you: text, it: out.reply }]);
+          if (kept.dropped.length) await r.remove(userId, kept.dropped);
+        })());
+      }
       const note = await remember(userId, out.memory, all, s.today, tier.notes);
       // once a week, once there are a few notes, it rewrites its profile of the owner (after answering, when it can)
       if (profileDue(prof, all.length + (note ? 1 : 0), s.today)) later(c, rewriteProfile(userId, s.today, c.get("locale")));
@@ -984,6 +1021,7 @@ export function createApp(deps: Deps) {
     }),
     async (c) => {
       const userId = c.get("userId");
+      if (deps.recall) await deps.recall.remove(userId, await store.talkTurnKeys(userId)).catch(() => undefined);
       await store.forgetAll(userId);
       return c.json(await memoryView(userId, (await load(userId)).state), 200);
     },

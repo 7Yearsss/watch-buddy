@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Gateway } from "../src/ai";
 import { createApp } from "../src/app";
 import { pickRecall } from "../src/memory";
+import { memoryRecall } from "../src/recall";
 import { memoryStore, type TalkNote } from "../src/store";
 
 const note = (id: string, kind: TalkNote["kind"], text: string, until: string | null = null, mine = false): TalkNote => ({ id, text, at: "2027-03-01", kind, until, mine });
@@ -62,5 +63,42 @@ describe("the morning line remembers", () => {
     expect((await call("POST", "/v1/line", { scene: "morning" })).body.text).toBe("考试怎么样呀");
     expect(users[0]).toContain("主人明天考试");
     expect(users[0]).toContain("问问主人怎么样了");
+  });
+});
+
+describe("recall by meaning", () => {
+  it("brings back an old turn that shares no words, keeps each new one, and forgets them with everything", async () => {
+    const store = memoryStore();
+    const recall = memoryRecall();
+    let clock = "2027-03-01";
+    const users: string[] = [];
+    const gateway: Gateway = { complete: async (system, user) => (system.includes("正在和主人聊天") && users.push(user), '{"reply":"好呀","memory":null,"promise":null}') };
+    // a stand-in that finds the turn about the cat for any line about a pet
+    const app = createApp({
+      store,
+      now: () => new Date(`${clock}T12:00:00Z`),
+      gateway,
+      recall: { ...recall, search: async (u, text, k) => (text.includes("宠物") ? (await recall.search(u, "猫", k)).map((h) => ({ ...h, score: 0.9 })) : []) },
+    });
+    const { token, userId } = (await (await app.request("/v1/accounts", { method: "POST" })).json()) as { token: string; userId: string };
+    const call = async (method: string, path: string, body?: unknown) => {
+      const res = await app.request(path, { method, headers: { "content-type": "application/json", authorization: `Bearer ${token}` }, body: body === undefined ? undefined : JSON.stringify(body) });
+      return { status: res.status, body: (await res.json().catch(() => null)) as any };
+    };
+    await call("POST", "/v1/game", { starter: "grass", installDate: clock, history: [] });
+    await call("PUT", "/v1/ai", { on: true });
+    await call("POST", "/v1/talk", { text: "我家有只猫叫豆豆" });
+    expect(recall.size(userId)).toBe(1);
+    for (const d of ["2027-03-02", "2027-03-03", "2027-03-04"]) {
+      await call("POST", "/v1/days", { date: new Date(Date.parse(`${d}T12:00:00Z`) - 86400000).toISOString().slice(0, 10), health: { worn: true, steps: 5000, sleepMinutes: 450 } });
+      clock = d;
+    }
+    users.length = 0;
+    await call("POST", "/v1/talk", { text: "你觉得我适合养宠物吗" });
+    expect(users[0]).toContain("以前聊过");
+    expect(users[0]).toContain("我家有只猫叫豆豆");
+    expect(recall.size(userId)).toBe(2);
+    await call("DELETE", "/v1/talk/memory");
+    expect(recall.size(userId)).toBe(0);
   });
 });

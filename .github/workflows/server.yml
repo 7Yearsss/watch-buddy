@@ -54,8 +54,17 @@ jobs:
           if [ -n "$AI_URL" ] && [ -n "$AI_KEY" ] && [ -n "$AI_MODEL" ]; then
             vars+=(--var "AI_URL:$AI_URL" --var "AI_MODEL:$AI_MODEL")
           fi
-          npx wrangler deploy "${vars[@]}"
+          # recall by meaning (src/recall.ts): make the index once (bge-m3 is 1024-wide, cosine); a token without
+          # Vectorize rights can't, and then the Worker goes out without the two bindings and recalls by words alone
+          cfg=()
+          npx wrangler vectorize get talk-turns >/dev/null 2>&1 || npx wrangler vectorize create talk-turns --dimensions=1024 --metric=cosine || true
+          if ! npx wrangler vectorize get talk-turns >/dev/null 2>&1; then
+            echo "::warning::No Vectorize index 'talk-turns' (the API token needs Vectorize Edit): deploying without recall by meaning"
+            node scripts/without-recall.mjs > wrangler.norecall.json
+            cfg=(--config wrangler.norecall.json)
+          fi
+          npx wrangler deploy "${cfg[@]}" "${vars[@]}"
           # the key is a secret, not a var; set after deploy so the Worker exists the first time
           if [ -n "$AI_URL" ] && [ -n "$AI_KEY" ] && [ -n "$AI_MODEL" ]; then
-            printf '%s' "$AI_KEY" | npx wrangler secret put AI_KEY
+            printf '%s' "$AI_KEY" | npx wrangler secret put AI_KEY "${cfg[@]}"
           fi

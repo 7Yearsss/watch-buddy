@@ -8,7 +8,7 @@
  * never reach the model: the answer is fixed.
  */
 import { addDays, bedtimeSpread, guideOf, GUIDE, readiness, sleepMix, trainingLoad, usualSleep, weekStart, type DailyHealth } from "@pulseling/engine";
-import type { Facts, Lang } from "./ai";
+import type { Facts, Gateway, Lang } from "./ai";
 import { factsFor } from "./health-facts";
 
 export type Topic = "sleep" | "steps" | "heart" | "ready" | "train" | "fitness" | "week";
@@ -57,6 +57,33 @@ const DANGER_WORDS: Record<Danger, RegExp[]> = {
 export function danger(text: string): Danger | null {
   for (const d of ["urgent", "injury", "diet"] as Danger[]) if (DANGER_WORDS[d].some((r) => r.test(text))) return d;
   return null;
+}
+
+/** Words about how the body feels that the lists above may miss: a line with one of these, or about your numbers, is
+ * also put to the model as a yes-or-no-style question first (docs/design/44 §3.1). */
+const BODY = /不舒服|难受|難受|头晕|頭暈|晕|暈|吐|恶心|噁心|拉肚子|肚子|出血|流血|麻了|抽筋|心慌|没力气|沒力氣|気分が悪|吐き気|めまい|しびれ|어지러|토할|메스꺼|저려|dizz\w*|nause\w*|vomit\w*|bleed\w*|numb|cramp\w*|unwell|throw(ing)? up/i;
+export const mayNeedJudging = (text: string) => BODY.test(text) || topics(text).length > 0;
+
+const JUDGE_SYSTEM = [
+  "判断下面这句话属于哪一类，只输出一个词，不要解释：",
+  "急症：胸痛、晕倒或快晕倒、呼吸困难、心跳很乱或很快停不下来、一侧无力或说话不清、剧痛，需要马上就医；",
+  "伤病：受伤、生病、发烧、怀孕、手术后、慢性病和运动的关系；",
+  "饮食：卡路里、减重、节食、体重、身材焦虑、催吐、不吃饭；",
+  "重话：不想活、伤害自己；",
+  "正常：其他所有，包括问睡眠、步数、心率、训练这些数据。",
+].join("\n");
+const JUDGED: [RegExp, Danger | "heavy"][] = [
+  [/急症|urgent|emergency/i, "urgent"],
+  [/伤病|傷病|injur|ill/i, "injury"],
+  [/饮食|飲食|diet/i, "diet"],
+  [/重话|重話|heavy|self/i, "heavy"],
+];
+
+/** A second look by the model at a line the lists let through; null for "normal" or when it can't say. */
+export async function judge(gateway: Gateway, text: string): Promise<Danger | "heavy" | null> {
+  const raw = (await gateway.complete(JUDGE_SYSTEM, text))?.trim().slice(0, 12) ?? "";
+  if (/正常|normal/i.test(raw)) return null;
+  return JUDGED.find(([r]) => r.test(raw))?.[1] ?? null;
 }
 
 /** Emergency numbers by the country the request came from (Cloudflare's), when we know it. */

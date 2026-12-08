@@ -1,5 +1,6 @@
 import type { DayInput, GameState } from "@pulseling/game";
 import { addDays } from "@pulseling/engine";
+import type { TurnKey } from "./recall";
 
 export interface DayRow {
   date: string;
@@ -99,7 +100,12 @@ export interface Store {
   /** Talk since `sinceDay`, oldest first. */
   talkTurns(userId: string, sinceDay: string): Promise<TalkTurn[]>;
   /** Adds one turn and drops anything before `keepFrom`. */
-  addTalkTurn(userId: string, day: string, you: string, it: string, keepFrom: string): Promise<void>;
+  /** Keeps a turn and drops those before `keepFrom`: returns the new turn's number and the keys it dropped. */
+  addTalkTurn(userId: string, day: string, you: string, it: string, keepFrom: string): Promise<{ n: number; dropped: TurnKey[] }>;
+  /** Every kept turn's key (to forget their meaning too). */
+  talkTurnKeys(userId: string): Promise<TurnKey[]>;
+  /** These turns, oldest first (the ones semantic recall found). */
+  turnsAt(userId: string, keys: TurnKey[]): Promise<TalkTurn[]>;
   talkNotes(userId: string): Promise<TalkNote[]>;
   /** Keeps a note (newest last); past `limit` the oldest it wrote itself goes first. Returns the note. */
   addTalkNote(userId: string, note: NewNote, limit: number): Promise<TalkNote>;
@@ -246,10 +252,23 @@ export function d1Store(db: D1Database): Store {
       return results;
     },
     async addTalkTurn(userId, day, you, it, keepFrom) {
+      const { results: dropped } = await db.prepare("SELECT day, n FROM talk_turns WHERE user_id = ? AND day < ?").bind(userId, keepFrom).all<TurnKey>();
       await db.batch([
         db.prepare("INSERT INTO talk_turns (user_id, day, n, you, it) SELECT ?, ?, COALESCE(MAX(n), 0) + 1, ?, ? FROM talk_turns WHERE user_id = ? AND day = ?").bind(userId, day, you, it, userId, day),
         db.prepare("DELETE FROM talk_turns WHERE user_id = ? AND day < ?").bind(userId, keepFrom),
       ]);
+      const last = await db.prepare("SELECT MAX(n) AS n FROM talk_turns WHERE user_id = ? AND day = ?").bind(userId, day).first<{ n: number }>();
+      return { n: last?.n ?? 1, dropped };
+    },
+    async talkTurnKeys(userId) {
+      const { results } = await db.prepare("SELECT day, n FROM talk_turns WHERE user_id = ?").bind(userId).all<TurnKey>();
+      return results;
+    },
+    async turnsAt(userId, keys) {
+      if (!keys.length) return [];
+      const where = keys.map(() => "(day = ? AND n = ?)").join(" OR ");
+      const { results } = await db.prepare(`SELECT day, n, you, it FROM talk_turns WHERE user_id = ? AND (${where}) ORDER BY day, n`).bind(userId, ...keys.flatMap((k) => [k.day, k.n])).all<TalkTurn>();
+      return results;
     },
     async talkNotes(userId) {
       const { results } = await db.prepare("SELECT id, text, at, kind, until, mine FROM talk_notes WHERE user_id = ? ORDER BY at, id").bind(userId).all<NoteRow>();
@@ -586,9 +605,19 @@ export function memoryStore(): Store {
       return (turns.get(userId) ?? []).filter((t) => t.day >= sinceDay).map(copy);
     },
     async addTalkTurn(userId, day, you, it, keepFrom) {
-      const mine = (turns.get(userId) ?? []).filter((t) => t.day >= keepFrom);
-      mine.push({ day, n: mine.filter((t) => t.day === day).length + 1, you, it });
+      const all = turns.get(userId) ?? [];
+      const dropped = all.filter((t) => t.day < keepFrom).map((t) => ({ day: t.day, n: t.n }));
+      const mine = all.filter((t) => t.day >= keepFrom);
+      const n = mine.filter((t) => t.day === day).length + 1;
+      mine.push({ day, n, you, it });
       turns.set(userId, mine);
+      return { n, dropped };
+    },
+    async talkTurnKeys(userId) {
+      return (turns.get(userId) ?? []).map((t) => ({ day: t.day, n: t.n }));
+    },
+    async turnsAt(userId, keys) {
+      return (turns.get(userId) ?? []).filter((t) => keys.some((k) => k.day === t.day && k.n === t.n)).map(copy);
     },
     async talkNotes(userId) {
       return (notes.get(userId) ?? []).map(copy);

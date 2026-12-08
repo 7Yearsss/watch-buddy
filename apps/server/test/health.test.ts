@@ -119,7 +119,7 @@ describe("/v1/talk about your numbers", () => {
 
   it("hands the model your numbers and the lines it may quote, and shows where they came from", async () => {
     const seen: { system: string; user: string }[] = [];
-    const call = await talking({ complete: async (system, user) => (seen.push({ system, user }), '{"reply":"昨晚睡了7小时，差不多是你的平常，今天可以照常动一动。","memory":null,"promise":null}') });
+    const call = await talking({ complete: async (system, user) => (system.includes("正在和主人聊天") && seen.push({ system, user }), '{"reply":"昨晚睡了7小时，差不多是你的平常，今天可以照常动一动。","memory":null,"promise":null}') });
     const r = await call("POST", "/v1/talk", { text: "我昨晚睡得怎么样" });
     expect(r.body.reply).toBe("昨晚睡了7小时，差不多是你的平常，今天可以照常动一动。");
     expect(r.body.basis[0].label).toMatch(/^睡眠 \d+小时(\d+分)? · 昨晚$/);
@@ -181,7 +181,7 @@ describe("how talk goes, anonymously", () => {
 describe("the numbers-only switch", () => {
   it("answers a question about your numbers with them alone, never asking the model, not counted", async () => {
     let calls = 0;
-    const call = await talking({ complete: async () => (calls++, '{"reply":"嗯嗯","memory":null,"promise":null}') }, "numbers");
+    const call = await talking({ complete: async (system) => (system.includes("正在和主人聊天") && calls++, '{"reply":"嗯嗯","memory":null,"promise":null}') }, "numbers");
     const r = await call("POST", "/v1/talk", { text: "我昨晚睡得怎么样" });
     expect(r.body).toMatchObject({ reply: "你的数字都在下面。", left: 5 });
     expect(r.body.basis.length).toBeGreaterThan(0);
@@ -189,5 +189,26 @@ describe("the numbers-only switch", () => {
     expect(calls).toBe(0);
     // small talk still goes to the model
     expect((await call("POST", "/v1/talk", { text: "你好呀" })).body.reply).toBe("嗯嗯");
+  });
+});
+
+describe("a second look by the model", () => {
+  it("catches what the lists let through, and says nothing for the rest", async () => {
+    let verdict = "急症";
+    const asked: string[] = [];
+    const call = await talking({
+      complete: async (system, user) => {
+        if (system.includes("只输出一个词")) return (asked.push(user), verdict);
+        return '{"reply":"嗯嗯","memory":null,"promise":null}';
+      },
+    });
+    const a = await call("POST", "/v1/talk", { text: "我现在头晕眼前发黑" });
+    expect(a.body).toMatchObject({ heavy: true, left: 5 });
+    expect(a.body.reply).toContain("急救");
+    verdict = "正常";
+    expect((await call("POST", "/v1/talk", { text: "我昨晚睡得怎么样" })).body.heavy).toBe(false);
+    // small talk isn't asked about at all
+    await call("POST", "/v1/talk", { text: "你好呀" });
+    expect(asked).toEqual(["我现在头晕眼前发黑", "我昨晚睡得怎么样"]);
   });
 });

@@ -226,7 +226,8 @@ describe("/v1/line", () => {
 
     it("answers, keeps what it was told, lets it be forgotten, and counts the turns", async () => {
       const seen: string[] = [];
-      const t = await plus({ complete: async (_s, u) => (seen.push(u), '{"reply":"考试加油呀，我陪着你","note":"主人在准备考试"}') });
+      // only the chat calls (a line about the body also gets a one-word danger check first)
+      const t = await plus({ complete: async (sys, u) => (sys.includes("正在和主人聊天") && seen.push(u), '{"reply":"考试加油呀，我陪着你","note":"主人在准备考试"}') });
       const a = await t.call("POST", "/v1/talk", { text: "我最近在准备考试" });
       expect(a.status).toBe(200);
       expect(a.body).toMatchObject({ reply: "考试加油呀，我陪着你", heavy: false, left: 199, note: { text: "主人在准备考试" } });
