@@ -15,6 +15,17 @@ struct DataScreen: View {
     /// In the journal the growth chart is on the pet's page.
     @Environment(\.inJournal) private var inJournal
 
+    /// The form line's days, dated for the chart.
+    private var formDays: [FormLineCard.Day] {
+        guard let form = view.fitness?.form else { return [] }
+        var out: [FormLineCard.Day] = []
+        for d in form.days {
+            guard let date = QualityCalendar.parse(d.date) else { continue }
+            out.append(FormLineCard.Day(date: date, value: Double(d.value), low: Double(d.low), high: Double(d.high), kind: d.kind?.rawValue))
+        }
+        return out
+    }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 28) {
@@ -68,8 +79,7 @@ struct DataScreen: View {
                 if let f = view.fitness {
                     VStack(alignment: .leading, spacing: 12) {
                         SectionHeader(title: "状态")
-                        FormCard(days: f.form.days.compactMap { d in QualityCalendar.parse(d.date).map { FormCard.Day(date: $0, value: Double(d.value), low: Double(d.low), high: Double(d.high), kind: d.kind?.rawValue) } },
-                                 trimp: f.form.unit.rawValue == "trimp", need: f.form.need)
+                        FormLineCard(days: formDays, trimp: f.form.unit.rawValue == "trimp", need: f.form.need)
                             .surface()
                     }
                 }

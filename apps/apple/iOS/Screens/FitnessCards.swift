@@ -670,7 +670,7 @@ struct StimulusCard: View {
 
 /// The form line (docs/design/39 §1.2): your last seven days' daily load against the band your four weeks before
 /// make (×0.8–1.3), a month of it, today at the end; a stamp on days with a workout. Under 28 days: an hourglass.
-struct FormCard: View {
+struct FormLineCard: View {
     struct Day: Hashable { let date: Date; let value: Double; let low: Double; let high: Double; let kind: String? }
     let days: [Day]
     let trimp: Bool
