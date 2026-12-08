@@ -320,7 +320,16 @@ final class WatchModel {
         f.locale = Locale(identifier: "en_US_POSIX")
         f.dateFormat = "yyyy-MM-dd"
         let now = Date.now
-        if let d = try? await reader.day(f.string(from: now)) { today = d }
+        if let d = try? await reader.day(f.string(from: now)) {
+            today = d
+            // The stimulus complication follows today's training as the watch reads it.
+            let load = glance.stimLoad, date = glance.stimDate
+            glance.setStimulus(d, date: d.date)
+            if glance.stimLoad != load || glance.stimDate != date {
+                try? store.save(glance)
+                WidgetCenter.shared.reloadAllTimelines()
+            }
+        }
         if let y = Calendar.current.date(byAdding: .day, value: -1, to: now), let n = try? await reader.day(f.string(from: y)) {
             lastNight = n.sleepMinutes == nil ? nil : n
         }
@@ -337,6 +346,7 @@ final class WatchModel {
     private func apply(_ next: PetView) {
         view = next
         glance = Glance(next)
+        if let today { glance.setStimulus(today, date: today.date) }
         try? store.save(glance)
         WidgetCenter.shared.reloadAllTimelines()
     }
@@ -384,6 +394,9 @@ struct WatchHome: View {
                 TodayHabitsPage(habits: WatchHabit.day(model.today, usual: usual))
                     .task { await model.refreshDay() }
                     .tag(7)
+            }
+            if !model.unhatched {
+                BreathePage(look: model.petLook).tag(8)
             }
             if let view = model.view, view.bossPending != nil || view.battle != nil {
                 WatchBossPage(

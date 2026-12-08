@@ -111,7 +111,7 @@ struct LandmarkShop: View {
     static func need(_ id: String) -> LocalizedStringKey {
         switch id {
         case "sunflower": "日光 30 分"
-        case "lantern": "正念 3 分 · 心情"
+        case "lantern": "正念 1 分 · 心情"
         default: "心率恢复"
         }
     }

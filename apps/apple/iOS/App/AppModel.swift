@@ -34,14 +34,19 @@ final class AppModel {
             }
             DaySync.note(view)
             BossLive.update(view)
-            var glance = Glance(view)
-            // An event's festive topper reaches the watch and the widgets too, unless one is picked.
-            if glance.topper == nil { glance.topper = events.first { $0.isOn(Self.dayString(.now)) && $0.topper != nil }?.topper }
-            // The phone's own widgets read the same glance from the App Group.
-            try? GlanceStore(appGroup: AppInfo.appGroup).save(glance)
-            WidgetCenter.shared.reloadAllTimelines()
-            WatchLink.shared.share(token: service.token, glance: glance)
+            shareGlance(view)
         }
+    }
+    /// The glance for the widgets and the watch: the pet, plus today's stimulus as the phone reads it.
+    private func shareGlance(_ view: PetView) {
+        var glance = Glance(view)
+        // An event's festive topper reaches the watch and the widgets too, unless one is picked.
+        if glance.topper == nil { glance.topper = events.first { $0.isOn(Self.dayString(.now)) && $0.topper != nil }?.topper }
+        if todayRow != nil { glance.setStimulus(todayRow, date: Self.dayString(.now)) }
+        // The phone's own widgets read the same glance from the App Group.
+        try? GlanceStore(appGroup: AppInfo.appGroup).save(glance)
+        WidgetCenter.shared.reloadAllTimelines()
+        WatchLink.shared.share(token: service.token, glance: glance)
     }
     /// Where to go: the world, or a page of its journal (set it to open that page; it goes back to `.world`).
     var tab: Tab = .world
@@ -842,7 +847,12 @@ final class AppModel {
         stepsSoFar = input.steps
         if let hr = input.restingHr { restingHr = hr }
         let day = DayRules.day(input)
+        let before = todayRow
         todayRow = day
+        // The stimulus widget follows today's training without waiting for the server.
+        if let view, before?.trimp != day.trimp || before?.highIntensityMinutes != day.highIntensityMinutes || before?.highHrZoneMinutes != day.highHrZoneMinutes {
+            shareGlance(view)
+        }
         moveSoFar = (day.cardioMinutes ?? 0) + (day.strengthMinutes ?? 0)
         await refreshEchoes(today: day)
     }

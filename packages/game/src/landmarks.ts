@@ -13,7 +13,7 @@ export type LandmarkId = (typeof LANDMARKS)[number]["id"];
 export const LANDMARK_BEANS = 3;
 export const VANE_BEANS = 15;
 export const DAYLIGHT_AT = 30;
-export const MINDFUL_AT = 3;
+export const MINDFUL_AT = 1;
 
 export const landmarkOf = (item: string) => LANDMARKS.find((l) => `landmark-${l.id}` === item);
 

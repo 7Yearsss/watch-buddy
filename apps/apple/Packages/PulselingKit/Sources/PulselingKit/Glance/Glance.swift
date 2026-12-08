@@ -25,6 +25,14 @@ public struct Glance: Codable, Equatable, Sendable {
     public var weakEcho: String?
     public var weakBlocks: Int?
     public var weakBonus: Int?
+    /// Today's training stimulus (docs/design/39 §4.1): the three lines, the unit, and the value so far on `stimDate`.
+    public var stim: [Int]?
+    public var stimTrimp: Bool?
+    public var stimPerMinute: Int?
+    public var stimLoad: Double?
+    public var stimDate: String?
+    /// About how many days to the next stage (0 when ready); nil once adult.
+    public var evolveIn: Int?
 
     public init(dayNumber: Int, short: String?, progress: Double = 0, starter: String = "water", stage: String = "baby", variant: String? = nil, updatedAt: Date = .now, bossDate: String? = nil, petName: String? = nil, topper: String? = nil, sky: String? = nil, weakEcho: String? = nil, weakBlocks: Int? = nil, weakBonus: Int? = nil) {
         self.sky = sky
@@ -56,7 +64,23 @@ public struct Glance: Codable, Equatable, Sendable {
             sky: view.sky?.rawValue,
             weakEcho: view.weakness.echo, weakBlocks: view.weakness.blocks, weakBonus: view.weakness.bonus
         )
+        if let s = view.fitness?.stimulus {
+            stim = [s.effective, s.enough, s.over]
+            stimTrimp = s.unit.rawValue == "trimp"
+            stimPerMinute = s.perMinute
+        }
+        evolveIn = d.evolution.eta?.days
     }
+
+    /// Today's stimulus from today's health so far, in the unit the server picked.
+    public mutating func setStimulus(_ day: DailyHealth?, date: String) {
+        guard let trimp = stimTrimp else { return }
+        stimLoad = trimp ? (day?.trimp ?? 0) : ((day?.highIntensityMinutes ?? 0) + (day?.highHrZoneMinutes ?? 0)) * Double(stimPerMinute ?? 3)
+        stimDate = date
+    }
+
+    /// The stimulus on `date`: today's value, or nothing yet once the day has turned.
+    public func stimulus(on date: String) -> Double { stimDate == date ? stimLoad ?? 0 : 0 }
 
     /// Days together worth celebrating (packages/game MILESTONES).
     public static let milestones = [7, 30, 100, 200, 365, 500, 730, 1000]

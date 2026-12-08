@@ -1,3 +1,6 @@
+#if os(watchOS)
+import AppIntents
+#endif
 import PulselingKit
 import SwiftUI
 import WidgetKit
@@ -39,8 +42,9 @@ struct GlanceProvider: TimelineProvider {
         // Back to idle a few seconds after a pet from the widget.
         let pettedAt = Date(timeIntervalSince1970: WidgetPets.defaults.double(forKey: WidgetPets.atKey))
         if pettedAt.addingTimeInterval(WidgetPets.happyFor) > .now { dates.append(pettedAt.addingTimeInterval(WidgetPets.happyFor)) }
-        // Bedtime and wake-up, plus where the phone's sky turns (day 8:00, dusk 17:00, evening 20:00).
-        for hour in [23, 6, 8, 17, 20] {
+        // Bedtime and wake-up, where the phone's sky turns (day 8:00, dusk 17:00, evening 20:00), and midnight (the
+        // stimulus starts over).
+        for hour in [23, 6, 8, 17, 20, 0] {
             if let next = cal.nextDate(after: .now, matching: DateComponents(hour: hour, minute: 0), matchingPolicy: .nextTime) {
                 dates.append(next)
             }
@@ -49,6 +53,37 @@ struct GlanceProvider: TimelineProvider {
         // Ask again in a few hours anyway, in case the app hasn't run in a while.
         completion(Timeline(entries: entries, policy: .after(.now.addingTimeInterval(4 * 3600))))
     }
+
+    #if os(watchOS)
+    /// When to come up in the Smart Stack (docs/design/39 §4.2): waking up, during a workout, the evening while today's
+    /// training is still short of effective, and the day before evolving. Older watches keep the entries' scores.
+    func relevance() async -> WidgetRelevance<Void> {
+        let glance = load()
+        let cal = Calendar.current
+        var out: [WidgetRelevanceAttribute<Void>] = []
+        if #available(watchOS 26, *) {
+            out.append(WidgetRelevanceAttribute(context: .fitness(.workoutActive)))
+            out.append(WidgetRelevanceAttribute(context: .sleep(.wakeup)))
+        }
+        let today = cal.startOfDay(for: .now)
+        if glance.evolveIn == 1 || glance.evolveIn == 0 {
+            out.append(WidgetRelevanceAttribute(context: .date(from: today, to: today.addingTimeInterval(86400))))
+        }
+        if let short = glance.stim?.first, glance.stimulus(on: Self.day.string(from: .now)) < Double(short),
+           let from = cal.date(bySettingHour: 18, minute: 0, second: 0, of: .now), let to = cal.date(bySettingHour: 21, minute: 0, second: 0, of: .now) {
+            out.append(WidgetRelevanceAttribute(context: .date(from: from, to: to)))
+        }
+        return WidgetRelevance(out)
+    }
+
+    private static let day: DateFormatter = {
+        let f = DateFormatter()
+        f.calendar = Calendar(identifier: .gregorian)
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "yyyy-MM-dd"
+        return f
+    }()
+    #endif
 
     private func entry(at date: Date, glance: Glance) -> GlanceEntry {
         let hour = Calendar.current.component(.hour, from: date)
@@ -120,7 +155,13 @@ struct AccessoryGlanceView: View {
                         }
                     }
                     Text(entry.line).font(.caption).lineLimit(2)
-                    ProgressView(value: g.progress).tint(Palette.good).widgetAccentable()
+                    HStack(spacing: 4) {
+                        ProgressView(value: g.progress).tint(Palette.good).widgetAccentable()
+                        if let n = g.evolveIn {
+                            Group { if n <= 0 { Text("可以进化") } else { Text("≈ \(n) 天") } }
+                                .font(.caption2.monospacedDigit()).fixedSize()
+                        }
+                    }
                 }
             }
         case .accessoryInline:

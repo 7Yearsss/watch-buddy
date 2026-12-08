@@ -20,6 +20,7 @@ struct PetFromWidget: AppIntent {
 struct PulselingPhoneWidgets: WidgetBundle {
     var body: some Widget {
         PhonePetWidget()
+        StimulusWidget()
         PetControl()
         BossLiveActivity()
     }
