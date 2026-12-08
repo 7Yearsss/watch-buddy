@@ -156,7 +156,8 @@ struct DexScreen: View {
                         if shiny { PixelGlyph(kind: .star, color: ItemLook.gold, size: 14) }
                     }
             } else {
-                PixelGlyph(kind: .question, color: Paper.soft.opacity(0.5), size: 22).frame(width: 68, height: 68)
+                // never met: a fainter shadow, so you can see what's out there
+                PetFigure(look: .wild(id: id, caught: false), size: 68).opacity(0.5)
             }
             Text(caught ? (name ?? "") : "？？？")
                 .font(.caption.weight(.semibold))

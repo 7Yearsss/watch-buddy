@@ -213,6 +213,8 @@ function display(s: GameState, T: (x: Parameters<typeof t>[0]) => string) {
       minDays: st.minDays,
       target: p.target ?? null,
       options: st.options.map((o) => ({ variant: o.variant, name: T(msg(`variant.${o.variant}`)), met: o.met, raisesRarity: o.earnsRarityUpgrade, forms: ADULT_FORMS[o.variant].map((id) => ({ id, name: T(msg(`form.${id}`)) })), progress: o.progress, feeds: o.feeds })),
+      // Every path it could take one day, shown from the egg on so you can see what it may grow into.
+      paths: (["pure", "flying", "fighting", "ground", "dragon"] as const).map((v) => ({ variant: v, name: T(msg(`variant.${v}`)), forms: ADULT_FORMS[v].map((id) => ({ id, name: T(msg(`form.${id}`)) })) })),
     },
   };
 }

@@ -305,6 +305,9 @@ const PetDisplay = z
             .openapi({ description: "The health inputs that drive this path, strongest type first; empty for pure" }),
         }),
       ),
+      paths: z
+        .array(z.object({ variant: z.string(), name: z.string(), forms: z.array(z.object({ id: z.string(), name: z.string() })) }))
+        .openapi({ description: "Every path it may take one day and who it can grow into on each (shown before it can choose)" }),
     }),
   })
   .openapi("PetDisplay");

@@ -1672,6 +1672,44 @@
                     "feeds"
                   ]
                 }
+              },
+              "paths": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "variant": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "forms": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "variant",
+                    "name",
+                    "forms"
+                  ]
+                },
+                "description": "Every path it may take one day and who it can grow into on each (shown before it can choose)"
               }
             },
             "required": [
@@ -1686,7 +1724,8 @@
               "daysInStage",
               "minDays",
               "target",
-              "options"
+              "options",
+              "paths"
             ]
           }
         },

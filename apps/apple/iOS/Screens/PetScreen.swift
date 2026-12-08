@@ -599,8 +599,31 @@ struct PetScreen: View {
                     }
                 }
                 .padding(.horizontal, -16)
+            } else if d.stage != .adult, !e.paths.isEmpty {
+                futures(e.paths.map { p in (name: p.name, forms: p.forms.map(\.id)) })
             }
         }
+    }
+
+    /// Before it can choose: every path it may take, and the three it could become on each, as shadows.
+    private func futures(_ paths: [(name: String, forms: [String])]) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("长大以后").font(PixelFont.font(14)).foregroundStyle(Paper.soft)
+            ForEach(paths, id: \.name) { p in
+                HStack(spacing: 10) {
+                    Text(verbatim: p.name).font(PixelFont.font(14)).foregroundStyle(Paper.ink)
+                        .lineLimit(1).minimumScaleFactor(0.7)
+                        .frame(width: 72, alignment: .leading)
+                    ForEach(p.forms, id: \.self) { f in
+                        PetFigure(look: .pet(starter: d.starter.rawValue, stage: "adult", variant: f, shiny: false), size: 48, dim: true)
+                    }
+                    Spacer(minLength: 0)
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text(verbatim: p.name))
+            }
+        }
+        .surface()
     }
 
 
