@@ -30,9 +30,9 @@ const zh = page(
 <li><b>宠物的话</b>：宠物每天说的话（早上的话、明信片、周信、一周的观察）会保存下来，同一天看到的永远是同一句。如果你和宠物打字聊天，还会保存对话（免费保留 30 天，Plus 一直保留），宠物记住的、你告诉过它的事（免费最多 100 条，Plus 不限），以及宠物据此整理的一小段“关于你”。这些在 App 的「它记得」里都能看到、修改、逐条删除，或一次全部忘掉；注销账号时一并删除。</li>
 </ul>
 <h2>宠物的话是怎么写出来的</h2>
-<p>宠物的话由第三方的 AI 模型服务写出来，只在你在 App 里同意之后才会这样做；不同意或在设置里关掉“AI 写”，宠物就只说 App 自带的话。写之前，我们只发过去一小段文字：当天的结论（比如"睡了七个多小时""这周走得比上周多"）、游戏里发生的事、宠物的性格；聊天时还有你打的那句话、宠物记得的事和刚才的几句对话。不会发送你的账号标识、姓名、邮箱，也不发送逐分钟的数据。写好的话我们会先检查，不合适的不会显示。</p>
+<p>宠物的话由第三方的 AI 模型服务写出来，只在你在 App 里同意之后才会这样做；不同意或在设置里关掉“AI 写”，宠物就只说 App 自带的话。写之前，我们只发过去一小段文字：当天的结论（比如"睡了七个多小时""这周走得比上周多"）、游戏里发生的事、宠物的性格；聊天时还有你打的那句话、宠物记得的事和刚才的几句对话；你问到自己的身体数据时，还有规则算好的相关结论（比如昨晚的 HRV、静息心率、睡了多久，和你平常的范围，按天汇总）。急症、受伤生病、节食这类问题不会发给 AI，宠物会请你找医生或身边的人。宠物说的话用于健康生活方式，不是医疗建议，不用于诊断或治疗。不会发送你的账号标识、姓名、邮箱，也不发送逐分钟的数据。写好的话我们会先检查，不合适的不会显示。</p>
 <h2>我们不做什么</h2>
-<ul><li>不卖数据，不放广告，不做跨 App 追踪。</li><li>健康数据只用来让你的宠物成长，不用于广告、营销或数据挖掘，不卖给也不交给任何第三方；唯一的例外是你同意后，当天的文字结论会交给上面的 AI 服务写宠物的话。</li></ul>
+<ul><li>不卖数据，不放广告，不做跨 App 追踪。</li><li>健康数据只用来让你的宠物成长，不用于广告、营销或数据挖掘，不卖给也不交给任何第三方；唯一的例外是你同意后，按天汇总的文字结论会交给上面的 AI 服务写宠物的话。</li></ul>
 <h2>不是医疗建议</h2>
 <p>Pulseling 是一个游戏。身体天气、今天适合运动还是休息、睡眠和心率的比较，都是跟你自己过去的数据比出来的，不是医学诊断或医疗建议。身体不舒服请咨询医生。</p>
 <h2>存在哪里</h2>
@@ -64,9 +64,9 @@ const en = page(
 <li><b>The pet's words</b>: what the pet says each day (the morning line, postcards, the weekly letter, the week's observation) is kept, so a day always shows the same words. If you type to your pet, we also keep the conversation (30 days, or for as long as you keep it with Plus), what the pet remembers you telling it (up to 100 notes, unlimited with Plus) and a short "about you" it writes from them. You can read, edit and delete each of these in the app's "It remembers", or make it forget everything at once; deleting your account deletes them too.</li>
 </ul>
 <h2>How the pet's words are written</h2>
-<p>The pet's words are written by a third-party AI model service, only after you allow it in the app; if you don't, or switch "Written by AI" off in Settings, the pet says only the app's own built-in lines. Before writing, we send it only a short piece of text: the day's conclusions (such as "slept a bit over seven hours" or "walked more than last week"), what happened in the game, and the pet's personality; in a chat, also the line you typed, what the pet remembers and the last few exchanges. We never send your account identifier, name or email, or any minute-by-minute data. We check every line before it's shown, and one that doesn't pass is dropped.</p>
+<p>The pet's words are written by a third-party AI model service, only after you allow it in the app; if you don't, or switch "Written by AI" off in Settings, the pet says only the app's own built-in lines. Before writing, we send it only a short piece of text: the day's conclusions (such as "slept a bit over seven hours" or "walked more than last week"), what happened in the game, and the pet's personality; in a chat, also the line you typed, what the pet remembers and the last few exchanges; when you ask about your own numbers, also the rules' conclusions about them (such as last night's HRV, resting heart rate and sleep, against your usual range, summed by day). Questions about an emergency, an injury or illness, or dieting are never sent to the AI: the pet asks you to see a doctor or someone close. What the pet says is for a healthy lifestyle, not medical advice, and is not for diagnosis or treatment. We never send your account identifier, name or email, or any minute-by-minute data. We check every line before it's shown, and one that doesn't pass is dropped.</p>
 <h2>What we don't do</h2>
-<ul><li>No selling data, no ads, no cross-app tracking.</li><li>Health data is used only to grow your pet: never for advertising, marketing or data mining, never sold or given to any third party; the one exception is that, once you allow it, the day's written conclusions go to the AI service above to write the pet's words.</li></ul>
+<ul><li>No selling data, no ads, no cross-app tracking.</li><li>Health data is used only to grow your pet: never for advertising, marketing or data mining, never sold or given to any third party; the one exception is that, once you allow it, written conclusions, summed by day, go to the AI service above to write the pet's words.</li></ul>
 <h2>Not medical advice</h2>
 <p>Pulseling is a game. Body weather, whether today suits training or rest, and the comparisons of sleep and heart rate are made against your own past data; they are not a medical diagnosis or medical advice. If you feel unwell, see a doctor.</p>
 <h2>Where it's stored</h2>

@@ -363,7 +363,8 @@ describe("/v1/line", () => {
       const t = await plus({ complete: async () => say });
       expect((await t.call("POST", "/v1/talk", { text: "在吗" })).body).toMatchObject({ reply: null, left: 200 });
       say = '{"reply":"你今天走了 99999 步","note":null}';
-      expect((await t.call("POST", "/v1/talk", { text: "我走了多少" })).body).toMatchObject({ reply: null, left: 200 });
+      // a question about its numbers still shows them (docs/design/44), not counted
+      expect((await t.call("POST", "/v1/talk", { text: "我走了多少" })).body).toMatchObject({ reply: "我一下没想好怎么说，数字都在下面。", left: 200, basis: [{ label: "步数 5000步 · 昨天", detail: "平常 5000步" }] });
       say = "我在呢";
       expect((await t.call("POST", "/v1/talk", { text: "在吗" })).body.reply).toBe("我在呢"); // a plain sentence is a reply
     });

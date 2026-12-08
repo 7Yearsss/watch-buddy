@@ -4387,6 +4387,13 @@
               "null"
             ],
             "description": "A promise it wrote down for tomorrow, in words ('走 8000 步'), checked the morning after"
+          },
+          "basis": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TalkBasis"
+            },
+            "description": "Where the numbers in a health answer came from (docs/design/43 §5); empty otherwise"
           }
         },
         "required": [
@@ -4396,7 +4403,28 @@
           "limit",
           "max",
           "note",
-          "promise"
+          "promise",
+          "basis"
+        ]
+      },
+      "TalkBasis": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string",
+            "description": "The number it was given: 'HRV 58 ms · 昨晚'"
+          },
+          "detail": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Your usual, when there is one: '平常 52–64 ms'"
+          }
+        },
+        "required": [
+          "label",
+          "detail"
         ]
       },
       "TalkRequest": {

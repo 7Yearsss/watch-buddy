@@ -789,6 +789,12 @@ public struct TalkNotes: Codable, Sendable {
 }
 
 /// The pet's answer to something typed.
+/// Where a number in a health answer came from (docs/design/43 §5): "HRV 58 ms · 昨晚", and your usual.
+public struct TalkBasis: Codable, Hashable, Sendable {
+    public let label: String
+    public let detail: String?
+}
+
 public struct Talk: Codable, Sendable {
     public let reply: String?
     public let heavy: Bool
@@ -798,4 +804,6 @@ public struct Talk: Codable, Sendable {
     public let note: TalkNote?
     /// What it wrote down for tomorrow ("走 8000 步"), checked against the real day the morning after.
     public let promise: String?
+    /// The numbers a health answer was given, as chips under it; empty otherwise.
+    public let basis: [TalkBasis]?
 }

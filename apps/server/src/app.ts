@@ -1,3 +1,4 @@
+import { danger, dangerReply, healthPack, HEALTH_FALLBACK, topics } from "./health";
 import { OpenAPIHono, createRoute, z } from "@hono/zod-openapi";
 import { cors } from "hono/cors";
 import { addDays, daysBetween, isAdultForm, knownSkills, petTypes, validateLoadout, weekStart, SPARS_PER_DAY, SPARS_PER_FRIEND_PER_DAY, type DailyHealth, type SkillId } from "@pulseling/engine";
@@ -802,7 +803,12 @@ export function createApp(deps: Deps) {
       const room = await talkRoom(userId, s);
       const left = room.left;
       if (left <= 0) throw new ApiFailure(409, "no_talks", "No turns left today");
-      if (isHeavy(text)) return c.json({ reply: heavyReply(c.get("locale")), heavy: true, ...room, note: null, promise: null }, 200);
+      if (isHeavy(text)) return c.json({ reply: heavyReply(c.get("locale")), heavy: true, ...room, note: null, promise: null, basis: [] }, 200);
+      // an emergency, an injury or illness, dieting: a person's question, answered the same way every time (docs/design/44 §3)
+      const risk = danger(text);
+      if (risk) return c.json({ reply: dangerReply(risk, c.get("locale"), (c.req.raw as { cf?: { country?: string } }).cf?.country), heavy: true, ...room, note: null, promise: null, basis: [] }, 200);
+      // a question about your own numbers: the rules work them out, the model only says them (docs/design/43 §5)
+      const health = healthPack(s.history, s.today, topics(text), c.get("locale"));
       // what it has in mind (docs/design/43 §4): the profile, the notes that matter for this line, the last few turns,
       // and older turns that share its words
       await store.dropPastNotes(userId, s.today);
@@ -815,17 +821,19 @@ export function createApp(deps: Deps) {
       const out = await talk(
         deps.gateway,
         s.pet.personality,
-        { text, facts: talkFacts(s), notes: picked.map((n) => ({ id: n.id, text: n.text, kind: n.kind, until: n.until })), profile: prof?.text ?? null, recalled, turns, today: s.today },
+        { text, facts: talkFacts(s), notes: picked.map((n) => ({ id: n.id, text: n.text, kind: n.kind, until: n.until })), profile: prof?.text ?? null, recalled, turns, today: s.today, health: health?.facts ?? null },
         c.get("locale"),
       );
-      if (!out) return c.json({ reply: null, heavy: false, ...room, note: null, promise: null }, 200);
+      // a health answer that didn't pass still shows its numbers, not counted
+      if (!out && health?.basis.length) return c.json({ reply: HEALTH_FALLBACK[c.get("locale")], heavy: false, ...room, note: null, promise: null, basis: health.basis }, 200);
+      if (!out) return c.json({ reply: null, heavy: false, ...room, note: null, promise: null, basis: [] }, 200);
       await store.addTalkTurn(userId, s.today, text, out.reply, keepTurnsFrom(s.today, s.trial === "active"));
       const note = await remember(userId, out.memory, all, s.today, tier.notes);
       // once a week, once there are a few notes, it rewrites its profile of the owner (after answering, when it can)
       if (profileDue(prof, all.length + (note ? 1 : 0), s.today)) later(c, rewriteProfile(userId, s.today, c.get("locale")));
       // what it was promised for tomorrow, to be checked against the real day the morning after
       if (out.promise) await store.addTalkPromise(userId, { day: addDays(s.today, 1), ...out.promise });
-      return c.json({ reply: out.reply, heavy: false, ...room, left: left - 1, note, promise: out.promise ? promiseWords(out.promise) : null }, 200);
+      return c.json({ reply: out.reply, heavy: false, ...room, left: left - 1, note, promise: out.promise ? promiseWords(out.promise) : null, basis: health?.basis ?? [] }, 200);
     },
   );
 

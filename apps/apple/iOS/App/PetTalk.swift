@@ -19,6 +19,8 @@ final class PetTalk {
         let text: String
         /// What it took on for tomorrow, when you asked something of it (Plus, docs/design/24): shown as a slip under the reply.
         var promise: String? = nil
+        /// Where the numbers in a health answer came from (docs/design/43 §5).
+        var basis: [TalkBasis]? = nil
     }
 
     /// Turns a day and characters a turn (docs/design/43), as the server last said: free 5 of 60, Plus more and
@@ -65,13 +67,15 @@ final class PetTalk {
         defer { thinking = false }
         let answer: String
         var promise: String?
+        var basis: [TalkBasis]?
         if let remote, let r = await remote(words), let reply = r.reply {
             answer = reply
             promise = r.promise
+            basis = r.basis?.isEmpty == false ? r.basis : nil
         } else {
             answer = await self.answer(to: words, view: view)
         }
-        lines.append(Line(mine: false, text: answer, promise: promise))
+        lines.append(Line(mine: false, text: answer, promise: promise, basis: basis))
         save()
     }
 

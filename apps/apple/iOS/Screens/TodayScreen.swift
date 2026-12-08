@@ -1152,7 +1152,10 @@ struct ChatSection: View {
         let mine: Bool
         let text: String
         var promise: String? = nil
+        var basis: [TalkBasis]? = nil
     }
+    /// The answer the one-time "not a doctor" slip sits under: the first with numbers (docs/design/44 §4).
+    @AppStorage("talk.notDoctor") private var notDoctor = ""
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -1187,6 +1190,14 @@ struct ChatSection: View {
                             VStack(alignment: .leading, spacing: 6) {
                                 PetBubble(text: line.text, write: writing == line.id, voice: WorldEngine.sheetBase(PetFigure.Look(view.display)))
                                 if let promise = line.promise { PromiseSlip(text: promise) }
+                                if let basis = line.basis {
+                                    BasisChips(basis: basis)
+                                        .onAppear { if notDoctor.isEmpty { notDoctor = line.id } }
+                                    if notDoctor == line.id {
+                                        Text("我会看你的手表数据说说话，但我不是医生。")
+                                            .font(.caption2).foregroundStyle(Palette.faint)
+                                    }
+                                }
                             }
                         }
                         .transition(arrives(.bottomLeading))
@@ -1309,7 +1320,7 @@ extension ChatSection {
         let chat = view.chat.prefix(shown ?? view.chat.count).enumerated().map { i, line in
             Said(id: "c\(i)", mine: line.from == .me, text: line.text)
         }
-        return chat + model.talk.lines.map { Said(id: $0.id.uuidString, mine: $0.mine, text: $0.text, promise: $0.promise) }
+        return chat + model.talk.lines.map { Said(id: $0.id.uuidString, mine: $0.mine, text: $0.text, promise: $0.promise, basis: $0.basis) }
     }
 
     private func bubble(_ text: String, mine: Bool) -> some View {
@@ -1440,6 +1451,48 @@ extension ChatSection {
         Task {
             await model.talk.say(words, view: view, remote: view.aiOk == true ? { await model.talkRemote($0) } : nil)
         }
+    }
+}
+
+/// Where the numbers in its answer came from (docs/design/43 §5): one chip per number, with its time; tap one for your
+/// usual range, tap again to fold it.
+private struct BasisChips: View {
+    let basis: [TalkBasis]
+    @State private var open: TalkBasis?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            ScrollView(.horizontal) {
+                HStack(spacing: 6) {
+                    ForEach(basis, id: \.self) { b in
+                        Button {
+                            withAnimation(reduceMotion ? nil : Motion.base) { open = open == b ? nil : b }
+                        } label: {
+                            Text(verbatim: b.label)
+                                .font(.caption.weight(.semibold).monospacedDigit())
+                                .padding(.horizontal, 10).padding(.vertical, 5)
+                                .background(Palette.accent.opacity(open == b ? 0.22 : 0.1), in: .capsule)
+                                .foregroundStyle(Palette.accent)
+                        }
+                        .buttonStyle(PressScale())
+                        .disabled(b.detail == nil)
+                        .accessibilityValue(Text(verbatim: b.detail ?? ""))
+                    }
+                }
+            }
+            .scrollIndicators(.hidden)
+            .scrollClipDisabled()
+            if let detail = open?.detail {
+                Text(verbatim: detail)
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(Palette.faint)
+                    .transition(.opacity.combined(with: .move(edge: .top)))
+                    .id(detail)
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(Text("依据"))
     }
 }
 

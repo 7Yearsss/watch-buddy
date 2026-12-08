@@ -94,6 +94,9 @@ export const TalkView = z
     max: z.number().int().openapi({ description: "Characters one turn may have (free 60, Plus 500)" }),
     note: TalkNoteView.nullable().openapi({ description: "Something it kept from this turn" }),
     promise: z.string().nullable().openapi({ description: "A promise it wrote down for tomorrow, in words ('走 8000 步'), checked the morning after" }),
+    basis: z
+      .array(z.object({ label: z.string().openapi({ description: "The number it was given: 'HRV 58 ms · 昨晚'" }), detail: z.string().nullable().openapi({ description: "Your usual, when there is one: '平常 52–64 ms'" }) }).openapi("TalkBasis"))
+      .openapi({ description: "Where the numbers in a health answer came from (docs/design/43 §5); empty otherwise" }),
   })
   .openapi("Talk");
 export const TalkNotes = z.object({ notes: z.array(TalkNoteView), profile: TalkProfileView.nullable().openapi({ description: "Its profile of the owner, if it has one" }), left: z.number().int(), limit: z.number().int(), max: z.number().int() }).openapi("TalkNotes");
