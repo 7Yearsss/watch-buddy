@@ -1232,7 +1232,7 @@ struct ChatSection: View {
                             if typed.count >= model.talk.maxChars - 10 {
                                 Text(verbatim: "\(typed.count)/\(model.talk.maxChars)")
                                     .font(.caption2.weight(.semibold).monospacedDigit())
-                                    .foregroundStyle(typed.count >= model.talk.maxChars ? Palette.bad : Tone.muted)
+                                    .foregroundStyle(typed.count >= model.talk.maxChars ? AnyShapeStyle(Palette.bad) : AnyShapeStyle(Tone.muted))
                                     .contentTransition(.numericText())
                                     .padding(.trailing, 12)
                                     .transition(.opacity)
