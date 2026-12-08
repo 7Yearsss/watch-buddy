@@ -14,6 +14,8 @@ export interface Env {
   AI_URL?: string;
   AI_KEY?: string;
   AI_MODEL?: string;
+  /** "numbers" turns health answers into the numbers alone, no advice (docs/design/44 §3.4); a dashboard variable, no deploy. */
+  HEALTH_TALK?: string;
 }
 
 /** One app per Worker instance (bindings don't change within one), so the config cache survives between requests. */
@@ -27,6 +29,7 @@ export default {
       dev: env.DEV === "1",
       appleBundleIds: (env.APPLE_BUNDLE_IDS ?? "").split(",").map((s) => s.trim()).filter(Boolean),
       gateway: env.AI_URL && env.AI_KEY && env.AI_MODEL ? openAiGateway(env.AI_URL, env.AI_KEY, env.AI_MODEL) : undefined,
+      healthTalk: env.HEALTH_TALK === "numbers" ? "numbers" : "full",
       allowNewAccount: limiter ? async (key) => (await limiter.limit({ key })).success : undefined,
     });
     return app.fetch(req, env, ctx);

@@ -1474,7 +1474,7 @@ extension ChatSection {
 /// usual range, tap again to fold it.
 private struct BasisChips: View {
     let basis: [TalkBasis]
-    @State private var open: TalkBasis?
+    @State private var unfolded: TalkBasis?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -1483,12 +1483,12 @@ private struct BasisChips: View {
                 HStack(spacing: 6) {
                     ForEach(basis, id: \.self) { b in
                         Button {
-                            withAnimation(reduceMotion ? nil : Motion.base) { open = open == b ? nil : b }
+                            withAnimation(reduceMotion ? nil : Motion.base) { unfolded = unfolded == b ? nil : b }
                         } label: {
                             Text(verbatim: b.label)
                                 .font(.caption.weight(.semibold).monospacedDigit())
                                 .padding(.horizontal, 10).padding(.vertical, 5)
-                                .background(Palette.accent.opacity(open == b ? 0.22 : 0.1), in: .capsule)
+                                .background(Palette.accent.opacity(unfolded == b ? 0.22 : 0.1), in: .capsule)
                                 .foregroundStyle(Palette.accent)
                         }
                         .buttonStyle(PressScale())
@@ -1499,7 +1499,7 @@ private struct BasisChips: View {
             }
             .scrollIndicators(.hidden)
             .scrollClipDisabled()
-            if let detail = open?.detail {
+            if let detail = unfolded?.detail {
                 Text(verbatim: detail)
                     .font(.caption.monospacedDigit())
                     .foregroundStyle(Palette.faint)

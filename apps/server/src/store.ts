@@ -90,6 +90,9 @@ export interface Store {
   beacon(week: string): Promise<{ lights: number; target: number } | null>;
   /** One more light in a week; the first sets the target. */
   addLight(week: string, target: number): Promise<void>;
+  /** Anonymous talk counters (docs/design/44 §3.4): one per month and kind, no user, no words. */
+  countTalk(month: string, kinds: string[]): Promise<void>;
+  talkEvents(month: string): Promise<Record<string, number>>;
   /** The line already written for this day and scene: its text (empty if the try failed), or null if none yet. */
   getLine(userId: string, date: string, scene: string): Promise<string | null>;
   putLine(userId: string, date: string, scene: string, text: string): Promise<void>;
@@ -321,6 +324,14 @@ export function d1Store(db: D1Database): Store {
     async addLight(week, target) {
       await db.prepare("INSERT INTO beacon (week, lights, target) VALUES (?, 1, ?) ON CONFLICT(week) DO UPDATE SET lights = lights + 1").bind(week, target).run();
     },
+    async countTalk(month, kinds) {
+      if (!kinds.length) return;
+      await db.batch(kinds.map((k) => db.prepare("INSERT INTO talk_events (month, kind, n) VALUES (?, ?, 1) ON CONFLICT(month, kind) DO UPDATE SET n = n + 1").bind(month, k)));
+    },
+    async talkEvents(month) {
+      const { results } = await db.prepare("SELECT kind, n FROM talk_events WHERE month = ?").bind(month).all<{ kind: string; n: number }>();
+      return Object.fromEntries(results.map((r) => [r.kind, r.n]));
+    },
     async countStepBand(band) {
       await db.prepare("INSERT INTO step_bands (band, days) VALUES (?, 1) ON CONFLICT(band) DO UPDATE SET days = days + 1").bind(band).run();
     },
@@ -540,6 +551,7 @@ export function memoryStore(): Store {
   const profiles = new Map<string, TalkProfile>();
   const promises = new Map<string, TalkPromise[]>();
   const reports = new Map<string, TalkReport[]>();
+  const events = new Map<string, number>(); // month|kind → n
   const copy = <T>(x: T): T => structuredClone(x);
   return {
     async createUser(id, tokenHash) {
@@ -648,6 +660,12 @@ export function memoryStore(): Store {
     async addLight(week, target) {
       const b = beacons.get(week);
       beacons.set(week, b ? { ...b, lights: b.lights + 1 } : { lights: 1, target });
+    },
+    async countTalk(month, kinds) {
+      for (const k of kinds) events.set(`${month}|${k}`, (events.get(`${month}|${k}`) ?? 0) + 1);
+    },
+    async talkEvents(month) {
+      return Object.fromEntries([...events].filter(([k]) => k.startsWith(`${month}|`)).map(([k, n]) => [k.slice(month.length + 1), n]));
     },
     async countStepBand(band) {
       bands.set(band, (bands.get(band) ?? 0) + 1);

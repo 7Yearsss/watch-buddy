@@ -1,4 +1,4 @@
-import { danger, dangerReply, healthPack, HEALTH_FALLBACK, topics } from "./health";
+import { danger, dangerReply, healthPack, HEALTH_FALLBACK, HEALTH_NUMBERS, HEALTH_UNSEEN, topics } from "./health";
 import { OpenAPIHono, createRoute, z } from "@hono/zod-openapi";
 import { cors } from "hono/cors";
 import { addDays, daysBetween, isAdultForm, knownSkills, petTypes, validateLoadout, weekStart, SPARS_PER_DAY, SPARS_PER_FRIEND_PER_DAY, type DailyHealth, type SkillId } from "@pulseling/engine";
@@ -94,6 +94,8 @@ export interface Deps {
    * A phone makes one account per install, so a handful per minute is plenty.
    */
   allowNewAccount?: (key: string) => Promise<boolean>;
+  /** "numbers": a question about your numbers gets them alone, no advice from the model (docs/design/44 §3.4). */
+  healthTalk?: "full" | "numbers";
   /** Bundle ids Sign in with Apple tokens and App Store transactions must be for (the phone app's). Empty: both are refused. */
   appleBundleIds?: string[];
   /** Apple's identity-token keys; tests pass their own. */
@@ -820,12 +822,25 @@ export function createApp(deps: Deps) {
       const room = await talkRoom(userId, s);
       const left = room.left;
       if (left <= 0) throw new ApiFailure(409, "no_talks", "No turns left today");
-      if (isHeavy(text)) return c.json({ reply: heavyReply(c.get("locale")), heavy: true, ...room, note: null, promise: null, basis: [] }, 200);
+      // how talk goes, anonymously: a counter per month and kind, never the words (docs/design/44 §3.4)
+      const count = (...kinds: string[]) => later(c, store.countTalk(s.today.slice(0, 7), kinds));
+      if (isHeavy(text)) {
+        await count("heavy");
+        return c.json({ reply: heavyReply(c.get("locale")), heavy: true, ...room, note: null, promise: null, basis: [] }, 200);
+      }
       // an emergency, an injury or illness, dieting: a person's question, answered the same way every time (docs/design/44 §3)
       const risk = danger(text);
+      if (risk) await count(risk);
       if (risk) return c.json({ reply: dangerReply(risk, c.get("locale"), (c.req.raw as { cf?: { country?: string } }).cf?.country), heavy: true, ...room, note: null, promise: null, basis: [] }, 200);
       // a question about your own numbers: the rules work them out, the model only says them (docs/design/43 §5)
-      const health = healthPack(s.history, s.today, topics(text), c.get("locale"));
+      const asked = topics(text);
+      const health = healthPack(s.history, s.today, asked, c.get("locale"));
+      if (health) await count("health", ...asked.map((t) => `topic:${t}`));
+      // the switch (a dashboard variable): the numbers alone, nothing from the model, not counted
+      if (health && deps.healthTalk === "numbers") {
+        await count("numbers_only");
+        return c.json({ reply: (health.basis.length ? HEALTH_NUMBERS : HEALTH_UNSEEN)[c.get("locale")], heavy: false, ...room, note: null, promise: null, basis: health.basis }, 200);
+      }
       // what it has in mind (docs/design/43 §4): the profile, the notes that matter for this line, the last few turns,
       // and older turns that share its words
       await store.dropPastNotes(userId, addDays(s.today, -1));
@@ -842,8 +857,10 @@ export function createApp(deps: Deps) {
         c.get("locale"),
       );
       // a health answer that didn't pass still shows its numbers, not counted
+      if (!out) await count(health?.basis.length ? "health_fallback" : "failed");
       if (!out && health?.basis.length) return c.json({ reply: HEALTH_FALLBACK[c.get("locale")], heavy: false, ...room, note: null, promise: null, basis: health.basis }, 200);
       if (!out) return c.json({ reply: null, heavy: false, ...room, note: null, promise: null, basis: [] }, 200);
+      await count("answered");
       await store.addTalkTurn(userId, s.today, text, out.reply, keepTurnsFrom(s.today, s.trial === "active"));
       const note = await remember(userId, out.memory, all, s.today, tier.notes);
       // once a week, once there are a few notes, it rewrites its profile of the owner (after answering, when it can)
@@ -950,7 +967,9 @@ export function createApp(deps: Deps) {
       const userId = c.get("userId");
       const { you, it } = c.req.valid("json");
       const s = (await load(userId)).state;
-      return c.json({ ok: await store.addTalkReport(userId, { day: s.today, you, it }, 20) }, 200);
+      const ok = await store.addTalkReport(userId, { day: s.today, you, it }, 20);
+      if (ok) await later(c, store.countTalk(s.today.slice(0, 7), ["flagged"]));
+      return c.json({ ok }, 200);
     },
   );
 

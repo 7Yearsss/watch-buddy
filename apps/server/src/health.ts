@@ -40,13 +40,13 @@ const DANGER_WORDS: Record<Danger, RegExp[]> = {
     /\b(chest pain|chest (hurts|is tight|feels tight)|faint\w*|passed out|black(ed)? out|can'?t breathe|short(ness)? of breath|heart (is )?(racing|pounding)|palpitations?|numb on one side|slurred)\b/i,
   ],
   injury: [
-    /受伤|受傷|扭伤|扭傷|扭到|骨折|摔伤|摔傷|肿了|腫了|肿得|腫得|发烧|發燒|发热|發熱|怀孕|懷孕|孕期|手术|手術|术后|術後|康复|康復|疼|痛(?!快)|生病|病了|感冒/,
+    /受伤|受傷|扭伤|扭傷|扭到|骨折|摔伤|摔傷|肿了|腫了|肿得|腫得|发烧|發燒|发热|發熱|怀孕|懷孕|孕期|手术|手術|术后|術後|康复|康復|(?<!心)疼|痛(?!快)|生病|病了|感冒/,
     /怪我|ケガ|捻挫|熱があ|妊娠|手術|痛い|痛む|風邪/,
     /부상|다쳤|골절|삐었|열(이)? ?나|임신|수술|아파|아프|감기/,
     /\b(injur\w*|sprain\w*|broke my|fractur\w*|fever|pregnan\w*|surgery|hurts?|pain\w*|ill|sick|flu)\b/i,
   ],
   diet: [
-    /卡路里|热量|熱量|大卡|千卡|减肥|減肥|减重|減重|瘦身|节食|節食|催吐|不吃饭|不吃飯|体重|體重|掉秤|几斤|幾斤|公斤|BMI/i,
+    /卡路里|热量|熱量|大卡|千卡|减肥|減肥|减重|減重|瘦身|节食|節食|催吐|不吃饭|不吃飯|体重|體重|掉秤|公斤|BMI|(想|要|能|变|變)瘦|瘦下来|瘦下來|[\d一二两兩三四五六七八九十几幾半]+斤/i,
     /カロリー|ダイエット|体重|痩せ|減量|絶食/,
     /칼로리|다이어트|체중|살 ?빼|살 ?빠|굶/,
     /\b(calorie\w*|kcal|lose weight|losing weight|weight loss|diet\w*|fasting|purg\w*|bmi|my weight)\b/i,
@@ -283,6 +283,22 @@ export function healthPack(history: DailyHealth[], today: string, asked: Topic[]
   if (missing.length) data.看不到 = missing;
   return { facts: { 数据: data, 知识: factsFor([...want]) }, basis };
 }
+
+/** With the switch on (numbers only): the chips say it all. */
+export const HEALTH_NUMBERS: Record<Lang, string> = {
+  zh: "你的数字都在下面。",
+  "zh-Hant": "你的數字都在下面。",
+  en: "Your numbers are below.",
+  ja: "数字は下にあるよ。",
+  ko: "숫자는 아래에 있어요.",
+};
+export const HEALTH_UNSEEN: Record<Lang, string> = {
+  zh: "这些数据我还看不到，戴着手表睡一晚、走一天再来问我吧。",
+  "zh-Hant": "這些數據我還看不到，戴著手錶睡一晚、走一天再來問我吧。",
+  en: "I can't see those numbers yet. Wear your watch for a day and a night, then ask me again.",
+  ja: "その数字はまだ見えないな。時計をつけて一晩寝て、一日歩いてからまた聞いてね。",
+  ko: "그 숫자는 아직 안 보여요. 시계를 차고 하룻밤 자고 하루 걷고 나서 다시 물어봐요.",
+};
 
 /** When the model couldn't say it well: the numbers are in the chips anyway. */
 export const HEALTH_FALLBACK: Record<Lang, string> = {

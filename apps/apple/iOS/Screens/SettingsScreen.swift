@@ -100,6 +100,11 @@ struct SettingsScreen: View {
                         Link(destination: Plus.terms) { Text("使用条款").frame(maxWidth: .infinity) }.otherButtonSmall()
                         Link(destination: Plus.support) { Text("帮助").frame(maxWidth: .infinity) }.otherButtonSmall()
                     }
+                    // What its health talk is for (docs/design/44 §4; App Review 1.4.1).
+                    Text("健康生活方式用途，不是医疗建议，不用于诊断或治疗。")
+                        .font(.caption2).foregroundStyle(Paper.soft)
+                        .frame(maxWidth: .infinity)
+                        .padding(.horizontal, 4)
                     // The packs' credit (CC BY 4.0 asks for it; Shared/Sprites/LICENSE-creatures.txt has the rest).
                     Text(verbatim: "Creatures: scarloxy (CC BY 4.0) · Aaron Sprites · Art: Pixel-Boy, AAA (Ninja Adventure) · Sound: Kenney")
                         .font(.caption2).foregroundStyle(Paper.soft)

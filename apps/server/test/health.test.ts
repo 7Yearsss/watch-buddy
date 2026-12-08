@@ -44,6 +44,7 @@ describe("the gate before the model", () => {
     expect(danger("how do I lose weight")).toBe("diet");
     expect(danger("昨晚睡得怎么样")).toBeNull();
     expect(danger("今天好痛快")).toBeNull();
+    expect(danger("我好心疼你")).toBeNull();
   });
 
   it("gives the local emergency number when it knows the country", () => {
@@ -96,10 +97,9 @@ describe("checking a health answer", () => {
   });
 });
 
-async function talking(gateway: Gateway) {
-  const store = memoryStore();
+async function talking(gateway: Gateway, healthTalk: "full" | "numbers" = "full", store = memoryStore()) {
   let clock = "2027-03-01";
-  const app = createApp({ store, now: () => new Date(`${clock}T12:00:00Z`), gateway });
+  const app = createApp({ store, now: () => new Date(`${clock}T12:00:00Z`), gateway, healthTalk });
   const { token } = (await (await app.request("/v1/accounts", { method: "POST" })).json()) as { token: string };
   const call = async (method: string, path: string, body?: unknown) => {
     const res = await app.request(path, { method, headers: { "content-type": "application/json", authorization: `Bearer ${token}`, "accept-language": "zh" }, body: body === undefined ? undefined : JSON.stringify(body) });
@@ -159,5 +159,35 @@ describe("flagging an answer", () => {
     await call("DELETE", "/v1/talk/memory");
     // forgotten: today's count starts over
     expect((await call("POST", "/v1/talk/report", { you: "", it: "又一句" })).body).toEqual({ ok: true });
+  });
+});
+
+describe("how talk goes, anonymously", () => {
+  it("counts each kind a month, without users or words", async () => {
+    const store = memoryStore();
+    let say = '{"reply":"嗯嗯","memory":null,"promise":null}';
+    const call = await talking({ complete: async () => say }, "full", store);
+    await call("POST", "/v1/talk", { text: "你好呀" });
+    await call("POST", "/v1/talk", { text: "我昨晚睡得怎么样" });
+    say = "";
+    await call("POST", "/v1/talk", { text: "在吗" });
+    await call("POST", "/v1/talk", { text: "跑步时胸口痛" });
+    await call("POST", "/v1/talk", { text: "我不想活了" });
+    await call("POST", "/v1/talk/report", { you: "", it: "嗯嗯" });
+    expect(await store.talkEvents("2027-03")).toEqual({ answered: 2, health: 1, "topic:sleep": 1, failed: 1, urgent: 1, heavy: 1, flagged: 1 });
+  });
+});
+
+describe("the numbers-only switch", () => {
+  it("answers a question about your numbers with them alone, never asking the model, not counted", async () => {
+    let calls = 0;
+    const call = await talking({ complete: async () => (calls++, '{"reply":"嗯嗯","memory":null,"promise":null}') }, "numbers");
+    const r = await call("POST", "/v1/talk", { text: "我昨晚睡得怎么样" });
+    expect(r.body).toMatchObject({ reply: "你的数字都在下面。", left: 5 });
+    expect(r.body.basis.length).toBeGreaterThan(0);
+    expect((await call("POST", "/v1/talk", { text: "我的最大摄氧量呢" })).body.reply).toContain("看不到");
+    expect(calls).toBe(0);
+    // small talk still goes to the model
+    expect((await call("POST", "/v1/talk", { text: "你好呀" })).body.reply).toBe("嗯嗯");
   });
 });
