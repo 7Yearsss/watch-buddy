@@ -58,6 +58,7 @@ export const en: Record<string, string> = {
   "bio.umbra": "What it sees in the pond's mirror might be another one of itself.",
   "bio.elderwyrm": "An old dragon who has seen countless mornings, and cares only for a cup, honey and fish.",
   "species.boss": "{type} Boss",
+  "boss.grass": "Moss Lord", "boss.water": "Tide Lord", "boss.fire": "Forge Lord", "boss.shadow": "Dusk Lord", "boss.ground": "Stone Lord", "boss.flying": "Gale Lord", "boss.fighting": "Fist Lord", "boss.electric": "Thunder Lord",
   "skill.tackle": "Tackle", "skill.guard": "Guard", "skill.rest": "Rest", "skill.chill": "Shrug",
   "skill.leaf-cut": "Leaf Cut", "skill.tide-push": "Tide Push", "skill.ember-bite": "Ember Bite", "skill.static-jolt": "Static Jolt", "skill.rock-stomp": "Rock Stomp",
   "skill.iron-fist": "Iron Fist", "skill.gust-dive": "Gust Dive", "skill.night-fang": "Night Fang", "skill.wyrm-claw": "Wyrm Claw",

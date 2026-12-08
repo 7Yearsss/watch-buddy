@@ -189,6 +189,13 @@
               "null"
             ]
           },
+          "bossNames": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Each weekly boss by type: its own name"
+          },
           "wish": {
             "type": [
               "object",

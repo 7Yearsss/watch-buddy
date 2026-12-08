@@ -105,6 +105,7 @@ struct JournalBattle: View {
     private func bossTitle(_ type: String) -> String {
         if pendingType == nil, let b = view.battle { return b.opponentName }
         return view.lastBossName.flatMap { view.battle?.opponentType == type ? $0 : nil }
+            ?? view.bossNames?.additionalProperties[type]
             ?? String(localized: "\(typeName(type))系 Boss")
     }
 

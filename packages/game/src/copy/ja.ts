@@ -97,6 +97,7 @@ export const ja: Record<string, string> = {
   "bio.umbra": "池の鏡に映るのは、もう一匹の自分かもしれない。",
   "bio.elderwyrm": "数えきれない朝を見てきた老ドラゴン。気になるのは、カップとはちみつと魚だけ。",
   "species.boss": "{type}ボス",
+  "boss.grass": "苔の主", "boss.water": "潮の主", "boss.fire": "炉の主", "boss.shadow": "夜の主", "boss.ground": "岩の主", "boss.flying": "風の主", "boss.fighting": "拳の主", "boss.electric": "雷の主",
   "skill.tackle": "たいあたり",
   "skill.guard": "まもる",
   "skill.rest": "やすむ",

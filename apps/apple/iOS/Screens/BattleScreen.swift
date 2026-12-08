@@ -413,6 +413,7 @@ private struct BattlePrep: View {
 
     private var bossName: String {
         view.lastBossName.flatMap { view.battle?.opponentType == boss.type ? $0 : nil }
+            ?? view.bossNames?.additionalProperties[boss.type]
             ?? String(localized: "\(view.roster.first { $0.element == boss.type }?.typeName ?? "")系 Boss")
     }
 

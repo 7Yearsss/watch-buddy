@@ -97,6 +97,7 @@ export const ko: Record<string, string> = {
   "bio.umbra": "연못 거울에 비친 건 또 다른 자기 자신일지도 몰라요.",
   "bio.elderwyrm": "셀 수 없는 아침을 지켜본 늙은 용이에요. 관심 있는 건 컵과 꿀과 생선뿐이에요.",
   "species.boss": "{type} 보스",
+  "boss.grass": "이끼의 군주", "boss.water": "파도의 군주", "boss.fire": "용광로의 군주", "boss.shadow": "밤의 군주", "boss.ground": "바위의 군주", "boss.flying": "바람의 군주", "boss.fighting": "주먹의 군주", "boss.electric": "천둥의 군주",
   "skill.tackle": "몸통박치기",
   "skill.guard": "방어",
   "skill.rest": "휴식",

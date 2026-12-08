@@ -367,6 +367,7 @@ export const PetView = z
     bossPending: z.object({ date, type: z.string() }).nullable(),
     lastBoss: z.record(z.string(), z.unknown()).nullable(),
     lastBossName: z.string().nullable(),
+    bossNames: z.record(z.string(), z.string()).optional().openapi({ description: "Each weekly boss by type: its own name" }),
     wish: z
       .object({ date, kind: z.string(), target: z.number(), label: z.string(), text: z.string(), short: z.string(), kept: z.boolean().optional() })
       .nullable()

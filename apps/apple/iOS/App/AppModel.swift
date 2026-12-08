@@ -903,7 +903,7 @@ enum BossLive {
             let d = view.display
             let attributes = BossActivityAttributes(
                 bossSpecies: species, bossType: type,
-                bossName: String(localized: "\(view.roster.first { $0.element == type }?.typeName ?? "")系 Boss"),
+                bossName: view.bossNames?.additionalProperties[type] ?? String(localized: "\(view.roster.first { $0.element == type }?.typeName ?? "")系 Boss"),
                 petStarter: d.starter.rawValue, petStage: d.stage.rawValue, petVariant: d.adultForm ?? d.adultVariant
             )
             _ = try? Activity.request(attributes: attributes, content: .init(state: .init(won: nil), staleDate: nil))

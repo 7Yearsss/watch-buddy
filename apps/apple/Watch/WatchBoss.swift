@@ -104,7 +104,7 @@ struct WatchBossPage: View {
             }
             VStack(spacing: 0) {
                 HStack {
-                    Text(shown.lastBossName ?? String(localized: "Boss")).font(.footnote.weight(.heavy))
+                    Text((after == nil ? view.bossNames?.additionalProperties[bossType] : nil) ?? shown.lastBossName ?? String(localized: "Boss")).font(.footnote.weight(.heavy))
                     Spacer()
                 }
                 if stage == .charge, shown.weakness.blocks > 0 {

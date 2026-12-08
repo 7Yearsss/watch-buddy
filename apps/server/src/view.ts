@@ -288,6 +288,7 @@ export function petView(s: GameState, locale: Locale = "zh") {
     bossPending: s.bossPending,
     lastBoss: s.boss as unknown as Record<string, unknown> | null,
     lastBossName: s.boss ? T(speciesMsg(s.boss.opponentName)) : null,
+    bossNames: Object.fromEntries((["grass", "water", "fire", "shadow", "ground", "flying", "fighting", "electric"] as const).map((t) => [t, T(speciesMsg(`boss-${t}`))])),
     wish: wish ? { date: wish.date, kind: wish.kind, target: wish.target, label: T(msg(`wish.${wish.kind}`)), text: T(wish.text), short: T(wish.short), kept: wish.kept } : null,
     letters: s.letters.map((l) => ({ date: l.date, text: T(l.text), read: l.read })),
     feed: s.feed.slice(0, 30).map((f) => ({ date: f.date, text: T(f.text), kind: f.kind })),

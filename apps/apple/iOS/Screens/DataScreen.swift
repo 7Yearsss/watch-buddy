@@ -716,13 +716,13 @@ struct DayCard: View {
                 Divider().overlay(Palette.faint.opacity(0.5))
                 HStack(spacing: 14) {
                     Text("换来").font(.caption.weight(.bold)).foregroundStyle(Tone.muted)
-                    reward { BeanIcon(size: 16) } value: "+\(day.beans ?? 0)"
-                    reward { Image(systemName: "arrow.up.circle.fill").foregroundStyle(Palette.type(view.display.starter.rawValue)) } value: "+\(day.gain ?? 0)"
+                    reward("+\(day.beans ?? 0)") { BeanIcon(size: 16) }
+                    reward("+\(day.gain ?? 0)") { Image(systemName: "arrow.up.circle.fill").foregroundStyle(Palette.type(view.display.starter.rawValue)) }
                     if latest, let n = view.world?.visits?.count, n > 0 {
-                        reward { Image(systemName: "pawprint.fill").foregroundStyle(Tone.muted) } value: "\(n)"
+                        reward("\(n)") { Image(systemName: "pawprint.fill").foregroundStyle(Tone.muted) }
                     }
                     if latest, let rod = view.world?.rod, rod.reeled, let fish = rod.fish, let ui = Fish.image(fish) {
-                        reward { Image(uiImage: ui).interpolation(.none).resizable().frame(width: 18, height: 18) } value: ""
+                        reward("") { Image(uiImage: ui).interpolation(.none).resizable().frame(width: 18, height: 18) }
                     }
                     Spacer(minLength: 0)
                 }
@@ -751,7 +751,7 @@ struct DayCard: View {
         .accessibilityElement(children: .combine)
     }
 
-    private func reward<I: View>(@ViewBuilder _ icon: () -> I, value: String) -> some View {
+    private func reward<I: View>(_ value: String, @ViewBuilder icon: () -> I) -> some View {
         HStack(spacing: 4) {
             icon()
             if !value.isEmpty { Text(verbatim: value).font(.subheadline.monospacedDigit().weight(.bold)) }

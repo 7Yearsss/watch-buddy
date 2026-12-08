@@ -58,6 +58,7 @@ export const zh: Record<string, string> = {
   "bio.umbra": "它在池边的镜子里看见的，也许是另一只自己。",
   "bio.elderwyrm": "见过很多个清晨的老龙，只对杯子、蜂蜜和鱼感兴趣。",
   "species.boss": "{type}系 Boss",
+  "boss.grass": "青苔领主", "boss.water": "深潮领主", "boss.fire": "熔炉领主", "boss.shadow": "夜幕领主", "boss.ground": "岩心领主", "boss.flying": "疾风领主", "boss.fighting": "铁拳领主", "boss.electric": "雷鸣领主",
   "skill.tackle": "撞击", "skill.guard": "护盾", "skill.rest": "休息", "skill.chill": "冷场",
   "skill.leaf-cut": "叶刃", "skill.tide-push": "浪推", "skill.ember-bite": "火咬", "skill.static-jolt": "静电", "skill.rock-stomp": "岩踏",
   "skill.iron-fist": "铁拳", "skill.gust-dive": "俯冲", "skill.night-fang": "夜牙", "skill.wyrm-claw": "龙爪",
