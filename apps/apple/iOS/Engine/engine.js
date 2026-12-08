@@ -531,8 +531,21 @@ var PulselingEngine = (() => {
         visits2.push({ species: species.id, spot, hour, shiny: rng() < 1 / (input.shinyOdds ?? 64), ...food ? { ate: food } : {}, ...gift ? { gift } : {} });
       }
     }
+    const friends = input.friends ?? [];
+    if (friends.length && visits2.length < MAX_VISITS) {
+      const f = createRng(`${input.userId}:${input.date}:friend`);
+      if (f() < FRIEND_ODDS) {
+        const species = friends[Math.floor(f() * friends.length)];
+        const spot = f() < 0.5 ? "fire" : "pond";
+        const [from, to] = WINDOWS.any;
+        const hour = from + f() * (to - from);
+        const gift = f() < 0.4 ? { beans: 1 + Math.floor(f() * 3) } : void 0;
+        visits2.push({ species, spot, hour, shiny: false, ...gift ? { gift } : {} });
+      }
+    }
     return visits2.sort((a, b) => a.hour - b.hour);
   }
+  var FRIEND_ODDS = 0.35;
   function dayBeans(day) {
     const steps = Math.min(15, Math.floor((day.steps ?? 0) / 1e3));
     const sleep = (day.sleepMinutes ?? 0) >= 420 ? 5 : 0;

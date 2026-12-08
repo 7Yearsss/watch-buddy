@@ -49,4 +49,19 @@ describe("places (docs/design/35)", () => {
     expect(s.world.pocket.clover).toBe(before + 1);
     expect(() => worldAct(s, { action: "gather", land: "meadow" }, T0)).toThrow("gathered");
   });
+
+  it("an arrival sometimes brings an egg: a resident of the place, hatched and befriended", () => {
+    let eggs = 0;
+    for (let i = 0; i < 40; i++) {
+      const s = arrive(liveDay(createGame({ userId: `egg-${i}`, starter: "water", installDate: "2026-03-01", history: [] }), day), "meadow", 24_000);
+      const egg = s.world.mail?.egg;
+      if (!egg) continue;
+      eggs++;
+      expect(["leafcat", "sproutbug", "tit"]).toContain(egg);
+      expect(s.dex[egg]!.captured).toBe(s.today);
+      expect(s.world.hearts[egg]).toBe(3);
+    }
+    expect(eggs).toBeGreaterThan(5);
+    expect(eggs).toBeLessThan(30);
+  });
 });

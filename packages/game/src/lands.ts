@@ -39,3 +39,7 @@ export const gatheredToday = (s: GameState, land: string) => s.world.gathered?.d
 
 /** The keepsake each place gives: the trip's souvenir. */
 export const landItem = (land: Dest) => destOf(land)!.souvenir;
+
+/** Residents befriended (three hearts): they drop in at home now and then. */
+export const residentFriends = (s: GameState) =>
+  LANDS.flatMap((l) => LAND_RESIDENTS[l]).filter((sp) => (s.world.hearts[sp] ?? 0) >= 3 && s.dex[sp]?.captured);

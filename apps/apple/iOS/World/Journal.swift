@@ -106,8 +106,14 @@ struct WorldHome: View {
                 .presentationDetents([.medium, .large])
         }
         .sheet(isPresented: $boardShown) {
-            OutingSheet(model: model, view: view)
-                .presentationDetents([.medium, .large])
+            OutingSheet(model: model, view: view, care: { need in
+                // after the board has slid away
+                Task {
+                    try? await Task.sleep(for: .milliseconds(400))
+                    if need == "full" { pocketShown = true } else { engine?.care(need) }
+                }
+            })
+            .presentationDetents([.medium, .large])
         }
         .overlay(alignment: .top) {
             if let back = homeWith {

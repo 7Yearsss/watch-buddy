@@ -990,6 +990,20 @@ final class WorldEngine {
         murmur(Murmurs.idle(hour: Calendar.current.component(.hour, from: .now), raining: rainLevel > 0.3))
     }
 
+    /// From the board's meters (docs/design/19): what brings a need back, done for it — a swim for clean, a stroke for
+    /// mood. (Food goes through the pocket.)
+    func care(_ need: String) {
+        guard !away, !pet.unborn, pet.mode != .sleep else { return }
+        switch need {
+        case "clean":
+            let P = map.pond
+            walk(to: P.cx, P.cy)
+        case "mood":
+            petPet()
+        default: break
+        }
+    }
+
     private func petPet() {
         if t - lastStroke > 600 { lastStroke = t; onDeed?(.stroke) }
         pet.taps = pet.taps.filter { t - $0 < 1.2 } + [t]

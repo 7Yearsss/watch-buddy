@@ -105,6 +105,8 @@ struct OutingSheet: View {
     @State private var guideAgain = false
     /// A food from the pocket packed for the way (nil: none).
     @State private var lunch: String?
+    /// A meter tapped: what brings it back, done on the island (the board closes first). Nil: the meters only show.
+    var care: ((String) -> Void)? = nil
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -162,14 +164,26 @@ struct OutingSheet: View {
 
     private var meters: some View {
         HStack(spacing: 14) {
-            NeedMeter(art: "world-i-onigiri", symbol: nil, value: needs.full, tint: Color(red: 0.86, green: 0.55, blue: 0.2), helper: careHelper(w, "full"))
-                .accessibilityLabel(Text("饱"))
-            NeedMeter(art: nil, symbol: "Water", value: needs.clean, tint: Color(red: 0.3, green: 0.6, blue: 0.85), helper: careHelper(w, "clean"))
-                .accessibilityLabel(Text("干净"))
-            NeedMeter(art: "heart", symbol: nil, value: needs.mood, tint: Color(red: 0.86, green: 0.3, blue: 0.35), helper: careHelper(w, "mood"))
-                .accessibilityLabel(Text("心情"))
+            meter("full", NeedMeter(art: "world-i-onigiri", symbol: nil, value: needs.full, tint: Color(red: 0.86, green: 0.55, blue: 0.2), helper: careHelper(w, "full")), Text("饱"))
+            meter("clean", NeedMeter(art: nil, symbol: "Water", value: needs.clean, tint: Color(red: 0.3, green: 0.6, blue: 0.85), helper: careHelper(w, "clean")), Text("干净"))
+            meter("mood", NeedMeter(art: "heart", symbol: nil, value: needs.mood, tint: Color(red: 0.86, green: 0.3, blue: 0.35), helper: careHelper(w, "mood")), Text("心情"))
         }
         .frame(maxWidth: .infinity)
+    }
+
+    /// A meter is also the way to fill it: tapped, the board closes and it's done (food: the pocket opens).
+    @ViewBuilder private func meter(_ need: String, _ m: NeedMeter, _ name: Text) -> some View {
+        if let care, w?.outing == nil, model.trip == nil {
+            Button {
+                dismiss()
+                care(need)
+            } label: { m.contentShape(Rectangle()) }
+            .buttonStyle(PressScale())
+            .accessibilityLabel(name)
+            .accessibilityHint(need == "full" ? Text("口袋") : need == "clean" ? Text("洗澡") : Text("摸摸"))
+        } else {
+            m.accessibilityLabel(name)
+        }
     }
 
     // MARK: Out

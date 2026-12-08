@@ -38,6 +38,8 @@ export interface Mail {
   at: number;
   beans: number;
   souvenir: string | null;
+  /** An arrival sometimes brings an egg that hatches on the way home: a resident of the place, befriended. */
+  egg?: string | null;
 }
 
 export const destOf = (id: string) => DESTS.find((d) => d.id === id);

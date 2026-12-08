@@ -91,6 +91,8 @@ export interface LureInput {
   weekly: number;
   /** One in this many is shiny (64; less while a shiny event runs). */
   shinyOdds?: number;
+  /** Residents of the places you've befriended: now and then one drops in at home, nothing set out needed. */
+  friends?: string[];
 }
 
 export interface Visit {
@@ -184,8 +186,24 @@ export function dayVisits(input: LureInput, roster = WILD_ROSTER): Visit[] {
       visits.push({ species: species.id, spot, hour, shiny: rng() < 1 / (input.shinyOdds ?? 64), ...(food ? { ate: food } : {}), ...(gift ? { gift } : {}) });
     }
   }
+  // A befriended resident drops in, one some days: its own draw, so the rest of the day's is the same with or without.
+  const friends = input.friends ?? [];
+  if (friends.length && visits.length < MAX_VISITS) {
+    const f = createRng(`${input.userId}:${input.date}:friend`);
+    if (f() < FRIEND_ODDS) {
+      const species = friends[Math.floor(f() * friends.length)]!;
+      const spot: LureSpot = f() < 0.5 ? "fire" : "pond";
+      const [from, to] = WINDOWS.any;
+      const hour = from + f() * (to - from);
+      const gift: Visit["gift"] | undefined = f() < 0.4 ? { beans: 1 + Math.floor(f() * 3) } : undefined;
+      visits.push({ species, spot, hour, shiny: false, ...(gift ? { gift } : {}) });
+    }
+  }
   return visits.sort((a, b) => a.hour - b.hour);
 }
+
+/** How often a befriended resident drops in. */
+export const FRIEND_ODDS = 0.35;
 
 /** Heartbeat beans a day earns (docs/design/18, "货币和小店"): one per 1,000 steps (up to 15), five for a night's sleep
  * of seven hours or more, five for a workout of twenty minutes or more. */

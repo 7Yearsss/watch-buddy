@@ -16,6 +16,8 @@ struct Postcard: Codable, Identifiable, Equatable {
     /// A card from a trip (docs/design/25): where, and which stop (3 is the arrival). Missing on the outing cards.
     var dest: String? = nil
     var stop: Int? = nil
+    /// An arrival's egg, hatched on the way: the resident it befriended.
+    var egg: String? = nil
 
     var id: Double { at }
     var date: Date { Date(timeIntervalSince1970: at / 1000) }
@@ -40,10 +42,10 @@ enum Postcards {
     }
 
     /// A card from the road: `found` is the souvenir it came home with (the arrival only).
-    static func add(trip dest: String, stop: Int, at: Double, beans: Int, souvenir: String?) {
+    static func add(trip dest: String, stop: Int, at: Double, beans: Int, souvenir: String?, egg: String? = nil) {
         var cards = all(UserDefaults.standard.string(forKey: key) ?? "")
         guard !cards.contains(where: { $0.at == at }) else { return }
-        cards.insert(Postcard(at: at, work: false, kind: dest, grade: nil, beans: beans, gain: 0, found: souvenir, line: nil, dest: dest, stop: stop), at: 0)
+        cards.insert(Postcard(at: at, work: false, kind: dest, grade: nil, beans: beans, gain: 0, found: souvenir, line: nil, dest: dest, stop: stop, egg: egg), at: 0)
         save(Array(cards.prefix(limit)))
     }
 
@@ -138,7 +140,14 @@ struct PostcardShelf: View {
                 for card in cards.prefix(3) where card.line == nil { await model.writePostcard(card.at) }
             }
             .sheet(item: $open) { card in
-                PostcardSheet(card: Postcards.all(raw).first { $0.at == card.at } ?? card)
+                let c = Postcards.all(raw).first { $0.at == card.at } ?? card
+                // An arrival's card: the place it reached is open now, and the card says so with a way there.
+                let land = c.stop == Trips.stops ? c.dest.flatMap { d in model.view?.world?.lands?.first { $0.id == d && $0.open }?.id } : nil
+                let egg = c.egg.map { e in (id: e, name: model.view?.world?.lands?.flatMap(\.residents).first { $0.species == e }?.name ?? "") }
+                PostcardSheet(card: c, land: land, egg: egg) { id in
+                    open = nil
+                    Task { try? await Task.sleep(for: .milliseconds(450)); model.landShown = LandVisit(id: id) }
+                }
             }
         }
     }
@@ -147,6 +156,11 @@ struct PostcardShelf: View {
 /// A card, read: the picture, the date, and what it says.
 struct PostcardSheet: View {
     let card: Postcard
+    /// The place an arrival's card was sent from, when it can be sailed to.
+    var land: String? = nil
+    /// The egg it brought home, hatched: species and name.
+    var egg: (id: String, name: String)? = nil
+    var go: (String) -> Void = { _ in }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -177,7 +191,29 @@ struct PostcardSheet: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .transition(.opacity)
             }
+            if let egg {
+                HStack(spacing: 12) {
+                    PetFigure(look: .wild(id: egg.id, caught: true), size: 56)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("新伙伴").font(.caption.weight(.semibold)).foregroundStyle(Paper.soft)
+                        Text(verbatim: egg.name).font(.headline)
+                    }
+                    Spacer(minLength: 0)
+                }
+                .paperCard(padding: 10)
+                .accessibilityElement(children: .combine)
+            }
             Spacer(minLength: 0)
+            if let land {
+                HStack {
+                    Spacer()
+                    Button("去逛逛") {
+                        JournalSound.world("swoosh")
+                        go(land)
+                    }
+                    .mainButtonSmall()
+                }
+            }
         }
         .padding(24)
         .animation(Motion.base, value: card.line)

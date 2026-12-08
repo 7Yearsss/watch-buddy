@@ -71,7 +71,7 @@ import { speciesMsg, typeMsg } from "./text";
 import { itemIdFromName, itemMsg, ITEMS, pickSurprise, TREASURE_ITEMS, type IdleMove, type Surprise } from "./surprise";
 import { expeditionFor, PLACE_ITEMS, type Expedition } from "./expedition";
 import { collectMail, endTrip, startTrip, type Dest, type Mail, type Trip } from "./trip";
-import { gatheredToday, greetedToday, LAND_RESIDENTS, landItem, landOpen } from "./lands";
+import { gatheredToday, greetedToday, LAND_RESIDENTS, landItem, landOpen, residentFriends } from "./lands";
 import { bump as bumpNeeds, CATCH_MOOD, comeHome, FOOD_FULL, goOut, OutingRefusal, stroke, type Needs, type Outing, type Return } from "./outing";
 import { CHALLENGE_GROWTH, CHALLENGE_ITEMS, stepChallenge, type Challenge } from "./challenge";
 import { badges } from "./badges";
@@ -446,7 +446,7 @@ export function liveDay(prev: GameState, input: DayInput): GameState {
     }
   }
   // The day's visitors to what was set out, and the beans the day earned (docs/design/18).
-  settleVisits(s, dayVisits({ userId: s.userId, date, spots: s.world.spots, echoes: settled.result.echoes, weekly: weeklyEnergyFraction(weeklyEnergy(s.results, date), E()), shinyOdds: rollCfg.encounter.shinyOdds }), date, morning);
+  settleVisits(s, dayVisits({ userId: s.userId, date, spots: s.world.spots, echoes: settled.result.echoes, weekly: weeklyEnergyFraction(weeklyEnergy(s.results, date), E()), shinyOdds: rollCfg.encounter.shinyOdds, friends: residentFriends(s) }), date, morning);
   s.world.beans += dayBeans(day);
 
   let surprise: Surprise | undefined;
@@ -1289,6 +1289,19 @@ function settleVisits(s: GameState, list: Visit[], date: string, morning: string
   w.visits = { date, list };
 }
 
+/** One arrival in EGG_ODDS brings an egg: a resident of that place not yet befriended, hatched and befriended. */
+const EGG_ODDS = 0.4;
+function tripEgg(s: GameState) {
+  const m = s.world.mail;
+  if (!m || m.stop < 3) return;
+  const left = LAND_RESIDENTS[m.dest].filter((sp) => !s.dex[sp]?.captured);
+  if (!left.length || (hashStr(`${s.userId}:${m.at}:egg`) % 1000) / 1000 >= EGG_ODDS) return;
+  const sp = left[hashStr(`${s.userId}:${m.at}:egg:who`) % left.length]!;
+  s.world.hearts[sp] = Math.max(HEARTS_TO_CAPTURE, s.world.hearts[sp] ?? 0);
+  befriend(s, sp, s.today);
+  m.egg = sp;
+}
+
 /** Three hearts: in the dex for good, its skill learned, a line in the feed. */
 function befriend(s: GameState, species: string, date: string) {
   const entry = (s.dex[species] ??= { seen: date });
@@ -1446,7 +1459,10 @@ export function worldAct(prev: GameState, a: WorldAction, now = Date.now()): Gam
     case "home":
       try {
         if (a.action === "travel") startTrip(s, now, a.dest, a.todaySteps);
-        else if (a.action === "mail") collectMail(s, now, a.todaySteps);
+        else if (a.action === "mail") {
+          collectMail(s, now, a.todaySteps);
+          tripEgg(s);
+        }
         else endTrip(s);
       } catch (e) {
         if (e instanceof OutingRefusal) throw new WorldRefusal(e.code);

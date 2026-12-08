@@ -45,6 +45,8 @@ final class RulesEngine {
         let echoes: [String: Double]
         let weekly: Double
         let shinyOdds: Double
+        /// Befriended residents of the places, in the server's order: one drops in some days.
+        var friends: [String] = []
     }
 
     /// The day's visitors to what's set out: the very draw the server settles the next morning.

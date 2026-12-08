@@ -219,7 +219,7 @@ struct TripMail: ViewModifier {
             .onChange(of: view.world?.mail?.at, initial: true) { _, at in
                 guard let at, at > mailSeen, let m = view.world?.mail else { return }
                 mailSeen = at
-                Postcards.add(trip: m.dest, stop: m.stop, at: m.at, beans: m.beans, souvenir: m.souvenir)
+                Postcards.add(trip: m.dest, stop: m.stop, at: m.at, beans: m.beans, souvenir: m.souvenir, egg: m.egg)
                 Task { await model.writePostcard(m.at) }
             }
             .onChange(of: model.tripStopsReached) { _, _ in Task { await model.collectMail() } }

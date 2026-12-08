@@ -147,7 +147,7 @@ export const WorldView = z
       .optional()
       .openapi({ description: "The trip it is on (docs/design/25): the steps you walk are its road" }),
     mail: z
-      .object({ dest: z.string(), stop: z.number().int(), at: z.number(), beans: z.number().int(), souvenir: z.string().nullable() })
+      .object({ dest: z.string(), stop: z.number().int(), at: z.number(), beans: z.number().int(), souvenir: z.string().nullable(), egg: z.string().nullable().optional() })
       .nullable()
       .optional()
       .openapi({ description: "The last card it sent from the road; `stop` 3 is the arrival" }),
