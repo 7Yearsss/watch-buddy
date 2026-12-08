@@ -911,6 +911,59 @@
             ],
             "description": "This winter's snowman (docs/design/39 §6.1): snowballs, stage 0–3, snowballs to the next stage; null outside winter"
           },
+          "lastMonth": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "month": {
+                "type": "string"
+              },
+              "worn": {
+                "type": "integer"
+              },
+              "activeDays": {
+                "type": "integer"
+              },
+              "steps": {
+                "type": "integer"
+              },
+              "sleep": {
+                "type": "integer"
+              },
+              "workoutDays": {
+                "type": "integer"
+              },
+              "goalWeeks": {
+                "type": "integer"
+              },
+              "weakest": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "minutes",
+                  "strength",
+                  "steps",
+                  "nights",
+                  null
+                ]
+              }
+            },
+            "required": [
+              "month",
+              "worn",
+              "activeDays",
+              "steps",
+              "sleep",
+              "workoutDays",
+              "goalWeeks",
+              "weakest"
+            ],
+            "description": "Last month's numbers for the month's report (docs/design/40 §1); null with under 7 worn days"
+          },
           "year": {
             "type": [
               "object",
@@ -2059,6 +2112,7 @@
           "restBack",
           "aiOk",
           "snow",
+          "lastMonth",
           "year",
           "usualBedtime",
           "album",
@@ -4198,13 +4252,15 @@
               "weekly",
               "insight",
               "battle",
-              "visit"
+              "visit",
+              "month",
+              "year"
             ]
           },
           "key": {
             "type": "string",
             "maxLength": 40,
-            "description": "Which one: a postcard's outing (its return time), a weekly letter's date, the Monday of the week an insight is about, a boss fight's date, the day of the visitors. Morning needs none."
+            "description": "Which one: a postcard's outing (its return time), a weekly letter's date, the Monday of the week an insight is about, a boss fight's date, the day of the visitors, the month (YYYY-MM) of a month's report, the year of the year's story. Morning needs none."
           }
         },
         "required": [

@@ -68,8 +68,8 @@ export const DayUpload = z.object({ date, health: DayHealth }).openapi("DayUploa
 export const Charge = z.object({ charge: z.number().min(0).max(1).openapi({ description: "The watch tap, 0–1" }) }).openapi("Charge");
 export const LineBody = z
   .object({
-    scene: z.enum(["morning", "postcard", "weekly", "insight", "battle", "visit"]),
-    key: z.string().max(40).optional().openapi({ description: "Which one: a postcard's outing (its return time), a weekly letter's date, the Monday of the week an insight is about, a boss fight's date, the day of the visitors. Morning needs none." }),
+    scene: z.enum(["morning", "postcard", "weekly", "insight", "battle", "visit", "month", "year"]),
+    key: z.string().max(40).optional().openapi({ description: "Which one: a postcard's outing (its return time), a weekly letter's date, the Monday of the week an insight is about, a boss fight's date, the day of the visitors, the month (YYYY-MM) of a month's report, the year of the year's story. Morning needs none." }),
   })
   .openapi("LineRequest");
 export const LineView = z.object({ text: z.string().nullable().openapi({ description: "The pet's line for today, or null: nothing extra to show" }) }).openapi("Line");
@@ -472,6 +472,19 @@ export const PetView = z
       .object({ balls: z.number().int(), stage: z.number().int(), next: z.number().int().nullable() })
       .nullable()
       .openapi({ description: "This winter's snowman (docs/design/39 §6.1): snowballs, stage 0–3, snowballs to the next stage; null outside winter" }),
+    lastMonth: z
+      .object({
+        month: z.string(),
+        worn: z.number().int(),
+        activeDays: z.number().int(),
+        steps: z.number().int(),
+        sleep: z.number().int(),
+        workoutDays: z.number().int(),
+        goalWeeks: z.number().int(),
+        weakest: z.enum(["minutes", "strength", "steps", "nights"]).nullable(),
+      })
+      .nullable()
+      .openapi({ description: "Last month's numbers for the month's report (docs/design/40 §1); null with under 7 worn days" }),
     year: z
       .object({
         year: z.string(),

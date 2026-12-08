@@ -49,7 +49,7 @@ const REPLY_IN: Record<Lang, string> = {
 /** A line in English runs about three times as long as the same line in Chinese; Japanese and Korean about one and a half. */
 const ROOM: Record<Lang, number> = { zh: 1, "zh-Hant": 1, en: 3.5, ja: 1.6, ko: 1.6 };
 
-export type Scene = "morning" | "postcard" | "weekly" | "insight" | "battle" | "visit" | "talk";
+export type Scene = "morning" | "postcard" | "weekly" | "insight" | "battle" | "visit" | "talk" | "month" | "year";
 
 /** What happened, as plain values. The model may only use what's here; numbers in its line must come from here. */
 export type Fact = string | number | boolean | null | undefined | string[] | { [key: string]: Fact };
@@ -72,6 +72,14 @@ const SCENES: Record<Scene, { ask: string; max: number }> = {
   insight: {
     ask: "这是你对主人这一周的一句观察：事实里有这周和上周的几项平均。挑变化最明显的一项，对比上周说一句。只说看到的，不评价好坏，不给建议，不催促；差不多就说差不多。",
     max: 40,
+  },
+  month: {
+    ask: "这是你写给主人的月报。事实里有上个月和再上个月的几项平均（没有再上个月就只说上个月）。先说变化最明显的一两项，只说看到的；最后用一句话把“下个月可以试试”说成邀请主人和你一起玩的小目标，不是命令。3 到 4 句话。",
+    max: 160,
+  },
+  year: {
+    ask: "这是你为主人写的这一年的故事。事实里有这一年的几个数字、你长大的日子和打赢的对手次数。按时间讲你们一起过的这一年，挑两三个数字说，最后一句说说对明年的期待。3 到 6 句话。",
+    max: 220,
   },
   weekly: {
     ask: "这是你写给主人的周信。事实里的 letter 是这一周的内容，请用你自己的口吻重新写一遍：保留信里的具体事（睡眠、步数、成长、这一周的对战结果、下周的小目标），3 到 5 句话。",
@@ -98,7 +106,7 @@ export function prompt(scene: Scene, personality: string, facts: Facts, lang: La
     "你是主人手表和手机里的一只像素小宠物。用第一人称，对主人说一句话。",
     `你的性格：${PERSONA[personality] ?? PERSONA.gentle}。`,
     s.ask,
-    scene === "weekly" ? `一段话，不超过 ${s.max} 个字，不用表情符号，不用引号，不换行。` : `只说一句，不超过 ${s.max} 个字，不用表情符号，不用引号，不换行。`,
+    scene === "weekly" || scene === "month" || scene === "year" ? `一段话，不超过 ${s.max} 个字，不用表情符号，不用引号，不换行。` : `只说一句，不超过 ${s.max} 个字，不用表情符号，不用引号，不换行。`,
     REPLY_IN[lang],
     "只能根据“事实”里有的内容说；不要编造数字或没发生的事；数字只能用事实里出现的。",
     "不评价主人的身体，不给任何健康、医疗或减肥建议，不催促，不责备；睡得少或没动也要温柔。不要提到你是 AI 或模型。",

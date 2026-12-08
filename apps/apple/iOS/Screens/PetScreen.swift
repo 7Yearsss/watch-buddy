@@ -40,6 +40,8 @@ struct PetScreen: View {
     let view: PetView
     var part: Part = .all
     @State private var statsShown = false
+    @State private var plusShown = false
+    private var plus: Bool { model.account?.plus == true }
     @State private var facet = Facet.look
     /// The album page tapped (nil: the newest), and a bump each tap so it hops.
     @State private var albumPick: Int?
@@ -59,6 +61,7 @@ struct PetScreen: View {
         Group {
             if part == .me { meBody } else { page }
         }
+        .sheet(isPresented: $plusShown) { PlusSheet(model: model) }
         .sheet(item: $pickingForm) { route in
             FormPicker(model: model, starter: d.starter.rawValue, now: .init(d), route: route)
         }
@@ -145,7 +148,13 @@ struct PetScreen: View {
                 growth.padding(.horizontal, 16)
             case .record:
                 if let y = view.year {
-                    YearCard(year: y.year, activeDays: y.activeDays, steps: y.steps, goalWeeks: y.goalWeeks, caught: y.caught, litDays: y.litDays, bestMonth: y.bestMonth, look: .init(view.display))
+                    YearCard(year: y.year, activeDays: y.activeDays, steps: y.steps, goalWeeks: y.goalWeeks, caught: y.caught, litDays: y.litDays, bestMonth: y.bestMonth, look: .init(view.display),
+                             words: plus ? { await model.line("year", key: y.year) } : nil, onPlus: { plusShown = true })
+                        .padding(.horizontal, 16)
+                }
+                if let m = view.lastMonth {
+                    MonthCard(month: m.month, steps: m.steps, sleep: m.sleep, workoutDays: m.workoutDays, activeDays: m.activeDays, goalWeeks: m.goalWeeks,
+                              words: plus ? { await model.line("month", key: m.month) } : nil, onPlus: { plusShown = true })
                         .padding(.horizontal, 16)
                 }
                 JournalBattle(model: model, view: view).padding(.horizontal, 16)

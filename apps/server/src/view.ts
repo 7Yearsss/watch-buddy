@@ -85,6 +85,9 @@ import {
   snowStage,
   SNOW_STAGES,
   yearBook,
+  monthFacts,
+  monthOf,
+  prevMonth,
   FREEZE_MAX,
   FREEZE_PRICE,
 } from "@pulseling/game";
@@ -435,6 +438,7 @@ export function petView(s: GameState, locale: Locale = "zh") {
       return { balls, stage, next: stage < SNOW_STAGES.length ? SNOW_STAGES[stage].at - balls : null };
     })() : null,
     year: yearBook(s),
+    lastMonth: monthFacts(s, prevMonth(monthOf(s.today))),
     album: s.album ?? [],
     feedsLeft: feedsLeft(s),
     world: {

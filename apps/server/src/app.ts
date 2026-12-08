@@ -60,6 +60,10 @@ import {
   beaconToClose,
   beaconClose,
   beaconTarget,
+  monthFacts,
+  monthOf,
+  prevMonth,
+  yearBook,
 } from "@pulseling/game";
 import { hashToken, newToken } from "./auth";
 import { AppleProofError, verifyIdentityToken, verifyNotice, verifyTransaction, type AppleKeys, type AppStoreNotice, type AppStoreTransaction } from "./apple";
@@ -658,6 +662,34 @@ export function createApp(deps: Deps) {
             暴击次数: mine.filter((e) => e.crit).length,
             闪避次数: b.result.log.filter((e) => e.actor !== "a" && e.dodged).length,
             属性克制: b.matchup === "petAdvantage" ? "占优" : b.matchup === "bossAdvantage" ? "吃亏" : "均势",
+          };
+        }
+      } else if (scene === "month") {
+        // the month's report is Plus's (docs/design/40 §1): the rules' numbers, worded by the pet
+        key = asked ?? "";
+        const m = monthFacts(s, key);
+        if (s.trial === "active" && m && key === prevMonth(monthOf(s.today))) {
+          const before = monthFacts(s, prevMonth(key));
+          const hm = (n: number) => `${Math.floor(n / 60)}小时${n % 60}分`;
+          const side = (x: NonNullable<typeof m>) => ({ 每天步数: x.steps, 每晚睡眠: hm(x.sleep), 运动天数: x.workoutDays, 活跃天: x.activeDays, 达标周: x.goalWeeks });
+          const tryNext = { minutes: "每周动够 150 分钟", strength: "每周练 2 次力量", steps: "每周有 5 天走到 7000 步", nights: "每周睡好 5 晚" } as const;
+          facts = { 上个月: side(m), 再上个月: before ? side(before) : null, 下个月可以试试: m.weakest ? tryNext[m.weakest] : "保持现在这样" };
+        }
+      } else if (scene === "year") {
+        // the year's story is Plus's (§2), from the year's book
+        key = asked ?? "";
+        const y = yearBook(s);
+        if (s.trial === "active" && y && key === y.year) {
+          const stage: Record<string, string> = { baby: "幼年", juvenile: "少年", adult: "成年" };
+          facts = {
+            年份: y.year,
+            活跃天: y.activeDays,
+            总步数: y.steps,
+            达标周: y.goalWeeks,
+            新伙伴: y.caught,
+            最勤快的月份: y.bestMonth ? `${y.bestMonth}月` : null,
+            长大: s.album.filter((a) => a.date.startsWith(y.year)).map((a) => `${a.date.slice(5, 7)}月${a.date.slice(8)}日 ${stage[a.stage] ?? a.stage}`),
+            打赢的对手: s.bosses.filter((b) => b.date.startsWith(y.year) && b.result.winner === "a").length,
           };
         }
       } else if (scene === "weekly") {

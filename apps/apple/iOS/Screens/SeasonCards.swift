@@ -12,14 +12,24 @@ struct YearCard: View {
     let litDays: Int
     let bestMonth: Int
     let look: PetFigure.Look
+    /// Plus: the pet's story of the year (docs/design/40 §2); nil for free players, who get the Plus row instead.
+    var words: (() async -> String?)?
+    var onPlus: () -> Void = {}
 
     @Environment(\.displayScale) private var displayScale
     @State private var picture: Image?
+    @State private var story: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             PixelHead(icon: "Calendar", title: Text(verbatim: year))
             grid
+            if let story {
+                Text(verbatim: story).font(.callout).foregroundStyle(Paper.ink).fixedSize(horizontal: false, vertical: true)
+                    .transition(.opacity)
+            } else if words == nil {
+                PlusRow(title: "一年的故事", action: onPlus)
+            }
             if let picture {
                 ShareLink(item: picture, preview: SharePreview(Text(verbatim: year), image: picture)) {
                     Label("分享", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity)
@@ -29,7 +39,9 @@ struct YearCard: View {
             }
         }
         .surface()
+        .animation(Motion.base, value: story)
         .task(id: "\(year)-\(activeDays)") {
+            if let words, story == nil { story = await words() }
             let r = ImageRenderer(content: poster.environment(\.colorScheme, .light))
             r.scale = displayScale
             if let ui = r.uiImage { withAnimation(Motion.base) { picture = Image(uiImage: ui) } }
@@ -70,6 +82,7 @@ struct YearCard: View {
             Text(verbatim: year).font(PixelFont.font(44).monospacedDigit())
             PetFigure(look: look, size: 110, action: .happy)
             grid.frame(width: 300)
+            if let story { Text(verbatim: story).font(.callout).frame(width: 300).fixedSize(horizontal: false, vertical: true) }
             Text(verbatim: "Pulseling").font(.caption2).foregroundStyle(.secondary)
         }
         .foregroundStyle(Paper.ink)
@@ -128,5 +141,84 @@ struct BeaconRow: View {
             .animation(Motion.base, value: lit)
         }
         .surface()
+    }
+}
+
+/// A Plus perk this player doesn't have yet: its name and the Plus seal; tapping opens the subscription sheet.
+struct PlusRow: View {
+    let title: LocalizedStringKey
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 8) {
+                PixelIcon(name: "Plus", size: 20)
+                Text(title).foregroundStyle(Paper.ink)
+                Spacer()
+                Text(verbatim: "Plus").font(.caption.bold()).foregroundStyle(Paper.card)
+                    .padding(.horizontal, 8).padding(.vertical, 3)
+                    .background(Capsule().fill(Paper.fire))
+            }
+            .font(.subheadline)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+/// Last month's report (docs/design/40 §1): five numbers, each named, against the month before when there is one;
+/// with Plus the pet's own words about it and a small aim for the month ahead.
+struct MonthCard: View {
+    let month: String
+    let steps: Int
+    let sleep: Int
+    let workoutDays: Int
+    let activeDays: Int
+    let goalWeeks: Int
+    var words: (() async -> String?)?
+    var onPlus: () -> Void = {}
+
+    @State private var text: String?
+
+    private var title: String {
+        let f = DateFormatter()
+        f.dateFormat = "yyyy-MM"
+        guard let d = f.date(from: month) else { return month }
+        f.setLocalizedDateFormatFromTemplate("MMMM")
+        return f.string(from: d)
+    }
+
+    private var cells: [(String, LocalizedStringKey)] {
+        [
+            (steps.formatted(.number.notation(.compactName)), "步数/天"),
+            ("\(sleep / 60):\(String(format: "%02d", sleep % 60))", "睡眠"),
+            ("\(workoutDays)", "运动天"),
+            ("\(activeDays)", "活跃天"),
+            ("\(goalWeeks)", "达标周"),
+        ]
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            PixelHead(icon: "Charts", title: Text(verbatim: title), right: String(localized: "月报"))
+            HStack(spacing: 4) {
+                ForEach(cells.indices, id: \.self) { i in
+                    VStack(spacing: 2) {
+                        Text(verbatim: cells[i].0).font(PixelFont.font(18).monospacedDigit()).lineLimit(1).minimumScaleFactor(0.6)
+                        Text(cells[i].1).font(.caption2).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+            }
+            if let text {
+                Text(verbatim: text).font(.callout).foregroundStyle(Paper.ink).fixedSize(horizontal: false, vertical: true)
+                    .transition(.opacity)
+            } else if words == nil {
+                PlusRow(title: "宠物写的月报", action: onPlus)
+            }
+        }
+        .surface()
+        .animation(Motion.base, value: text)
+        .task(id: month) { if let words, text == nil { text = await words() } }
     }
 }

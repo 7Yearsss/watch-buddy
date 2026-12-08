@@ -47,7 +47,11 @@ struct PlusSheet: View {
                 VStack(alignment: .leading, spacing: 12) {
                     Label("它会开口说话", systemImage: "bubble.left.and.text.bubble.right.fill")
                     Label("每周一封亲手写的信", systemImage: "envelope.fill")
+                    Label("每月一份它写的月报", systemImage: "calendar")
+                    Label("一年的故事", systemImage: "book.closed.fill")
                     Label("全部历史和趋势", systemImage: "chart.line.uptrend.xyaxis")
+                    Label("每月一张冻结卡", systemImage: "snowflake")
+                    Label("每月一件新家具", systemImage: "sofa.fill")
                 }
                 .font(.headline)
                 .padding(14)

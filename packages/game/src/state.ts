@@ -91,6 +91,7 @@ import { landmarkOf, LANDMARKS, LANDMARK_BEANS, lit as landmarkLit, vaneGain, VA
 import { checkMilestones, FREEZE_MAX, FREEZE_PRICE, seedMilestones, type Milestone } from "./streak";
 import { restDay, restingOn, restTouches, type Rest } from "./rest";
 import { beaconDay, snowDay } from "./season";
+import { plusMonth } from "./plus";
 import { fits, furnitureOf, FURNITURE_EACH_MAX, roomCare, roomSlots, STARTER_ROOM } from "./room";
 import { firstWish, pickWish, wishKept, wishResultLine, wishReward, WISH_GROWTH, type Wish } from "./wish";
 import { CAPSULE_DAYS, capsuleLetter, CHATS_PER_DAY, mondayLetter, promiseKept, promiseLine, replyLabel, replyLine, weeklyLetter, type PromiseKind, type ReplyId } from "./talk";
@@ -245,6 +246,8 @@ export interface GameState {
   restSpans?: { from: string; to: string }[];
   /** The day it last came back from a rest (the welcome). */
   restBack?: string;
+  /** The month Plus last gave its gift (docs/design/40 §3). */
+  plusMonth?: string;
   /** Whether the player allowed the pet's words to be written by a third-party AI (App Review 5.1.2(i)): absent = not asked yet. */
   aiOk?: boolean;
   /** This winter's snowballs (docs/design/39 §6.1). */
@@ -503,6 +506,7 @@ export function liveDay(prev: GameState, input: DayInput): GameState {
     snowDay(s, day, date, usualSleep(s.history, date));
     beaconDay(s, day, date, usualSleep(s.history, date));
   }
+  plusMonth(s, worldStage(s), roomOf(s.world));
   checkMilestones(s);
   // Last night's rod: one left unreeled is brought in now, and tonight's goes down.
   if (s.world.rod && !s.world.rod.reeled) reelIn(s);

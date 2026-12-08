@@ -3,6 +3,7 @@ export * from "./state";
 export * from "./streak";
 export * from "./rest";
 export * from "./season";
+export * from "./plus";
 export * from "./landmarks";
 export * from "./config";
 export * from "./text";
