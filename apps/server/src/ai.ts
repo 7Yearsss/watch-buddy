@@ -56,8 +56,9 @@ export function openAiGateway(url: string, key: string, model: string, fetchImpl
 }
 
 /** The model on Workers AI that answers when the main gateway doesn't (out of credit, busy, slow): no key, the account's
- *  free daily allowance first. Chat-style messages in; the answer comes back as `response` or as OpenAI `choices`. */
-export const FALLBACK_MODEL = "@cf/meta/llama-4-scout-17b-16e-instruct";
+ *  free daily allowance first. The fastest of the candidates the gateway check measured, with natural Chinese.
+ *  Chat-style messages in; the answer comes back as `response` (already parsed, when it is JSON) or as OpenAI `choices`. */
+export const FALLBACK_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
 
 export function workersAiGateway(ai: Pick<Ai, "run">, model = FALLBACK_MODEL): Gateway {
   return {
@@ -72,7 +73,8 @@ export function workersAiGateway(ai: Pick<Ai, "run">, model = FALLBACK_MODEL): G
           }),
           new Promise((_, reject) => setTimeout(() => reject(new Error("TimeoutError")), 8000)),
         ])) as { response?: unknown; choices?: { message?: { content?: string } }[] };
-        const raw = typeof out?.response === "string" ? out.response : out?.choices?.[0]?.message?.content;
+        const r = out?.response;
+        const raw = typeof r === "string" ? r : r && typeof r === "object" ? JSON.stringify(r) : out?.choices?.[0]?.message?.content;
         // a thinking model may put its thoughts first; only what follows is the line
         const content = raw?.replace(/<think>[\s\S]*?<\/think>/g, "").trim();
         if (!content) console.warn("fallback", "empty");

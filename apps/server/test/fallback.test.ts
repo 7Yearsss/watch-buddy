@@ -15,6 +15,8 @@ describe("the fallback gateway", () => {
     const ai = (out: unknown) => ({ run: async () => out }) as never;
     expect(await workersAiGateway(ai({ response: ' {"reply":"嗨"} ' })).complete("s", "u")).toBe('{"reply":"嗨"}');
     expect(await workersAiGateway(ai({ choices: [{ message: { content: "<think>嗯</think>你好" } }] })).complete("s", "u")).toBe("你好");
+    // a JSON answer comes back already parsed
+    expect(await workersAiGateway(ai({ response: { reply: "我叫灵灵" } })).complete("s", "u")).toBe('{"reply":"我叫灵灵"}');
     expect(await workersAiGateway(ai({})).complete("s", "u")).toBeNull();
     expect(await workersAiGateway({ run: async () => { throw new Error("3036: daily free allocation used") } } as never).complete("s", "u")).toBeNull();
   });

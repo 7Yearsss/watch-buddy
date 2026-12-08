@@ -72,7 +72,7 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           body='{"max_tokens":500,"temperature":0.9,"messages":[{"role":"system","content":"你是一只小精灵，只输出一个 JSON：{\"reply\":\"……\"}，一句中文，三十字以内"},{"role":"user","content":"主人说：\"你叫什么名字\""}]}'
-          for m in @cf/meta/llama-4-scout-17b-16e-instruct @cf/qwen/qwen3-30b-a3b-fp8 @cf/mistralai/mistral-small-3.1-24b-instruct @cf/google/gemma-3-12b-it @cf/meta/llama-3.3-70b-instruct-fp8-fast; do
+          for m in @cf/meta/llama-4-scout-17b-16e-instruct @cf/mistralai/mistral-small-3.1-24b-instruct @cf/meta/llama-3.3-70b-instruct-fp8-fast; do
             start=$(date +%s%N)
             code=$(curl -s -o out.json -w '%{http_code}' -m 20 "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/ai/run/$m" -H "authorization: Bearer $CLOUDFLARE_API_TOKEN" -d "$body")
             echo "== $m: status $code in $(( ($(date +%s%N) - start) / 1000000 )) ms"
