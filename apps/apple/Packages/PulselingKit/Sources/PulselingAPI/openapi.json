@@ -2514,6 +2514,47 @@
             "type": "integer",
             "description": "Trips finished"
           },
+          "rod": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "date": {
+                "type": "string"
+              },
+              "tier": {
+                "type": "integer"
+              },
+              "reeled": {
+                "type": "boolean"
+              },
+              "fish": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "first": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "date",
+              "tier",
+              "reeled",
+              "fish",
+              "first"
+            ],
+            "description": "Last night's line at the pond (board ㊽): `tier` 0…3 from the night's sleep; the fish shows once reeled in"
+          },
+          "tank": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Fish caught, one of each, in the room's tank"
+          },
           "places": {
             "type": "array",
             "items": {
@@ -2844,7 +2885,8 @@
               "mail",
               "home",
               "greet",
-              "gather"
+              "gather",
+              "reel"
             ]
           },
           "kind": {

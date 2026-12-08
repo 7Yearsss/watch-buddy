@@ -107,8 +107,8 @@ struct PlaceScene: View {
             .position(x: at.x * k, y: (at.y - foot + cell / 2) * k)
             .accessibilityLabel(Text(verbatim: r?.name ?? "？"))
             if talking == sp {
-                bubble(r?.name, hearts: r?.hearts ?? 0)
-                    .position(x: min(max(at.x, 40), Double(plan.width) - 40) * k, y: (at.y - foot + top - 14) * k)
+                bubble(r?.name, hearts: r?.hearts ?? 0, line: ResidentLines.say(sp, hearts: r?.hearts ?? 0, pet: petName, steps: model.stepsSoFar))
+                    .position(x: min(max(at.x * k, 92), Double(plan.width) * k - 92), y: (at.y - foot + top - 14) * k)
                     .transition(reduceMotion ? .opacity : .scale(scale: 0.5, anchor: .bottom).combined(with: .opacity))
             }
         }
@@ -116,9 +116,16 @@ struct PlaceScene: View {
         .animation(reduceMotion ? nil : Motion.pop, value: talking)
     }
 
-    /// The name (once met) and its hearts out of three.
-    private func bubble(_ name: String?, hearts: Int) -> some View {
+    private var petName: String { model.view?.petName ?? model.view?.display.stageName ?? "" }
+
+    /// What it says, then its name (once met) and its hearts out of three.
+    private func bubble(_ name: String?, hearts: Int, line: String?) -> some View {
         VStack(spacing: 4) {
+            if let line {
+                Text(verbatim: line).font(.callout).multilineTextAlignment(.center)
+                    .frame(width: 150).fixedSize(horizontal: false, vertical: true)
+                    .contentTransition(.opacity)
+            }
             Text(verbatim: name ?? "？").font(PixelFont.font(14))
             HStack(spacing: 3) {
                 ForEach(0..<3, id: \.self) { i in
@@ -133,7 +140,7 @@ struct PlaceScene: View {
         .fixedSize()
         .allowsHitTesting(false)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(verbatim: name ?? "？"))
+        .accessibilityLabel(Text(verbatim: [name ?? "？", line].compactMap { $0 }.joined(separator: "，")))
         .accessibilityValue(Text("\(hearts) / 3"))
     }
 
@@ -254,7 +261,7 @@ struct PlaceScene: View {
         talking = sp
         talkTask?.cancel()
         talkTask = Task { @MainActor in
-            try? await Task.sleep(for: .seconds(2.6))
+            try? await Task.sleep(for: .seconds(3.6))
             if !Task.isCancelled { talking = nil }
         }
     }

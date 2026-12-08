@@ -31,6 +31,8 @@ struct WorldHome: View {
     /// The first evening with notifications never asked about: a bell rings by the pet's name.
     @State private var bell = false
     @State private var pocketShown = false
+    /// Last night's catch, once reeled in.
+    @State private var caught: FishCatch?
     /// The tent's inside (Room.swift).
     @State private var roomShown = false
     @State private var roomFed: RoomFeed?
@@ -170,6 +172,7 @@ struct WorldHome: View {
                 }
             }
         }
+        .sheet(item: $caught) { FishCatchSheet(catch_: $0) }
         .sheet(isPresented: $pocketShown) {
             PocketSheet(items: pocketItems, canEat: (view.world?.bitesLeft ?? 0) > 0,
                         spots: (view.world?.spots ?? []).filter(\.open).map { .init(id: $0.spot, room: $0.items.count < 2) }) { action in
@@ -396,6 +399,15 @@ struct WorldHome: View {
                 .accessibilityLabel(Text("早上开奖时叫我"))
             }
             Spacer()
+            if let rod = view.world?.rod, !rod.reeled, view.world?.outing == nil, view.world?.trip == nil {
+                RodButton(tier: rod.tier) {
+                    JournalSound.world("swoosh", volume: 0.4)
+                    Task {
+                        guard await model.land(.reel), let r = model.view?.world?.rod, let fish = r.fish else { return }
+                        caught = FishCatch(fish: fish, first: r.first)
+                    }
+                }
+            }
             if let steps = model.stepsSoFar {
                 Button { show(.data) } label: {
                     Label { Text(Int(steps), format: .number).contentTransition(.numericText(value: steps)) } icon: { Image(systemName: "shoeprints.fill") }

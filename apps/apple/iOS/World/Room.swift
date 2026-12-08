@@ -66,6 +66,15 @@ struct Room: View {
             if editing { tray.transition(.move(edge: .bottom).combined(with: .opacity)) }
             editButton
         }
+        .overlay(alignment: .topLeading) {
+            // The fish it has caught at night (board ㊽), in a tank by the wall; out of the way while moving furniture.
+            if let tank = world?.tank, !tank.isEmpty, !editing {
+                FishTank(fish: tank)
+                    .padding(.top, chrome.top + 10).padding(.leading, 14)
+                    .transition(.opacity)
+                    .allowsHitTesting(false)
+            }
+        }
         .animation(reduceMotion ? nil : Motion.base, value: editing)
         .sheet(isPresented: $shopShown) { RoomShop(world: world, act: act) }
         .sensoryFeedback(.impact(weight: .light), trigger: dropTick)

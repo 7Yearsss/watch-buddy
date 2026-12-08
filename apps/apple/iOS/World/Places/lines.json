@@ -1,0 +1,774 @@
+{
+ "species": {
+  "sprout": "cheery",
+  "puddle": "sleepy",
+  "spark": "cheery",
+  "zap": "curious",
+  "pebble": "grumpy",
+  "knuckle": "proud",
+  "feather": "shy",
+  "murk": "shy",
+  "wyrmling": "proud",
+  "thornback": "grumpy",
+  "coralis": "sleepy",
+  "cinderfox": "proud",
+  "voltail": "curious",
+  "dunemole": "sleepy",
+  "brawlbit": "cheery",
+  "skylark": "curious",
+  "umbra": "shy",
+  "elderwyrm": "grumpy",
+  "leafcat": "sleepy",
+  "sproutbug": "cheery",
+  "tit": "curious",
+  "capybara": "sleepy",
+  "startapir": "shy",
+  "squirrel": "cheery",
+  "dolphin": "cheery",
+  "emberrat": "grumpy",
+  "wavedolphin": "curious",
+  "frostdeer": "shy",
+  "snowfox": "proud",
+  "moth": "grumpy"
+ },
+ "lines": {
+  "shy": {
+   "s": [
+    {
+     "zh-Hans": "……你、你好。",
+     "en": "…h-hi.",
+     "ja": "……こ、こんにちは。",
+     "ko": "……아, 안녕.",
+     "zh-Hant": "……你、你好。"
+    },
+    {
+     "zh-Hans": "别一直看我啦。",
+     "en": "Don't stare so much.",
+     "ja": "そんなに見ないで。",
+     "ko": "너무 쳐다보지 마.",
+     "zh-Hant": "別一直看我啦。"
+    },
+    {
+     "zh-Hans": "我只是路过……",
+     "en": "I was just passing…",
+     "ja": "通りかかっただけ……",
+     "ko": "그냥 지나가던 중……",
+     "zh-Hant": "我只是路過……"
+    }
+   ],
+   "a": [
+    {
+     "zh-Hans": "又见面了呢。",
+     "en": "We meet again.",
+     "ja": "また会ったね。",
+     "ko": "또 만났네.",
+     "zh-Hant": "又見面了呢。"
+    },
+    {
+     "zh-Hans": "今天……也来了啊。",
+     "en": "You came… today too.",
+     "ja": "今日も……来たんだ。",
+     "ko": "오늘도…… 왔구나.",
+     "zh-Hant": "今天……也來了啊。"
+    },
+    {
+     "zh-Hans": "我有点习惯你了。",
+     "en": "I'm getting used to you.",
+     "ja": "ちょっと慣れてきた。",
+     "ko": "조금 익숙해졌어.",
+     "zh-Hant": "我有點習慣你了。"
+    }
+   ],
+   "f": [
+    {
+     "zh-Hans": "{pet}，我等你好久了。",
+     "en": "{pet}, I was waiting for you.",
+     "ja": "{pet}、ずっと待ってた。",
+     "ko": "{pet}, 계속 기다렸어.",
+     "zh-Hant": "{pet}，我等你好久了。"
+    },
+    {
+     "zh-Hans": "跟你在一起不紧张了。",
+     "en": "I'm not nervous with you anymore.",
+     "ja": "あなたといると緊張しない。",
+     "ko": "너랑 있으면 안 떨려.",
+     "zh-Hant": "跟你在一起不緊張了。"
+    },
+    {
+     "zh-Hans": "偷偷给你留了位置。",
+     "en": "I saved you a spot.",
+     "ja": "こっそり席とっといた。",
+     "ko": "몰래 자리 맡아뒀어.",
+     "zh-Hant": "偷偷給你留了位置。"
+    },
+    {
+     "zh-Hans": "明天也来，好吗？",
+     "en": "Come tomorrow too?",
+     "ja": "明日も来てくれる？",
+     "ko": "내일도 올 거지?",
+     "zh-Hant": "明天也來，好嗎？"
+    }
+   ],
+   "m": [
+    {
+     "zh-Hans": "早……还没睡醒。",
+     "en": "Morning… still sleepy.",
+     "ja": "おはよ……まだ眠い。",
+     "ko": "좋은 아침…… 아직 졸려.",
+     "zh-Hant": "早……還沒睡醒。"
+    }
+   ],
+   "d": [
+    {
+     "zh-Hans": "太阳好大，躲一下。",
+     "en": "So sunny. Hiding a bit.",
+     "ja": "日差しが強い、隠れよう。",
+     "ko": "햇볕이 세다, 숨어야지.",
+     "zh-Hant": "太陽好大，躲一下。"
+    }
+   ],
+   "e": [
+    {
+     "zh-Hans": "傍晚最安静了。",
+     "en": "Evenings are the quietest.",
+     "ja": "夕方がいちばん静か。",
+     "ko": "저녁이 제일 조용해.",
+     "zh-Hant": "傍晚最安靜了。"
+    }
+   ],
+   "n": [
+    {
+     "zh-Hans": "这么晚了还出来？",
+     "en": "Out so late?",
+     "ja": "こんな遅くに？",
+     "ko": "이렇게 늦게?",
+     "zh-Hant": "這麼晚了還出來？"
+    }
+   ],
+   "w": [
+    {
+     "zh-Hans": "你今天走了好远……",
+     "en": "You walked so far today…",
+     "ja": "今日はたくさん歩いたね……",
+     "ko": "오늘 많이 걸었구나……",
+     "zh-Hant": "你今天走了好遠……"
+    }
+   ]
+  },
+  "cheery": {
+   "s": [
+    {
+     "zh-Hans": "嗨！新面孔！",
+     "en": "Hi! A new face!",
+     "ja": "やあ！はじめまして！",
+     "ko": "안녕! 처음 보네!",
+     "zh-Hant": "嗨！新面孔！"
+    },
+    {
+     "zh-Hans": "欢迎欢迎！",
+     "en": "Welcome, welcome!",
+     "ja": "いらっしゃい！",
+     "ko": "어서 와, 어서 와!",
+     "zh-Hant": "歡迎歡迎！"
+    },
+    {
+     "zh-Hans": "你从哪儿来的呀？",
+     "en": "Where'd you come from?",
+     "ja": "どこから来たの？",
+     "ko": "어디서 왔어?",
+     "zh-Hant": "你從哪兒來的呀？"
+    }
+   ],
+   "a": [
+    {
+     "zh-Hans": "是你！今天也好！",
+     "en": "It's you! Good day!",
+     "ja": "君だ！今日もいい日！",
+     "ko": "너구나! 오늘도 좋은 날!",
+     "zh-Hant": "是你！今天也好！"
+    },
+    {
+     "zh-Hans": "要不要一起转转？",
+     "en": "Wanna look around together?",
+     "ja": "一緒に回ろうよ！",
+     "ko": "같이 한 바퀴 돌래?",
+     "zh-Hant": "要不要一起轉轉？"
+    },
+    {
+     "zh-Hans": "我今天心情超好！",
+     "en": "I'm in a great mood today!",
+     "ja": "今日は最高の気分！",
+     "ko": "오늘 기분 최고야!",
+     "zh-Hant": "我今天心情超好！"
+    }
+   ],
+   "f": [
+    {
+     "zh-Hans": "{pet}！最想见你了！",
+     "en": "{pet}! I missed you most!",
+     "ja": "{pet}！会いたかった！",
+     "ko": "{pet}! 제일 보고 싶었어!",
+     "zh-Hant": "{pet}！最想見你了！"
+    },
+    {
+     "zh-Hans": "你一来就热闹了。",
+     "en": "It's lively when you're here.",
+     "ja": "君が来るとにぎやか。",
+     "ko": "네가 오면 북적북적해.",
+     "zh-Hant": "你一來就熱鬧了。"
+    },
+    {
+     "zh-Hans": "我们是好朋友吧！",
+     "en": "We're best friends, right?",
+     "ja": "僕たち親友だよね！",
+     "ko": "우리 친한 친구지!",
+     "zh-Hant": "我們是好朋友吧！"
+    },
+    {
+     "zh-Hans": "今天玩什么？",
+     "en": "What shall we play today?",
+     "ja": "今日は何して遊ぶ？",
+     "ko": "오늘은 뭐 하고 놀까?",
+     "zh-Hant": "今天玩什麼？"
+    }
+   ],
+   "m": [
+    {
+     "zh-Hans": "早上好！精神满满！",
+     "en": "Morning! Full of beans!",
+     "ja": "おはよう！元気いっぱい！",
+     "ko": "좋은 아침! 기운 넘쳐!",
+     "zh-Hant": "早上好！精神滿滿！"
+    }
+   ],
+   "d": [
+    {
+     "zh-Hans": "今天天气真好呀！",
+     "en": "What a lovely day!",
+     "ja": "いい天気だね！",
+     "ko": "날씨 진짜 좋다!",
+     "zh-Hant": "今天天氣真好呀！"
+    }
+   ],
+   "e": [
+    {
+     "zh-Hans": "晚霞好漂亮！",
+     "en": "Look at the sunset!",
+     "ja": "夕焼けきれい！",
+     "ko": "노을 예쁘다!",
+     "zh-Hant": "晚霞好漂亮！"
+    }
+   ],
+   "n": [
+    {
+     "zh-Hans": "夜里也挺好玩的！",
+     "en": "Night's fun too!",
+     "ja": "夜も楽しいね！",
+     "ko": "밤도 재밌어!",
+     "zh-Hant": "夜裡也挺好玩的！"
+    }
+   ],
+   "w": [
+    {
+     "zh-Hans": "哇，走了这么多步！",
+     "en": "Wow, so many steps!",
+     "ja": "わあ、たくさん歩いたね！",
+     "ko": "와, 엄청 걸었네!",
+     "zh-Hant": "哇，走了這麼多步！"
+    }
+   ]
+  },
+  "grumpy": {
+   "s": [
+    {
+     "zh-Hans": "哼，谁啊。",
+     "en": "Hmph. Who are you?",
+     "ja": "ふん、誰だ。",
+     "ko": "흥, 누구야.",
+     "zh-Hant": "哼，誰啊。"
+    },
+    {
+     "zh-Hans": "别踩我的地盘。",
+     "en": "Off my patch.",
+     "ja": "縄張りに入るな。",
+     "ko": "내 자리 밟지 마.",
+     "zh-Hant": "別踩我的地盤。"
+    },
+    {
+     "zh-Hans": "看什么看。",
+     "en": "What are you looking at?",
+     "ja": "何見てんだ。",
+     "ko": "뭘 봐.",
+     "zh-Hant": "看什麼看。"
+    }
+   ],
+   "a": [
+    {
+     "zh-Hans": "又是你啊……行吧。",
+     "en": "You again… fine.",
+     "ja": "またお前か……まあいい。",
+     "ko": "또 너냐…… 뭐 좋아.",
+     "zh-Hant": "又是你啊……行吧。"
+    },
+    {
+     "zh-Hans": "我才没在等你。",
+     "en": "I wasn't waiting for you.",
+     "ja": "待ってなんかない。",
+     "ko": "기다린 거 아니거든.",
+     "zh-Hant": "我才沒在等你。"
+    },
+    {
+     "zh-Hans": "今天就勉强聊两句。",
+     "en": "I'll chat. Briefly.",
+     "ja": "少しだけ話してやる。",
+     "ko": "오늘은 잠깐만 얘기해 줄게.",
+     "zh-Hant": "今天就勉強聊兩句。"
+    }
+   ],
+   "f": [
+    {
+     "zh-Hans": "{pet}，来了就坐。",
+     "en": "{pet}. Sit, since you're here.",
+     "ja": "{pet}、来たなら座れ。",
+     "ko": "{pet}, 왔으면 앉아.",
+     "zh-Hant": "{pet}，來了就坐。"
+    },
+    {
+     "zh-Hans": "……其实挺高兴的。",
+     "en": "…I'm actually glad.",
+     "ja": "……実は嬉しい。",
+     "ko": "……사실 좀 기뻐.",
+     "zh-Hant": "……其實挺高興的。"
+    },
+    {
+     "zh-Hans": "别告诉别人我笑了。",
+     "en": "Don't tell anyone I smiled.",
+     "ja": "笑ったのは内緒な。",
+     "ko": "내가 웃은 거 비밀이야.",
+     "zh-Hant": "別告訴別人我笑了。"
+    },
+    {
+     "zh-Hans": "明天别迟到。",
+     "en": "Don't be late tomorrow.",
+     "ja": "明日は遅れるなよ。",
+     "ko": "내일 늦지 마.",
+     "zh-Hant": "明天別遲到。"
+    }
+   ],
+   "m": [
+    {
+     "zh-Hans": "一大早的，吵。",
+     "en": "So early. So loud.",
+     "ja": "朝から騒がしい。",
+     "ko": "아침부터 시끄러워.",
+     "zh-Hant": "一大早的，吵。"
+    }
+   ],
+   "d": [
+    {
+     "zh-Hans": "太热了，烦。",
+     "en": "Too hot. Ugh.",
+     "ja": "暑い、うんざり。",
+     "ko": "너무 더워, 짜증나.",
+     "zh-Hant": "太熱了，煩。"
+    }
+   ],
+   "e": [
+    {
+     "zh-Hans": "总算凉快了。",
+     "en": "Finally cooler.",
+     "ja": "やっと涼しくなった。",
+     "ko": "이제야 좀 시원하네.",
+     "zh-Hant": "總算涼快了。"
+    }
+   ],
+   "n": [
+    {
+     "zh-Hans": "这么晚还不睡？",
+     "en": "Not asleep yet?",
+     "ja": "まだ寝ないのか？",
+     "ko": "아직도 안 자?",
+     "zh-Hant": "這麼晚還不睡？"
+    }
+   ],
+   "w": [
+    {
+     "zh-Hans": "走那么多，腿不酸？",
+     "en": "All that walking. Legs OK?",
+     "ja": "そんなに歩いて、足は平気か？",
+     "ko": "그렇게 걷고 다리 안 아파?",
+     "zh-Hant": "走那麼多，腿不酸？"
+    }
+   ]
+  },
+  "sleepy": {
+   "s": [
+    {
+     "zh-Hans": "嗯……？谁……",
+     "en": "Mm…? Who…",
+     "ja": "んー……？だれ……",
+     "ko": "응……? 누구……",
+     "zh-Hant": "嗯……？誰……"
+    },
+    {
+     "zh-Hans": "哈啊——你好。",
+     "en": "*yawn* Hello.",
+     "ja": "ふぁ〜、こんにちは。",
+     "ko": "하암~ 안녕.",
+     "zh-Hant": "哈啊——你好。"
+    },
+    {
+     "zh-Hans": "慢慢来，不急。",
+     "en": "No rush. Take it slow.",
+     "ja": "ゆっくりでいいよ。",
+     "ko": "천천히 해, 급할 거 없어.",
+     "zh-Hant": "慢慢來，不急。"
+    }
+   ],
+   "a": [
+    {
+     "zh-Hans": "你来啦……我刚醒。",
+     "en": "Oh, you… I just woke up.",
+     "ja": "来たんだ……今起きた。",
+     "ko": "왔구나…… 방금 깼어.",
+     "zh-Hant": "你來啦……我剛醒。"
+    },
+    {
+     "zh-Hans": "一起晒太阳吗？",
+     "en": "Sunbathe with me?",
+     "ja": "一緒にひなたぼっこする？",
+     "ko": "같이 햇볕 쬘래?",
+     "zh-Hant": "一起曬太陽嗎？"
+    },
+    {
+     "zh-Hans": "这里很舒服的。",
+     "en": "It's comfy here.",
+     "ja": "ここ、気持ちいいよ。",
+     "ko": "여기 편해.",
+     "zh-Hant": "這裡很舒服的。"
+    }
+   ],
+   "f": [
+    {
+     "zh-Hans": "{pet}……靠着我睡吧。",
+     "en": "{pet}… lean on me and nap.",
+     "ja": "{pet}……もたれて寝ていいよ。",
+     "ko": "{pet}…… 기대서 자.",
+     "zh-Hant": "{pet}……靠著我睡吧。"
+    },
+    {
+     "zh-Hans": "有你在，睡得香。",
+     "en": "I sleep better with you around.",
+     "ja": "君がいるとよく眠れる。",
+     "ko": "네가 있으면 잘 자져.",
+     "zh-Hant": "有你在，睡得香。"
+    },
+    {
+     "zh-Hans": "今天也慢慢的吧。",
+     "en": "Let's take it slow today too.",
+     "ja": "今日もゆっくりね。",
+     "ko": "오늘도 느긋하게.",
+     "zh-Hant": "今天也慢慢的吧。"
+    },
+    {
+     "zh-Hans": "梦里见过你哦。",
+     "en": "I saw you in a dream.",
+     "ja": "夢で会ったよ。",
+     "ko": "꿈에서 봤어.",
+     "zh-Hant": "夢裡見過你哦。"
+    }
+   ],
+   "m": [
+    {
+     "zh-Hans": "早……再睡五分钟。",
+     "en": "Morning… five more minutes.",
+     "ja": "おは……あと五分。",
+     "ko": "좋은 아…… 5분만 더.",
+     "zh-Hant": "早……再睡五分鐘。"
+    }
+   ],
+   "d": [
+    {
+     "zh-Hans": "午觉时间到了。",
+     "en": "Nap time.",
+     "ja": "お昼寝の時間。",
+     "ko": "낮잠 시간이야.",
+     "zh-Hant": "午覺時間到了。"
+    }
+   ],
+   "e": [
+    {
+     "zh-Hans": "快到睡觉时间了。",
+     "en": "Almost bedtime.",
+     "ja": "そろそろ寝る時間。",
+     "ko": "곧 잘 시간이야.",
+     "zh-Hant": "快到睡覺時間了。"
+    }
+   ],
+   "n": [
+    {
+     "zh-Hans": "呼……呼……",
+     "en": "Zzz… zzz…",
+     "ja": "すう……すう……",
+     "ko": "쿨…… 쿨……",
+     "zh-Hant": "呼……呼……"
+    }
+   ],
+   "w": [
+    {
+     "zh-Hans": "走那么多，今晚好好睡。",
+     "en": "All that walking — sleep well tonight.",
+     "ja": "たくさん歩いたね、今夜はよく眠って。",
+     "ko": "많이 걸었으니 오늘 밤 푹 자.",
+     "zh-Hant": "走那麼多，今晚好好睡。"
+    }
+   ]
+  },
+  "curious": {
+   "s": [
+    {
+     "zh-Hans": "咦？你是什么？",
+     "en": "Ooh? What are you?",
+     "ja": "あれ？君はなに？",
+     "ko": "어? 넌 뭐야?",
+     "zh-Hant": "咦？你是什麼？"
+    },
+    {
+     "zh-Hans": "让我看看你！",
+     "en": "Let me look at you!",
+     "ja": "よく見せて！",
+     "ko": "좀 보여줘!",
+     "zh-Hant": "讓我看看你！"
+    },
+    {
+     "zh-Hans": "你身上有外面的味道。",
+     "en": "You smell like outside.",
+     "ja": "外のにおいがする。",
+     "ko": "바깥 냄새가 나.",
+     "zh-Hant": "你身上有外面的味道。"
+    }
+   ],
+   "a": [
+    {
+     "zh-Hans": "今天发现了什么？",
+     "en": "Find anything today?",
+     "ja": "今日は何か見つけた？",
+     "ko": "오늘 뭐 찾았어?",
+     "zh-Hant": "今天發現了什麼？"
+    },
+    {
+     "zh-Hans": "那边有奇怪的石头！",
+     "en": "There's a weird rock over there!",
+     "ja": "あっちに変な石がある！",
+     "ko": "저기 이상한 돌 있어!",
+     "zh-Hant": "那邊有奇怪的石頭！"
+    },
+    {
+     "zh-Hans": "你去过多远的地方？",
+     "en": "How far have you been?",
+     "ja": "どこまで行ったことある？",
+     "ko": "얼마나 멀리 가 봤어?",
+     "zh-Hant": "你去過多遠的地方？"
+    }
+   ],
+   "f": [
+    {
+     "zh-Hans": "{pet}，带我去冒险！",
+     "en": "{pet}, take me on an adventure!",
+     "ja": "{pet}、冒険に連れてって！",
+     "ko": "{pet}, 모험 데려가 줘!",
+     "zh-Hant": "{pet}，帶我去冒險！"
+    },
+    {
+     "zh-Hans": "我给你攒了个秘密。",
+     "en": "I saved a secret for you.",
+     "ja": "君に秘密をとっておいた。",
+     "ko": "너한테 줄 비밀 모아뒀어.",
+     "zh-Hant": "我給你攢了個秘密。"
+    },
+    {
+     "zh-Hans": "下次去哪儿？",
+     "en": "Where to next?",
+     "ja": "次はどこ行く？",
+     "ko": "다음엔 어디 가?",
+     "zh-Hant": "下次去哪兒？"
+    },
+    {
+     "zh-Hans": "你知道的好多啊！",
+     "en": "You know so much!",
+     "ja": "物知りだね！",
+     "ko": "너 진짜 많이 안다!",
+     "zh-Hant": "你知道的好多啊！"
+    }
+   ],
+   "m": [
+    {
+     "zh-Hans": "早上的露水亮晶晶！",
+     "en": "Morning dew sparkles!",
+     "ja": "朝つゆがキラキラ！",
+     "ko": "아침 이슬이 반짝반짝!",
+     "zh-Hant": "早上的露水亮晶晶！"
+    }
+   ],
+   "d": [
+    {
+     "zh-Hans": "云的形状像你！",
+     "en": "That cloud looks like you!",
+     "ja": "あの雲、君みたい！",
+     "ko": "저 구름 너 닮았어!",
+     "zh-Hant": "雲的形狀像你！"
+    }
+   ],
+   "e": [
+    {
+     "zh-Hans": "星星快出来了吧？",
+     "en": "Stars soon?",
+     "ja": "そろそろ星が出るかな？",
+     "ko": "곧 별 뜨려나?",
+     "zh-Hant": "星星快出來了吧？"
+    }
+   ],
+   "n": [
+    {
+     "zh-Hans": "夜里有好多声音。",
+     "en": "So many sounds at night.",
+     "ja": "夜はいろんな音がする。",
+     "ko": "밤엔 소리가 많아.",
+     "zh-Hant": "夜裡有好多聲音。"
+    }
+   ],
+   "w": [
+    {
+     "zh-Hans": "走了那么远，看到什么了？",
+     "en": "You went so far — what did you see?",
+     "ja": "遠くまで歩いたね、何を見た？",
+     "ko": "멀리 걸었네, 뭐 봤어?",
+     "zh-Hant": "走了那麼遠，看到什麼了？"
+    }
+   ]
+  },
+  "proud": {
+   "s": [
+    {
+     "zh-Hans": "你知道我是谁吗？",
+     "en": "Do you know who I am?",
+     "ja": "私が誰か知ってる？",
+     "ko": "내가 누군지 알아?",
+     "zh-Hant": "你知道我是誰嗎？"
+    },
+    {
+     "zh-Hans": "想认识我，得努力。",
+     "en": "Earn it if you want to know me.",
+     "ja": "仲良くなりたいなら頑張って。",
+     "ko": "친해지고 싶으면 노력해.",
+     "zh-Hant": "想認識我，得努力。"
+    },
+    {
+     "zh-Hans": "还算有点眼光。",
+     "en": "You've got some taste.",
+     "ja": "見る目はあるね。",
+     "ko": "보는 눈은 있네.",
+     "zh-Hant": "還算有點眼光。"
+    }
+   ],
+   "a": [
+    {
+     "zh-Hans": "嗯，你还不错。",
+     "en": "Hm, you're not bad.",
+     "ja": "ふむ、悪くない。",
+     "ko": "음, 나쁘지 않아.",
+     "zh-Hant": "嗯，你還不錯。"
+    },
+    {
+     "zh-Hans": "今天的你比昨天强。",
+     "en": "You're better than yesterday.",
+     "ja": "昨日より強くなったね。",
+     "ko": "어제보다 나아졌네.",
+     "zh-Hant": "今天的你比昨天強。"
+    },
+    {
+     "zh-Hans": "勉强算你一个朋友。",
+     "en": "I'll almost call you a friend.",
+     "ja": "友だちと呼んでもいいかも。",
+     "ko": "친구라고 쳐 줄게, 간신히.",
+     "zh-Hant": "勉強算你一個朋友。"
+    }
+   ],
+   "f": [
+    {
+     "zh-Hans": "{pet}，我最认可你。",
+     "en": "{pet}, you're the one I rate.",
+     "ja": "{pet}、君を一番認めてる。",
+     "ko": "{pet}, 난 너를 제일 인정해.",
+     "zh-Hant": "{pet}，我最認可你。"
+    },
+    {
+     "zh-Hans": "跟我并肩，够格了。",
+     "en": "You've earned a place beside me.",
+     "ja": "肩を並べる資格がある。",
+     "ko": "내 옆에 설 자격 있어.",
+     "zh-Hant": "跟我並肩，夠格了。"
+    },
+    {
+     "zh-Hans": "别输给别人哦。",
+     "en": "Don't lose to anyone.",
+     "ja": "誰にも負けないでね。",
+     "ko": "아무한테도 지지 마.",
+     "zh-Hant": "別輸給別人哦。"
+    },
+    {
+     "zh-Hans": "我以你为荣。",
+     "en": "I'm proud of you.",
+     "ja": "君を誇りに思う。",
+     "ko": "네가 자랑스러워.",
+     "zh-Hant": "我以你為榮。"
+    }
+   ],
+   "m": [
+    {
+     "zh-Hans": "早起的才配得上我。",
+     "en": "Early risers are my kind.",
+     "ja": "早起きは私の仲間。",
+     "ko": "일찍 일어나야 내 친구지.",
+     "zh-Hant": "早起的才配得上我。"
+    }
+   ],
+   "d": [
+    {
+     "zh-Hans": "阳光最衬我了。",
+     "en": "Sunlight suits me best.",
+     "ja": "日の光が一番似合う。",
+     "ko": "햇빛이 제일 잘 어울려.",
+     "zh-Hant": "陽光最襯我了。"
+    }
+   ],
+   "e": [
+    {
+     "zh-Hans": "晚风里我最好看。",
+     "en": "I look best in the evening breeze.",
+     "ja": "夕風の中の私が一番。",
+     "ko": "저녁 바람 속의 내가 최고야.",
+     "zh-Hant": "晚風裡我最好看。"
+    }
+   ],
+   "n": [
+    {
+     "zh-Hans": "夜里也不能松懈。",
+     "en": "No slacking at night.",
+     "ja": "夜も気を抜かない。",
+     "ko": "밤에도 방심하면 안 돼.",
+     "zh-Hant": "夜裡也不能鬆懈。"
+    }
+   ],
+   "w": [
+    {
+     "zh-Hans": "今天走得像样，我看见了。",
+     "en": "Proper walking today. I noticed.",
+     "ja": "今日はよく歩いた、見てたよ。",
+     "ko": "오늘 제대로 걸었네, 봤어.",
+     "zh-Hant": "今天走得像樣，我看見了。"
+    }
+   ]
+  }
+ }
+}

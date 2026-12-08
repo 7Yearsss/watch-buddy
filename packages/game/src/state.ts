@@ -71,6 +71,7 @@ import { speciesMsg, typeMsg } from "./text";
 import { itemIdFromName, itemMsg, ITEMS, pickSurprise, TREASURE_ITEMS, type IdleMove, type Surprise } from "./surprise";
 import { expeditionFor, PLACE_ITEMS, type Expedition } from "./expedition";
 import { collectMail, endTrip, startTrip, type Dest, type Mail, type Trip } from "./trip";
+import { nightCatch, reel as reelIn, type Rod } from "./fishing";
 import { gatheredToday, greetedToday, LAND_RESIDENTS, landItem, landOpen, residentFriends } from "./lands";
 import { bump as bumpNeeds, CATCH_MOOD, comeHome, FOOD_FULL, goOut, OutingRefusal, stroke, type Needs, type Outing, type Return } from "./outing";
 import { CHALLENGE_GROWTH, CHALLENGE_ITEMS, stepChallenge, type Challenge } from "./challenge";
@@ -448,6 +449,9 @@ export function liveDay(prev: GameState, input: DayInput): GameState {
   // The day's visitors to what was set out, and the beans the day earned (docs/design/18).
   settleVisits(s, dayVisits({ userId: s.userId, date, spots: s.world.spots, echoes: settled.result.echoes, weekly: weeklyEnergyFraction(weeklyEnergy(s.results, date), E()), shinyOdds: rollCfg.encounter.shinyOdds, friends: residentFriends(s) }), date, morning);
   s.world.beans += dayBeans(day);
+  // Last night's rod: one left unreeled is brought in now, and tonight's goes down.
+  if (s.world.rod && !s.world.rod.reeled) reelIn(s);
+  s.world.rod = { date: morning, ...nightCatch(s.userId, morning, day, s.history.filter((d) => d.date < date)) };
 
   let surprise: Surprise | undefined;
   if (!encounter) {
@@ -1232,6 +1236,9 @@ export interface WorldState {
   /** Residents greeted today, and places today's keepsake was picked up from. */
   greeted?: { date: string; ids: string[] };
   gathered?: { date: string; lands: string[] };
+  /** Last night's line at the pond (fishing.ts), and the fish caught so far, one of each, in the room's tank. */
+  rod?: Rod | null;
+  tank?: string[];
 }
 
 /** What mounds turn up (seeds twice as often: they're what the garden needs). */
@@ -1373,7 +1380,8 @@ export type WorldAction =
   | { action: "mail"; todaySteps: number }
   | { action: "home" }
   | { action: "greet"; land: string; species: string }
-  | { action: "gather"; land: string };
+  | { action: "gather"; land: string }
+  | { action: "reel" };
 
 /** One thing done in the world at `now` (ms). Throws WorldRefusal when it can't be (nothing there, pocket empty, not ripe…). */
 export function worldAct(prev: GameState, a: WorldAction, now = Date.now()): GameState {
@@ -1434,6 +1442,11 @@ export function worldAct(prev: GameState, a: WorldAction, now = Date.now()): Gam
     }
     case "pet":
       stroke(s, now);
+      break;
+    case "reel":
+      if (!w.rod || w.rod.date !== s.today) throw new WorldRefusal("no_rod");
+      if (w.rod.reeled) throw new WorldRefusal("reeled");
+      reelIn(s);
       break;
     case "bathe":
       bumpNeeds(s, now, { clean: 100 });

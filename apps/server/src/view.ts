@@ -401,6 +401,8 @@ function board(s: GameState, T: (x: Parameters<typeof t>[0]) => string) {
     back: s.world.back ?? null,
     trip: s.world.trip ? { dest: s.world.trip.dest, goal: destOf(s.world.trip.dest)?.goal ?? 0, walked: roadSettled(s, s.world.trip), stepsAt: s.world.trip.stepsAt, got: s.world.trip.got, startedAt: s.world.trip.startedAt } : null,
     mail: s.world.mail ?? null,
+    rod: s.world.rod ? { date: s.world.rod.date, tier: s.world.rod.tier, reeled: !!s.world.rod.reeled, fish: s.world.rod.reeled ? s.world.rod.fish : null, first: !!s.world.rod.first } : null,
+    tank: s.world.tank ?? [],
     trips: s.world.trips ?? 0,
     places: DESTS.map((d) => ({ id: d.id, goal: d.goal, souvenir: d.souvenir, beans: d.beans })),
     lands: LANDS.map((l) => ({

@@ -16,3 +16,4 @@ export * from "./glance";
 export * from "./daynight";
 export * from "./i18n";
 export * from "./room";
+export * from "./fishing";

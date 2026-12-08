@@ -10,6 +10,8 @@ struct LureSheet: View {
     let view: PetView
     let spot: String
     @State private var busy = false
+    /// The visitor tapped, and what it said.
+    @State private var said: (species: String, line: String)?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// Things that bring visitors, in the shop's order (packages/engine lure.ts LURE_ITEMS).
@@ -79,8 +81,15 @@ struct LureSheet: View {
     // MARK: Who came
 
     private var guests: some View {
+        VStack(alignment: .leading, spacing: 10) {
         HStack(spacing: 14) {
             ForEach(Array(visitors.enumerated()), id: \.offset) { _, v in
+                Button {
+                    let pet = view.petName ?? view.display.stageName
+                    guard let line = ResidentLines.say(v.species, hearts: hearts[v.species] ?? 0, pet: pet, steps: model.stepsSoFar) else { return }
+                    JournalSound.world("boop", volume: 0.3)
+                    said = said?.species == v.species ? nil : (v.species, line)
+                } label: {
                 VStack(spacing: 4) {
                     PetFigure(look: .wild(id: v.species, caught: true), size: 64)
                     HStack(spacing: 2) {
@@ -92,9 +101,21 @@ struct LureSheet: View {
                     .accessibilityElement()
                     .accessibilityLabel(Text("\(min(3, (hearts[v.species] ?? 0) + 1))/3"))
                 }
+                }
+                .buttonStyle(PressScale())
             }
             Spacer(minLength: 0)
         }
+            if let said {
+                Text(verbatim: "「\(said.line)」")
+                    .font(.callout)
+                    .foregroundStyle(Paper.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .id(said.species)
+                    .transition(.opacity)
+            }
+        }
+        .animation(reduceMotion ? nil : Motion.base, value: said?.line)
         .paperCard(padding: 10)
     }
 

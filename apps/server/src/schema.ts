@@ -152,6 +152,12 @@ export const WorldView = z
       .optional()
       .openapi({ description: "The last card it sent from the road; `stop` 3 is the arrival" }),
     trips: z.number().int().optional().openapi({ description: "Trips finished" }),
+    rod: z
+      .object({ date: z.string(), tier: z.number().int(), reeled: z.boolean(), fish: z.string().nullable(), first: z.boolean() })
+      .nullable()
+      .optional()
+      .openapi({ description: "Last night's line at the pond (board ㊽): `tier` 0…3 from the night's sleep; the fish shows once reeled in" }),
+    tank: z.array(z.string()).optional().openapi({ description: "Fish caught, one of each, in the room's tank" }),
     places: z
       .array(z.object({ id: z.string(), goal: z.number().int(), souvenir: z.string(), beans: z.number().int() }))
       .optional()
@@ -195,7 +201,7 @@ export const WorldView = z
 
 export const WorldActionBody = z
   .object({
-    action: z.enum(["dig", "place", "pickup", "plant", "harvest", "eat", "set", "unset", "buy", "furnish", "move", "stow", "pet", "bathe", "go", "recall", "claim", "travel", "mail", "home", "greet", "gather"]),
+    action: z.enum(["dig", "place", "pickup", "plant", "harvest", "eat", "set", "unset", "buy", "furnish", "move", "stow", "pet", "bathe", "go", "recall", "claim", "travel", "mail", "home", "greet", "gather", "reel"]),
     kind: z.enum(["work", "study"]).optional().openapi({ description: "Going out to work or to a class (go)" }),
     job: z.string().max(20).optional().openapi({ description: "The job or the class (go)" }),
     hours: z.number().int().optional().openapi({ description: "How long a job (go)" }),
