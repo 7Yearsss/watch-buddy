@@ -503,7 +503,7 @@ public struct PulselingService: Sendable {
     }
 
     public func setRest(_ why: String?) async throws -> PetView {
-        let json = why.map { #"{"why":"\#($0)"}"# } ?? #"{"why":null}"#
+        let json = why.map { #"{"why":"\#($0)"}"# } ?? "{}"
         let body: Components.Schemas.RestBody = try Self.decode(Data(json.utf8))
         switch try await client.setRest(body: .json(body)) {
         case .ok(let r): return try r.body.json
@@ -513,7 +513,7 @@ public struct PulselingService: Sendable {
     }
 
     public func setTopper(_ id: String?) async throws -> PetView {
-        let json = id.map { #"{"id":"\#($0)"}"# } ?? #"{"id":null}"#
+        let json = id.map { #"{"id":"\#($0)"}"# } ?? "{}"
         let body: Components.Schemas.Topper = try Self.decode(Data(json.utf8))
         switch try await client.setTopper(body: .json(body)) {
         case .ok(let r): return try r.body.json
@@ -523,7 +523,7 @@ public struct PulselingService: Sendable {
     }
 
     public func setTitle(_ id: String?) async throws -> PetView {
-        let json = id.map { #"{"id":"\#($0)"}"# } ?? #"{"id":null}"#
+        let json = id.map { #"{"id":"\#($0)"}"# } ?? "{}"
         let body: Components.Schemas.Title = try Self.decode(Data(json.utf8))
         switch try await client.setTitle(body: .json(body)) {
         case .ok(let r): return try r.body.json

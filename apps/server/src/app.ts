@@ -884,13 +884,13 @@ export function createApp(deps: Deps) {
     createRoute({ method: "put", path: "/v1/title", operationId: "setTitle", summary: "Wear an earned badge as a title (null: none)", ...authed, request: body(TitleBody), responses: { 200: json(PetView, "Saved"), 401: errors[401], 404: errors[404] } }),
     async (c) => {
       const { id } = c.req.valid("json");
-      return c.json(await viewAfter(c.get("locale"), c.get("userId"), (s) => setTitle(s, id)), 200);
+      return c.json(await viewAfter(c.get("locale"), c.get("userId"), (s) => setTitle(s, id ?? null)), 200);
     },
   );
 
   app.openapi(
     createRoute({ method: "put", path: "/v1/topper", operationId: "setTopper", summary: "Wear an unlocked head topper (null: none)", ...authed, request: body(TopperBody), responses: { 200: json(PetView, "Saved"), 401: errors[401], 404: errors[404] } }),
-    async (c) => c.json(await viewAfter(c.get("locale"), c.get("userId"), (s) => setTopper(s, c.req.valid("json").id)), 200),
+    async (c) => c.json(await viewAfter(c.get("locale"), c.get("userId"), (s) => setTopper(s, c.req.valid("json").id ?? null)), 200),
   );
 
   // ───── real weather (docs/design/12, 真实天气) ─────
@@ -927,7 +927,7 @@ export function createApp(deps: Deps) {
   // ───── rest (ill or away: the run and the boss wait) ─────
   app.openapi(
     createRoute({ method: "put", path: "/v1/rest", operationId: "setRest", summary: "Start resting (sick or away) or come back (null)", ...authed, request: body(RestBody), responses: { 200: json(PetView, "Saved"), 401: errors[401], 404: errors[404] } }),
-    async (c) => c.json(await viewAfter(c.get("locale"), c.get("userId"), (s) => setRest(s, c.req.valid("json").why)), 200),
+    async (c) => c.json(await viewAfter(c.get("locale"), c.get("userId"), (s) => setRest(s, c.req.valid("json").why ?? null)), 200),
   );
 
   // ───── goodnight (a promise to sleep well tonight) ─────

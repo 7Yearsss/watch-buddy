@@ -850,8 +850,9 @@ export const SquadView = z
   })
   .openapi("SquadView");
 
-export const TitleBody = z.object({ id: z.string().nullable() }).openapi("Title");
-export const TopperBody = z.object({ id: z.string().nullable() }).openapi("Topper");
+// Nullable fields are optional too: the Swift client leaves a nil out rather than sending null.
+export const TitleBody = z.object({ id: z.string().nullable().optional() }).openapi("Title");
+export const TopperBody = z.object({ id: z.string().nullable().optional() }).openapi("Topper");
 export const Beacon = z
   .object({
     week: z.string().openapi({ description: "Monday of this week" }),
@@ -864,7 +865,7 @@ export const Beacon = z
 
 export const AiBody = z.object({ on: z.boolean() }).openapi("AiBody");
 
-export const RestBody = z.object({ why: z.enum(["sick", "away"]).nullable() }).openapi("RestBody");
+export const RestBody = z.object({ why: z.enum(["sick", "away"]).nullable().optional() }).openapi("RestBody");
 export const PartnerBody = z.object({ starter: z.enum(["grass", "water", "fire"]) }).openapi("Partner");
 export const SkyBody = z.object({ kind: z.enum(["clear", "cloudy", "rain", "snow", "storm"]) }).openapi("Sky");
 export const CatchBody = z.object({ caught: z.number().int().min(0).max(100) }).openapi("Catch");

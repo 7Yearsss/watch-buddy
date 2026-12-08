@@ -21,6 +21,7 @@ struct SettingsScreen: View {
     @AppStorage(Babble.enabledKey) private var voice = true
     @AppStorage(SkyReader.enabledKey) private var sky = false
     @AppStorage(HealthReader.cycleKey) private var cycle = false
+    @AppStorage(CompanionLive.key) private var island = false
     @State private var confirmDelete = false
     @State private var plusShown = false
     /// Held on the version line: a few things for looking at what is a long way off (the island at a later stage).
@@ -169,6 +170,11 @@ struct SettingsScreen: View {
                 switchRow("Bedtime", "睡前", $bedtime)
                     .onChange(of: bedtime) { _, on in
                         if on, let v = model.view { Task { await BedtimeNudge.update(v) } } else { BedtimeNudge.cancel() }
+                    }
+                // The pet with today's steps in the Dynamic Island and on the Lock Screen.
+                switchRow("Ring", "灵动岛", $island)
+                    .onChange(of: island) { _, on in
+                        if on { Task { await model.refreshToday() } } else { CompanionLive.stop() }
                     }
             }
         }

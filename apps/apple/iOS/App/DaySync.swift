@@ -1,5 +1,6 @@
 import BackgroundTasks
 import Foundation
+import HealthKit
 import PulselingKit
 import UIKit
 import UserNotifications
@@ -218,7 +219,15 @@ final class DaySync {
     nonisolated static func startObserving() {
         guard HealthReader.isAvailable else { return }
         Task {
-            try? await HealthReader().observe { _ in
+            try? await HealthReader().observe { type in
+                // New steps move the pet in the Dynamic Island along, even with the app closed.
+                if type == HKQuantityType(.stepCount) {
+                    Task {
+                        guard let steps = try? await HealthReader().stepsToday() else { return }
+                        let today = await AppModel.dayString(.now)
+                        await CompanionLive.move(steps: Int(steps), today: today)
+                    }
+                }
                 Task { @MainActor in
                     await DaySync.shared.run()
                     await DaySync.shared.checkFriends()

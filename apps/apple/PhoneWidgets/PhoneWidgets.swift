@@ -23,6 +23,7 @@ struct PulselingPhoneWidgets: WidgetBundle {
         StimulusWidget()
         PetControl()
         BossLiveActivity()
+        CompanionLiveActivity()
     }
 }
 

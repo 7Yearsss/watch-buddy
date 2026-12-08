@@ -1,5 +1,6 @@
 import Pow
 import PulselingKit
+import StoreKit
 import SwiftUI
 
 /// The journal's Today page (docs/design/16, "1 今天"): how yesterday and today went, and how much it grew for it.
@@ -23,9 +24,14 @@ struct JournalToday: View {
     /// Milestones whose balloon has played (ids, comma separated), and the one on screen.
     @AppStorage("milestonesSeen") private var milestonesSeen = ""
     @State private var moment: Moment?
+    /// Talking with it (docs/design/24): fixed replies for everyone, the model's with Plus and AI allowed.
+    @State private var chatShown = false
     struct Moment: Identifiable { let id: String; let n: Int }
     @State private var visitWords: String?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.requestReview) private var requestReview
+    /// The app version the system's rating prompt was last asked for (once per version, after the first evolution).
+    @AppStorage("review.askedVersion") private var reviewAsked = ""
 
     private var morning: Bool { Calendar.current.component(.hour, from: .now) < 12 }
     /// An easy day (§5.4): the phone read a period day today; the stimulus lines ease off as on a low morning.
@@ -45,6 +51,14 @@ struct JournalToday: View {
             VStack(alignment: .leading, spacing: 14) {
                 header
                 JournalScene(page: .today, pet: .init(view.display))
+                Button { chatShown = true } label: {
+                    HStack(spacing: 8) {
+                        PixelIcon(name: "Talk", size: 22)
+                        Text("和它聊聊")
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+                .otherButtonSmall()
                 if firstDay != FirstDay.over { FirstDayStamps(done: FirstDay.done(firstDay)) }
                 if let r = view.rest {
                     RestBanner(why: r.why.rawValue, days: r.days, maxDays: r.maxDays) { Task { await model.setRest(nil) } }
@@ -178,8 +192,25 @@ struct JournalToday: View {
             milestonesSeen = (milestonesSeen.split(separator: ",").map(String.init) + [m.id]).suffix(40).joined(separator: ",")
             moment = Moment(id: m.id, n: m.n)
         }
+        .sheet(isPresented: $chatShown) {
+            ScrollView { ChatSection(model: model, view: view).padding(16) }
+                .presentationDetents([.medium, .large])
+                .presentationBackground(.regularMaterial)
+        }
         .fullScreenCover(item: $moment) { m in
-            MilestoneMoment(id: m.id, n: m.n, look: .init(view.display)) { moment = nil }
+            MilestoneMoment(id: m.id, n: m.n, look: .init(view.display)) {
+                moment = nil
+                // The first evolution is the happiest moment there is: the system's own rating prompt, once per version
+                // (the system itself shows it at most three times a year).
+                let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
+                if m.id == "juvenile", !model.demo, reviewAsked != version {
+                    reviewAsked = version
+                    Task {
+                        try? await Task.sleep(for: .seconds(1.2))
+                        requestReview()
+                    }
+                }
+            }
         }
     }
 

@@ -875,6 +875,7 @@ final class AppModel {
         }
         guard let input = try? await reader.dayInput(for: Self.dayString(.now)) else { return }
         stepsSoFar = input.steps
+        if let view { CompanionLive.sync(view, steps: input.steps, today: Self.dayString(.now)) }
         if let hr = input.restingHr { restingHr = hr }
         let day = DayRules.day(input)
         let before = todayRow

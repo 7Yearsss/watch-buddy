@@ -67,6 +67,17 @@ describe("API", () => {
     expect(local.bosses.length).toBeGreaterThan(0);
   });
 
+  it("comes back from a rest when the client leaves a null out", async () => {
+    const t = setup("2026-01-20");
+    await t.signUp();
+    await t.call("POST", "/v1/game", { starter: "water", installDate: "2026-01-19", history: [] });
+    expect((await t.call("PUT", "/v1/rest", { why: "sick" })).body.rest.why).toBe("sick");
+    const back = await t.call("PUT", "/v1/rest", {});
+    expect(back.status).toBe(200);
+    expect(back.body.rest).toBeNull();
+    expect((await t.call("PUT", "/v1/topper", {})).status).toBe(200);
+  });
+
   it("answers a retried upload with the same response", async () => {
     const t = setup("2026-01-20");
     await t.signUp();
