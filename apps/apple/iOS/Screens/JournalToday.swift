@@ -191,9 +191,7 @@ struct JournalToday: View {
             moment = Moment(id: m.id, n: m.n)
         }
         .sheet(isPresented: $chatShown) {
-            ScrollView { ChatSection(model: model, view: view).padding(16) }
-                .presentationDetents([.medium, .large])
-                .presentationBackground(.regularMaterial)
+            TalkSheet(model: model, view: view)
         }
         .fullScreenCover(item: $moment) { m in
             MilestoneMoment(id: m.id, n: m.n, look: .init(view.display)) {

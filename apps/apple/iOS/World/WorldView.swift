@@ -400,16 +400,21 @@ private struct SpeechOverlay: View {
         let age = engine.t - from
         let fade = max(0, min(1, (until - engine.t) / 0.35))
         let pop = reduceMotion ? 1 : 0.8 + 0.2 * min(1, max(0, age / 0.18))
-        let x = min(max(anchor.x, 70), size.width - 70)
+        // kept on screen: a long (wrapped, wider) bubble needs more room from the edge than a short one
+        let edge = min(text.count > 12 ? 122 : 70, size.width / 2)
+        let x = min(max(anchor.x, edge), size.width - edge)
         Text(text)
             .font(.system(.footnote, design: .rounded).weight(.semibold))
             .foregroundStyle(Paper.ink)
             .multilineTextAlignment(.center)
+            // a whole answer wraps into a few lines rather than running off the screen
+            .frame(maxWidth: min(220, size.width - 60))
+            .fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, 12).padding(.vertical, 7)
             .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Paper.card))
             .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(ChipPaper.rim, lineWidth: 1.5))
             .overlay(alignment: .bottom) {
-                Triangle().fill(Paper.card).frame(width: 10, height: 6).offset(x: anchor.x - x, y: 5.5)
+                Triangle().fill(Paper.card).frame(width: 10, height: 6).offset(x: min(max(anchor.x - x, text.count > 12 ? -90 : -16), text.count > 12 ? 90 : 16), y: 5.5)
             }
             .fixedSize()
             .scaleEffect(pop, anchor: .bottom)

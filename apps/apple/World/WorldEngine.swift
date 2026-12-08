@@ -1078,13 +1078,32 @@ final class WorldEngine {
         }
     }
 
-    /// Its answer from the talk sheet, over its head too (the sheet's own bubble says it aloud, so no voice here).
-    func answer(_ text: String) {
+    /// Its answer to you, over its head. With the talk sheet open it is a one-line echo (the sheet's own bubble says
+    /// it aloud); said straight to it on the island, this bubble is the answer: all of it, in its own voice.
+    func answer(_ text: String, aloud: Bool = false) {
         guard !pet.unborn else { return }
-        // The bubble is one line: its first sentence, or the start of it.
-        let first = text.split(whereSeparator: { "。！？!?\n".contains($0) }).first.map(String.init) ?? text
-        let line = first.count <= 22 ? first : String(first.prefix(21)) + "…"
-        speech = (line, t, t + max(3, Murmurs.duration(line)))
+        let line: String
+        if aloud {
+            line = text.count <= 90 ? text : String(text.prefix(89)) + "…"
+            onSpeak?(line)
+        } else {
+            // its first sentence, or the start of it
+            let first = text.split(whereSeparator: { "。！？!?\n".contains($0) }).first.map(String.init) ?? text
+            line = first.count <= 22 ? first : String(first.prefix(21)) + "…"
+        }
+        // long enough to read: about a quarter second a character, at least three
+        speech = (line, t, t + max(3, aloud ? min(14, 1.5 + Double(line.count) * 0.22) : Murmurs.duration(line)))
+    }
+
+    /// It heard you and is thinking it over: three dots over its head until its answer (or `hush`) takes their place.
+    func ponder() {
+        guard !pet.unborn else { return }
+        speech = ("···", t, t + 20)
+    }
+
+    /// The dots go if no answer came.
+    func hush() {
+        if speech?.text == "···" { speech = nil }
     }
 
     /// Says something to itself: the words float up over its head and the phone (if it can) says them in its voice.

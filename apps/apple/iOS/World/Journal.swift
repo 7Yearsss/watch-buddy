@@ -132,12 +132,7 @@ struct WorldHome: View {
         .overlay(alignment: .bottomTrailing) { if visit == nil { pocketButton.animation(Motion.pop, value: view.world?.pocket.isEmpty ?? true) } }
         .overlay(alignment: .bottom) { if visit == nil { talkButton } }
         .sheet(isPresented: $talkShown) {
-            ScrollView { ChatSection(model: model, view: model.view ?? view).padding(16) }
-                .scrollDismissesKeyboard(.interactively)
-                .presentationDetents([.medium, .large])
-                // The island stays up there and alive: its answer floats over its head too.
-                .presentationBackgroundInteraction(.enabled(upThrough: .medium))
-                .presentationBackground(.regularMaterial)
+            TalkSheet(model: model, view: model.view ?? view)
         }
         // Its answer, over its head on the island as well (the sheet's bubble already says it aloud).
         .onChange(of: model.talk.lines.count) { old, new in
@@ -419,18 +414,42 @@ struct WorldHome: View {
     @ViewBuilder
     private var talkButton: some View {
         if view.world != nil {
-            Button { talkShown = true } label: {
-                PixelIcon(name: "Talk", size: 30).frame(width: 52, height: 52)
-            }
-            .buttonStyle(PressScale())
-            .glassCircle()
+            HoldToTalk(
+                canHold: VoiceInput.available && model.talk.available && model.talk.left > 0 && !model.talk.thinking,
+                onTap: { talkShown = true },
+                onSend: sayOnIsland,
+                onDraft: { words in
+                    model.talkDraft = words
+                    talkShown = true
+                }
+            )
             .chrome("talk", shown: !roomShown && stage == .shut)
             .opacity(roomShown || stage != .shut ? 0 : 1)
             .allowsHitTesting(!roomShown && stage == .shut)
             .animation(Motion.base, value: stage == .shut)
             .padding(.bottom, 12)
             .transition(.scale(scale: 0.6).combined(with: .opacity))
-            .accessibilityLabel(Text("说话"))
+            // whether the server's model may answer, and today's turns left, known before the sheet is ever opened
+            .task(id: view.aiOk) {
+                model.talk.remote = view.aiOk == true
+                await model.loadTalkNotes()
+            }
+        }
+    }
+
+    /// Said straight to it on the island: three dots over its head while it thinks, then the whole answer in its
+    /// bubble, in its voice (the line is in the talk sheet too, with the rest).
+    private func sayOnIsland(_ words: String) {
+        let v = model.view ?? view
+        engine?.ponder()
+        Task {
+            let before = model.talk.lines.count
+            await model.talk.say(words, view: v, remote: v.aiOk == true ? { await model.talkRemote($0) } : nil)
+            if model.talk.lines.count > before, let last = model.talk.lines.last, !last.mine {
+                engine?.answer(last.text, aloud: !talkShown)
+            } else {
+                engine?.hush()
+            }
         }
     }
 
