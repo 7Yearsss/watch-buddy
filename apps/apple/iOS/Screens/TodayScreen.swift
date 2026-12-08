@@ -1139,6 +1139,8 @@ struct ChatSection: View {
     @State private var hearts = 0
     @State private var yawns = 0
     @State private var plusShown = false
+    /// Saying it instead of typing (on the phone's own recogniser).
+    @State private var voice = VoiceInput()
     @Namespace private var space
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -1255,6 +1257,30 @@ struct ChatSection: View {
                             }
                         }
                         .animation(Motion.fast, value: typed.count >= model.talk.maxChars - 10)
+                        // what it hears goes into the box as it comes, to be fixed before sending
+                        .onChange(of: voice.heard) { _, t in if voice.listening { typed = String(t.prefix(model.talk.maxChars)) } }
+                    if VoiceInput.available {
+                        Button {
+                            if voice.listening {
+                                voice.stop()
+                            } else {
+                                typing = false
+                                Task { _ = await voice.start() }
+                            }
+                        } label: {
+                            Image(systemName: voice.listening ? "waveform" : "mic.fill")
+                                .font(.headline)
+                                .symbolEffect(.variableColor.iterative, isActive: voice.listening && !reduceMotion)
+                                .contentTransition(.symbolEffect(.replace))
+                                .frame(width: 40, height: 40)
+                        }
+                        .buttonStyle(PressScale())
+                        .foregroundStyle(voice.listening ? .white : Palette.accent)
+                        .background(voice.listening ? AnyShapeStyle(Palette.bad) : AnyShapeStyle(Tone.chip), in: .circle)
+                        .animation(Motion.fast, value: voice.listening)
+                        .sensoryFeedback(.impact(weight: .light), trigger: voice.listening)
+                        .accessibilityLabel(Text(voice.listening ? "停" : "说"))
+                    }
                     Button(action: send) {
                         Image(systemName: "arrow.up").font(.headline.weight(.bold)).frame(width: 40, height: 40)
                     }
@@ -1309,6 +1335,7 @@ struct ChatSection: View {
             model.talk.remote = view.aiOk == true
             await model.loadTalkNotes()
         }
+        .onDisappear { voice.stop() }
         .sheet(isPresented: $plusShown) { PlusSheet(model: model) }
         .task(id: view.chat.count) { await catchUp() }
         .task(id: landed) {
@@ -1462,6 +1489,7 @@ extension ChatSection {
     }
 
     private func send() {
+        voice.stop()
         let words = typed
         typed = ""
         Task {

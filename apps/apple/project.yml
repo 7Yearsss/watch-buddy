@@ -88,6 +88,8 @@ targets:
         NSHealthShareUsageDescription: "Pulseling 读取步数、睡眠、心率、运动、日照、正念，以及你打开后才读的经期记录，用来养你的宠物。不会写入，原始记录不上传；经期只上传\"轻松日\"这一项。"
         NSHealthUpdateUsageDescription: "Pulseling 不会写入健康数据。"
         NSLocationWhenInUseUsageDescription: "只用来看你那里是晴天还是下雨，位置不会上传。"
+        NSMicrophoneUsageDescription: "按下话筒时听你说话，转成字放进对话框；声音不保存、不上传。"
+        NSSpeechRecognitionUsageDescription: "在手机上把你说的话转成字，放进和宠物的对话框；只在手机上识别，不上传。"
         NSLocationDefaultAccuracyReduced: true
         NSLocalNetworkUsageDescription: "在身边的朋友打开加好友页时，互相看见对方的宠物。"
         NSBonjourServices: [_pulseling-fr._tcp, _pulseling-fr._udp]

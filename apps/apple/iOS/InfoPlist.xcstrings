@@ -71,6 +71,41 @@
         }
       }
     },
+    "NSLocalNetworkUsageDescription": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "So friends next to you can see each other's pets when adding a friend."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "近くにいる友だちとフレンド追加画面を開いたとき、おたがいのペットが見えるようにします。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "가까이 있는 친구와 친구 추가 화면을 열면 서로의 펫이 보이도록 해요."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在身边的朋友打开加好友页时，互相看见对方的宠物。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在身邊的朋友開啟加好友頁時，互相看見對方的寵物。"
+          }
+        }
+      }
+    },
     "NSLocationWhenInUseUsageDescription": {
       "extractionState": "manual",
       "localizations": {
@@ -106,37 +141,72 @@
         }
       }
     },
-    "NSLocalNetworkUsageDescription": {
+    "NSMicrophoneUsageDescription": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "So friends next to you can see each other's pets when adding a friend."
+            "value": "Listens while you hold the mic on, turning what you say into words in the chat box. The sound isn't kept or uploaded."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "近くにいる友だちとフレンド追加画面を開いたとき、おたがいのペットが見えるようにします。"
+            "value": "マイクを押している間だけ声を聞いて、文字にしてチャット欄に入れます。音声は保存もアップロードもしません。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "가까이 있는 친구와 친구 추가 화면을 열면 서로의 펫이 보이도록 해요."
+            "value": "마이크를 누르면 말을 듣고 글자로 바꿔 대화창에 넣어요. 소리는 저장하거나 업로드하지 않아요."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "在身边的朋友打开加好友页时，互相看见对方的宠物。"
+            "value": "按下话筒时听你说话，转成字放进对话框；声音不保存、不上传。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "在身邊的朋友開啟加好友頁時，互相看見對方的寵物。"
+            "value": "按下話筒時聽你說話，轉成字放進對話框；聲音不保存、不上傳。"
+          }
+        }
+      }
+    },
+    "NSSpeechRecognitionUsageDescription": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turns what you say into words for the chat with your pet, on the phone only. Nothing is uploaded."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "話した言葉をスマホの中で文字にして、ペットとのチャット欄に入れます。アップロードはしません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "말한 내용을 휴대폰 안에서 글자로 바꿔 펫과의 대화창에 넣어요. 업로드하지 않아요."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在手机上把你说的话转成字，放进和宠物的对话框；只在手机上识别，不上传。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在手機上把你說的話轉成字，放進和寵物的對話框；只在手機上辨識，不上傳。"
           }
         }
       }
