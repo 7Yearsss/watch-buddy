@@ -51,12 +51,22 @@ jobs:
           AI_MODEL: ${{ secrets.AI_MODEL }}
         run: |
           test -n "$AI_URL" || { echo "no AI_URL secret"; exit 0; }
-          body=$(jq -n --arg m "$AI_MODEL" '{model:$m, max_tokens:500, temperature:0.9, messages:[{role:"system",content:"只输出一个 JSON：{\"reply\":\"……\"}"},{role:"user",content:"主人说：\"你叫什么名字\""}]}')
-          case "$AI_MODEL" in *gemini*) body=$(jq '. + {reasoning_effort:"none"}' <<<"$body");; *gpt-oss*) body=$(jq '. + {reasoning_effort:"low"}' <<<"$body");; esac
-          start=$(date +%s%N)
-          code=$(curl -s -o out.json -w '%{http_code}' -m 20 "$AI_URL" -H "content-type: application/json" -H "authorization: Bearer $AI_KEY" -d "$body")
-          echo "status $code in $(( ($(date +%s%N) - start) / 1000000 )) ms, model ${AI_MODEL}"
-          jq -c '{content: .choices[0].message.content, finish: .choices[0].finish_reason, usage, error}' out.json 2>/dev/null || head -c 400 out.json
+          ask() { # model, reasoning effort ("" = leave out)
+            body=$(jq -n --arg m "$1" '{model:$m, max_tokens:500, temperature:0.9, messages:[{role:"system",content:"只输出一个 JSON：{\"reply\":\"……\"}"},{role:"user",content:"主人说：\"你叫什么名字\""}]}')
+            test -n "$2" && body=$(jq --arg e "$2" '. + {reasoning_effort:$e}' <<<"$body")
+            start=$(date +%s%N)
+            code=$(curl -s -o out.json -w '%{http_code}' -m 20 "$AI_URL" -H "content-type: application/json" -H "authorization: Bearer $AI_KEY" -d "$body")
+            echo "== $1 effort=${2:-unset}: status $code in $(( ($(date +%s%N) - start) / 1000000 )) ms"
+            jq -c '{content: .choices[0].message.content, finish: .choices[0].finish_reason, usage, error: .error.message}' out.json 2>/dev/null || head -c 300 out.json; echo
+          }
+          case "$AI_MODEL" in *gemini*) eff=none;; *gpt-oss*) eff=low;; *) eff=;; esac
+          ask "$AI_MODEL" "$eff"
+          # on Gemini, also the neighbours, so a switch is a measured one
+          case "$AI_URL" in *generativelanguage*)
+            for m in gemini-flash-lite-latest gemini-flash-latest gemini-2.5-flash-lite gemini-2.5-flash; do
+              for e in none minimal ""; do ask "$m" "$e"; done
+            done;;
+          esac
 
   test:
     if: "!(github.event_name == 'workflow_dispatch' && inputs.stats)"
