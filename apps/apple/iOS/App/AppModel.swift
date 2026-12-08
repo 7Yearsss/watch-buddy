@@ -895,7 +895,7 @@ enum BossLive {
         let running = Activity<BossActivityAttributes>.activities
         if view.bossPending != nil {
             guard running.isEmpty, let type = BattleScreen.pendingType(view) else { return }
-            let species = view.roster.first { $0.element == type }?.id ?? "pebble"
+            let species = "boss-\(type)"
             let d = view.display
             let attributes = BossActivityAttributes(
                 bossSpecies: species, bossType: type,

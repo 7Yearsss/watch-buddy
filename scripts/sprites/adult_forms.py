@@ -232,7 +232,54 @@ def build_resident(rid):
     sheet(frames).save(os.path.join(OUT, 'wild-%s.png' % rid), optimize=True)
 
 
-if __name__ == '__main__':
+# The weekly bosses (board ㉞): one creature per type, `wild-boss-<type>.png` (four idle frames) and, where the pack
+# has one, `wild-boss-<type>-attack.png` (three). (pack, number, faces left, hue to turn to or None).
+BOSSES = {
+    'grass': ('m', 3, True, None), 'water': ('a', 13, True, None), 'fire': ('m', 9, True, None),
+    'shadow': ('a', 10, False, None), 'ground': ('a', 16, True, None), 'flying': ('m', 16, True, None),
+    'fighting': ('a', 7, True, None), 'electric': ('a', 18, True, 26),
+}
+
+
+def build_boss(t):
+    pack, n, flip, hue = BOSSES[t]
+    FORMS['boss'] = (pack, n, flip)
+    front, idle, attack = source('boss')
+    d = 0 if hue is None else hue / 360 - (dominant(front) or 0)
+    def vivid(f):
+        from PIL import ImageEnhance
+        out = ImageEnhance.Color(f.convert('RGB')).enhance(2.2).convert('RGBA')
+        out.putalpha(f.getchannel('A'))
+        return out
+    recolour = (lambda fs: [vivid(turn(f, d)) for f in fs]) if d else (lambda fs: fs)
+    if idle:
+        idle_c, atk_c = recolour(idle), recolour(attack)
+        box = union(idle_c + atk_c)
+        s = scale_for(box[3] - box[1], box[2] - box[0])
+        idle_p = place(idle_c, flip, s, box)
+        atk_p = place(atk_c[1:4], flip, s, box)
+    else:
+        f0 = recolour([front])[0]
+        box = f0.getbbox()
+        s = scale_for(box[3] - box[1], box[2] - box[0])
+        base = place([f0], flip, s, box)[0]
+        idle_p = [base, base, shifted(base, 0, 1), shifted(base, 0, 1)]
+        atk_p = [shifted(base, -3, 0), shifted(base, 8, -2), shifted(base, 4, 0)]
+    sheet(idle_p).save(os.path.join(OUT, 'wild-boss-%s.png' % t), optimize=True)
+    sheet(atk_p).save(os.path.join(OUT, 'wild-boss-%s-attack.png' % t), optimize=True)
+
+
+# Where the fight is (board ㉞): the pack's three fields, `battle-field-<n>.png`.
+def build_fields():
+    for i in (1, 2, 3):
+        load(os.path.join(PACKS, 'mpw', 'backgrounds', 'background%d.png' % i)).save(os.path.join(OUT, 'battle-field-%d.png' % i), optimize=True)
+
+
+if __name__ == '__main__' and sys.argv[3:] == ['bosses']:
+    for t in BOSSES: build_boss(t)
+    build_fields()
+    print('ok', len(BOSSES), 'bosses')
+elif __name__ == '__main__':
     forms = [f for f in FORMS]
     for form in forms: build(form)
     for rid in RESIDENTS: build_resident(rid)

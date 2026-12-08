@@ -41,14 +41,13 @@ struct JournalBattle: View {
     private var pendingType: String? { BattleScreen.pendingType(view) }
 
     private var bossID: String {
-        let type = pendingType ?? view.battle?.opponentType ?? "ground"
-        return view.roster.first { $0.element == type }?.id ?? "pebble"
+        "boss-\(pendingType ?? view.battle?.opponentType ?? "ground")"
     }
 
     /// This week's boss, waiting (its type and how long until it comes), or the last fight with a replay.
     private var bossCard: some View {
         let type = pendingType ?? view.battle?.opponentType ?? "ground"
-        let id = view.roster.first { $0.element == type }?.id ?? "pebble"
+        let id = "boss-\(type)"
         let tint = Palette.type(type)
         let waiting = pendingType != nil
         return Button { model.showBattle = true } label: {

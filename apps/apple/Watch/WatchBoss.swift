@@ -402,7 +402,7 @@ struct WatchBossPage: View {
         }
         return shown.battle?.opponentType ?? "ground"
     }
-    private var bossID: String { shown.roster.first { $0.element == bossType }?.id ?? "pebble" }
+    private var bossID: String { "boss-\(bossType)" }
     private var tint: Color { Palette.type(bossType) }
     private var pet: PetFigure.Look { .init(shown.display) }
 }

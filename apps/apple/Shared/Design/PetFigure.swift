@@ -45,7 +45,7 @@ struct PetFigure: View {
     var dim = false
 
     var body: some View {
-        SpriteAnimation(sheet: sheet, frames: frames, fps: isPet ? action.fps : 4, size: size)
+        SpriteAnimation(sheet: sheet, frames: frames, fps: isPet || wildActs ? action.fps : 4, size: size)
             .modifier(Silhouette(on: dim || look == .wild(id: wildID, caught: false)))
             .overlay(alignment: .topTrailing) {
                 if case .pet(_, _, _, true) = look {
@@ -65,8 +65,14 @@ struct PetFigure: View {
         case .egg(let type): "egg-\(type)"
         case .pet(let starter, let stage, let variant, _):
             stage == "adult" ? "pet-\(starter)-adult-\(Self.adultKey(variant))-\(action.rawValue)" : "pet-\(starter)-\(stage)-\(action.rawValue)"
-        case .wild(let id, _): "wild-\(id)"
+        case .wild(let id, _): wildActs ? "wild-\(id)-\(action.rawValue)" : "wild-\(id)"
         }
+    }
+
+    /// A wild sheet with this action drawn too (the bosses' attacks); otherwise wild ones only idle.
+    private var wildActs: Bool {
+        guard case .wild(let id, _) = look, action != .idle else { return false }
+        return SpriteSheets.has("wild-\(id)-\(action.rawValue)")
     }
 
     /// Each path's first form (packages/engine/src/forms.ts ADULT_FORMS): what an adult looks like when only its path
@@ -84,10 +90,16 @@ struct PetFigure: View {
         return false
     }
 
-    private var frames: Int { isPet ? action.frames : 4 }
+    private var frames: Int { isPet || wildActs ? action.frames : 4 }
 }
 
 extension PetFigure.Look {
+    /// A weekly boss's type (`.wild(id: "boss-fire")` → "fire").
+    var bossType: String? {
+        guard case .wild(let id, _) = self, id.hasPrefix("boss-") else { return nil }
+        return String(id.dropFirst(5))
+    }
+
     init(_ d: PetDisplay) {
         self = .pet(starter: d.starter.rawValue, stage: d.stage.rawValue, variant: d.adultForm ?? d.adultVariant, shiny: d.shiny)
     }
@@ -143,6 +155,8 @@ enum SpriteSheets {
         frames[key] = cut
         return cut
     }
+
+    static func has(_ name: String) -> Bool { load(name) != nil }
 
     private static func load(_ name: String) -> CGImage? {
         if let cached = sheets[name] { return cached }

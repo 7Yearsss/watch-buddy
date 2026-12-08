@@ -49,11 +49,10 @@ struct BattleScreen: View {
         .statusBarHidden()
     }
 
-    /// The boss is drawn as the wild species of its type, bigger and darker.
+    /// The boss is its type's own creature (board ㉞, scripts/sprites/adult_forms.py BOSSES).
     private var boss: (id: String, type: String) {
         let type = Self.pendingType(view) ?? view.battle?.opponentType ?? "ground"
-        let id = view.roster.first { $0.element == type }?.id ?? "pebble"
-        return (id, type)
+        return ("boss-\(type)", type)
     }
 
     /// This week's boss type. Read through JSON: the generator renames a field called `type`.
@@ -72,24 +71,43 @@ struct BattleScreen: View {
                 center: .init(x: 0.5, y: 0.3), startRadius: 20, endRadius: 640
             )
         } else {
-            BattleField(dim: stage == .result)
+            BattleField(dim: stage == .result, type: boss.type)
         }
     }
 }
 
-/// Where the fight is played: a flat sky and a field with a dark edge where the grass starts, like the pixel games it
-/// borrows from. Dimmed under the result.
+/// Where the fight is played: the boss's own ground (board ㉞: a meadow, a beach or the snow, from the creature pack),
+/// or without one a flat sky and a field with a dark edge where the grass starts. Dimmed under the result.
 struct BattleField: View {
     var dim = false
+    /// The boss's type: picks the ground.
+    var type: String? = nil
+
+    /// Meadow for the land's types, the beach for water, fire and storms, the snow for the sky and the dark.
+    static func field(_ type: String?) -> String? {
+        switch type {
+        case "grass", "ground", "fighting": "battle-field-1"
+        case "water", "fire", "electric": "battle-field-2"
+        case "flying", "shadow": "battle-field-3"
+        default: nil
+        }
+    }
 
     var body: some View {
         GeometryReader { geo in
             ZStack(alignment: .top) {
-                Color(red: 0.61, green: 0.81, blue: 0.91)
-                VStack(spacing: 0) {
-                    Spacer().frame(height: geo.size.height * 0.4)
-                    Rectangle().fill(Color(red: 0.36, green: 0.56, blue: 0.27)).frame(height: 4)
-                    Color(red: 0.56, green: 0.77, blue: 0.42)
+                if let name = Self.field(type), let ui = UIImage(named: name) {
+                    Image(uiImage: ui).interpolation(.none).resizable().scaledToFill()
+                        .frame(width: geo.size.width, height: geo.size.height).clipped()
+                    // The bars over the top stay legible on the bright sky and the snow.
+                    LinearGradient(colors: [.black.opacity(0.35), .clear], startPoint: .top, endPoint: .init(x: 0.5, y: 0.22))
+                } else {
+                    Color(red: 0.61, green: 0.81, blue: 0.91)
+                    VStack(spacing: 0) {
+                        Spacer().frame(height: geo.size.height * 0.4)
+                        Rectangle().fill(Color(red: 0.36, green: 0.56, blue: 0.27)).frame(height: 4)
+                        Color(red: 0.56, green: 0.77, blue: 0.42)
+                    }
                 }
                 Color(red: 0.19, green: 0.12, blue: 0.09).opacity(dim ? 0.55 : 0)
             }
@@ -795,7 +813,7 @@ struct BattleReplayView: View {
         let won = bossDown && !boss
         let action: PetFigure.Action = attacking ? .attack : petDown ? .sleepy : won ? .happy : petWasHit ? .hit : .idle
         let figure = boss
-            ? AnyView(PetFigure(look: foe, size: 170).scaleEffect(x: -1))
+            ? AnyView(PetFigure(look: foe, size: 170, action: attacking ? .attack : .idle).scaleEffect(x: -1))
             : AnyView(PetFigure(look: .init(display), size: 160, action: action))
         // The pet that lost slumps: greys out, sinks and leans, but stays (it's resting, not gone).
         let slump = !boss && petDown
@@ -1150,7 +1168,7 @@ struct BattleResult: View {
 
     var body: some View {
         ZStack {
-            BattleField(dim: true).ignoresSafeArea()
+            BattleField(dim: true, type: foe.bossType).ignoresSafeArea()
             if replay.won {
                 Fireworks().ignoresSafeArea()
                 ConfettiBurst().ignoresSafeArea()
