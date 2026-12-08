@@ -739,7 +739,7 @@ struct DayCard: View {
         let r = value / usual
         if r >= 1.1 { return Trend(icon: "arrow.up", color: Palette.good, name: "比平时多") }
         if r <= 0.9 { return Trend(icon: "arrow.down", color: Palette.bad, name: "比平时少") }
-        return Trend(icon: "equal", color: Tone.muted, name: "和平时差不多")
+        return Trend(icon: "equal", color: Palette.muted, name: "和平时差不多")
     }
 
     /// A measure: its icon and name, the number, and how it sat against your usual.
