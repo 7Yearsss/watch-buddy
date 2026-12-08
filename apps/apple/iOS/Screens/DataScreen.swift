@@ -117,7 +117,7 @@ struct DataScreen: View {
                 if !nights.isEmpty {
                     VStack(alignment: .leading, spacing: 12) {
                         SectionHeader(title: "睡眠", trailing: SleepChart.average(nights).map(SleepChart.duration))
-                        SleepChart(nights: nights, goodAt: view.beanRules.map { Double($0.goodNightAt) })
+                        SleepChart(nights: nights, goodAt: view.beanRules.map { Double($0.goodNightAt) }, band: JournalToday.band(view.fitness?.usualRange.sleepMinutes))
                             .frame(height: 180)
                             .surface()
                     }
@@ -200,6 +200,8 @@ struct SleepChart: View {
     let nights: [Night]
     /// The sleep a good night needs (the rule that earns its beans); nights that reached it are drawn full.
     var goodAt: Double? = nil
+    /// Your usual nights (the middle half of the last 28, minutes), shaded behind the bars.
+    var band: ClosedRange<Double>? = nil
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var shown = false
     @State private var selected: String?
@@ -228,6 +230,19 @@ struct SleepChart: View {
         let top = max(10, (nights.compactMap(\.minutes).max() ?? 0) / 60 + 1)
         let latest = nights.last?.date
         Chart {
+            if let band {
+                // One full-width slice per night, so the band runs edge to edge on the day axis.
+                ForEach(nights, id: \.date) { night in
+                    RectangleMark(x: .value("日期", Self.key(night)), yStart: .value("平常", band.lowerBound / 60), yEnd: .value("平常", band.upperBound / 60), width: .ratio(1))
+                        .foregroundStyle(Palette.faint.opacity(shown ? 0.25 : 0))
+                        .annotation(position: .overlay, alignment: .topTrailing, spacing: 2) {
+                            if night.date == latest {
+                                Text("平常").font(.caption2.weight(.semibold)).foregroundStyle(Tone.muted).opacity(shown ? 1 : 0)
+                            }
+                        }
+                        .accessibilityHidden(true)
+                }
+            }
             ForEach(nights, id: \.date) { night in
                 BarMark(
                     x: .value("日期", Self.key(night)),
@@ -275,7 +290,7 @@ struct SleepChart: View {
                         Text("好觉").font(.caption2.weight(.semibold)).foregroundStyle(Palette.good).opacity(shown ? 1 : 0)
                     }
                     .accessibilityHidden(true)
-            } else if let average {
+            } else if band == nil, let average {
                 RuleMark(y: .value("睡眠", average / 60))
                     .foregroundStyle(Palette.muted.opacity(shown ? 0.5 : 0))
                     .lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 4]))
