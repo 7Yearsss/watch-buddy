@@ -3,6 +3,7 @@
  * so the phone (during the day, from today so far) and the server (settling the day the next morning) agree.
  */
 import { WILD_ROSTER, type WildSpecies } from "./encounter";
+import { goodNight } from "./night";
 import { createRng, type Rng } from "./rng";
 import type { EchoScores, ElementType } from "./types";
 
@@ -207,9 +208,9 @@ export const FRIEND_ODDS = 0.35;
 
 /** Heartbeat beans a day earns (docs/design/18, "货币和小店"): one per 1,000 steps (up to 15), five for a night's sleep
  * of seven hours or more, five for a workout of twenty minutes or more. */
-export function dayBeans(day: { steps?: number; sleepMinutes?: number; cardioMinutes?: number; strengthMinutes?: number; highIntensityMinutes?: number }): number {
+export function dayBeans(day: { steps?: number; sleepMinutes?: number; cardioMinutes?: number; strengthMinutes?: number; highIntensityMinutes?: number }, usualSleep?: number): number {
   const steps = Math.min(15, Math.floor((day.steps ?? 0) / 1000));
-  const sleep = (day.sleepMinutes ?? 0) >= 420 ? 5 : 0;
+  const sleep = goodNight(day.sleepMinutes, usualSleep) ? 5 : 0;
   const workout = (day.cardioMinutes ?? 0) + (day.strengthMinutes ?? 0) + (day.highIntensityMinutes ?? 0) >= 20 ? 5 : 0;
   return steps + sleep + workout;
 }

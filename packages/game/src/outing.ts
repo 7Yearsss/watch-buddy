@@ -3,7 +3,7 @@
  * that drift down with real time and only change how it looks, and outings from the notice board — work for beans,
  * classes for its battle stats. Beans buy things, never growth.
  */
-import { STATS, type Stat } from "@pulseling/engine";
+import { nightGrade, STATS, usualSleep, type Stat } from "@pulseling/engine";
 import type { GameState } from "./state";
 import { CARE_SLOW, roomCare, STARTER_ROOM } from "./room";
 
@@ -144,7 +144,7 @@ export function gradeFor(s: GameState): "A" | "B" | "C" {
   const last = s.history.filter((d) => d.date < s.today).at(-1);
   const m = last?.sleepMinutes;
   if (m === undefined || m === null) return "B";
-  return m >= 420 ? "A" : m >= 360 ? "B" : "C";
+  return { good: "A", ok: "B", short: "C" }[nightGrade(m, usualSleep(s.history, last!.date))] as "A" | "B" | "C";
 }
 
 export class OutingRefusal extends Error {

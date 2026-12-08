@@ -21,6 +21,6 @@ export function visits(inputJSON: string): string {
 }
 
 /** Heartbeat beans today has earned so far. */
-export function beans(todayJSON: string): number {
-  return dayBeans(JSON.parse(todayJSON) as DailyHealth);
+export function beans(todayJSON: string, usualSleep?: number): number {
+  return dayBeans(JSON.parse(todayJSON) as DailyHealth, typeof usualSleep === "number" && usualSleep > 0 ? usualSleep : undefined);
 }

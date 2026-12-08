@@ -1,4 +1,4 @@
-import type { EchoType, Stat } from "@pulseling/engine";
+import { nightGrade, usualSleep, type EchoType, type Stat } from "@pulseling/engine";
 import type { GameState } from "./state";
 import { speciesMsg } from "./text";
 import { SURPRISE_ICON } from "./surprise";
@@ -49,7 +49,7 @@ export function morningCard(s: GameState, progress: number, threshold: number, l
   const night: MorningCard["night"] =
     sleep === undefined
       ? { icon: "none", text: T(msg("card.night.none")) }
-      : { icon: sleep >= 420 ? "good" : sleep >= 360 ? "ok" : "short", text: T(hm(sleep)) };
+      : { icon: nightGrade(sleep, usualSleep(s.history, day.date)), text: T(hm(sleep)) };
 
   const ranked = (Object.entries(result.echoes) as [EchoType, number][])
     .filter(([, v]) => v > 0.15)

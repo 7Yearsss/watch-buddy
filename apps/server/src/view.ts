@@ -77,7 +77,7 @@ import {
   landOpen,
   LANDS,
 } from "@pulseling/game";
-import { adultForm, ADULT_FORMS, computeBaseline, ECHO_TYPES, STEP_GROWTH, TYPE_SKILL, WEAKNESS_BONUS, addDays, getSkill, stageThreshold, knownSkills, petStats, petTypes, RARITIES, ALL_WILD, LIKES, LURE_SPOTS, SPOT_STAGE, weeklyEnergy, weeklyEnergyFraction, prepEffects, PREP, chargeOf, WEAK_CHARGE } from "@pulseling/engine";
+import { adultForm, ADULT_FORMS, computeBaseline, ECHO_TYPES, STEP_GROWTH, TYPE_SKILL, WEAKNESS_BONUS, addDays, getSkill, stageThreshold, knownSkills, petStats, petTypes, RARITIES, ALL_WILD, LIKES, LURE_SPOTS, SPOT_STAGE, weeklyEnergy, weeklyEnergyFraction, prepEffects, PREP, chargeOf, WEAK_CHARGE, usualSleep } from "@pulseling/engine";
 
 const REPLY_IDS: ReplyId[] = ["pet", "cheer", "sleep-early", "move", "tired"];
 const STAT_IDS = ["hp", "recovery", "attack", "speed", "defense"] as const;
@@ -126,7 +126,8 @@ function usual(s: GameState) {
     strengthMinutes: r(b.weekly.strengthMinutes / 7, 10),
     cardioMinutes: r(b.weekly.cardioMinutes / 7, 10),
     highHrZoneMinutes: r(b.weekly.highHrZoneMinutes / 7, 10),
-    sleepMinutes: r(nights.length ? nights.reduce((a, x) => a + x, 0) / nights.length : 450),
+    // The same usual night the rules use (engine night.ts), so "more than usual" means one thing everywhere.
+    sleepMinutes: r(usualSleep(s.history, s.today) ?? (nights.length ? nights.reduce((a, x) => a + x, 0) / nights.length : 450)),
     deepSleepRatio: r(b.daily.deepSleepRatio, 1000),
     nightHrvMs: r(b.nightHrvMs, 10),
   };

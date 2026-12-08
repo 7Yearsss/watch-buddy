@@ -1,4 +1,4 @@
-import type { DailyHealth, EchoType, Personality } from "@pulseling/engine";
+import { goodNight, type DailyHealth, type EchoType, type Personality } from "@pulseling/engine";
 import { typeMsg } from "./text";
 import { cat, lines, msg, type Msg } from "./i18n";
 import { zh } from "./copy/zh";
@@ -16,9 +16,9 @@ export const replyLine = (p: Personality, id: ReplyId): Msg => msg(`reply.${id}.
 
 export type PromiseKind = "sleep" | "move";
 
-export function promiseKept(kind: PromiseKind, day: DailyHealth): boolean {
+export function promiseKept(kind: PromiseKind, day: DailyHealth, usual?: number): boolean {
   if (!day.worn) return false;
-  if (kind === "sleep") return (day.sleepMinutes ?? 0) >= 420;
+  if (kind === "sleep") return goodNight(day.sleepMinutes, usual);
   return (day.cardioMinutes ?? 0) + (day.strengthMinutes ?? 0) + (day.highIntensityMinutes ?? 0) >= 20 || (day.steps ?? 0) >= 10000;
 }
 

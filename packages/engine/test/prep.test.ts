@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { PREP, prepCharges, prepEffects, simulateBattle } from "../src";
+import { goodNight, nightGrade, PREP, prepCharges, prepEffects, simulateBattle } from "../src";
 import type { Combatant } from "../src";
 
 describe("boss prep (board ㊿)", () => {
@@ -30,5 +30,16 @@ describe("boss prep (board ㊿)", () => {
     const rests = r.log.filter((e) => e.skill === "rest");
     expect(rests.length).toBeLessThanOrEqual(1);
     if (rests[0]) expect(rests[0].actor).toBe("a");
+  });
+});
+
+describe("a good night", () => {
+  it("is seven hours, or half an hour over your own usual (never under five)", () => {
+    expect(goodNight(420)).toBe(true);
+    expect(goodNight(400)).toBe(false);
+    expect(goodNight(400, 360)).toBe(true);
+    expect(goodNight(290, 240)).toBe(false);
+    expect(nightGrade(350, 360)).toBe("ok");
+    expect(nightGrade(300, 380)).toBe("short");
   });
 });

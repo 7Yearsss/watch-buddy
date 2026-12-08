@@ -4,7 +4,7 @@
  * the usual time, twice the chance of the rare one. No sleep data (no watch): a small fish all the same. The first of
  * each kind goes into the tank in the room; the rest come out as fish, to eat or set out.
  */
-import { createRng, type DailyHealth } from "@pulseling/engine";
+import { createRng, goodNight, type DailyHealth } from "@pulseling/engine";
 import type { GameState } from "./state";
 
 export const FISH: { id: string; tier: number }[] = [
@@ -44,7 +44,7 @@ export function nightCatch(userId: string, morning: string, night: DailyHealth, 
   const sleep = night.sleepMinutes;
   if (typeof sleep === "number" && sleep > 0) {
     const us = usual("sleepMinutes");
-    if (sleep >= 420 || (us !== undefined && sleep > us + 15)) tier++;
+    if (goodNight(sleep, us)) tier++;
     const deep = night.deepSleepRatio;
     const ud = usual("deepSleepRatio");
     if (typeof deep === "number" && ud !== undefined && deep > ud * 1.05) tier++;

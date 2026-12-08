@@ -804,7 +804,7 @@ final class AppModel {
             }
         }
         echoesToday = RulesEngine.shared.todayEchoes(today, history: history)
-        beansToday = RulesEngine.shared.beans(today)
+        beansToday = RulesEngine.shared.beans(today, usualSleep: view?.usual?.sleepMinutes)
         refreshVisitors()
     }
 

@@ -422,6 +422,15 @@ var PulselingEngine = (() => {
   ];
   var ALL_WILD = [...WILD_ROSTER, ...RESIDENTS];
 
+  // packages/engine/src/night.ts
+  var GOOD_NIGHT = 420;
+  var FLOOR = 300;
+  var ABOVE_USUAL = 30;
+  function goodNight(sleep, usual) {
+    if (sleep === void 0) return false;
+    return sleep >= GOOD_NIGHT || usual !== void 0 && sleep >= FLOOR && sleep >= usual + ABOVE_USUAL;
+  }
+
   // packages/engine/src/lure.ts
   var LURE_SPOTS = ["fire", "pond", "garden", "rock"];
   var SPOT_TYPES = {
@@ -546,9 +555,9 @@ var PulselingEngine = (() => {
     return visits2.sort((a, b) => a.hour - b.hour);
   }
   var FRIEND_ODDS = 0.35;
-  function dayBeans(day) {
+  function dayBeans(day, usualSleep) {
     const steps = Math.min(15, Math.floor((day.steps ?? 0) / 1e3));
-    const sleep = (day.sleepMinutes ?? 0) >= 420 ? 5 : 0;
+    const sleep = goodNight(day.sleepMinutes, usualSleep) ? 5 : 0;
     const workout = (day.cardioMinutes ?? 0) + (day.strengthMinutes ?? 0) + (day.highIntensityMinutes ?? 0) >= 20 ? 5 : 0;
     return steps + sleep + workout;
   }
@@ -562,8 +571,8 @@ var PulselingEngine = (() => {
   function visits(inputJSON) {
     return JSON.stringify(dayVisits(JSON.parse(inputJSON)));
   }
-  function beans(todayJSON) {
-    return dayBeans(JSON.parse(todayJSON));
+  function beans(todayJSON, usualSleep) {
+    return dayBeans(JSON.parse(todayJSON), typeof usualSleep === "number" && usualSleep > 0 ? usualSleep : void 0);
   }
   return __toCommonJS(phone_exports);
 })();

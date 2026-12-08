@@ -37,6 +37,7 @@ import {
   runDailyTrial,
   runWeeklyBoss,
   prepCharges,
+  usualSleep,
   chargeOf,
   DUPLICATE_BEANS,
   echoRanking,
@@ -358,7 +359,7 @@ export function liveDay(prev: GameState, input: DayInput): GameState {
   s.pendingShort = null;
   for (const p of s.promises) {
     if (p.due !== date || p.kept !== undefined) continue;
-    p.kept = promiseKept(p.kind, day);
+    p.kept = promiseKept(p.kind, day, usualSleep(s.history, date));
     s.pendingLine = promiseLine(s.pet.personality, p.kind, p.kept);
     s.pendingShort = msg(p.kept ? "promise.kept.short" : "promise.missed.short");
     if (p.kept) {
@@ -450,7 +451,7 @@ export function liveDay(prev: GameState, input: DayInput): GameState {
   }
   // The day's visitors to what was set out, and the beans the day earned (docs/design/18).
   settleVisits(s, dayVisits({ userId: s.userId, date, spots: s.world.spots, echoes: settled.result.echoes, weekly: weeklyEnergyFraction(weeklyEnergy(s.results, date), E()), shinyOdds: rollCfg.encounter.shinyOdds, friends: residentFriends(s) }), date, morning);
-  s.world.beans += dayBeans(day);
+  s.world.beans += dayBeans(day, usualSleep(s.history, date));
   // Last night's rod: one left unreeled is brought in now, and tonight's goes down.
   if (s.world.rod && !s.world.rod.reeled) reelIn(s);
   s.world.rod = { date: morning, ...nightCatch(s.userId, morning, day, s.history.filter((d) => d.date < date)) };
