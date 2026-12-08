@@ -781,6 +781,8 @@ export function createApp(deps: Deps) {
   const talkFacts = (s: GameState): Facts => {
     const card = s.morning ? petView(s, "zh").card : null;
     return {
+      // what it's called, so "what's your name?" has an answer
+      名字: s.petName ?? petView(s, "zh").display.stageName,
       阶段: petView(s, "zh").display.stageName,
       昨晚: card?.night.text,
       昨天: card?.highlights,
@@ -884,6 +886,10 @@ export function createApp(deps: Deps) {
         s.pet.personality,
         { text, facts: talkFacts(s), notes: picked.map((n) => ({ id: n.id, text: n.text, kind: n.kind, until: n.until })), profile: prof?.text ?? null, recalled, turns, today: s.today, health: health?.facts ?? null },
         c.get("locale"),
+        (why) => {
+          console.warn("talk_fail", why);
+          void count(`fail:${why}`);
+        },
       );
       // a health answer that didn't pass still shows its numbers, not counted
       if (!out) await count(health?.basis.length ? "health_fallback" : "failed");

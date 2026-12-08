@@ -16,13 +16,36 @@ on:
         description: "Deploy to production after the tests pass"
         type: boolean
         default: true
+      stats:
+        description: "Only print how talk goes (the anonymous counts, docs/design/44 §3.4), no tests or deploy"
+        type: boolean
+        default: false
 
 concurrency:
   group: server-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
+  stats:
+    if: github.event_name == 'workflow_dispatch' && inputs.stats
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: apps/server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Talk counts
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx -y wrangler@4 d1 execute pulseling --remote --command "SELECT month, kind, n FROM talk_events ORDER BY month DESC, n DESC"
+
   test:
+    if: "!(github.event_name == 'workflow_dispatch' && inputs.stats)"
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

@@ -30,10 +30,17 @@ export function openAiGateway(url: string, key: string, model: string, fetchImpl
           }),
           signal: AbortSignal.timeout(8000),
         });
-        if (!res.ok) return null;
-        const data = (await res.json()) as { choices?: { message?: { content?: string } }[] };
-        return data.choices?.[0]?.message?.content?.trim() ?? null;
-      } catch {
+        if (!res.ok) {
+          // the status only, never the words (the Worker's logs, docs/design/44 §3.4)
+          console.warn("gateway", res.status);
+          return null;
+        }
+        const data = (await res.json()) as { choices?: { message?: { content?: string } }[]; error?: unknown };
+        const content = data.choices?.[0]?.message?.content?.trim();
+        if (!content) console.warn("gateway", "empty");
+        return content || null;
+      } catch (e) {
+        console.warn("gateway", e instanceof Error ? e.name : "error");
         return null;
       }
     },
@@ -133,18 +140,25 @@ const TALK_BANNED = new RegExp(
 /** "Studies show", "generally": allowed only when it was given reviewed lines to say them from (health-facts.ts). */
 const CLAIM = /研究|一般来说|一般來說|指南|科学|科學|research|stud(y|ies)|generally|guideline|science|一般的に|연구|일반적으로/i;
 
-/** The line if it's fit to show, otherwise null. `max` overrides the scene's length (a health answer runs longer). */
-export function check(scene: Scene, text: string | null, facts: Facts, lang: Lang = "zh", max = SCENES[scene].max): string | null {
-  if (!text) return null;
+/** The line if it's fit to show, otherwise why not (a short code: what failed, never the words around it). */
+export function verdict(scene: Scene, text: string | null, facts: Facts, lang: Lang = "zh", max = SCENES[scene].max): { line: string } | { why: string } {
+  if (!text) return { why: "empty" };
   const line = text.replace(/^["“”'「」\s]+|["“”'「」\s]+$/g, "").replace(/\s*\n\s*/g, " ");
-  if (!line || [...line].length > Math.round(max * ROOM[lang]) + 10) return null;
-  if (banned(line)) return null;
-  if (scene === "talk" && TALK_BANNED.test(line)) return null;
-  if (scene === "talk" && CLAIM.test(line) && !(Array.isArray(facts.知识) && facts.知识.length)) return null;
+  if (!line) return { why: "empty" };
+  if ([...line].length > Math.round(max * ROOM[lang]) + 10) return { why: "too_long" };
+  const word = line.match(BANNED)?.[0] ?? line.match(BANNED_EN)?.[0] ?? (scene === "talk" ? line.match(TALK_BANNED)?.[0] : undefined);
+  if (word) return { why: `word:${word}` };
+  if (scene === "talk" && CLAIM.test(line) && !(Array.isArray(facts.知识) && facts.知识.length)) return { why: "claim" };
   // every number it says has to be one it was given
   const given = new Set(JSON.stringify(facts).match(/\d+/g) ?? []);
-  for (const n of line.match(/\d+/g) ?? []) if (!given.has(n)) return null;
-  return line;
+  for (const n of line.match(/\d+/g) ?? []) if (!given.has(n)) return { why: "number" };
+  return { line };
+}
+
+/** The line if it's fit to show, otherwise null. `max` overrides the scene's length (a health answer runs longer). */
+export function check(scene: Scene, text: string | null, facts: Facts, lang: Lang = "zh", max = SCENES[scene].max): string | null {
+  const v = verdict(scene, text, facts, lang, max);
+  return "line" in v ? v.line : null;
 }
 
 export async function say(gateway: Gateway | undefined, scene: Scene, personality: string, facts: Facts, lang: Lang = "zh"): Promise<string | null> {
@@ -279,8 +293,12 @@ export function readTalk(raw: string | null): { reply: string; memory: unknown; 
 const WEEKDAYS = ["星期日", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六"];
 const weekday = (date: string) => WEEKDAYS[new Date(`${date}T12:00:00Z`).getUTCDay()]!;
 
-export async function talk(gateway: Gateway | undefined, personality: string, input: TalkInput, lang: Lang = "zh"): Promise<TalkOut | null> {
-  if (!gateway) return null;
+/** `failed` hears why each try didn't make it (a short code, for the anonymous counts and the logs). */
+export async function talk(gateway: Gateway | undefined, personality: string, input: TalkInput, lang: Lang = "zh", failed?: (why: string) => void): Promise<TalkOut | null> {
+  if (!gateway) {
+    failed?.("no_gateway");
+    return null;
+  }
   const { system, user } = talkPrompt(personality, input, lang);
   // numbers it may say: the ones in the facts, in what it remembers, and in what the owner just said
   const given: Facts = {
@@ -296,9 +314,18 @@ export async function talk(gateway: Gateway | undefined, personality: string, in
   const max = input.health ? 100 : SCENES.talk.max;
   const shown = input.notes.map((n) => n.id);
   for (let i = 0; i < 2; i++) {
-    const out = readTalk(await gateway.complete(system, user));
-    const reply = out && check("talk", out.reply, given, lang, max);
-    if (!reply) continue;
+    const raw = await gateway.complete(system, user);
+    const out = readTalk(raw);
+    if (!out) {
+      failed?.(raw ? "not_json" : "no_answer");
+      continue;
+    }
+    const v = verdict("talk", out.reply, given, lang, max);
+    if (!("line" in v)) {
+      failed?.(v.why);
+      continue;
+    }
+    const reply = v.line;
     let memory = saneMemory(out.memory, shown, input.today ?? "0000-00-00");
     // what it keeps goes through the same rules as what it says (no medical words, no numbers from nowhere)
     if (memory && memory.op !== "forget" && !check("talk", memory.text, given, lang)) memory = null;
