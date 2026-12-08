@@ -1577,13 +1577,31 @@ final class WorldEngine {
         return canvas?.image()
     }
 
-    /// The journal is open over the world: its own tune (the world's frames stop meanwhile, so this starts it once and
-    /// it loops; the world's music comes back with its frames).
-    func journalMusic() { sound.music(.journal) }
+    /// The journal is open over the world: its own tune instead of the world's. Kept as state, so anything that stops
+    /// the sound (a system alert, a full-screen page, the app leaving) can bring the right tune back (`resumeSound`).
+    var journalOpen = false {
+        didSet { if journalOpen != oldValue, journalOpen { sound.music(.journal) } }
+    }
 
+    /// Kept for the journal's open: same as setting `journalOpen`.
+    func journalMusic() { journalOpen = true }
+
+    /// The app left (background): everything off.
     func pause() {
         last = nil
         sound.stopAll()
+    }
+
+    /// The world's frames stop (the journal or a page over it): the world's own loops go quiet, the journal's tune
+    /// keeps playing.
+    func rest() {
+        last = nil
+        if journalOpen { sound.rain(0) } else { sound.stopAll() }
+    }
+
+    /// Back in front: the journal's tune again if it's open (the world's comes back with its frames).
+    func resumeSound() {
+        if journalOpen { sound.music(.journal) }
     }
 
     private func update(_ dt: Double) {
@@ -1613,7 +1631,7 @@ final class WorldEngine {
         if soundClock <= 0 {
             soundClock = 0.25
             sound.rain(rainLevel)
-            sound.music(time == .night ? .night : time == .dawn ? .dawn : .day)
+            sound.music(journalOpen ? .journal : time == .night ? .night : time == .dawn ? .dawn : .day)
         }
         flash = max(0, flash - dt * 2.2)
 

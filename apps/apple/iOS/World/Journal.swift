@@ -255,10 +255,11 @@ struct WorldHome: View {
             .onChange(of: stage) { _, s in
                 // Shut again with every stamp on the page: the first day is over.
                 if s == .shut, FirstDay.next(firstDay) == nil { firstDay = FirstDay.over }
-                // The world rests under the open book; the journal plays its own tune.
+                // The world rests under the open book; the journal plays its own tune (until it shuts).
+                engine?.journalOpen = s == .open
                 guard s == .open else { return }
                 if FirstDay.next(firstDay) == .book { firstDay = FirstDay.mark(firstDay, .book) }
-                Task { await Task.yield(); engine?.journalMusic() }
+                Task { await Task.yield(); engine?.resumeSound() }
             }
             .onChange(of: model.showSettings) { _, on in if on { show(.settings) } }
             .onChange(of: screenName, initial: true) { _, name in Analytics.screen(name) }

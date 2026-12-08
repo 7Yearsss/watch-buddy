@@ -130,9 +130,15 @@ struct WorldView: View {
         .onChange(of: bloom) { _, b in engine?.bloom = b }
         .onChange(of: goalMet) { _, g in engine?.goalMet = g }
         .onChange(of: look) { _, l in engine?.pet.sheet = Self.sheetBase(l) }
-        .onChange(of: scenePhase) { _, p in if p != .active { engine?.pause() } }
-        .onChange(of: active) { _, on in if !on { engine?.pause() } }
-        .onDisappear { engine?.pause() }
+        // Only leaving the app stops the sound; an alert, Control Center or a page over the world doesn't (it used to,
+        // and the journal's tune never came back).
+        .onChange(of: scenePhase) { _, p in
+            if p == .background { engine?.pause() } else if p == .active { engine?.resumeSound() }
+        }
+        .onChange(of: active) { _, on in if !on { engine?.rest() } }
+        .onDisappear { engine?.rest() }
+        // Back from a full-screen page: the journal's tune again if the book is open.
+        .onAppear { engine?.resumeSound() }
         .task(id: scenePhase) {
             // the real weather, now and every 20 minutes while it's open
             while scenePhase == .active && !Task.isCancelled {

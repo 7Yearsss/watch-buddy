@@ -46,6 +46,24 @@ final class WorldSound {
 
     init() {
         if enabled { OneShots.shared.warm(Self.common.map { "world-\($0)" }) }
+        #if !os(watchOS)
+        // A call, Siri or another app's audio stops the players; once it's over, the loops carry on where they were.
+        interruption = NotificationCenter.default.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { [weak self] note in
+            let ended = (note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt).flatMap(AVAudioSession.InterruptionType.init) == .ended
+            guard ended else { return }
+            MainActor.assumeIsolated { self?.resumeAfterInterruption() }
+        }
+        #endif
+    }
+
+    private var interruption: NSObjectProtocol?
+
+    private func resumeAfterInterruption() {
+        #if !os(watchOS)
+        try? AVAudioSession.sharedInstance().setActive(true)
+        #endif
+        if let track, !track.isPlaying { track.play() }
+        if let rainLoop, !rainLoop.isPlaying { rainLoop.play() }
     }
 
     private func prepare() {

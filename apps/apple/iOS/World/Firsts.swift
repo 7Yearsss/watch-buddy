@@ -59,6 +59,19 @@ enum Firsts {
         if let ui = UIImage(named: name) { Image(uiImage: ui).interpolation(.none).resizable().frame(width: size, height: size) }
     }
 
+    /// Its one-word name under the stamp.
+    static func word(_ kind: Kind) -> LocalizedStringKey {
+        switch kind {
+        case .work: "打工"
+        case .grade: "拿 A"
+        case .find: "带回"
+        case .boss: "Boss"
+        case .grow: "长大"
+        case .friend: "交友"
+        case .trip: "旅行"
+        }
+    }
+
     static func label(_ kind: Kind) -> LocalizedStringKey {
         switch kind {
         case .work: "第一次打工"
@@ -124,25 +137,36 @@ struct StampShelf: View {
 
     var body: some View {
         let have = Firsts.earned(raw)
-        HStack(spacing: 10) {
-            ForEach(Firsts.Kind.allCases, id: \.self) { kind in
-                let on = have.contains(kind)
-                ZStack {
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .strokeBorder(Paper.soft.opacity(0.5), style: StrokeStyle(lineWidth: 1.5, dash: [3, 3]))
-                    Firsts.glyph(kind, size: 24).opacity(on ? 0.35 : 1)
-                    if on, let seal = JournalArt.seal {
-                        Image(uiImage: seal).interpolation(.none).resizable().frame(width: 32, height: 32).rotationEffect(.degrees(-12))
-                    }
+        VStack(alignment: .leading, spacing: 10) {
+            SectionHeader(title: "第一次", trailing: "\(have.count)/\(Firsts.Kind.allCases.count)")
+            HStack(alignment: .top, spacing: 6) {
+                ForEach(Firsts.Kind.allCases, id: \.self) { kind in
+                    cell(kind, on: have.contains(kind))
                 }
-                .frame(maxWidth: .infinity)
-                .frame(height: 58)
-                .accessibilityElement()
-                .accessibilityLabel(Text(Firsts.label(kind)))
-                .accessibilityValue(on ? Text("完成") : Text(""))
             }
+            .padding(10)
+            .paperCard(padding: 0)
         }
-        .padding(10)
-        .paperCard(padding: 0)
+    }
+
+    /// The stamp's dashed box (sealed once it happened) and its one-word name.
+    private func cell(_ kind: Firsts.Kind, on: Bool) -> some View {
+        VStack(spacing: 4) {
+            ZStack {
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .strokeBorder(Paper.soft.opacity(0.5), style: StrokeStyle(lineWidth: 1.5, dash: [3, 3]))
+                Firsts.glyph(kind, size: 24).opacity(on ? 0.35 : 1)
+                if on, let seal = JournalArt.seal {
+                    Image(uiImage: seal).interpolation(.none).resizable().frame(width: 32, height: 32).rotationEffect(.degrees(-12))
+                }
+            }
+            .frame(height: 50)
+            Text(Firsts.word(kind)).font(.system(size: 10, weight: .semibold)).foregroundStyle(Paper.soft)
+                .lineLimit(1).minimumScaleFactor(0.7)
+        }
+        .frame(maxWidth: .infinity)
+        .accessibilityElement()
+        .accessibilityLabel(Text(Firsts.label(kind)))
+        .accessibilityValue(on ? Text("完成") : Text(""))
     }
 }
