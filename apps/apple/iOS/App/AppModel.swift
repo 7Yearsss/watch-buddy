@@ -77,8 +77,6 @@ final class AppModel {
     var pendingOpen: String?
     /// A friend whose island to go to (from their card on the Friends page): the book shuts, the iris takes you there.
     var pendingVisit: String?
-    /// Words said into the island's talk button and let go of without sending: the talk sheet puts them in its box.
-    var talkDraft: String?
 
     func openNotification(_ target: String) {
         switch target {

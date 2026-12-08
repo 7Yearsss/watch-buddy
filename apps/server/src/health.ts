@@ -23,9 +23,15 @@ const TOPIC_WORDS: Record<Topic, RegExp> = {
   week: /这周|這週|这星期|這星期|本周|本週|达标|達標|今週|이번 ?주|\b(this week|weekly|goals?)\b/i,
 };
 
+/** "How's my health / my data / how did I do": the morning's whole picture. */
+const OVERVIEW = /数据|數據|健康|身体怎么样|身體怎麼樣|データ|健康|데이터|건강|\b(health\w*|data|stats|how (did|was|am) i\b|how('?s| is) my (day|body|yesterday))/i;
+
 /** What a question is about, by its words; empty for small talk. */
 export function topics(text: string): Topic[] {
-  return (Object.keys(TOPIC_WORDS) as Topic[]).filter((t) => TOPIC_WORDS[t].test(text));
+  const named = (Object.keys(TOPIC_WORDS) as Topic[]).filter((t) => TOPIC_WORDS[t].test(text));
+  // "my health data", "how did I do": the whole picture, with anything named besides
+  if (OVERVIEW.test(text)) return [...new Set<Topic>(["ready", "sleep", "steps", ...named])];
+  return named;
 }
 
 // ---- The gate before the model (docs/design/44 §3.1) ----

@@ -2,14 +2,13 @@ import SwiftUI
 
 /// The island's talk button (docs/design/43 §9). Tap: the talk sheet, every line so far. Hold: say it straight to the
 /// pet, the way a voice message is held down — what it hears shows above the button as it comes; slide up-left to
-/// take it back, up-right to send it; let go where you are and the words go into the sheet's box to be fixed first.
+/// take it back; let go anywhere else (up-right, the send corner, or right where you are) and it is sent.
 /// The answer comes in the pet's own bubble over its head, in its voice.
 struct HoldToTalk: View {
     /// It can be held: this phone hears on-device and there are turns left today. Otherwise holding is a tap.
     let canHold: Bool
     let onTap: () -> Void
     let onSend: (String) -> Void
-    let onDraft: (String) -> Void
 
     @State private var voice = VoiceInput()
     @State private var holding = false
@@ -94,14 +93,14 @@ struct HoldToTalk: View {
             .onEnded { g in
                 defer { downAt = nil }
                 if holding {
-                    end(zone.map { $0 == .send ? .send : .cancel } ?? .draft)
+                    end(zone == .cancel ? .cancel : .send)
                 } else if !drifted {
                     onTap()
                 }
             }
     }
 
-    private enum End { case send, cancel, draft, none }
+    private enum End { case send, cancel, none }
 
     private func begin() {
         withAnimation(Motion.pop) { holding = true }
@@ -128,8 +127,6 @@ struct HoldToTalk: View {
                 withAnimation(reduceMotion ? Motion.base : .timingCurve(0.4, 0, 1, 1, duration: 0.5)) { flown = nil }
             }
             onSend(words)
-        case .draft where !words.isEmpty:
-            onDraft(words)
         default:
             break
         }

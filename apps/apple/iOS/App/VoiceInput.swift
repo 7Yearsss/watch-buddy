@@ -43,9 +43,11 @@ final class VoiceInput {
         Self.restoreAudio()
     }
 
-    private static func allowed() async -> Bool {
+    /// Off the main actor: Speech answers on a queue of its own, and a callback written in a main-actor function
+    /// would be held to the main actor and stop the app when called from there (Swift 6 checks it).
+    nonisolated private static func allowed() async -> Bool {
         let speech = await withCheckedContinuation { (c: CheckedContinuation<Bool, Never>) in
-            SFSpeechRecognizer.requestAuthorization { c.resume(returning: $0 == .authorized) }
+            SFSpeechRecognizer.requestAuthorization { @Sendable status in c.resume(returning: status == .authorized) }
         }
         guard speech else { return false }
         return await AVAudioApplication.requestRecordPermission()

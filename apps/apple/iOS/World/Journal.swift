@@ -417,11 +417,7 @@ struct WorldHome: View {
             HoldToTalk(
                 canHold: VoiceInput.available && model.talk.available && model.talk.left > 0 && !model.talk.thinking,
                 onTap: { talkShown = true },
-                onSend: sayOnIsland,
-                onDraft: { words in
-                    model.talkDraft = words
-                    talkShown = true
-                }
+                onSend: sayOnIsland
             )
             .chrome("talk", shown: !roomShown && stage == .shut)
             .opacity(roomShown || stage != .shut ? 0 : 1)

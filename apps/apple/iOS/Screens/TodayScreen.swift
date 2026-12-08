@@ -1371,13 +1371,6 @@ struct ChatSection: View {
                 }
             }
         }
-        // Said into the island's talk button and let go without sending: here to be fixed and sent.
-        .onAppear {
-            guard let draft = model.talkDraft else { return }
-            model.talkDraft = nil
-            typed = String(draft.prefix(model.talk.maxChars))
-            typing = true
-        }
         .animation(Motion.base, value: view.chatsLeft)
         .sensoryFeedback(.impact(weight: .light), trigger: sent)
         .sensoryFeedback(.impact(weight: .light, intensity: 0.6), trigger: landed)

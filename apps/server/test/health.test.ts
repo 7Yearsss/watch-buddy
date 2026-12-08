@@ -29,6 +29,10 @@ describe("what a question is about", () => {
     expect(topics("How was my HRV?")).toEqual(["heart"]);
     expect(topics("昨日の歩数は？")).toEqual(["steps"]);
     expect(topics("이번 주 운동 어때?")).toEqual(expect.arrayContaining(["train", "week"]));
+    // nothing named: the morning's whole picture
+    expect(topics("How is my healthy data yesterday?")).toEqual(["ready", "sleep", "steps"]);
+    expect(topics("看看我的身体数据")).toEqual(["ready", "sleep", "steps"]);
+    expect(topics("你今天怎么样")).toEqual([]);
     expect(topics("今天天气真好")).toEqual([]);
   });
 });
