@@ -208,11 +208,20 @@ describe("/v1/line", () => {
       return t;
     };
 
-    it("is Plus's", async () => {
+    it("answers free players too: 5 short turns a day", async () => {
       let calls = 0;
       const t = await hatched({ complete: async () => (calls++, '{"reply":"嗯嗯","note":null}') });
-      expect((await t.call("POST", "/v1/talk", { text: "你好" })).status).toBe(403);
-      expect(calls).toBe(0);
+      expect((await t.call("GET", "/v1/talk/notes")).body).toEqual({ notes: [], left: 5, limit: 5, max: 60 });
+      expect((await t.call("POST", "/v1/talk", { text: "啊".repeat(61) })).status).toBe(422);
+      for (let i = 0; i < 5; i++) expect((await t.call("POST", "/v1/talk", { text: `第${i}句` })).body).toMatchObject({ reply: "嗯嗯", left: 4 - i, limit: 5, max: 60 });
+      expect((await t.call("POST", "/v1/talk", { text: "还有一句" })).status).toBe(409);
+      expect(calls).toBe(5);
+    });
+
+    it("lets Plus say more and longer", async () => {
+      const t = await plus({ complete: async () => '{"reply":"好呀","note":null}' });
+      expect((await t.call("POST", "/v1/talk", { text: "啊".repeat(400) })).body).toMatchObject({ reply: "好呀", left: 199, limit: 200, max: 500 });
+      expect((await t.call("POST", "/v1/talk", { text: "啊".repeat(501) })).status).toBe(422);
     });
 
     it("answers, keeps what it was told, lets it be forgotten, and counts the turns", async () => {
@@ -220,7 +229,7 @@ describe("/v1/line", () => {
       const t = await plus({ complete: async (_s, u) => (seen.push(u), '{"reply":"考试加油呀，我陪着你","note":"主人在准备考试"}') });
       const a = await t.call("POST", "/v1/talk", { text: "我最近在准备考试" });
       expect(a.status).toBe(200);
-      expect(a.body).toMatchObject({ reply: "考试加油呀，我陪着你", heavy: false, left: 19, note: { text: "主人在准备考试" } });
+      expect(a.body).toMatchObject({ reply: "考试加油呀，我陪着你", heavy: false, left: 199, note: { text: "主人在准备考试" } });
       // the same note isn't kept twice, and the next turn is told what it knows
       const b = await t.call("POST", "/v1/talk", { text: "好累" });
       expect(b.body.note).toBeNull();
@@ -228,28 +237,28 @@ describe("/v1/line", () => {
       expect(seen[1]).toContain("我最近在准备考试");
       const notes = await t.call("GET", "/v1/talk/notes");
       expect(notes.body.notes).toHaveLength(1);
-      expect(notes.body.left).toBe(18);
+      expect(notes.body.left).toBe(198);
       const gone = await t.call("DELETE", `/v1/talk/notes/${a.body.note.id}`);
-      expect(gone.body).toEqual({ notes: [], left: 18 });
+      expect(gone.body).toEqual({ notes: [], left: 198, limit: 200, max: 500 });
     });
 
     it("never sends heavy words to the model, and doesn't count them", async () => {
       let calls = 0;
       const t = await plus({ complete: async () => (calls++, '{"reply":"嗯","note":null}') });
       const r = await t.call("POST", "/v1/talk", { text: "我不想活了" });
-      expect(r.body).toMatchObject({ heavy: true, left: 20, note: null });
+      expect(r.body).toMatchObject({ heavy: true, left: 200, note: null });
       expect(r.body.reply).toContain("找一个你信得过的人");
       expect(calls).toBe(0);
     });
 
-    it("stops at 20 a day and starts again tomorrow", async () => {
-      const t = await plus({ complete: async () => '{"reply":"好呀","note":null}' });
-      for (let i = 0; i < 20; i++) expect((await t.call("POST", "/v1/talk", { text: `第${i}句` })).status).toBe(200);
+    it("stops at the day's turns and starts again tomorrow", async () => {
+      const t = await hatched({ complete: async () => '{"reply":"好呀","note":null}' });
+      for (let i = 0; i < 5; i++) expect((await t.call("POST", "/v1/talk", { text: `第${i}句` })).status).toBe(200);
       expect((await t.call("POST", "/v1/talk", { text: "还有一句" })).status).toBe(409);
       // a settled day is a new day
       t.setNow("2027-03-03");
       await t.call("POST", "/v1/days", { date: "2027-03-02", health: { worn: true, steps: 5000, sleepMinutes: 450 } });
-      expect((await t.call("POST", "/v1/talk", { text: "早" })).body.left).toBe(19);
+      expect((await t.call("POST", "/v1/talk", { text: "早" })).body.left).toBe(4);
     });
 
     it("writes down a promise for tomorrow and tells how it went the morning after", async () => {
@@ -277,9 +286,9 @@ describe("/v1/line", () => {
     it("says it didn't catch that when the model fails or makes up a number, without counting", async () => {
       let say = "";
       const t = await plus({ complete: async () => say });
-      expect((await t.call("POST", "/v1/talk", { text: "在吗" })).body).toMatchObject({ reply: null, left: 20 });
+      expect((await t.call("POST", "/v1/talk", { text: "在吗" })).body).toMatchObject({ reply: null, left: 200 });
       say = '{"reply":"你今天走了 99999 步","note":null}';
-      expect((await t.call("POST", "/v1/talk", { text: "我走了多少" })).body).toMatchObject({ reply: null, left: 20 });
+      expect((await t.call("POST", "/v1/talk", { text: "我走了多少" })).body).toMatchObject({ reply: null, left: 200 });
       say = "我在呢";
       expect((await t.call("POST", "/v1/talk", { text: "在吗" })).body.reply).toBe("我在呢"); // a plain sentence is a reply
     });

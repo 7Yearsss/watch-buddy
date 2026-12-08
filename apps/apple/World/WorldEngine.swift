@@ -1078,6 +1078,15 @@ final class WorldEngine {
         }
     }
 
+    /// Its answer from the talk sheet, over its head too (the sheet's own bubble says it aloud, so no voice here).
+    func answer(_ text: String) {
+        guard !pet.unborn else { return }
+        // The bubble is one line: its first sentence, or the start of it.
+        let first = text.split(whereSeparator: { "。！？!?\n".contains($0) }).first.map(String.init) ?? text
+        let line = first.count <= 22 ? first : String(first.prefix(21)) + "…"
+        speech = (line, t, t + max(3, Murmurs.duration(line)))
+    }
+
     /// Says something to itself: the words float up over its head and the phone (if it can) says them in its voice.
     func murmur(_ text: String) {
         guard !quiet, !pet.unborn, speech == nil || t - (speech?.from ?? 0) > 1 else { return }

@@ -302,18 +302,27 @@ final class AppModel {
         return text
     }
 
-    /// Plus: say something to the pet and hear the server's answer; nil when this isn't Plus, offline, or it didn't catch that.
+    /// Say something to the pet and hear the server's answer (free and Plus, docs/design/43); nil when AI writing is
+    /// off, offline, or it didn't catch that.
     func talkRemote(_ text: String) async -> Talk? {
-        guard !demo, account?.plus == true, view?.aiOk == true, let r = try? await service.talk(text) else { return nil }
-        talkLeft = r.left
+        guard !demo, view?.aiOk == true, let r = try? await service.talk(text) else { return nil }
+        roomForTalk(left: r.left, limit: r.limit, max: r.max)
         if let note = r.note { talkNotes.append(note) }
         return r.reply == nil ? nil : r
     }
 
     func loadTalkNotes() async {
-        guard !demo, account?.plus == true, let r = try? await service.talkNotes() else { return }
+        guard !demo, view?.aiOk == true, let r = try? await service.talkNotes() else { return }
         talkNotes = r.notes
-        talkLeft = r.left
+        roomForTalk(left: r.left, limit: r.limit, max: r.max)
+    }
+
+    /// The day's turns and a turn's length, as the server counts them, for the talk box.
+    private func roomForTalk(left: Int, limit: Int, max: Int) {
+        talkLeft = left
+        talk.serverLeft = left
+        talk.limit = limit
+        talk.maxChars = max
     }
 
     /// Make it forget one thing (gone from the server too).
@@ -321,7 +330,7 @@ final class AppModel {
         talkNotes.removeAll { $0 == note }
         guard !demo, let r = try? await service.forgetTalkNote(note.id) else { return }
         talkNotes = r.notes
-        talkLeft = r.left
+        roomForTalk(left: r.left, limit: r.limit, max: r.max)
     }
 
     /// The pet's one look at this week against last (kept per Monday): nil until there are two weeks to set side by side.

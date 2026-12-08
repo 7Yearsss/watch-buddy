@@ -1138,6 +1138,7 @@ struct ChatSection: View {
     @State private var landed = 0
     @State private var hearts = 0
     @State private var yawns = 0
+    @State private var plusShown = false
     @Namespace private var space
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -1210,8 +1211,23 @@ struct ChatSection: View {
                         .focused($typing)
                         .submitLabel(.send)
                         .onSubmit(send)
-                        .padding(.horizontal, 14).frame(height: 40)
+                        // A turn is at most so many characters (free 60, Plus 500): the count shows near the end.
+                        .onChange(of: typed) { _, t in if t.count > model.talk.maxChars { typed = String(t.prefix(model.talk.maxChars)) } }
+                        .padding(.leading, 14)
+                        .padding(.trailing, typed.count >= model.talk.maxChars - 10 ? 52 : 14)
+                        .frame(height: 40)
                         .background(Tone.chip, in: .capsule)
+                        .overlay(alignment: .trailing) {
+                            if typed.count >= model.talk.maxChars - 10 {
+                                Text(verbatim: "\(typed.count)/\(model.talk.maxChars)")
+                                    .font(.caption2.weight(.semibold).monospacedDigit())
+                                    .foregroundStyle(typed.count >= model.talk.maxChars ? Palette.bad : Tone.muted)
+                                    .contentTransition(.numericText())
+                                    .padding(.trailing, 12)
+                                    .transition(.opacity)
+                            }
+                        }
+                        .animation(Motion.fast, value: typed.count >= model.talk.maxChars - 10)
                     Button(action: send) {
                         Image(systemName: "arrow.up").font(.headline.weight(.bold)).frame(width: 40, height: 40)
                     }
@@ -1221,6 +1237,20 @@ struct ChatSection: View {
                     .disabled(typed.isEmpty || model.talk.thinking)
                     .accessibilityLabel(Text("发送"))
                 }
+            } else if model.talk.available, model.account?.plus != true {
+                // Today's turns are used: tomorrow brings more, Plus talks on.
+                Button { plusShown = true } label: {
+                    HStack(spacing: 6) {
+                        Text("明天还能说 \(model.talk.limit) 句")
+                        Text(verbatim: "·").foregroundStyle(Tone.muted)
+                        Text("Plus 不限").foregroundStyle(Palette.accent)
+                    }
+                    .font(.subheadline.weight(.semibold))
+                    .frame(maxWidth: .infinity).frame(height: 40)
+                    .background(Tone.chip, in: .capsule)
+                }
+                .buttonStyle(PressScale())
+                .transition(.opacity)
             }
             if view.chatsLeft > 0 {
                 ScrollView(.horizontal, showsIndicators: false) {
@@ -1248,7 +1278,11 @@ struct ChatSection: View {
         .animation(Motion.base, value: view.chatsLeft)
         .sensoryFeedback(.impact(weight: .light), trigger: sent)
         .sensoryFeedback(.impact(weight: .light, intensity: 0.6), trigger: landed)
-        .task(id: model.account?.plus) { model.talk.plus = model.account?.plus == true }
+        .task(id: view.aiOk) {
+            model.talk.remote = view.aiOk == true
+            await model.loadTalkNotes()
+        }
+        .sheet(isPresented: $plusShown) { PlusSheet(model: model) }
         .task(id: view.chat.count) { await catchUp() }
         .task(id: landed) {
             // The reaction lasts a moment, then it settles.
@@ -1404,8 +1438,7 @@ extension ChatSection {
         let words = typed
         typed = ""
         Task {
-            model.talk.plus = model.account?.plus == true
-            await model.talk.say(words, view: view, remote: model.account?.plus == true ? { await model.talkRemote($0) } : nil)
+            await model.talk.say(words, view: view, remote: view.aiOk == true ? { await model.talkRemote($0) } : nil)
         }
     }
 }

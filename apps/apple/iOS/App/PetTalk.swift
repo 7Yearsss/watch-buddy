@@ -21,21 +21,25 @@ final class PetTalk {
         var promise: String? = nil
     }
 
-    static let perDay = 3
-    /// Plus talks to the server's model, 20 a day.
-    static let plusPerDay = 20
-    var plus = false
-    private var perDay: Int { plus ? Self.plusPerDay : Self.perDay }
+    /// Turns a day and characters a turn (docs/design/43), as the server last said: free 5 of 60, Plus more and
+    /// longer. The phone's own model (AI writing off) keeps to the free numbers.
+    var limit = 5
+    var maxChars = 60
+    /// Turns left today by the server's count (it counts every device), when it has said.
+    var serverLeft: Int?
+    /// The server's model may answer (AI writing allowed): everyone, free and Plus.
+    var remote = false
+    private var perDay: Int { limit }
 
     private(set) var lines: [Line] = []
     private(set) var thinking = false
     private var day = ""
 
-    var left: Int { max(0, perDay - lines.filter(\.mine).count) }
+    var left: Int { max(0, min(serverLeft ?? .max, perDay - lines.filter(\.mine).count)) }
 
     /// The on-device model can talk on this phone (iOS 26, Apple Intelligence on and ready).
     var available: Bool {
-        if plus { return true }
+        if remote { return true }
         #if canImport(FoundationModels)
         if #available(iOS 26, *) { return SystemLanguageModel.default.isAvailable }
         #endif
@@ -49,7 +53,7 @@ final class PetTalk {
         let words = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !words.isEmpty, left > 0, !thinking else { return }
         load()
-        lines.append(Line(mine: true, text: String(words.prefix(80))))
+        lines.append(Line(mine: true, text: String(words.prefix(maxChars))))
         save()
         thinking = true
         defer { thinking = false }

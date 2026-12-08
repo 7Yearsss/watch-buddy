@@ -131,7 +131,10 @@ const err = (description: string) => ({ content: { "application/json": { schema:
 const json = <T extends z.ZodType>(schema: T, description: string) => ({ content: { "application/json": { schema } }, description });
 const body = <T extends z.ZodType>(schema: T) => ({ body: { content: { "application/json": { schema } }, required: true } });
 const authed = { security: [{ bearer: [] }] };
-const TALKS_PER_DAY = 20;
+/** Talking with it (docs/design/43): everyone gets the model's answers; free has a few short turns a day, Plus talks on
+ * (a quiet ceiling against abuse, never shown) with longer turns. */
+const TALK = { free: { turns: 5, chars: 60, notes: 30 }, plus: { turns: 200, chars: 500, notes: 200 } } as const;
+const talkTier = (s: GameState) => (s.trial === "active" ? TALK.plus : TALK.free);
 const promiseWords = (p: Promise_) => (p.kind === "steps" ? `走 ${p.target} 步` : p.kind === "sleep" ? `睡够 ${Math.floor(p.target / 60)} 小时${p.target % 60 ? ` ${p.target % 60} 分` : ""}` : "运动一次");
 /** Did that day's numbers keep the promise? Undefined when the day wasn't worn (nothing to check). */
 const promiseKept = (p: Promise_, d: DailyHealth | undefined): boolean | undefined => {
@@ -140,7 +143,6 @@ const promiseKept = (p: Promise_, d: DailyHealth | undefined): boolean | undefin
   if (p.kind === "sleep") return (d.sleepMinutes ?? 0) >= p.target;
   return (d.cardioMinutes ?? 0) + (d.strengthMinutes ?? 0) + (d.intervalMinutes ?? 0) + (d.highIntensityMinutes ?? 0) >= 10;
 };
-const TALK_NOTES_MAX = 20;
 const errors = { 403: err("Plus only"), 401: err("Missing or unknown token"), 404: err("No pet yet"), 409: err("Conflicts with the current game"), 422: err("Invalid input") };
 
 export function createApp(deps: Deps) {
@@ -741,14 +743,16 @@ export function createApp(deps: Deps) {
       出门: card?.expedition ? { 地方: card.expedition.placeName, 带回: card.expedition.itemName } : undefined,
     };
   };
-  const talksLeft = async (userId: string, today: string) => TALKS_PER_DAY - (await store.talkTurns(userId, today)).filter((t) => t.day === today).length;
+  const talksLeft = async (userId: string, s: GameState) => Math.max(0, talkTier(s).turns - (await store.talkTurns(userId, s.today)).filter((t) => t.day === s.today).length);
+  /** The day's turns and how long one may be, for the client to show before it sends. */
+  const talkRoom = async (userId: string, s: GameState) => ({ left: await talksLeft(userId, s), limit: talkTier(s).turns, max: talkTier(s).chars });
 
   app.openapi(
     createRoute({
       method: "post",
       path: "/v1/talk",
       operationId: "talk",
-      summary: "Say something to the pet and hear it back (Plus, 20 a day)",
+      summary: "Say something to the pet and hear it back (free: 5 a day of up to 60 characters; Plus: longer and without a shown limit)",
       description:
         "Typed words, an answer from the model in the pet's voice, checked like every other line. Heavy words never reach the model: " +
         "the answer is a fixed gentle one (`heavy`), not counted. A model failure gives `reply: null`, not counted. It may keep one note about the owner (at most 20, each deletable).",
@@ -760,20 +764,22 @@ export function createApp(deps: Deps) {
       const userId = c.get("userId");
       const { text } = c.req.valid("json");
       const s = (await load(userId)).state;
-      if (s.trial !== "active") throw new ApiFailure(403, "plus_only", "Talking is for Plus");
       if (s.aiOk !== true) throw new ApiFailure(403, "ai_off", "Writing with AI is switched off");
-      const left = await talksLeft(userId, s.today);
+      const tier = talkTier(s);
+      if ([...text].length > tier.chars) throw new ApiFailure(422, "too_long", `At most ${tier.chars} characters`);
+      const room = await talkRoom(userId, s);
+      const left = room.left;
       if (left <= 0) throw new ApiFailure(409, "no_talks", "No turns left today");
-      if (isHeavy(text)) return c.json({ reply: heavyReply(c.get("locale")), heavy: true, left, note: null, promise: null }, 200);
+      if (isHeavy(text)) return c.json({ reply: heavyReply(c.get("locale")), heavy: true, ...room, note: null, promise: null }, 200);
       const turns = (await store.talkTurns(userId, addDays(s.today, -1))).slice(-6).map((t) => ({ you: t.you, it: t.it }));
       const notes = (await store.talkNotes(userId)).map((n) => n.text);
       const out = await talk(deps.gateway, s.pet.personality, { text, facts: talkFacts(s), notes, turns }, c.get("locale"));
-      if (!out) return c.json({ reply: null, heavy: false, left, note: null, promise: null }, 200);
+      if (!out) return c.json({ reply: null, heavy: false, ...room, note: null, promise: null }, 200);
       await store.addTalkTurn(userId, s.today, text, out.reply, addDays(s.today, -1));
-      const note = out.note && !notes.includes(out.note) ? await store.addTalkNote(userId, out.note, s.today, TALK_NOTES_MAX) : null;
+      const note = out.note && !notes.includes(out.note) ? await store.addTalkNote(userId, out.note, s.today, tier.notes) : null;
       // what it was promised for tomorrow, to be checked against the real day the morning after
       if (out.promise) await store.addTalkPromise(userId, { day: addDays(s.today, 1), ...out.promise });
-      return c.json({ reply: out.reply, heavy: false, left: left - 1, note, promise: out.promise ? promiseWords(out.promise) : null }, 200);
+      return c.json({ reply: out.reply, heavy: false, ...room, left: left - 1, note, promise: out.promise ? promiseWords(out.promise) : null }, 200);
     },
   );
 
@@ -782,7 +788,7 @@ export function createApp(deps: Deps) {
     async (c) => {
       const userId = c.get("userId");
       const s = (await load(userId)).state;
-      return c.json({ notes: await store.talkNotes(userId), left: await talksLeft(userId, s.today) }, 200);
+      return c.json({ notes: await store.talkNotes(userId), ...(await talkRoom(userId, s)) }, 200);
     },
   );
 
@@ -800,7 +806,7 @@ export function createApp(deps: Deps) {
       const userId = c.get("userId");
       await store.deleteTalkNote(userId, c.req.valid("param").id);
       const s = (await load(userId)).state;
-      return c.json({ notes: await store.talkNotes(userId), left: await talksLeft(userId, s.today) }, 200);
+      return c.json({ notes: await store.talkNotes(userId), ...(await talkRoom(userId, s)) }, 200);
     },
   );
 

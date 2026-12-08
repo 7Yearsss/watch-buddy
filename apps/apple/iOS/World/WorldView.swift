@@ -79,7 +79,9 @@ struct WorldView: View {
         .ignoresSafeArea()
         .accessibilityElement()
         .accessibilityLabel("小世界")
-        .overlay { if let engine { SpeechOverlay(engine: engine, running: scenePhase == .active && active) } }
+        // Over the whole screen like the world itself: inside the safe area its origin sat a status bar lower than the
+        // world's, and the bubble landed on the pet's face instead of over its head.
+        .overlay { if let engine { SpeechOverlay(engine: engine, running: scenePhase == .active && active).ignoresSafeArea() } }
         .onAppear {
             if engine == nil {
                 let e = WorldEngine(petSheet: Self.sheetBase(look), island: island, host: host)

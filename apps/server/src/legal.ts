@@ -27,7 +27,7 @@ const zh = page(
 <li><b>天气</b>：只有"晴、雨、雪"这样的天气种类，用来决定第二天的野怪。打开“真实天气”后，手机会把约 10 公里精度的大概位置直接发给 Open-Meteo 查天气；我们的服务器收不到、也不保存位置。</li>
 <li><b>使用统计</b>：打开了哪些页面、在哪一步离开这类匿名事件，通过 PostHog（美国）统计，只关联匿名账号，不含名字和任何健康数值，IP 不保存。用来改进 App。</li>
 <li><b>灯塔</b>：所有人一起点亮的灯塔只记每周一共多少盏灯，不记是谁。</li>
-<li><b>宠物的话</b>：宠物每天说的话（早上的话、明信片、周信、一周的观察）会保存下来，同一天看到的永远是同一句。如果你是 Plus 用户并和宠物打字聊天，还会保存最近两天的对话，以及宠物记住的、你告诉过它的事（最多 20 条，在 App 里能看到，也能逐条删除）。</li>
+<li><b>宠物的话</b>：宠物每天说的话（早上的话、明信片、周信、一周的观察）会保存下来，同一天看到的永远是同一句。如果你和宠物打字聊天，还会保存最近两天的对话，以及宠物记住的、你告诉过它的事（免费最多 30 条，Plus 最多 200 条；在 App 里能看到，也能逐条删除）。</li>
 </ul>
 <h2>宠物的话是怎么写出来的</h2>
 <p>宠物的话由第三方的 AI 模型服务写出来，只在你在 App 里同意之后才会这样做；不同意或在设置里关掉“AI 写”，宠物就只说 App 自带的话。写之前，我们只发过去一小段文字：当天的结论（比如"睡了七个多小时""这周走得比上周多"）、游戏里发生的事、宠物的性格；聊天时还有你打的那句话、宠物记得的事和刚才的几句对话。不会发送你的账号标识、姓名、邮箱，也不发送逐分钟的数据。写好的话我们会先检查，不合适的不会显示。</p>
@@ -61,7 +61,7 @@ const en = page(
 <li><b>Weather</b>: only the kind of sky (clear, rain, snow), to choose the next morning's wild monsters. With "Real weather" on, the phone sends an approximate location (about 10 km) straight to Open-Meteo to look up the sky; our server never receives or keeps a location.</li>
 <li><b>Usage statistics</b>: anonymous events such as which pages were opened and where people leave, counted with PostHog (US), tied only to the anonymous account, never to a name or any health number; IP addresses are not kept. Used to improve the app.</li>
 <li><b>The lighthouse</b>: the lighthouse everyone lights together counts only how many lights each week has, not whose.</li>
-<li><b>The pet's words</b>: what the pet says each day (the morning line, postcards, the weekly letter, the week's observation) is kept, so a day always shows the same words. If you're a Plus user and type to your pet, we also keep the last two days of the conversation and what the pet remembers you telling it (at most 20 notes; you can read them in the app and delete each one).</li>
+<li><b>The pet's words</b>: what the pet says each day (the morning line, postcards, the weekly letter, the week's observation) is kept, so a day always shows the same words. If you type to your pet, we also keep the last two days of the conversation and what the pet remembers you telling it (at most 30 notes, or 200 with Plus; you can read them in the app and delete each one).</li>
 </ul>
 <h2>How the pet's words are written</h2>
 <p>The pet's words are written by a third-party AI model service, only after you allow it in the app; if you don't, or switch "Written by AI" off in Settings, the pet says only the app's own built-in lines. Before writing, we send it only a short piece of text: the day's conclusions (such as "slept a bit over seven hours" or "walked more than last week"), what happened in the game, and the pet's personality; in a chat, also the line you typed, what the pet remembers and the last few exchanges. We never send your account identifier, name or email, or any minute-by-minute data. We check every line before it's shown, and one that doesn't pass is dropped.</p>

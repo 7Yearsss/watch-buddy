@@ -35,6 +35,8 @@ struct WorldHome: View {
     /// The first evening with notifications never asked about: a bell rings by the pet's name.
     @State private var bell = false
     @State private var pocketShown = false
+    /// Talking with it (docs/design/43): the half sheet from the button between the book and the pocket.
+    @State private var talkShown = false
     /// Asked once, a moment after the island is up: may a third-party AI write the pet's words.
     @State private var aiAsk = false
     /// Last night's catch, once reeled in.
@@ -128,6 +130,20 @@ struct WorldHome: View {
             }
         }
         .overlay(alignment: .bottomTrailing) { if visit == nil { pocketButton.animation(Motion.pop, value: view.world?.pocket.isEmpty ?? true) } }
+        .overlay(alignment: .bottom) { if visit == nil { talkButton } }
+        .sheet(isPresented: $talkShown) {
+            ScrollView { ChatSection(model: model, view: model.view ?? view).padding(16) }
+                .scrollDismissesKeyboard(.interactively)
+                .presentationDetents([.medium, .large])
+                // The island stays up there and alive: its answer floats over its head too.
+                .presentationBackgroundInteraction(.enabled(upThrough: .medium))
+                .presentationBackground(.regularMaterial)
+        }
+        // Its answer, over its head on the island as well (the sheet's bubble already says it aloud).
+        .onChange(of: model.talk.lines.count) { old, new in
+            guard talkShown, new > old, let last = model.talk.lines.last, !last.mine else { return }
+            engine?.answer(last.text)
+        }
         .sheet(item: $lureSpot) { s in
             LureSheet(model: model, view: view, spot: s.id)
                 .presentationDetents([.medium, .large])
@@ -396,6 +412,25 @@ struct WorldHome: View {
             .transition(.scale(scale: 0.6).combined(with: .opacity))
             .accessibilityLabel(Text("口袋"))
             .accessibilityValue(Text("\(n)"))
+        }
+    }
+
+    /// Between the book and the pocket: talk with it.
+    @ViewBuilder
+    private var talkButton: some View {
+        if view.world != nil {
+            Button { talkShown = true } label: {
+                PixelIcon(name: "Talk", size: 30).frame(width: 52, height: 52)
+            }
+            .buttonStyle(PressScale())
+            .glassCircle()
+            .chrome("talk", shown: !roomShown && stage == .shut)
+            .opacity(roomShown || stage != .shut ? 0 : 1)
+            .allowsHitTesting(!roomShown && stage == .shut)
+            .animation(Motion.base, value: stage == .shut)
+            .padding(.bottom, 12)
+            .transition(.scale(scale: 0.6).combined(with: .opacity))
+            .accessibilityLabel(Text("说话"))
         }
     }
 

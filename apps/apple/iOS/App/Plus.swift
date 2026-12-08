@@ -45,7 +45,7 @@ struct PlusSheet: View {
                 if let v = model.view { LivePet(look: .init(v.display), size: 120, moves: v.moves) }
                 Text(verbatim: "Pulseling Plus").font(PixelFont.font(28))
                 VStack(alignment: .leading, spacing: 12) {
-                    Label("它会开口说话", systemImage: "bubble.left.and.text.bubble.right.fill")
+                    Label("想聊多久聊多久", systemImage: "bubble.left.and.text.bubble.right.fill")
                     Label("每周一封亲手写的信", systemImage: "envelope.fill")
                     Label("每月一份它写的月报", systemImage: "calendar")
                     Label("一年的故事", systemImage: "book.closed.fill")

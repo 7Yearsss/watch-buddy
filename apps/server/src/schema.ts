@@ -73,18 +73,20 @@ export const LineBody = z
   })
   .openapi("LineRequest");
 export const LineView = z.object({ text: z.string().nullable().openapi({ description: "The pet's line for today, or null: nothing extra to show" }) }).openapi("Line");
-export const TalkBody = z.object({ text: z.string().trim().min(1).max(80) }).openapi("TalkRequest");
+export const TalkBody = z.object({ text: z.string().trim().min(1).max(500) }).openapi("TalkRequest");
 const TalkNoteView = z.object({ id: z.string(), text: z.string(), at: z.string() });
 export const TalkView = z
   .object({
     reply: z.string().nullable().openapi({ description: "What it says back; null if it didn't catch that (not counted)" }),
     heavy: z.boolean().openapi({ description: "True when the reply is the fixed, gentle one for heavy words: the model never saw them" }),
     left: z.number().int().openapi({ description: "Turns left today" }),
+    limit: z.number().int().openapi({ description: "Turns a day (free 5; Plus a quiet ceiling)" }),
+    max: z.number().int().openapi({ description: "Characters one turn may have (free 60, Plus 500)" }),
     note: TalkNoteView.nullable().openapi({ description: "Something it kept from this turn" }),
     promise: z.string().nullable().openapi({ description: "A promise it wrote down for tomorrow, in words ('走 8000 步'), checked the morning after" }),
   })
   .openapi("Talk");
-export const TalkNotes = z.object({ notes: z.array(TalkNoteView), left: z.number().int() }).openapi("TalkNotes");
+export const TalkNotes = z.object({ notes: z.array(TalkNoteView), left: z.number().int(), limit: z.number().int(), max: z.number().int() }).openapi("TalkNotes");
 export const ChatBody = z.object({ reply: z.enum(["pet", "cheer", "sleep-early", "move", "tired"]) }).openapi("Chat");
 export const LoadoutBody = z.object({ skills: z.array(z.string()).length(4), tactic: z.enum(["aggressive", "balanced", "cautious"]) }).openapi("Loadout");
 const variant = z.enum(["pure", "flying", "fighting", "electric", "ground", "shadow", "dragon"]);

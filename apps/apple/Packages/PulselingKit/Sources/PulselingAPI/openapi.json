@@ -4325,6 +4325,14 @@
             "type": "integer",
             "description": "Turns left today"
           },
+          "limit": {
+            "type": "integer",
+            "description": "Turns a day (free 5; Plus a quiet ceiling)"
+          },
+          "max": {
+            "type": "integer",
+            "description": "Characters one turn may have (free 60, Plus 500)"
+          },
           "note": {
             "type": [
               "object",
@@ -4360,6 +4368,8 @@
           "reply",
           "heavy",
           "left",
+          "limit",
+          "max",
           "note",
           "promise"
         ]
@@ -4370,7 +4380,7 @@
           "text": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 80
+            "maxLength": 500
           }
         },
         "required": [
@@ -4404,11 +4414,19 @@
           },
           "left": {
             "type": "integer"
+          },
+          "limit": {
+            "type": "integer"
+          },
+          "max": {
+            "type": "integer"
           }
         },
         "required": [
           "notes",
-          "left"
+          "left",
+          "limit",
+          "max"
         ]
       },
       "Chat": {
@@ -6221,7 +6239,7 @@
     "/v1/talk": {
       "post": {
         "operationId": "talk",
-        "summary": "Say something to the pet and hear it back (Plus, 20 a day)",
+        "summary": "Say something to the pet and hear it back (free: 5 a day of up to 60 characters; Plus: longer and without a shown limit)",
         "description": "Typed words, an answer from the model in the pet's voice, checked like every other line. Heavy words never reach the model: the answer is a fixed gentle one (`heavy`), not counted. A model failure gives `reply: null`, not counted. It may keep one note about the owner (at most 20, each deletable).",
         "security": [
           {
