@@ -379,7 +379,7 @@ export const PetView = z
     dex: z.record(z.string(), z.unknown()),
     growth: z.array(z.object({ date, gain: z.number().int(), worn: z.boolean() })).openapi({ description: "The last 14 settled days, oldest first" }),
     roster: z
-      .array(z.object({ id: z.string(), element: z.string(), typeName: z.string(), rarity: z.string(), rarityStars: z.number().int(), name: z.string().nullable(), seen: z.boolean(), captured: z.boolean(), shiny: z.boolean(), seenOn: z.string().nullable(), caughtOn: z.string().nullable(), bio: z.string().nullable().openapi({ description: "A line about it, once caught" }), likes: z.object({ items: z.array(z.string()), spot: z.string().nullable(), when: z.string() }).nullable().openapi({ description: "What brings it to the island: things, a place (null: anywhere) and a time of day" }), land: z.string().nullable().optional().openapi({ description: "The place it lives in (met there, not lured home)" }) }))
+      .array(z.object({ id: z.string(), element: z.string(), typeName: z.string(), rarity: z.string(), rarityStars: z.number().int(), name: z.string().nullable(), seen: z.boolean(), captured: z.boolean(), shiny: z.boolean(), seenOn: z.string().nullable(), caughtOn: z.string().nullable(), how: z.enum(["beat", "visit", "greet", "egg"]).nullable().optional().openapi({ description: "How it joined" }), hearts: z.number().int().optional().openapi({ description: "Hearts with it (three befriend)" }), bio: z.string().nullable().openapi({ description: "A line about it, once caught" }), likes: z.object({ items: z.array(z.string()), spot: z.string().nullable(), when: z.string() }).nullable().openapi({ description: "What brings it to the island: things, a place (null: anywhere) and a time of day" }), land: z.string().nullable().optional().openapi({ description: "The place it lives in (met there, not lured home)" }) }))
       .openapi({ description: "Every wild species in dex order; name is null until first seen" }),
     dexNames: z.record(z.string(), z.string()).openapi({ description: "Species id → name" }),
     collection: z.array(z.object({ id: z.string(), name: z.string(), count: z.number().int() })),
@@ -436,7 +436,17 @@ export const PetView = z
     playedToday: z.boolean().openapi({ description: "Today's fruit game is done" }),
     bestCatch: z.number().int().openapi({ description: "Most fruit ever caught in one round" }),
     calendar: z
-      .array(z.object({ date, quality: z.number().int().openapi({ description: "0–100 against its own usual; -1 = watch not worn" }) }))
+      .array(
+        z.object({
+          date,
+          quality: z.number().int().openapi({ description: "0–100 against its own usual; -1 = watch not worn" }),
+          steps: z.number().int().optional().openapi({ description: "That day's steps" }),
+          sleep: z.number().int().optional().openapi({ description: "The night's sleep, minutes (none: no data)" }),
+          move: z.number().int().optional().openapi({ description: "Workout minutes (cardio, strength, high intensity)" }),
+          beans: z.number().int().optional().openapi({ description: "Heartbeat beans the day's living earned" }),
+          gain: z.number().int().optional().openapi({ description: "Growth the day earned" }),
+        }),
+      )
       .openapi({ description: "The last 84 settled days, oldest first (the Data page's calendar)" }),
     prep: z
       .object({

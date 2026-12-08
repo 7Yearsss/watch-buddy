@@ -415,6 +415,24 @@
                     "null"
                   ]
                 },
+                "how": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "beat",
+                    "visit",
+                    "greet",
+                    "egg",
+                    null
+                  ],
+                  "description": "How it joined"
+                },
+                "hearts": {
+                  "type": "integer",
+                  "description": "Hearts with it (three befriend)"
+                },
                 "bio": {
                   "type": [
                     "string",
@@ -887,6 +905,26 @@
                 "quality": {
                   "type": "integer",
                   "description": "0–100 against its own usual; -1 = watch not worn"
+                },
+                "steps": {
+                  "type": "integer",
+                  "description": "That day's steps"
+                },
+                "sleep": {
+                  "type": "integer",
+                  "description": "The night's sleep, minutes (none: no data)"
+                },
+                "move": {
+                  "type": "integer",
+                  "description": "Workout minutes (cardio, strength, high intensity)"
+                },
+                "beans": {
+                  "type": "integer",
+                  "description": "Heartbeat beans the day's living earned"
+                },
+                "gain": {
+                  "type": "integer",
+                  "description": "Growth the day earned"
                 }
               },
               "required": [

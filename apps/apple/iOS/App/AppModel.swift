@@ -103,6 +103,8 @@ final class AppModel {
     }
     /// Today so far, read on the phone (docs/design/11, "白天这层"); never uploaded.
     var stepsSoFar: Double?
+    /// Workout minutes so far today (cardio, strength, high intensity), for the today page's tile.
+    var moveSoFar: Double?
     /// Today so far against your usual, one echo per type (-1…1), worked out on the phone by the engine itself
     /// (RulesEngine). Never uploaded.
     var echoesToday: [String: Double] = [:]
@@ -786,7 +788,9 @@ final class AppModel {
         guard !demo, HealthReader.isAvailable, let input = try? await reader.dayInput(for: Self.dayString(.now)) else { return }
         stepsSoFar = input.steps
         if let hr = input.restingHr { restingHr = hr }
-        await refreshEchoes(today: DayRules.day(input))
+        let day = DayRules.day(input)
+        moveSoFar = (day.cardioMinutes ?? 0) + (day.strengthMinutes ?? 0)
+        await refreshEchoes(today: day)
     }
 
     /// The four weeks before today (the engine's baseline window), then today's echoes from them.

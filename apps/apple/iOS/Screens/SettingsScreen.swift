@@ -57,6 +57,9 @@ struct SettingsScreen: View {
                     }
                     if devMode {
                         group("Hook", "开发") {
+                            NavigationLink { UploadedRow(model: model) } label: {
+                                Text("昨天上传的一行").foregroundStyle(Paper.ink).frame(maxWidth: .infinity, alignment: .leading)
+                            }
                             Stepper(value: $previewStage, in: -1...7) {
                                 HStack {
                                     Text(verbatim: "Island stage").foregroundStyle(Paper.ink)

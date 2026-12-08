@@ -151,6 +151,8 @@ export interface DexEntry {
   seen: string;
   captured?: string;
   shiny?: boolean;
+  /** How it joined: beaten in the morning trial, a visitor at home, greeted out in a place, or hatched from a trip egg. */
+  how?: "beat" | "visit" | "greet" | "egg";
 }
 
 export interface GameState {
@@ -439,6 +441,7 @@ export function liveDay(prev: GameState, input: DayInput): GameState {
     if (trial.captured) {
       if (!entry.captured) {
         entry.captured = morning;
+        entry.how = "beat";
         newSpecies = true;
         if (!s.learned.includes(encounter.species.teaches)) {
           s.learned.push(encounter.species.teaches);
@@ -1295,7 +1298,7 @@ function settleVisits(s: GameState, list: Visit[], date: string, morning: string
     }
     const entry = (s.dex[v.species] ??= { seen: date });
     w.hearts[v.species] = Math.min(HEARTS_TO_CAPTURE + 2, (w.hearts[v.species] ?? 0) + 1);
-    if (w.hearts[v.species]! >= HEARTS_TO_CAPTURE && !entry.captured) befriend(s, v.species, morning);
+    if (w.hearts[v.species]! >= HEARTS_TO_CAPTURE && !entry.captured) befriend(s, v.species, morning, "visit");
     if (v.shiny && entry.captured) entry.shiny = true;
     if (v.gift && "beans" in v.gift) w.beans += v.gift.beans;
     if (v.gift && "item" in v.gift) w.pocket[v.gift.item] = (w.pocket[v.gift.item] ?? 0) + 1;
@@ -1312,14 +1315,15 @@ function tripEgg(s: GameState) {
   if (!left.length || (hashStr(`${s.userId}:${m.at}:egg`) % 1000) / 1000 >= EGG_ODDS) return;
   const sp = left[hashStr(`${s.userId}:${m.at}:egg:who`) % left.length]!;
   s.world.hearts[sp] = Math.max(HEARTS_TO_CAPTURE, s.world.hearts[sp] ?? 0);
-  befriend(s, sp, s.today);
+  befriend(s, sp, s.today, "egg");
   m.egg = sp;
 }
 
 /** Three hearts: in the dex for good, its skill learned, a line in the feed. */
-function befriend(s: GameState, species: string, date: string) {
+function befriend(s: GameState, species: string, date: string, how: NonNullable<DexEntry["how"]>) {
   const entry = (s.dex[species] ??= { seen: date });
   entry.captured = date;
+  entry.how = how;
   const sp = wildSpecies(species);
   if (sp && !s.learned.includes(sp.teaches)) s.learned.push(sp.teaches);
   s.feed.unshift({ date, text: msg("feed.capture", { name: speciesMsg(species) }), kind: "capture" });
@@ -1497,7 +1501,7 @@ export function worldAct(prev: GameState, a: WorldAction, now = Date.now()): Gam
       w.greeted = { date: s.today, ids: [...(w.greeted?.date === s.today ? w.greeted.ids : []), a.species] };
       s.dex[a.species] ??= { seen: s.today };
       w.hearts[a.species] = Math.min(HEARTS_TO_CAPTURE + 2, (w.hearts[a.species] ?? 0) + 1);
-      if (w.hearts[a.species]! >= HEARTS_TO_CAPTURE && !s.dex[a.species]!.captured) befriend(s, a.species, s.today);
+      if (w.hearts[a.species]! >= HEARTS_TO_CAPTURE && !s.dex[a.species]!.captured) befriend(s, a.species, s.today, "greet");
       break;
     }
     case "gather": {

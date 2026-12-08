@@ -34,6 +34,9 @@ struct JournalToday: View {
                         CareCard(model: model, view: view) { boardShown = true }
                     }
                 }
+                // What there's something to do about comes first: today's wish (its stamp lands in place, no jump), an unread letter.
+                if let wish = view.wish { wishSection(wish.kind, wish.target, wish.text, wish.kept) }
+                if hasUnread { letters }
                 if let card = view.card { lastNight(card) }
                 if view.world?.visits?.isEmpty == false {
                     VStack(alignment: .leading, spacing: 10) {
@@ -48,15 +51,7 @@ struct JournalToday: View {
                     tiles
                     if !model.echoesToday.isEmpty { EchoCard(echoes: model.echoesToday, names: typeNames) }
                 }
-                if let wish = view.wish {
-                    VStack(alignment: .leading, spacing: 10) {
-                        SectionHeader(title: "今天的心愿")
-                        wishCard(kind: wish.kind, target: wish.target, text: wish.text, kept: wish.kept)
-                    }
-                }
-                if !view.letters.isEmpty {
-                    LettersSection(letters: view.letters.map { .init(date: $0.date, read: $0.read) }, plus: model.account?.plus == true) { openLetter = $0 }
-                }
+                if !view.letters.isEmpty, !hasUnread { letters }
             }
             .padding(.horizontal, 14)
             .padding(.bottom, 24)
@@ -247,14 +242,15 @@ struct JournalToday: View {
         }
     }
 
-    /// Steps, sleep and workouts, each against your own usual.
+    /// Steps, sleep and workouts, each one day (today, or last night) against your own usual day: one footing for all
+    /// three. The weeks are the Data page's.
     private var tiles: some View {
-        let weeks = Dictionary(view.weeks.map { ($0.metric.rawValue, $0) }, uniquingKeysWith: { a, _ in a })
         let steps = model.stepsSoFar
-        let usualSteps = view.usual?.steps ?? weeks["steps"]?.thisWeek
-        let sleep = weeks["sleep"]
-        let usualSleep = view.usual?.sleepMinutes ?? sleep?.lastWeek
-        let workouts = weeks["workouts"]
+        let usualSteps = view.usual?.steps
+        let sleep = view.calendar.last?.sleep.map(Double.init)
+        let usualSleep = view.usual?.sleepMinutes
+        let move = model.moveSoFar
+        let usualMove = view.usual.map { $0.cardioMinutes + $0.strengthMinutes }
         return HStack(spacing: 8) {
             Button { showSteps = true } label: {
                 Tile(icon: "Boot", tint: Paper.walk, value: steps.map { Self.short($0) } ?? "—", caption: "步数", scope: "今天",
@@ -265,11 +261,23 @@ struct JournalToday: View {
                 StepChart(target: walkTarget) { await model.stepsByHour() }
                     .presentationCompactAdaptation(.popover)
             }
-            Tile(icon: "Moon", tint: Paper.night, value: sleep.map { Self.hours($0.thisWeek) } ?? "—", caption: "睡眠", scope: "近 7 晚均值",
-                 trend: Self.trend(sleep?.thisWeek, usualSleep), usual: usualSleep.map { Self.hours($0) })
-            Tile(icon: "Workout", tint: Paper.fire, value: workouts.map { "\(Int($0.thisWeek.rounded()))" } ?? "—", caption: "运动", scope: "本周次数",
-                 trend: Self.trend(workouts?.thisWeek, workouts?.lastWeek),
-                 usual: workouts.map { "\(Int($0.lastWeek.rounded()))" }, usualName: "上周")
+            Tile(icon: "Moon", tint: Paper.night, value: sleep.map { Self.hours($0) } ?? "—", caption: "睡眠", scope: "昨晚",
+                 trend: Self.trend(sleep, usualSleep), usual: usualSleep.map { Self.hours($0) })
+            Tile(icon: "Workout", tint: Paper.fire, value: move.map { String(localized: "\(Int($0.rounded())) 分") } ?? "—", caption: "运动", scope: "今天",
+                 trend: Self.trend(move, usualMove), usual: usualMove.map { String(localized: "\(Int($0.rounded())) 分") })
+        }
+    }
+
+    private var hasUnread: Bool { view.letters.contains { !$0.read } }
+
+    private var letters: some View {
+        LettersSection(letters: view.letters.map { .init(date: $0.date, read: $0.read) }, plus: model.account?.plus == true) { openLetter = $0 }
+    }
+
+    private func wishSection(_ kind: String, _ target: Double, _ text: String, _ kept: Bool?) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            SectionHeader(title: "今天的心愿")
+            wishCard(kind: kind, target: target, text: text, kept: kept)
         }
     }
 
@@ -409,6 +417,20 @@ struct EchoCard: View {
 
     private static let order = ["grass", "water", "shadow", "fire", "fighting", "flying", "electric", "ground"]
 
+    /// Each bar is named for the habit it measures (engine config echoWeights), not its type: the type is the colour.
+    static func habit(_ type: String) -> (icon: String, name: LocalizedStringKey) {
+        switch type {
+        case "grass": ("shoeprints.fill", "步数")
+        case "water": ("moon.fill", "睡眠")
+        case "shadow": ("moon.zzz.fill", "深睡")
+        case "fire": ("flame.fill", "消耗")
+        case "fighting": ("dumbbell.fill", "力量")
+        case "flying": ("figure.run", "有氧")
+        case "electric": ("heart.fill", "心率")
+        default: ("figure.stairs", "爬楼")
+        }
+    }
+
     var body: some View {
         HStack(alignment: .bottom, spacing: 6) {
             ForEach(Self.order, id: \.self) { type in
@@ -427,15 +449,18 @@ struct EchoCard: View {
                     }
                     .frame(height: 64)
                     .opacity(echoes[type] == nil ? 0.3 : 1)
-                    PixelIcon(name: EchoLook.pixel(type), size: 20)
+                    Image(systemName: Self.habit(type).icon)
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(Palette.type(type))
+                        .frame(height: 20)
                         .opacity(echoes[type] == nil ? 0.4 : 1)
-                    Text(verbatim: names[type] ?? "")
+                    Text(Self.habit(type).name)
                         .font(.system(size: 9, weight: .semibold)).foregroundStyle(Paper.soft)
                         .lineLimit(1).minimumScaleFactor(0.6)
                 }
                 .frame(maxWidth: .infinity)
                 .accessibilityElement()
-                .accessibilityLabel(Text(names[type] ?? type))
+                .accessibilityLabel(Text(Self.habit(type).name))
                 .accessibilityValue(v > 0.05 ? Text("比平时高") : v < -0.05 ? Text("比平时低") : Text("和平时一样"))
             }
         }

@@ -98,6 +98,7 @@ struct DexScreen: View {
                     ForEach(shown, id: \.id) { sp in
                         NavigationLink {
                             DexDetail(id: sp.id, name: sp.name, element: sp.element, typeName: sp.typeName, stars: sp.rarityStars, seen: sp.seen, caught: sp.captured, shiny: sp.shiny, seenOn: sp.seenOn, caughtOn: sp.caughtOn,
+                                      how: (sp.how ?? nil)?.rawValue, hearts: sp.hearts ?? 0,
                                       bio: sp.bio, likeItems: sp.likes?.items ?? [], likeSpot: sp.likes?.spot, likeWhen: sp.likes?.when, land: sp.land ?? nil)
                                 .navigationTransition(.zoom(sourceID: sp.id, in: zoom))
                         } label: {
@@ -194,6 +195,10 @@ struct DexDetail: View {
     var shiny = false
     var seenOn: String?
     var caughtOn: String?
+    /// How it joined: beat / visit / greet / egg.
+    var how: String?
+    /// Hearts with it; three befriend it.
+    var hearts = 0
     /// A line about it, once caught.
     var bio: String?
     /// What brings it to the island (docs/design/18): things, a place, a time of day. Shown as pictures while it's uncaught.
@@ -296,6 +301,7 @@ struct DexDetail: View {
                 }
                 journey
                     .padding(.top, 4)
+                if !caught, hearts > 0 { heartRow }
                 // Not caught yet: what to set out, where, and when, as pictures; then what to do more of to meet it.
                 if !caught, !likeItems.isEmpty { likes }
                 if !caught, land == nil {   // a resident is met by boat, not lured
@@ -445,7 +451,7 @@ struct DexDetail: View {
                 .frame(width: 84, height: 48)
                 .scaleEffect(x: step >= 2 ? 1 : 0.001, y: 1, anchor: .leading)
                 .accessibilityHidden(true)
-            node(date: caughtOn, shown: step >= 2, filled: caught, label: Text("已收服")) {
+            node(date: caughtOn, shown: step >= 2, filled: caught, label: Text("已收服"), caption: Self.howName(how)) {
                 CaptureBall(color: tint)
                     .saturation(caught ? 1 : 0)
                     .opacity(caught ? 1 : 0.35)
@@ -454,7 +460,33 @@ struct DexDetail: View {
         .sensoryFeedback(.success, trigger: caught && step == 2)
     }
 
-    private func node<Icon: View>(date: String?, shown: Bool, filled: Bool = true, label: Text, @ViewBuilder icon: () -> Icon) -> some View {
+    /// One word for how it joined, under the day it did.
+    static func howName(_ how: String?) -> LocalizedStringKey? {
+        switch how {
+        case "beat": "打赢"
+        case "visit": "来访"
+        case "greet": "打招呼"
+        case "egg": "孵化"
+        default: nil
+        }
+    }
+
+    /// Not yet befriended: how many of the three hearts it already gave.
+    private var heartRow: some View {
+        HStack(spacing: 4) {
+            ForEach(0..<3, id: \.self) { k in
+                PixelGlyph(kind: .heart, color: Color(red: 0.86, green: 0.3, blue: 0.35), filled: k < hearts, size: 14)
+            }
+            Text("好感")
+                .font(.system(size: 11, weight: .semibold)).foregroundStyle(Paper.soft)
+        }
+        .opacity(step >= 2 ? 1 : 0)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("好感"))
+        .accessibilityValue(Text(verbatim: "\(min(hearts, 3))/3"))
+    }
+
+    private func node<Icon: View>(date: String?, shown: Bool, filled: Bool = true, label: Text, caption: LocalizedStringKey? = nil, @ViewBuilder icon: () -> Icon) -> some View {
         VStack(spacing: 6) {
             icon()
                 .frame(width: 48, height: 48)
@@ -463,6 +495,10 @@ struct DexDetail: View {
                 .font(PixelFont.font(12)).monospacedDigit()
                 .foregroundStyle(Paper.soft)
                 .opacity(date == nil ? 0 : 1)
+            if let caption {
+                Text(caption)
+                    .font(.system(size: 11, weight: .semibold)).foregroundStyle(tint)
+            }
         }
         .scaleEffect(shown ? 1 : 0.5)
         .opacity(shown ? 1 : 0)

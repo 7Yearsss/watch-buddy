@@ -77,7 +77,7 @@ import {
   landOpen,
   LANDS,
 } from "@pulseling/game";
-import { adultForm, ADULT_FORMS, computeBaseline, ECHO_TYPES, STEP_GROWTH, TYPE_SKILL, WEAKNESS_BONUS, addDays, getSkill, stageThreshold, knownSkills, petStats, petTypes, RARITIES, ALL_WILD, LIKES, LURE_SPOTS, SPOT_STAGE, weeklyEnergy, weeklyEnergyFraction, prepEffects, PREP, chargeOf, WEAK_CHARGE, usualSleep } from "@pulseling/engine";
+import { adultForm, ADULT_FORMS, computeBaseline, ECHO_TYPES, STEP_GROWTH, TYPE_SKILL, WEAKNESS_BONUS, addDays, getSkill, stageThreshold, knownSkills, petStats, petTypes, RARITIES, ALL_WILD, LIKES, LURE_SPOTS, SPOT_STAGE, weeklyEnergy, weeklyEnergyFraction, prepEffects, PREP, chargeOf, WEAK_CHARGE, usualSleep, dayBeans } from "@pulseling/engine";
 
 const REPLY_IDS: ReplyId[] = ["pet", "cheer", "sleep-early", "move", "tired"];
 const STAT_IDS = ["hp", "recovery", "attack", "speed", "defense"] as const;
@@ -131,6 +131,29 @@ function usual(s: GameState) {
     deepSleepRatio: r(b.daily.deepSleepRatio, 1000),
     nightHrvMs: r(b.nightHrvMs, 10),
   };
+}
+
+/** The Data page's calendar: each settled day's score, what was measured and what it earned (beans, growth). */
+function calendarView(s: GameState) {
+  const byDate = new Map(s.history.map((d) => [d.date, d]));
+  return s.results.slice(-84).map((r) => {
+    const d = byDate.get(r.date);
+    // Same sum as the usual day (cardio + strength), so a day and the usual line read on one footing.
+    const move = d ? (d.cardioMinutes ?? 0) + (d.strengthMinutes ?? 0) : 0;
+    return {
+      date: r.date,
+      quality: r.worn ? Math.round(Math.max(0, Math.min(1, r.quality)) * 100) : -1,
+      ...(d?.worn
+        ? {
+            steps: Math.round(d.steps ?? 0),
+            ...(typeof d.sleepMinutes === "number" ? { sleep: Math.round(d.sleepMinutes) } : {}),
+            move: Math.round(move),
+            beans: dayBeans(d, usualSleep(s.history, r.date)),
+            gain: Math.round(r.gain),
+          }
+        : {}),
+    };
+  });
 }
 
 /** Getting ready for the boss (board ㊿): three charges from the last worn days and what each gives on the day. */
@@ -275,7 +298,7 @@ export function petView(s: GameState, locale: Locale = "zh") {
     growth: s.results.slice(-14).map((r) => ({ date: r.date, gain: Math.round(r.gain), worn: r.worn })),
     roster: ALL_WILD.map((sp) => {
       const e = s.dex[sp.id];
-      return { id: sp.id, element: sp.type as string, typeName: T(msg(`type.${sp.type}`)), rarity: sp.rarity, rarityStars: RARITIES.indexOf(sp.rarity) + 1, name: e ? T(speciesMsg(sp.id)) : null, seen: !!e, captured: !!e?.captured, shiny: !!e?.shiny, seenOn: e?.seen ?? null, caughtOn: e?.captured ?? null, likes: LIKES[sp.id] ?? null, land: landOf(sp.id) ?? null, bio: e?.captured ? T(msg(`bio.${sp.id}`)) : null };
+      return { id: sp.id, element: sp.type as string, typeName: T(msg(`type.${sp.type}`)), rarity: sp.rarity, rarityStars: RARITIES.indexOf(sp.rarity) + 1, name: e ? T(speciesMsg(sp.id)) : null, seen: !!e, captured: !!e?.captured, shiny: !!e?.shiny, seenOn: e?.seen ?? null, caughtOn: e?.captured ?? null, how: e?.how ?? null, hearts: s.world.hearts[sp.id] ?? 0, likes: LIKES[sp.id] ?? null, land: landOf(sp.id) ?? null, bio: e?.captured ? T(msg(`bio.${sp.id}`)) : null };
     }),
     dexNames: Object.fromEntries(Object.keys(s.dex).map((id) => [id, T(speciesMsg(id))])),
     collection: Object.entries(s.collection).map(([id, count]) => ({ id, name: T(itemMsg(id)), count })),
@@ -374,7 +397,7 @@ export function petView(s: GameState, locale: Locale = "zh") {
     bestCatch: s.bestCatch ?? 0,
     moves: s.moves as string[],
     prep: prepView(s),
-    calendar: s.results.slice(-84).map((r) => ({ date: r.date, quality: r.worn ? Math.round(Math.max(0, Math.min(1, r.quality)) * 100) : -1 })),
+    calendar: calendarView(s),
     weakness: weakness(s),
     usual: usual(s),
     steps: steps(s, T),
