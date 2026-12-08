@@ -40,12 +40,15 @@ public struct DailyHealth: Codable, Equatable, Sendable {
         public var activity: String
         /// cardio, strength, interval, walk or other.
         public var kind: String
+        /// Minutes after midnight it started.
+        public var start: Double?
         public var minutes: Double
         public var avgHr: Double?
         public var trimp: Double?
-        public init(activity: String, kind: String, minutes: Double, avgHr: Double? = nil, trimp: Double? = nil) {
+        public init(activity: String, kind: String, start: Double? = nil, minutes: Double, avgHr: Double? = nil, trimp: Double? = nil) {
             self.activity = activity
             self.kind = kind
+            self.start = start
             self.minutes = minutes
             self.avgHr = avgHr
             self.trimp = trimp

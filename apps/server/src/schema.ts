@@ -35,6 +35,7 @@ export const DayHealth = z
         z.object({
           activity: z.string().max(40),
           kind: z.enum(["cardio", "strength", "interval", "walk", "other"]),
+          start: n(1_440).openapi({ description: "Minutes after midnight it started" }),
           minutes: z.number().min(0).max(1_440),
           avgHr: n(250),
           trimp: n(5_000),
@@ -311,6 +312,8 @@ const PetDisplay = z
       ready: z.boolean(),
       daysInStage: z.number().int(),
       minDays: z.number().int(),
+      eta: z.object({ days: z.number().int(), by: z.enum(["points", "days"]), avgGain: z.number().int() }).nullable().openapi({ description: "About how many days to the next stage (0 when ready) and what holds it back; null when there is none" }),
+      todayGain: z.number().int().nullable().openapi({ description: "Growth the last settled day gave" }),
       target: z.string().nullable(),
       options: z.array(
         z.object({
@@ -560,6 +563,20 @@ export const PetView = z
             }),
           )
           .openapi({ description: "Workouts over the last 14 days, newest first" }),
+        stimulus: z
+          .object({ unit: z.enum(["trimp", "min"]), effective: z.number().int(), enough: z.number().int(), over: z.number().int(), factor: z.number(), estimate: z.boolean(), perMinute: z.number().int() })
+          .openapi({ description: "Today's training stimulus lines (docs/design/39 §1.1), in TRIMP or guide minutes × perMinute" }),
+        grew: z.object({ date: z.string(), level: z.enum(["full", "half"]) }).nullable().openapi({ description: "Last night turned yesterday's training into strength" }),
+        form: z
+          .object({
+            unit: z.enum(["trimp", "min"]),
+            need: z.number().int().openapi({ description: "Worn days still needed before the line is drawn" }),
+            days: z.array(z.object({ date: z.string(), value: z.number().int(), low: z.number().int(), high: z.number().int(), kind: z.enum(["cardio", "strength", "interval", "walk", "other"]).nullable() })),
+          })
+          .openapi({ description: "The form line: 7-day average load against the band from the four weeks before (§1.2)" }),
+        usualRange: z
+          .object({ steps: z.array(z.number().int()).nullable(), sleepMinutes: z.array(z.number().int()).nullable(), moveMinutes: z.array(z.number().int()).nullable() })
+          .openapi({ description: "Usual range, [25th, 75th percentile] of the last 28 worn days; null under seven (§1.4)" }),
       })
       .optional()
       .openapi({ description: "Fitness against WHO guidelines and yourself (docs/design/36)" }),

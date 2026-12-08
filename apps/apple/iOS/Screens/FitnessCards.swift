@@ -14,6 +14,10 @@ struct ReadinessCard: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var shown = false
+    @State private var open = false
+
+    /// Biggest pull on the score first (furthest from 70, the ordinary morning).
+    private var ranked: [Part] { parts.sorted { abs($0.score - 70) > abs($1.score - 70) } }
 
     private var tint: Color {
         switch grade {
@@ -53,10 +57,24 @@ struct ReadinessCard: View {
                     .background(Capsule().fill(Paper.well.opacity(0.35)))
                 }
             }
-            ForEach(parts, id: \.key) { p in row(p) }
+            ForEach(Array(ranked.prefix(open ? ranked.count : 1)), id: \.key) { p in
+                row(p).transition(.opacity.combined(with: .move(edge: .top)))
+            }
+            if parts.count > 1 {
+                Image(systemName: "chevron.down").font(.caption.weight(.bold)).foregroundStyle(Paper.soft)
+                    .rotationEffect(.degrees(open ? 180 : 0))
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+                    .padding(.top, -6)
+            }
         }
         .paperCard(padding: 12)
+        .contentShape(Rectangle())
+        .onTapGesture {
+            guard parts.count > 1 else { return }
+            withAnimation(reduceMotion ? nil : Motion.base) { open.toggle() }
+        }
         .accessibilityElement(children: .combine)
+        .accessibilityAction(named: Text(open ? "收起" : "全部")) { open.toggle() }
         .onAppear {
             if reduceMotion { shown = true } else { withAnimation(Motion.slow) { shown = true } }
         }
@@ -66,6 +84,9 @@ struct ReadinessCard: View {
         HStack(spacing: 8) {
             Image(systemName: Self.icon(p.key)).font(.caption.weight(.semibold)).foregroundStyle(Paper.soft).frame(width: 18)
             Text(Self.name(p.key)).font(.caption.weight(.semibold)).frame(width: 64, alignment: .leading)
+            if p.score != 70 {
+                PixelGlyph(kind: p.score > 70 ? .up : .down, color: p.score > 70 ? Paper.good : Paper.fire, size: 9)
+            }
             Text(verbatim: Self.text(p.key, p.value)).font(.caption.weight(.bold).monospacedDigit())
             Text(Self.against(p.key)).font(.caption2).foregroundStyle(Paper.soft)
             Text(verbatim: Self.text(p.key, p.usual)).font(.caption2.monospacedDigit()).foregroundStyle(Paper.soft)
@@ -263,7 +284,7 @@ struct RhythmCard: View {
         switch trend {
         case "spike": Tag(text: "加得太快", color: Palette.bad)
         case "dip": Tag(text: "偏少", color: Palette.muted)
-        default: Tag(text: "平稳", color: Palette.good)
+        default: Tag(text: "正好", color: Palette.good)
         }
     }
 
@@ -470,4 +491,277 @@ struct Vo2Card: View {
 
     private var lower: Double { floor((points.map(\.value).min() ?? 30) - 2) }
     private var upper: Double { ceil(max(points.map(\.value).max() ?? 40, best ?? 0) + 2) }
+}
+
+/// Today's training stimulus (docs/design/39 §1.1): a pixel bar that fills upward through warm-up, effective, enough
+/// and over, the lines set each morning from your fitness, fatigue and readiness. One line of text says how far to the
+/// next mark. Tap for today's curve, a step for each workout. Last night's "练" stamp says yesterday's training stuck.
+struct StimulusCard: View {
+    struct Lines: Equatable { let effective: Double; let enough: Double; let over: Double; let estimate: Bool; let perMinute: Double }
+    struct Session: Hashable { let start: Double; let load: Double; let activity: String; let kind: String }
+    enum Zone: Int, Comparable {
+        case warm, effective, enough, over
+        static func < (a: Zone, b: Zone) -> Bool { a.rawValue < b.rawValue }
+    }
+
+    let lines: Lines
+    /// Today's load so far, in the lines' unit.
+    let load: Double
+    let sessions: [Session]
+    /// Last night's stamp: "full", "half" or nil.
+    var grew: String? = nil
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var open = false
+    @State private var shown = false
+
+    private static let segments = 20
+    private var top: Double { max(lines.over * 1.15, load * 1.02, 1) }
+
+    static func zone(_ load: Double, _ l: Lines) -> Zone {
+        load >= l.over ? .over : load >= l.enough ? .enough : load >= l.effective ? .effective : .warm
+    }
+    static func tint(_ z: Zone) -> Color {
+        switch z {
+        case .warm: Paper.soft
+        case .effective: Color(red: 0.86, green: 0.62, blue: 0.12)
+        case .enough: Paper.good
+        case .over: Paper.fire
+        }
+    }
+    static func name(_ z: Zone) -> LocalizedStringKey {
+        switch z {
+        case .warm: "热身"
+        case .effective: "有效"
+        case .enough: "足够"
+        case .over: "过量"
+        }
+    }
+
+    private var zone: Zone { Self.zone(load, lines) }
+
+    /// Minutes of moderate effort to the next mark, rounded up to five.
+    private func minutes(to mark: Double) -> Int {
+        let m = max(0, mark - load) / max(1, lines.perMinute)
+        return max(5, Int((m / 5).rounded(.up)) * 5)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                Image(systemName: "flame.fill").font(.subheadline.weight(.bold)).foregroundStyle(Self.tint(zone))
+                Text("刺激").font(.subheadline.weight(.bold))
+                Text(Self.name(zone)).font(.caption.weight(.bold)).foregroundStyle(Self.tint(zone))
+                    .padding(.horizontal, 7).padding(.vertical, 2)
+                    .background(Capsule().fill(Self.tint(zone).opacity(0.14)))
+                    .contentTransition(.opacity)
+                Spacer(minLength: 4)
+                if let grew { stamp(full: grew == "full") }
+            }
+            bar
+            HStack(spacing: 4) {
+                next.font(.caption.weight(.semibold).monospacedDigit()).foregroundStyle(Paper.soft)
+                    .contentTransition(.numericText())
+                Spacer(minLength: 4)
+                if !sessions.isEmpty {
+                    Image(systemName: "chevron.down").font(.caption.weight(.bold)).foregroundStyle(Paper.soft)
+                        .rotationEffect(.degrees(open ? 180 : 0))
+                }
+            }
+            if open { curve.transition(.opacity.combined(with: .move(edge: .top))) }
+        }
+        .paperCard(padding: 12)
+        .contentShape(Rectangle())
+        .onTapGesture {
+            guard !sessions.isEmpty else { return }
+            withAnimation(reduceMotion ? nil : Motion.base) { open.toggle() }
+        }
+        .sensoryFeedback(.success, trigger: zone) { old, new in new > old && new != .over }
+        .animation(reduceMotion ? nil : Motion.slow, value: zone)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(Text("刺激"))
+        .accessibilityValue(Text(Self.name(zone)))
+        .onAppear {
+            if reduceMotion { shown = true } else { withAnimation(Motion.slow) { shown = true } }
+        }
+    }
+
+    @ViewBuilder private var next: some View {
+        switch zone {
+        case .warm: Text("再 ≈ \(minutes(to: lines.effective)) 分 有效")
+        case .effective: Text("再 ≈ \(minutes(to: lines.enough)) 分 足够")
+        case .enough, .over: Text("足够 ✓")
+        }
+    }
+
+    /// Twenty blocks, each tinted by the zone it stands in: lit up to today's load, faint beyond.
+    private var bar: some View {
+        let step = top / Double(Self.segments)
+        let lit = shown ? Int((load / step).rounded(.down)) : 0
+        return HStack(spacing: 2) {
+            ForEach(0..<Self.segments, id: \.self) { i in
+                let z = Self.zone((Double(i) + 0.5) * step, lines)
+                Rectangle()
+                    .fill(Self.tint(z).opacity(i < lit || (i == 0 && load > 0 && shown) ? 1 : 0.18))
+            }
+        }
+        .frame(height: 14)
+        .animation(reduceMotion ? nil : .spring(duration: 0.5, bounce: 0.15), value: lit)
+    }
+
+    /// "练": last night turned yesterday's training into strength; half-inked when the night was short.
+    private func stamp(full: Bool) -> some View {
+        Text("练")
+            .font(.system(size: 13, weight: .heavy, design: .serif))
+            .foregroundStyle(Paper.fire.opacity(full ? 0.9 : 0.45))
+            .frame(width: 26, height: 26)
+            .overlay(Circle().strokeBorder(Paper.fire.opacity(full ? 0.9 : 0.45), style: StrokeStyle(lineWidth: 1.5, dash: full ? [] : [2, 2])))
+            .rotationEffect(.degrees(-12))
+            .accessibilityLabel(Text("练"))
+    }
+
+    /// Today since six: the load climbing a step per workout (stamped with its icon), against the three lines.
+    private var curve: some View {
+        let now = Double(Calendar.current.component(.hour, from: .now) * 60 + Calendar.current.component(.minute, from: .now))
+        let sorted = sessions.sorted { $0.start < $1.start }
+        var points: [(x: Double, y: Double)] = [(360, 0)]
+        var sum = 0.0
+        for s in sorted {
+            points.append((s.start, sum))
+            sum += s.load
+            points.append((s.start, sum))
+        }
+        // The rest of the day's load (heart rate outside workouts) lands at now.
+        points.append((max(now, (sorted.last?.start ?? 360) + 1), max(sum, load)))
+        return Chart {
+            ForEach(Array(points.enumerated()), id: \.offset) { _, p in
+                LineMark(x: .value("时间", p.x), y: .value("刺激", p.y))
+                    .foregroundStyle(Paper.ink)
+                    .interpolationMethod(.linear)
+            }
+            ForEach(sorted, id: \.self) { s in
+                PointMark(x: .value("时间", s.start), y: .value("刺激", 0))
+                    .symbolSize(0)
+                    .annotation(position: .top, spacing: 0) {
+                        Image(systemName: WorkoutLog.icon(s.activity, s.kind)).font(.system(size: 11, weight: .bold)).foregroundStyle(WorkoutLog.tint(s.kind))
+                    }
+            }
+            ForEach([Zone.effective, .enough, .over], id: \.self) { z in
+                RuleMark(y: .value("刺激", z == .effective ? lines.effective : z == .enough ? lines.enough : lines.over))
+                    .foregroundStyle(Self.tint(z).opacity(0.6))
+                    .lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 4]))
+                    .annotation(position: .top, alignment: .leading, spacing: 1) {
+                        Text(Self.name(z)).font(.system(size: 9, weight: .semibold)).foregroundStyle(Self.tint(z))
+                    }
+            }
+        }
+        .chartXScale(domain: 360...max(1440, now))
+        .chartYScale(domain: 0...top)
+        .chartXAxis {
+            AxisMarks(values: [360.0, 720.0, 1080.0, 1440.0]) { v in
+                AxisValueLabel { if let m = v.as(Double.self) { Text(verbatim: "\(Int(m) / 60):00") } }.font(.caption2)
+            }
+        }
+        .chartYAxis(.hidden)
+        .frame(height: 120)
+        .accessibilityHidden(true)
+    }
+}
+
+/// The form line (docs/design/39 §1.2): your last seven days' daily load against the band your four weeks before
+/// make (×0.8–1.3), a month of it, today at the end; a stamp on days with a workout. Under 28 days: an hourglass.
+struct FormCard: View {
+    struct Day: Hashable { let date: Date; let value: Double; let low: Double; let high: Double; let kind: String? }
+    let days: [Day]
+    let trimp: Bool
+    let need: Int
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var shown = false
+    @State private var selected: Date?
+
+    private var last: Day? { days.last }
+    private var trend: String? {
+        guard let d = last else { return nil }
+        return d.value > d.high ? "spike" : d.value < d.low ? "dip" : "steady"
+    }
+    private var word: RhythmCard.Tag? { trend.map(RhythmCard.load) }
+
+    var body: some View {
+        if need > 0 || days.isEmpty {
+            HStack(spacing: 8) {
+                Image(systemName: "hourglass").foregroundStyle(Palette.muted)
+                Text(verbatim: "\(max(0, 28 - need))/28").font(.headline.monospacedDigit())
+                Spacer()
+            }
+            .accessibilityElement(children: .combine)
+        } else {
+            chart
+        }
+    }
+
+    private var chart: some View {
+        let pick = selected.flatMap { s in days.first { Calendar.current.isDate($0.date, inSameDayAs: s) } } ?? last
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                Text(trimp ? "负荷" : "运动量").font(.caption).foregroundStyle(Tone.muted)
+                Text(verbatim: "\(Int(pick?.value ?? 0))").font(.headline.monospacedDigit()).contentTransition(.numericText())
+                Text("平常").font(.caption).foregroundStyle(Tone.muted)
+                Text(verbatim: "\(Int(pick?.low ?? 0))–\(Int(pick?.high ?? 0))").font(.caption.monospacedDigit()).foregroundStyle(Tone.muted)
+                Spacer()
+                if let word { tag(word) }
+            }
+            Chart {
+                ForEach(days, id: \.date) { d in
+                    AreaMark(x: .value("日期", d.date, unit: .day), yStart: .value("低", d.low), yEnd: .value("高", d.high))
+                        .foregroundStyle(Palette.good.opacity(0.18))
+                        .interpolationMethod(.monotone)
+                }
+                ForEach(days, id: \.date) { d in
+                    LineMark(x: .value("日期", d.date, unit: .day), y: .value("负荷", d.value))
+                        .foregroundStyle(Color.primary)
+                        .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round))
+                        .interpolationMethod(.monotone)
+                }
+                ForEach(days.filter { $0.kind != nil }, id: \.date) { d in
+                    PointMark(x: .value("日期", d.date, unit: .day), y: .value("负荷", d.value))
+                        .symbolSize(0)
+                        .annotation(position: .top, spacing: 2) {
+                            Image(systemName: WorkoutLog.icon("", d.kind ?? "other")).font(.system(size: 8, weight: .bold)).foregroundStyle(WorkoutLog.tint(d.kind ?? "other"))
+                        }
+                }
+                if let pick {
+                    RuleMark(x: .value("日期", pick.date, unit: .day)).foregroundStyle(Palette.muted.opacity(0.3))
+                    PointMark(x: .value("日期", pick.date, unit: .day), y: .value("负荷", pick.value)).foregroundStyle(Color.primary).symbolSize(36)
+                }
+            }
+            .chartXSelection(value: $selected)
+            .chartXAxis {
+                AxisMarks(values: .stride(by: .day, count: 7)) { _ in
+                    AxisValueLabel(format: .dateTime.month(.defaultDigits).day()).font(.caption2)
+                }
+            }
+            .chartYAxis(.hidden)
+            .frame(height: 150)
+            .mask {
+                GeometryReader { g in
+                    Rectangle().frame(width: shown ? g.size.width : 0).frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+            .onAppear {
+                if reduceMotion { shown = true } else { withAnimation(.easeOut(duration: 0.7)) { shown = true } }
+            }
+            HStack(spacing: 6) {
+                ForEach(["dip", "steady", "spike"], id: \.self) { t in
+                    tag(RhythmCard.load(t)).opacity(t == trend ? 1 : 0.3)
+                }
+            }
+        }
+    }
+
+    private func tag(_ t: RhythmCard.Tag) -> some View {
+        Text(t.text).font(.caption.weight(.bold)).foregroundStyle(t.color)
+            .padding(.horizontal, 8).padding(.vertical, 3)
+            .background(Capsule().fill(t.color.opacity(0.14)))
+    }
 }

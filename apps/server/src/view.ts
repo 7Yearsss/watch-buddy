@@ -77,7 +77,7 @@ import {
   landOpen,
   LANDS,
 } from "@pulseling/game";
-import { adultForm, ADULT_FORMS, computeBaseline, ECHO_TYPES, STEP_GROWTH, TYPE_SKILL, WEAKNESS_BONUS, addDays, getSkill, stageThreshold, knownSkills, petStats, petTypes, RARITIES, ALL_WILD, LIKES, LURE_SPOTS, SPOT_STAGE, weeklyEnergy, weeklyEnergyFraction, prepEffects, PREP, chargeOf, WEAK_CHARGE, usualSleep, dayBeans, BEAN_RULES, goodNightAt, workoutMinutes, GUIDE, GUIDE_BEANS, guideOf, readiness, REST_BELOW, bedtimeSpread, trainingLoad, weekStart, sleepMix, VO2_STEP, VO2_BEANS } from "@pulseling/engine";
+import { adultForm, ADULT_FORMS, computeBaseline, ECHO_TYPES, STEP_GROWTH, TYPE_SKILL, WEAKNESS_BONUS, addDays, getSkill, stageThreshold, knownSkills, petStats, petTypes, RARITIES, ALL_WILD, LIKES, LURE_SPOTS, SPOT_STAGE, weeklyEnergy, weeklyEnergyFraction, prepEffects, PREP, chargeOf, WEAK_CHARGE, usualSleep, dayBeans, BEAN_RULES, goodNightAt, workoutMinutes, GUIDE, GUIDE_BEANS, guideOf, readiness, REST_BELOW, bedtimeSpread, trainingLoad, weekStart, sleepMix, VO2_STEP, VO2_BEANS, stimulusLines, grewFrom, formLine, usualRange, STIM_PER_MIN, evolutionEta } from "@pulseling/engine";
 
 const REPLY_IDS: ReplyId[] = ["pet", "cheer", "sleep-early", "move", "tired"];
 const STAT_IDS = ["hp", "recovery", "attack", "speed", "defense"] as const;
@@ -153,6 +153,13 @@ function fitnessView(s: GameState) {
       .filter((d) => d.date >= addDays(s.today, -14))
       .flatMap((d) => (d.workouts ?? []).map((w) => ({ date: d.date, activity: w.activity, kind: w.kind, minutes: w.minutes, avgHr: w.avgHr ?? null, trimp: w.trimp ?? null })))
       .reverse(),
+    stimulus: { ...stimulusLines(s.history, s.today, ready?.grade), perMinute: STIM_PER_MIN },
+    grew: grewFrom(s.history.filter((d) => d.date < s.today), usualSleep(s.history, addDays(s.today, -1))),
+    form: (() => {
+      const f = formLine(s.history, s.today);
+      return { ...f, days: f.days.map((d) => ({ ...d, kind: d.kind ?? null })) };
+    })(),
+    usualRange: usualRange(s.history, s.today),
   };
 }
 
@@ -281,6 +288,8 @@ function display(s: GameState, T: (x: Parameters<typeof t>[0]) => string) {
       ready: st.ready,
       daysInStage: st.daysInStage,
       minDays: st.minDays,
+      eta: evolutionEta(st, s.results.filter((r) => r.worn).slice(-7).map((r) => r.gain), activeConfig().engine.growth.base + activeConfig().engine.growth.bonus * 0.5),
+      todayGain: s.results.length ? Math.round(s.results[s.results.length - 1]!.gain) : null,
       target: p.target ?? null,
       options: st.options.map((o) => ({ variant: o.variant, name: T(msg(`variant.${o.variant}`)), met: o.met, raisesRarity: o.earnsRarityUpgrade, forms: ADULT_FORMS[o.variant].map((id) => ({ id, name: T(msg(`form.${id}`)) })), progress: o.progress, feeds: o.feeds })),
       // Every path it could take one day, shown from the egg on so you can see what it may grow into.

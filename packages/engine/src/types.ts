@@ -69,6 +69,8 @@ export interface DailyHealth {
 export interface WorkoutLog {
   activity: string;
   kind: "cardio" | "strength" | "interval" | "walk" | "other";
+  /** Minutes after midnight it started. */
+  start?: number;
   minutes: number;
   avgHr?: number;
   trimp?: number;

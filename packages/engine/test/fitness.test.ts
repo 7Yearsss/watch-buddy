@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDays, bedtimeSpread, dayBeans, guideMet, guideOf, readiness, trainingLoad, loadBeans, sleepMix, type DailyHealth } from "../src";
+import { addDays, bedtimeSpread, dayBeans, guideMet, guideOf, readiness, trainingLoad, loadBeans, sleepMix, stimulusLines, stimulusZone, grewFrom, formLine, usualRange, evolutionEta, type DailyHealth } from "../src";
 
 const day = (date: string, x: Partial<DailyHealth> = {}): DailyHealth => ({ date, worn: true, ...x });
 const days = (from: string, n: number, x: (i: number) => Partial<DailyHealth>) => Array.from({ length: n }, (_, i) => day(addDays(from, i), x(i)));
@@ -81,5 +81,73 @@ describe("professional data", () => {
   it("averages deep and REM sleep over the last staged nights", () => {
     expect(sleepMix(days("2026-11-01", 2, () => ({ deepSleepRatio: 0.2, remSleepRatio: 0.2 })))).toBeUndefined();
     expect(sleepMix(days("2026-11-01", 5, (i) => ({ deepSleepRatio: 0.1 + i * 0.05, remSleepRatio: 0.22 })))).toEqual({ deep: 0.2, rem: 0.22 });
+  });
+});
+
+describe("today's stimulus (39 §1.1)", () => {
+  const month = days("2026-11-01", 42, (i) => ({ trimp: i % 2 ? 80 : 20, sleepMinutes: 450 }));
+  const asOf = addDays("2026-11-01", 42);
+  it("puts three rising lines from fitness and fatigue", () => {
+    const s = stimulusLines(month, asOf);
+    expect(s.unit).toBe("trimp");
+    expect(s.estimate).toBe(false);
+    expect(s.effective).toBeGreaterThanOrEqual(15);
+    expect(s.enough).toBeGreaterThan(s.effective);
+    expect(s.over).toBeGreaterThan(s.enough);
+    // Fitness ~50 a day: keeping it is ~25, enough lands around a usual hard day.
+    expect(s.effective).toBeCloseTo(25, -1);
+    expect(s.enough).toBeGreaterThan(60);
+    expect(s.enough).toBeLessThan(200);
+  });
+  it("lowers the lines on a low morning and raises them on a good one", () => {
+    const ok = stimulusLines(month, asOf, "ok");
+    expect(stimulusLines(month, asOf, "low").enough).toBeLessThan(ok.enough);
+    expect(stimulusLines(month, asOf, "high").enough).toBeGreaterThan(ok.enough);
+  });
+  it("guesses from minutes without heart-rate load, and for a new player", () => {
+    const mins = stimulusLines(days("2026-11-01", 30, () => ({ highIntensityMinutes: 30 })), addDays("2026-11-01", 30));
+    expect(mins.unit).toBe("min");
+    expect(mins.estimate).toBe(true);
+    const fresh = stimulusLines([], "2026-12-08");
+    expect(fresh).toMatchObject({ estimate: true, effective: 60, enough: 135, over: 270 });
+  });
+  it("names the zone", () => {
+    const l = { effective: 30, enough: 100, over: 200 };
+    expect([0, 30, 120, 250].map((x) => stimulusZone(x, l))).toEqual(["warm", "effective", "enough", "over"]);
+  });
+  it("turns yesterday's training into strength overnight", () => {
+    const hard = [...month, day(asOf, { trimp: 160, sleepMinutes: 460 })];
+    expect(grewFrom(hard)).toEqual({ date: asOf, level: "full" });
+    expect(grewFrom([...month, day(asOf, { trimp: 160, sleepMinutes: 300 })])?.level).toBe("half");
+    expect(grewFrom([...month, day(asOf, { trimp: 5, sleepMinutes: 460 })])).toBeNull();
+  });
+});
+
+describe("the form line and usual range (39 §1.2, §1.4)", () => {
+  it("waits for 28 days, then draws 30 days with a band", () => {
+    expect(formLine(days("2026-11-01", 12, () => ({ trimp: 50 })), "2026-11-13").need).toBe(16);
+    const f = formLine(days("2026-10-01", 70, (i) => ({ trimp: 50, workouts: i % 3 ? [] : [{ activity: "running", kind: "cardio", minutes: 30, trimp: 50 }] })), "2026-12-10");
+    expect(f.need).toBe(0);
+    expect(f.days).toHaveLength(30);
+    const last = f.days[29]!;
+    expect(last.value).toBe(50);
+    expect(last.low).toBe(40);
+    expect(last.high).toBe(65);
+  });
+  it("is the middle half of the last 28 worn days", () => {
+    const r = usualRange(days("2026-11-01", 28, (i) => ({ steps: 1000 * (i + 1) })), "2026-11-29");
+    expect(r.steps).toEqual([7750, 21250]);
+    expect(usualRange(days("2026-11-01", 5, () => ({ steps: 1 })), "2026-11-06").steps).toBeNull();
+  });
+});
+
+describe("evolution eta (39 §1.6)", () => {
+  const st = { nextStage: "juvenile" as const, progress: 100, threshold: 200, daysInStage: 3, minDays: 10, ready: false };
+  it("is held back by points or by days, whichever is longer", () => {
+    expect(evolutionEta(st, [10, 10, 10], 15)).toEqual({ days: 10, by: "points", avgGain: 10 });
+    expect(evolutionEta(st, [50, 50], 15)).toEqual({ days: 7, by: "days", avgGain: 50 });
+    expect(evolutionEta({ ...st, ready: true }, [], 15)?.days).toBe(0);
+    expect(evolutionEta({ ...st, nextStage: null }, [], 15)).toBeNull();
+    expect(evolutionEta(st, [], 15)?.avgGain).toBe(15);
   });
 });

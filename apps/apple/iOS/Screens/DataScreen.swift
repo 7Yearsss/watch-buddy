@@ -60,15 +60,23 @@ struct DataScreen: View {
                 if trend.filter({ $0.steps != nil }).count >= 7 {
                     VStack(alignment: .leading, spacing: 12) {
                         SectionHeader(title: "最近四周")
-                        TrendChart(days: trend, usualSteps: view.usual?.steps, usualMove: view.usual.map { $0.cardioMinutes + $0.strengthMinutes }, workoutAt: view.beanRules.map { Double($0.workoutAt) })
+                        TrendChart(days: trend, usualSteps: view.usual?.steps, usualMove: view.usual.map { $0.cardioMinutes + $0.strengthMinutes }, workoutAt: view.beanRules.map { Double($0.workoutAt) },
+                                   stepsBand: JournalToday.band(view.fitness?.usualRange.steps), moveBand: JournalToday.band(view.fitness?.usualRange.moveMinutes))
                             .surface()
                     }
                 }
-                if let f = view.fitness, f.bedtimeSpread != nil || f.load != nil || f.sleepMix != nil {
+                if let f = view.fitness {
+                    VStack(alignment: .leading, spacing: 12) {
+                        SectionHeader(title: "状态")
+                        FormCard(days: f.form.days.compactMap { d in QualityCalendar.parse(d.date).map { FormCard.Day(date: $0, value: Double(d.value), low: Double(d.low), high: Double(d.high), kind: d.kind?.rawValue) } },
+                                 trimp: f.form.unit.rawValue == "trimp", need: f.form.need)
+                            .surface()
+                    }
+                }
+                if let f = view.fitness, f.bedtimeSpread != nil || f.sleepMix != nil {
                     VStack(alignment: .leading, spacing: 12) {
                         SectionHeader(title: "节律")
-                        RhythmCard(bedtimeSpread: f.bedtimeSpread, loadWeek: f.load?.week, loadUsual: f.load?.usual, loadTrend: f.load?.trend.rawValue,
-                                   loadIsTrimp: f.load?.unit.rawValue == "trimp", deep: f.sleepMix?.deep, rem: f.sleepMix?.rem)
+                        RhythmCard(bedtimeSpread: f.bedtimeSpread, loadWeek: nil, loadUsual: nil, loadTrend: nil, deep: f.sleepMix?.deep, rem: f.sleepMix?.rem)
                             .surface()
                     }
                 }
@@ -818,6 +826,9 @@ struct TrendChart: View {
     let usualMove: Double?
     /// Workout minutes that earn the day's workout beans: a line on the workout chart.
     var workoutAt: Double? = nil
+    /// Your usual range (the middle half of the last 28 days), shaded behind the bars in place of the usual line.
+    var stepsBand: ClosedRange<Double>? = nil
+    var moveBand: ClosedRange<Double>? = nil
 
     private enum Metric: Hashable { case steps, move }
     @State private var metric = Metric.steps
@@ -827,6 +838,7 @@ struct TrendChart: View {
 
     private func value(_ d: Day) -> Int? { metric == .steps ? d.steps : d.move }
     private var usual: Double? { metric == .steps ? usualSteps : usualMove }
+    private var band: ClosedRange<Double>? { metric == .steps ? stepsBand : moveBand }
     private func text(_ n: Double) -> String {
         metric == .steps ? n.formatted(.number.precision(.fractionLength(0))) : String(localized: "\(Int(n.rounded())) 分")
     }
@@ -841,6 +853,15 @@ struct TrendChart: View {
             } label: { EmptyView() }
             .pickerStyle(.segmented)
             Chart {
+                if let band, let first = days.first?.date, let last = days.last?.date {
+                    RectangleMark(xStart: .value("日期", first, unit: .day), xEnd: .value("日期", Calendar.current.date(byAdding: .day, value: 1, to: last) ?? last, unit: .day),
+                                  yStart: .value("平常", band.lowerBound), yEnd: .value("平常", band.upperBound))
+                        .foregroundStyle(Palette.faint.opacity(shown ? 0.25 : 0))
+                        .annotation(position: .overlay, alignment: .topTrailing, spacing: 2) {
+                            Text("平常").font(.caption2.weight(.semibold)).foregroundStyle(Tone.muted).opacity(shown ? 1 : 0)
+                        }
+                        .accessibilityHidden(true)
+                }
                 ForEach(days, id: \.date) { d in
                     let v = value(d)
                     BarMark(x: .value("日期", d.date, unit: .day), y: .value("数值", shown ? Double(v ?? 0) : 0))
@@ -854,7 +875,7 @@ struct TrendChart: View {
                         .accessibilityLabel(Text(d.date, format: .dateTime.month(.wide).day()))
                         .accessibilityValue(Text(verbatim: v.map { text(Double($0)) } ?? "–"))
                 }
-                if let usual, usual > 0 {
+                if band == nil, let usual, usual > 0 {
                     RuleMark(y: .value("平常", usual))
                         .foregroundStyle(Palette.muted.opacity(shown ? 0.6 : 0))
                         .lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 4]))

@@ -34,13 +34,18 @@ struct JournalToday: View {
                         CareCard(model: model, view: view) { boardShown = true }
                     }
                 }
-                // This morning's readiness: whether today is for pushing or for resting.
-                if let r = view.fitness?.readiness {
+                // This morning's readiness (whether today is for pushing or for resting), then today's training stimulus.
+                if let f = view.fitness {
                     VStack(alignment: .leading, spacing: 10) {
                         SectionHeader(title: "今天的身体")
-                        ReadinessCard(score: r.score, grade: r.grade.rawValue, rest: r.rest,
-                                      parts: r.parts.map { .init(key: $0.key.rawValue, value: $0.value, usual: $0.usual, score: $0.score) },
-                                      restBeans: view.beanRules?.workout ?? 5)
+                        if let r = f.readiness {
+                            ReadinessCard(score: r.score, grade: r.grade.rawValue, rest: r.rest,
+                                          parts: r.parts.map { .init(key: $0.key.rawValue, value: $0.value, usual: $0.usual, score: $0.score) },
+                                          restBeans: view.beanRules?.workout ?? 5)
+                        }
+                        stimulus(effective: f.stimulus.effective, enough: f.stimulus.enough, over: f.stimulus.over, estimate: f.stimulus.estimate,
+                                 trimp: f.stimulus.unit.rawValue == "trimp", perMinute: f.stimulus.perMinute,
+                                 grewOn: f.grew?.date, grewLevel: f.grew?.level.rawValue)
                     }
                 }
                 // What there's something to do about comes first: today's wish (its stamp lands in place, no jump), an unread letter.
@@ -266,6 +271,14 @@ struct JournalToday: View {
         let usualSleep = view.usual?.sleepMinutes
         let move = model.moveSoFar
         let usualMove = view.usual.map { $0.cardioMinutes + $0.strengthMinutes }
+        let range = view.fitness?.usualRange
+        let stepsRange = Self.band(range?.steps)
+        let sleepRange = Self.band(range?.sleepMinutes)
+        let moveRange = Self.band(range?.moveMinutes)
+        // Your usual as a range once there are seven days of it, else the single usual figure.
+        let stepsUsual: String? = stepsRange.map { "\(Self.short($0.lowerBound))–\(Self.short($0.upperBound))" } ?? usualSteps.map { Self.short($0) }
+        let sleepUsual: String? = sleepRange.map { "\(Self.hours($0.lowerBound))–\(Self.hours($0.upperBound))" } ?? usualSleep.map { Self.hours($0) }
+        let moveUsual: String? = moveRange.map { String(localized: "\(Int($0.lowerBound))–\(Int($0.upperBound)) 分") } ?? usualMove.map { String(localized: "\(Int($0.rounded())) 分") }
         let earn = view.beanRules.flatMap {
             BeanEarn(stepsPer: $0.stepsPer, stepsMax: $0.stepsMax, night: $0.night, workout: $0.workout, workoutAt: $0.workoutAt, goodNightAt: $0.goodNightAt,
                      tiers: $0.loadTiers.map { BeanEarn.Tier(at: Double($0.at), beans: $0.beans) })
@@ -273,8 +286,8 @@ struct JournalToday: View {
         return HStack(spacing: 8) {
             Button { showSteps = true } label: {
                 Tile(icon: "Boot", tint: Paper.walk, value: steps.map { Self.short($0) } ?? "—", caption: "步数", scope: "今天",
-                     trend: Self.trend(steps, usualSteps), usual: usualSteps.map { Self.short($0) },
-                     earn: earn.flatMap { e in steps.map { e.steps($0) } })
+                     trend: Self.trend(steps, usualSteps), usual: stepsUsual,
+                     earn: earn.flatMap { e in steps.map { e.steps($0) } }, status: Self.status(steps, stepsRange, settled: false))
             }
             .buttonStyle(PressScale())
             .popover(isPresented: $showSteps) {
@@ -282,12 +295,29 @@ struct JournalToday: View {
                     .presentationCompactAdaptation(.popover)
             }
             Tile(icon: "Moon", tint: Paper.night, value: sleep.map { Self.hours($0) } ?? "—", caption: "睡眠", scope: "昨晚",
-                 trend: Self.trend(sleep, usualSleep), usual: usualSleep.map { Self.hours($0) },
-                 earn: earn.flatMap { e in sleep.map { e.sleep($0) } })
+                 trend: Self.trend(sleep, usualSleep), usual: sleepUsual,
+                 earn: earn.flatMap { e in sleep.map { e.sleep($0) } }, status: Self.status(sleep, sleepRange, settled: true))
             Tile(icon: "Workout", tint: Paper.fire, value: move.map { String(localized: "\(Int($0.rounded())) 分") } ?? "—", caption: "运动", scope: "今天",
-                 trend: Self.trend(move, usualMove), usual: usualMove.map { String(localized: "\(Int($0.rounded())) 分") },
-                 earn: earn.flatMap { e in move.map { e.workout($0, load: model.todayRow?.trimp) } })
+                 trend: Self.trend(move, usualMove), usual: moveUsual,
+                 earn: earn.flatMap { e in move.map { e.workout($0, load: model.todayRow?.trimp) } }, status: Self.status(move, moveRange, settled: false))
         }
+    }
+
+    /// Today's stimulus: the server's lines for today, and today's load as the phone reads it (TRIMP, or guide minutes
+    /// × perMinute when the lines are in minutes). The stamp only for the night just gone.
+    private func stimulus(effective: Int, enough: Int, over: Int, estimate: Bool, trimp: Bool, perMinute: Int, grewOn: String?, grewLevel: String?) -> some View {
+        let per = Double(perMinute)
+        let row = model.todayRow
+        let load = trimp ? (row?.trimp ?? 0) : ((row?.highIntensityMinutes ?? 0) + (row?.highHrZoneMinutes ?? 0)) * per
+        let sessions: [StimulusCard.Session] = (row?.workouts ?? []).compactMap { w in
+            guard let start = w.start else { return nil }
+            return .init(start: start, load: trimp ? (w.trimp ?? 0) : w.minutes * per, activity: w.activity, kind: w.kind)
+        }
+        let yesterday = QualityCalendar.parse(view.today).flatMap { Calendar.current.date(byAdding: .day, value: -1, to: $0) }
+        var fresh = false
+        if let grewOn, let d = QualityCalendar.parse(grewOn), let yesterday { fresh = Calendar.current.isDate(d, inSameDayAs: yesterday) }
+        return StimulusCard(lines: .init(effective: Double(effective), enough: Double(enough), over: Double(over), estimate: estimate, perMinute: per),
+                            load: load, sessions: sessions, grew: fresh ? grewLevel : nil)
     }
 
     /// The week so far against the guidelines: the server's settled days plus today as the phone reads it.
@@ -398,6 +428,19 @@ struct JournalToday: View {
         return "\(m / 60):" + String(format: "%02d", m % 60)
     }
 
+    static func band(_ v: [Int]?) -> ClosedRange<Double>? {
+        guard let v, v.count == 2, v[0] <= v[1] else { return nil }
+        return Double(v[0])...Double(v[1])
+    }
+
+    /// Against your usual range. A day still under way isn't "less" yet: only a finished one (last night) can be.
+    static func status(_ v: Double?, _ range: ClosedRange<Double>?, settled: Bool) -> Tile.Status? {
+        guard let v, let range else { return nil }
+        if v > range.upperBound { return .more }
+        if v < range.lowerBound { return settled ? .less : nil }
+        return .usual
+    }
+
     /// Up, down or level against the usual (within 5% counts as level).
     static func trend(_ now: Double?, _ usual: Double?) -> Tile.Trend? {
         guard let now, let usual, usual > 0 else { return nil }
@@ -409,6 +452,8 @@ struct JournalToday: View {
 /// One of Today's three: a big number, what it is, and an arrow against your usual.
 struct Tile: View {
     enum Trend { case up, down, level }
+    /// Against your usual range (docs/design/39 §1.4): a word in place of the arrow.
+    enum Status { case usual, more, less }
     let icon: String
     let tint: Color
     let value: String
@@ -421,6 +466,7 @@ struct Tile: View {
     var usualName: LocalizedStringKey = "平常"
     /// The beans it has earned, and how far to the next ones (nil: none more to earn from it today).
     var earn: BeanEarn.Earned? = nil
+    var status: Status? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
@@ -432,11 +478,16 @@ struct Tile: View {
             Text(value).font(PixelFont.font(22).monospacedDigit()).lineLimit(1).minimumScaleFactor(0.6)
                 .contentTransition(.numericText())
             HStack(spacing: 3) {
-                if let trend {
+                if let status {
+                    Text(status == .more ? "偏多" : status == .less ? "偏少" : "平常")
+                        .font(.caption2.weight(.bold)).lineLimit(1)
+                        .foregroundStyle(status == .more ? Paper.good : status == .less ? Paper.fire : Paper.soft)
+                        .contentTransition(.opacity)
+                } else if let trend {
                     PixelGlyph(kind: trend == .up ? .up : trend == .down ? .down : .level, color: trend == .up ? Paper.good : Paper.soft, size: 10)
                 }
                 if let usual {
-                    Text(usualName).lineLimit(1)
+                    if status == nil { Text(usualName).lineLimit(1) }
                     Text(verbatim: usual).monospacedDigit().lineLimit(1)
                 }
             }

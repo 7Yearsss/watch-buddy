@@ -89,7 +89,7 @@ public enum DayRules {
             else if cardio.contains(w.activity) { cardioMinutes += minutes }
             let during = heart.filter { $0.minute >= w.start && $0.minute <= w.end }
             log.append(.init(
-                activity: w.activity, kind: kind(w.activity), minutes: round0(minutes),
+                activity: w.activity, kind: kind(w.activity), start: round0(w.start), minutes: round0(minutes),
                 avgHr: during.isEmpty ? nil : round0(during.map(\.value).reduce(0, +) / Double(during.count)),
                 trimp: during.isEmpty ? nil : round0(trimp(during, rest: rest, from: w.start, to: w.end + 0.001))
             ))

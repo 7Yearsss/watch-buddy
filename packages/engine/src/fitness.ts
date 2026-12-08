@@ -152,3 +152,144 @@ export function trainingLoad(history: DailyHealth[], asOf: string): Load | undef
   const ratio = w / usual;
   return { unit, week: Math.round(w), usual: Math.round(usual), ratio: Math.round(ratio * 100) / 100, trend: ratio > 1.3 ? "spike" : ratio < 0.8 ? "dip" : "steady" };
 }
+
+// ── Batch 1 (docs/design/39): today's training stimulus, the form line, the usual range ──────────────────────────
+
+/** Without heart-rate load a minute toward the guideline counts as this much (moderate effort, roughly). */
+export const STIM_PER_MIN = 3;
+/** A new user's lines in minutes (×STIM_PER_MIN): effective, enough, over. */
+const STIM_DEFAULT = [20, 45, 90] as const;
+/** Readiness scales today's lines: a good morning can take more, a low one says rest is today's training. */
+export const STIM_FACTOR = { high: 1.15, ok: 1, low: 0.6 } as const;
+
+export interface Stimulus {
+  unit: "trimp" | "min";
+  /** Today's three lines, in load (TRIMP, or guide minutes × STIM_PER_MIN). */
+  effective: number;
+  enough: number;
+  over: number;
+  factor: number;
+  /** No heart-rate load or too little history: the lines are a guess ("≈"). */
+  estimate: boolean;
+}
+
+/** One day's load in a unit: TRIMP, or guide minutes × STIM_PER_MIN. */
+export const stimulusOf = (d: Pick<DailyHealth, "trimp" | "highIntensityMinutes" | "highHrZoneMinutes">, unit: "trimp" | "min") =>
+  unit === "trimp" ? (d.trimp ?? 0) : guideMinutes(d) * STIM_PER_MIN;
+
+/**
+ * Today's lines from the settled days before `asOf` (docs/design/39 §1.1). Fitness (CTL, 42-day average) and fatigue
+ * (ATL, 7-day) from daily load; "effective" keeps fitness (half of it a day, at least 15), "enough" and "over" are the
+ * loads that would put tomorrow's form (CTL − ATL) at −10 and −30. Readiness scales all three.
+ */
+export function stimulusLines(history: DailyHealth[], asOf: string, grade?: "high" | "ok" | "low"): Stimulus {
+  const days = history.filter((d) => d.date < asOf && d.date >= addDays(asOf, -42));
+  const recent = days.filter((d) => d.worn && d.date >= addDays(asOf, -28));
+  const unit = recent.length > 0 && recent.filter((d) => typeof d.trimp === "number").length >= recent.length * 0.8 ? "trimp" : "min";
+  const factor = grade ? STIM_FACTOR[grade] : 1;
+  const r = (x: number) => Math.round(x);
+  if (recent.length < 14) {
+    const [e, n, o] = STIM_DEFAULT.map((m) => m * STIM_PER_MIN * factor);
+    return { unit, effective: r(Math.max(15, e!)), enough: r(n!), over: r(o!), factor, estimate: true };
+  }
+  const byDate = new Map(days.map((d) => [d.date, d]));
+  // Seed with the month's mean so the averages don't start from zero.
+  const seed = recent.reduce((a, d) => a + stimulusOf(d, unit), 0) / recent.length;
+  let ctl = seed;
+  let atl = seed;
+  for (let i = 42; i >= 1; i--) {
+    const d = byDate.get(addDays(asOf, -i));
+    const x = d?.worn ? stimulusOf(d, unit) : 0;
+    ctl += (x - ctl) / 42;
+    atl += (x - atl) / 7;
+  }
+  const c = ctl * (41 / 42) - atl * (6 / 7);
+  const at = (k: number) => Math.max(0, (k + c) / (5 / 42));
+  const effective = Math.max(15, ctl * 0.5) * factor;
+  const enough = Math.max(effective + 15, at(10) * factor);
+  const over = Math.max(enough * 1.5, at(30) * factor);
+  return { unit, effective: r(effective), enough: r(enough), over: r(over), factor, estimate: unit === "min" };
+}
+
+/** Where a load sits against the lines. */
+export const stimulusZone = (load: number, s: Pick<Stimulus, "effective" | "enough" | "over">) =>
+  load >= s.over ? "over" : load >= s.enough ? "enough" : load >= s.effective ? "effective" : "warm";
+
+/**
+ * Last night turned yesterday's training into strength (§1.1, supercompensation): "full" when the load reached
+ * enough (or effective with a good night), "half" when it reached effective but the night was short. `history`
+ * ends with yesterday's row, whose night is the one after it.
+ */
+export function grewFrom(history: DailyHealth[], usualSleepMin?: number): { date: string; level: "full" | "half" } | null {
+  const y = history[history.length - 1];
+  if (!y?.worn) return null;
+  const before = history.slice(0, -1);
+  const lines = stimulusLines(before, y.date, readiness(before)?.grade);
+  const zone = stimulusZone(stimulusOf(y, lines.unit), lines);
+  if (zone === "warm") return null;
+  const good = goodNight(y.sleepMinutes, usualSleepMin);
+  return { date: y.date, level: good ? "full" : "half" };
+}
+
+export interface FormDay {
+  date: string;
+  /** The 7-day daily average of load ending that day, and the band (28 days before × [0.8, 1.3]). */
+  value: number;
+  low: number;
+  high: number;
+  /** The day's biggest workout, for the stamp. */
+  kind?: "cardio" | "strength" | "interval" | "walk" | "other";
+}
+
+/** The form line for the 30 days before `asOf` (§1.2); `need` is how many more days before it can be drawn. */
+export function formLine(history: DailyHealth[], asOf: string): { unit: "trimp" | "min"; days: FormDay[]; need: number } {
+  const settled = history.filter((d) => d.date < asOf);
+  const worn = settled.filter((d) => d.worn);
+  const need = Math.max(0, 28 - worn.length);
+  const recent = worn.filter((d) => d.date >= addDays(asOf, -35));
+  const unit = recent.length > 0 && recent.filter((d) => typeof d.trimp === "number").length >= recent.length * 0.8 ? "trimp" : "min";
+  if (need > 0) return { unit, days: [], need };
+  const byDate = new Map(settled.map((d) => [d.date, d]));
+  // Daily loads from 65 days back to yesterday, oldest first: enough for 30 days × (7-day value, 28-day band before it).
+  const span = 30 + 35;
+  const dates = Array.from({ length: span }, (_, i) => addDays(asOf, i - span));
+  const loads = dates.map((date) => {
+    const d = byDate.get(date);
+    return d?.worn ? (unit === "trimp" ? (d.trimp ?? 0) : guideMinutes(d)) : 0;
+  });
+  const avg = (end: number, n: number) => {
+    let t = 0;
+    for (let i = end - n + 1; i <= end; i++) t += loads[i] ?? 0;
+    return t / n;
+  };
+  const days: FormDay[] = [];
+  for (let i = span - 30; i < span; i++) {
+    const date = dates[i]!;
+    const base = avg(i - 7, 28);
+    const ws = byDate.get(date)?.workouts ?? [];
+    const top = [...ws].sort((a, b) => (b.trimp ?? b.minutes) - (a.trimp ?? a.minutes))[0];
+    days.push({ date, value: Math.round(avg(i, 7)), low: Math.round(base * 0.8), high: Math.round(base * 1.3), ...(top ? { kind: top.kind } : {}) });
+  }
+  return { unit, days, need: 0 };
+}
+
+const quantile = (sorted: number[], q: number) => {
+  const p = (sorted.length - 1) * q;
+  const lo = Math.floor(p);
+  return sorted[lo]! + (sorted[Math.min(lo + 1, sorted.length - 1)]! - sorted[lo]!) * (p - lo);
+};
+
+/** Your usual range (25th–75th percentile over the last 28 worn days, §1.4); null with fewer than seven. */
+export function usualRange(history: DailyHealth[], asOf: string) {
+  const days = history.filter((d) => d.worn && d.date < asOf && d.date >= addDays(asOf, -28));
+  const range = (v: number[]): [number, number] | null => {
+    if (v.length < 7) return null;
+    const s = [...v].sort((a, b) => a - b);
+    return [Math.round(quantile(s, 0.25)), Math.round(quantile(s, 0.75))];
+  };
+  return {
+    steps: range(days.map((d) => d.steps ?? 0)),
+    sleepMinutes: range(days.flatMap((d) => (typeof d.sleepMinutes === "number" ? [d.sleepMinutes] : []))),
+    moveMinutes: range(days.map((d) => (d.cardioMinutes ?? 0) + (d.strengthMinutes ?? 0))),
+  };
+}

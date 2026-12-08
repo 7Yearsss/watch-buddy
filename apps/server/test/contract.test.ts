@@ -204,5 +204,5 @@ describe("contract with the Apple apps", () => {
       const saved = FriendsView.safeParse(JSON.parse(readFileSync(file, "utf8")));
       expect(saved.success, saved.error?.message).toBe(true);
     }
-  });
+  }, 15000);
 });

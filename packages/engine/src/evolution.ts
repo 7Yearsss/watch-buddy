@@ -171,3 +171,18 @@ export function evolve(pet: PetState, status: EvolutionStatus, choice: "juvenile
   }
   throw new Error("This pet cannot evolve further");
 }
+
+/**
+ * About how many days until the next evolution (docs/design/39 §1.6): the points still missing at the recent daily
+ * growth, or the days the stage still needs, whichever is longer; `by` says which. 0 when ready; null when there is
+ * no next stage. `gains`: recent days' growth (any length; the last seven count), `fallback` when there are none.
+ */
+export function evolutionEta(st: Pick<EvolutionStatus, "nextStage" | "progress" | "threshold" | "daysInStage" | "minDays" | "ready">, gains: number[], fallback: number): { days: number; by: "points" | "days"; avgGain: number } | null {
+  if (!st.nextStage) return null;
+  const last = gains.slice(-7);
+  const avgGain = last.length ? last.reduce((a, g) => a + g, 0) / last.length : fallback;
+  if (st.ready) return { days: 0, by: "points", avgGain: Math.round(avgGain) };
+  const byPoints = Math.ceil(Math.max(0, st.threshold - st.progress) / Math.max(1, avgGain));
+  const byDays = Math.max(0, st.minDays - st.daysInStage);
+  return byDays > byPoints ? { days: byDays, by: "days", avgGain: Math.round(avgGain) } : { days: Math.max(1, byPoints), by: "points", avgGain: Math.round(avgGain) };
+}

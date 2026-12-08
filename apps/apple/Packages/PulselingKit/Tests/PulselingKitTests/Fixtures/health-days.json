@@ -46,10 +46,10 @@
       "highHrZoneMinutes": 10, "intervalMinutes": 12, "strengthMinutes": 25, "highIntensityMinutes": 32, "cardioMinutes": 30, "distanceKm": 7.46,
       "remSleepRatio": 0.2, "trimp": 30,
       "workouts": [
-        { "activity": "running", "kind": "cardio", "minutes": 30, "avgHr": 160, "trimp": 30 },
-        { "activity": "traditionalStrengthTraining", "kind": "strength", "minutes": 25 },
-        { "activity": "highIntensityIntervalTraining", "kind": "interval", "minutes": 12, "avgHr": 70, "trimp": 0 },
-        { "activity": "walking", "kind": "walk", "minutes": 60, "avgHr": 70, "trimp": 0 }
+        { "activity": "running", "kind": "cardio", "start": 1080, "minutes": 30, "avgHr": 160, "trimp": 30 },
+        { "activity": "traditionalStrengthTraining", "kind": "strength", "start": 1140, "minutes": 25 },
+        { "activity": "highIntensityIntervalTraining", "kind": "interval", "start": 600, "minutes": 12, "avgHr": 70, "trimp": 0 },
+        { "activity": "walking", "kind": "walk", "start": 700, "minutes": 60, "avgHr": 70, "trimp": 0 }
       ]
     }
   },

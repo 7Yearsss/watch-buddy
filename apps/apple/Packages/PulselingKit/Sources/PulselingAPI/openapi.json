@@ -1431,6 +1431,170 @@
                   ]
                 },
                 "description": "Workouts over the last 14 days, newest first"
+              },
+              "stimulus": {
+                "type": "object",
+                "properties": {
+                  "unit": {
+                    "type": "string",
+                    "enum": [
+                      "trimp",
+                      "min"
+                    ]
+                  },
+                  "effective": {
+                    "type": "integer"
+                  },
+                  "enough": {
+                    "type": "integer"
+                  },
+                  "over": {
+                    "type": "integer"
+                  },
+                  "factor": {
+                    "type": "number"
+                  },
+                  "estimate": {
+                    "type": "boolean"
+                  },
+                  "perMinute": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "unit",
+                  "effective",
+                  "enough",
+                  "over",
+                  "factor",
+                  "estimate",
+                  "perMinute"
+                ],
+                "description": "Today's training stimulus lines (docs/design/39 §1.1), in TRIMP or guide minutes × perMinute"
+              },
+              "grew": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "date": {
+                    "type": "string"
+                  },
+                  "level": {
+                    "type": "string",
+                    "enum": [
+                      "full",
+                      "half"
+                    ]
+                  }
+                },
+                "required": [
+                  "date",
+                  "level"
+                ],
+                "description": "Last night turned yesterday's training into strength"
+              },
+              "form": {
+                "type": "object",
+                "properties": {
+                  "unit": {
+                    "type": "string",
+                    "enum": [
+                      "trimp",
+                      "min"
+                    ]
+                  },
+                  "need": {
+                    "type": "integer",
+                    "description": "Worn days still needed before the line is drawn"
+                  },
+                  "days": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "date": {
+                          "type": "string"
+                        },
+                        "value": {
+                          "type": "integer"
+                        },
+                        "low": {
+                          "type": "integer"
+                        },
+                        "high": {
+                          "type": "integer"
+                        },
+                        "kind": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "enum": [
+                            "cardio",
+                            "strength",
+                            "interval",
+                            "walk",
+                            "other",
+                            null
+                          ]
+                        }
+                      },
+                      "required": [
+                        "date",
+                        "value",
+                        "low",
+                        "high",
+                        "kind"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "unit",
+                  "need",
+                  "days"
+                ],
+                "description": "The form line: 7-day average load against the band from the four weeks before (§1.2)"
+              },
+              "usualRange": {
+                "type": "object",
+                "properties": {
+                  "steps": {
+                    "type": [
+                      "array",
+                      "null"
+                    ],
+                    "items": {
+                      "type": "integer"
+                    }
+                  },
+                  "sleepMinutes": {
+                    "type": [
+                      "array",
+                      "null"
+                    ],
+                    "items": {
+                      "type": "integer"
+                    }
+                  },
+                  "moveMinutes": {
+                    "type": [
+                      "array",
+                      "null"
+                    ],
+                    "items": {
+                      "type": "integer"
+                    }
+                  }
+                },
+                "required": [
+                  "steps",
+                  "sleepMinutes",
+                  "moveMinutes"
+                ],
+                "description": "Usual range, [25th, 75th percentile] of the last 28 worn days; null under seven (§1.4)"
               }
             },
             "required": [
@@ -1444,7 +1608,11 @@
               "vo2Best",
               "vo2Step",
               "vo2Beans",
-              "workouts"
+              "workouts",
+              "stimulus",
+              "grew",
+              "form",
+              "usualRange"
             ],
             "description": "Fitness against WHO guidelines and yourself (docs/design/36)"
           },
@@ -1996,6 +2164,40 @@
               "minDays": {
                 "type": "integer"
               },
+              "eta": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "days": {
+                    "type": "integer"
+                  },
+                  "by": {
+                    "type": "string",
+                    "enum": [
+                      "points",
+                      "days"
+                    ]
+                  },
+                  "avgGain": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "days",
+                  "by",
+                  "avgGain"
+                ],
+                "description": "About how many days to the next stage (0 when ready) and what holds it back; null when there is none"
+              },
+              "todayGain": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "description": "Growth the last settled day gave"
+              },
               "target": {
                 "type": [
                   "string",
@@ -2143,6 +2345,8 @@
               "ready",
               "daysInStage",
               "minDays",
+              "eta",
+              "todayGain",
               "target",
               "options",
               "paths"
@@ -3560,6 +3764,12 @@
                     "walk",
                     "other"
                   ]
+                },
+                "start": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1440,
+                  "description": "Minutes after midnight it started"
                 },
                 "minutes": {
                   "type": "number",
