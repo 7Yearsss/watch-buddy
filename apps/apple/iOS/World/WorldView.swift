@@ -40,6 +40,8 @@ struct WorldView: View {
     var onBoard: (() -> Void)? = nil
     /// The tent was tapped: the room inside (Room.swift).
     var onTent: (() -> Void)? = nil
+    /// Today's training, last night's growth and the days to evolving, for its reactions (WorldEngine.Body).
+    var health = WorldEngine.Body()
 
     @State private var engine: WorldEngine?
     /// The world's stage already seen opening (-1: never), so each opening plays once.
@@ -86,6 +88,7 @@ struct WorldView: View {
                 onEngine?(e)
             }
             engine?.reduceMotion = reduceMotion
+            engine?.setBody(health)
             engine?.bloom = bloom
             engine?.goalMet = goalMet
             engine?.giftsWaiting = giftsWaiting
@@ -116,6 +119,7 @@ struct WorldView: View {
             engine?.setGrowth(grownSteps(w, today: todaySteps), stageSteps: w.stageSteps, seen: seenStage < 0 ? nil : seenStage)
         }
         .onChange(of: giftsWaiting) { _, n in engine?.giftsWaiting = n }
+        .onChange(of: health) { _, b in engine?.setBody(b) }
         .onChange(of: snacks) { _, n in engine?.snacks = n }
         .onChange(of: feedsLeft) { _, n in engine?.feedsLeft = n }
         .onChange(of: reduceMotion) { _, on in engine?.reduceMotion = on }

@@ -1,3 +1,4 @@
+import PulselingKit
 import Charts
 import SwiftUI
 
@@ -539,6 +540,19 @@ struct StimulusCard: View {
     }
 
     private var zone: Zone { Self.zone(load, lines) }
+
+    /// Today's load as the phone reads it, in the lines' unit: TRIMP, or guide minutes × perMinute.
+    static func load(_ row: DailyHealth?, trimp: Bool, perMinute: Double) -> Double {
+        if trimp { return row?.trimp ?? 0 }
+        return ((row?.highIntensityMinutes ?? 0) + (row?.highHrZoneMinutes ?? 0)) * perMinute
+    }
+
+    /// `date` is the day before `today` (both yyyy-MM-dd).
+    static func isYesterday(_ date: String, today: String) -> Bool {
+        guard let d = QualityCalendar.parse(date), let t = QualityCalendar.parse(today),
+              let y = Calendar.current.date(byAdding: .day, value: -1, to: t) else { return false }
+        return Calendar.current.isDate(d, inSameDayAs: y)
+    }
 
     /// Minutes of moderate effort to the next mark, rounded up to five.
     private func minutes(to mark: Double) -> Int {

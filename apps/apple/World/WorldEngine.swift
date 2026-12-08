@@ -65,7 +65,7 @@ final class WorldEngine {
     }
 
     private struct Effect {
-        enum Kind { case dust, ring, smallRing, drop, heart, note, spark, leaf, smoke, fish, shell, flight, rise, fall, dirt }
+        enum Kind { case dust, ring, smallRing, drop, heart, note, spark, leaf, smoke, fish, shell, flight, rise, fall, dirt, steam, up }
         let kind: Kind
         var x: Double, y: Double
         var vx = 0.0, vy = 0.0
@@ -351,6 +351,79 @@ final class WorldEngine {
     private var nextGuide = 0.0, guideWalked = false
     /// Full, clean and happy, 0–100 (docs/design/19): they only change how it looks.
     var needs: (full: Double, clean: Double, mood: Double) = (80, 80, 80)
+
+    /// The body today (docs/design/39 §1.1, §1.6): the training stimulus zone (0 warm-up, 1 effective, 2 enough,
+    /// 3 over), whether last night made it stronger (shown once), and days until it can evolve.
+    struct Body: Equatable { var zone = 0; var grew = false; var evolveIn: Int? = nil }
+    private(set) var body = Body()
+    private var bodyPrimed = false
+    private var grewShown = false
+    private var nextBodyFx = 4.0
+    /// When it last went in to rest after too much training.
+    private var restedAt = -9999.0
+
+    /// Crossing into a zone gets one reaction, all glad: a hop and sparks at effective, a stretch at enough. Over
+    /// earns nothing more, and in the evening it goes in to rest. The first value only sets the scene.
+    func setBody(_ b: Body) {
+        let old = body
+        body = b
+        defer { bodyPrimed = true }
+        guard !pet.unborn, !away else { return }
+        if bodyPrimed && b.zone > old.zone && pet.mode != .sleep {
+            if pet.mode == .nap { pet.mode = .idle }
+            switch b.zone {
+            case 1:
+                hop(0.7)
+                emote("star", 1.2)
+                burst(pet.x, pet.y - 40, 3, .spark)
+            case 2:
+                pet.dance = 0.84
+                emote("heart", 1.4)
+                burst(pet.x, pet.y - 40, 5, .spark)
+                sound.play("yay", volume: 0.3)
+            default: break
+            }
+        }
+        if b.grew && !grewShown {
+            grewShown = true
+            after(1.2) { [weak self] in
+                guard let self, !self.away, self.pet.mode != .sleep else { return }
+                self.hop(1.0)
+                self.effects.append(Effect(kind: .up, x: self.pet.x, y: self.pet.y - 44, vy: -14, d: 1.6))
+                self.burst(self.pet.x, self.pet.y - 40, 4, .spark)
+                self.sound.play("yay", volume: 0.35)
+            }
+        }
+    }
+
+    /// Now and then: steam off it once the training counts; a glint when evolving is three days off or less (in the
+    /// tent at night, the tent glints); after too much, in the evening, it walks in to rest (a tap brings it out).
+    private func updateBody(_ dt: Double) {
+        nextBodyFx -= dt
+        guard nextBodyFx <= 0 else { return }
+        nextBodyFx = 3 + Double.random(in: 0..<3)
+        if !reduceMotion, body.zone >= 1, pet.mode == .idle || pet.mode == .walk {
+            effects.append(Effect(kind: .steam, x: pet.x + Double.random(in: -6...6), y: pet.y - 30, vy: -10, d: 1.4))
+        }
+        if !reduceMotion, let d = body.evolveIn, d > 0, d <= 3 {
+            if pet.mode == .sleep {
+                for i in 0..<(d == 1 ? 2 : 1) {
+                    effects.append(Effect(kind: .spark, x: map.tent.x + Double.random(in: -14...14), y: map.tent.y - Double.random(in: 4...20), vy: -6, t: -Double(i) * 0.4, d: 0.9))
+                }
+            } else if Double.random(in: 0..<1) < (d == 1 ? 0.8 : 0.4) {
+                effects.append(Effect(kind: .spark, x: pet.x + Double.random(in: -10...10), y: pet.y - Double.random(in: 10...36), vy: -6, d: 0.9))
+            }
+        }
+        let hour = Calendar.current.component(.hour, from: .now)
+        if body.zone >= 3, hour >= 18, pet.mode == .idle, pet.target == nil, route.isEmpty, opening == nil, t - restedAt > 900 {
+            restedAt = t
+            walk(to: map.tent.x, map.tent.y + 12) { [weak self] in
+                guard let self else { return }
+                self.pet.mode = .nap
+                self.pet.nap = 240
+            }
+        }
+    }
     /// Out working or at class: not on the island.
     private(set) var away = false
     private var route: [(x: Double, y: Double)] = []
@@ -1562,6 +1635,7 @@ final class WorldEngine {
         guard !pet.unborn, !away else { return }
         if swim && t - lastBath > 1200 { lastBath = t; onDeed?(.bathe) }
         updateNeeds(dt)
+        updateBody(dt)
         updateMurmur(dt)
         if pet.target == nil, !route.isEmpty {
             let next = route.removeFirst()
@@ -2287,6 +2361,17 @@ final class WorldEngine {
         case .fall:
             let k = pow(min(1, q), 2)
             if let name = f.item, let im = WorldArt.sheet(name) { c.draw(im, f.x - Double(im.width / 2), f.y + (f.y1 - f.y) * k - Double(im.height)) }
+        case .steam:
+            // a soft puff drifting up and widening
+            c.setAlpha(0.5 * (1 - q))
+            let r = 2 + q * 4
+            c.oval(f.x + sin(f.t * 3) * 2, f.y + f.vy * f.t * 2, r, r * 0.7, .hex("#fffdf6"))
+        case .up:
+            // a green arrow rising: it grew stronger overnight
+            c.setAlpha(min(1, (1 - q) * 3))
+            let x = f.x.rounded(), y = (f.y + f.vy * f.t * 2).rounded(), g = CGColor.hex("#3fbf4f"), l = CGColor.hex("#b8f5a0")
+            c.rect(x - 1, y, 3, 1, g); c.rect(x - 2, y + 1, 5, 1, g); c.rect(x - 3, y + 2, 7, 1, g)
+            c.rect(x - 1, y + 3, 3, 5, g); c.rect(x, y + 1, 1, 6, l)
         case .dirt:
             c.setAlpha(1 - q)
             c.rect(f.x + f.vx * f.t, f.y + f.vy * f.t + 90 * f.t * f.t, 2, 1, .hex("#8a5a2a"))

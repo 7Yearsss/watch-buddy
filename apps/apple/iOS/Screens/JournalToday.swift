@@ -334,14 +334,12 @@ struct JournalToday: View {
     private func stimulus(effective: Int, enough: Int, over: Int, estimate: Bool, trimp: Bool, perMinute: Int, grewOn: String?, grewLevel: String?) -> some View {
         let per = Double(perMinute)
         let row = model.todayRow
-        let load = trimp ? (row?.trimp ?? 0) : ((row?.highIntensityMinutes ?? 0) + (row?.highHrZoneMinutes ?? 0)) * per
+        let load = StimulusCard.load(row, trimp: trimp, perMinute: per)
         let sessions: [StimulusCard.Session] = (row?.workouts ?? []).compactMap { w in
             guard let start = w.start else { return nil }
             return .init(start: start, load: trimp ? (w.trimp ?? 0) : w.minutes * per, activity: w.activity, kind: w.kind)
         }
-        let yesterday = QualityCalendar.parse(view.today).flatMap { Calendar.current.date(byAdding: .day, value: -1, to: $0) }
-        var fresh = false
-        if let grewOn, let d = QualityCalendar.parse(grewOn), let yesterday { fresh = Calendar.current.isDate(d, inSameDayAs: yesterday) }
+        let fresh = grewOn.map { StimulusCard.isYesterday($0, today: view.today) } ?? false
         return StimulusCard(lines: .init(effective: Double(effective), enough: Double(enough), over: Double(over), estimate: estimate, perMinute: per),
                             load: load, sessions: sessions, grew: fresh ? grewLevel : nil)
     }

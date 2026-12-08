@@ -14,6 +14,8 @@ struct WorldHome: View {
 
     /// The journal: which page it's on (kept while closed, so it opens where it was left) and how far open it is.
     @State private var bookPage: JournalPage = .today
+    /// The morning whose "grew stronger" the island has already played.
+    @AppStorage("grewSeen") private var grewSeen = ""
     @State private var stage: JournalStage.Stage = .shut
     /// The little book in the corner, where the book rises from and goes back to.
     @State private var corner: CGRect = .zero
@@ -80,7 +82,8 @@ struct WorldHome: View {
                 onSpot: { lureSpot = LureSpotID(id: $0) },
                 active: visit == nil && stage != .open,  // hidden under the open book: let it rest
                 onBoard: { boardShown = true },
-                onTent: { roomShown = true }
+                onTent: { roomShown = true },
+                health: health
             )
             if let visit {
                 WorldView(
@@ -97,6 +100,12 @@ struct WorldHome: View {
             }
         }
         .overlay { IrisShape(open: iris).fill(Color.black, style: FillStyle(eoFill: true)).ignoresSafeArea().opacity(iris < 1 ? 1 : 0).allowsHitTesting(iris < 1) }
+        // Once the island has played last night's growth, it's seen for this morning.
+        .task(id: health.grew) {
+            guard health.grew, let date = view.fitness?.grew?.date else { return }
+            try? await Task.sleep(for: .seconds(3))
+            grewSeen = date
+        }
         .onChange(of: model.pendingVisit) { _, id in
             guard let id, let f = model.friends?.friends.first(where: { $0.id == id }) else { return }
             model.pendingVisit = nil
@@ -547,6 +556,22 @@ struct WorldHome: View {
         guard tab != .world, let p = JournalPage(tab) else { return }
         show(p)
         model.tab = .world  // so asking for the same page again still opens it
+    }
+
+    /// What the island pet reacts to (docs/design/39): today's stimulus zone, last night's growth (once a morning),
+    /// and the days until it can evolve.
+    private var health: WorldEngine.Body {
+        var b = WorldEngine.Body()
+        if let s = view.fitness?.stimulus {
+            let lines = StimulusCard.Lines(effective: Double(s.effective), enough: Double(s.enough), over: Double(s.over), estimate: s.estimate, perMinute: Double(s.perMinute))
+            let load = StimulusCard.load(model.todayRow, trimp: s.unit.rawValue == "trimp", perMinute: Double(s.perMinute))
+            b.zone = StimulusCard.zone(load, lines).rawValue
+        }
+        if let g = view.fitness?.grew, g.level.rawValue == "full", grewSeen != g.date, StimulusCard.isYesterday(g.date, today: view.today) {
+            b.grew = true
+        }
+        b.evolveIn = view.display.evolution.eta?.days
+        return b
     }
 
     /// How far up the path today's flowers have opened: today's steps against the walking wish (or 8,000).
