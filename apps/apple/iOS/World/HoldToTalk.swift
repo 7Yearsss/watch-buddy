@@ -37,6 +37,10 @@ struct HoldToTalk: View {
     /// and a thing done every day gets a lighter touch: a few soft ticks and a softer thump.
     @AppStorage("talk.holds") private var holds = 0
     private var learned: Bool { holds >= Self.learnAfter }
+    /// Never held yet: its name on a tag over the button, and once in a while the ring fills a little by itself,
+    /// as if pressed, so holding is found without being told.
+    private var hint: Bool { holds == 0 && canHold }
+    @State private var demo: CGFloat = 0
     @GestureState private var down = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -63,6 +67,8 @@ struct HoldToTalk: View {
             .frame(width: 52, height: 52)
             .overlay { knob }
             .overlay(alignment: .bottom) { panel }
+            .overlay(alignment: .top) { tag }
+            .task(id: hint) { await showHold() }
             .contentShape(Circle())
             .gesture(press)
             .onChange(of: down) { _, isDown in
@@ -98,22 +104,22 @@ struct HoldToTalk: View {
                 .animation(.easeOut(duration: 0.12), value: voice.level)
             // getting ready: a ring fills around the button with the ticks
             Circle()
-                .trim(from: 0, to: charge)
+                .trim(from: 0, to: max(charge, demo))
                 .stroke(Palette.accent, style: StrokeStyle(lineWidth: 3, lineCap: .round))
                 .rotationEffect(.degrees(-90))
                 .frame(width: 60, height: 60)
-                .opacity(charge > 0 && !holding ? 1 : 0)
+                .opacity((charge > 0 || demo > 0) && !holding ? 1 : 0)
+            // both drawn from the start and crossed over, so nothing new is built the moment it starts listening
             ZStack {
-                if holding {
-                    Image(systemName: "waveform")
-                        .font(.title3.weight(.bold))
-                        .symbolEffect(.variableColor.iterative, isActive: !still)
-                        .foregroundStyle(Palette.accent)
-                        .transition(still ? .opacity : .scale(scale: 0.5).combined(with: .opacity))
-                } else {
-                    PixelIcon(name: "Talk", size: 30)
-                        .transition(still ? .opacity : .scale(scale: 0.6).combined(with: .opacity))
-                }
+                Image(systemName: "waveform")
+                    .font(.title3.weight(.bold))
+                    .symbolEffect(.variableColor.iterative, isActive: holding && !still)
+                    .foregroundStyle(Palette.accent)
+                    .scaleEffect(holding || still ? 1 : 0.5)
+                    .opacity(holding ? 1 : 0)
+                PixelIcon(name: "Talk", size: 30)
+                    .scaleEffect(!holding || still ? 1 : 0.6)
+                    .opacity(holding ? 0 : 1)
             }
             .frame(width: 52, height: 52)
             .glassCircle()
@@ -147,6 +153,36 @@ struct HoldToTalk: View {
         return up * out
     }
 
+    /// "按住说话" on a paper tag above the button, until the first hold.
+    private var tag: some View {
+        Text("按住说话")
+            .font(.caption2.weight(.bold))
+            .foregroundStyle(ChipPaper.ink)
+            .fixedSize()
+            .padding(.horizontal, 7).padding(.vertical, 2)
+            .background(Capsule().fill(Paper.card))
+            .overlay(Capsule().strokeBorder(ChipPaper.rim, lineWidth: 1))
+            .offset(y: -24)
+            .opacity(hint && !holding && downAt == nil ? 1 : 0)
+            .animation(Motion.base, value: hint && !holding && downAt == nil)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
+
+    /// While it has never been held: every so often the ring fills part way and runs back, like a press.
+    private func showHold() async {
+        guard hint, !reduceMotion else { return }
+        while hint, !Task.isCancelled {
+            try? await Task.sleep(for: .seconds(4))
+            guard hint, downAt == nil, !Task.isCancelled else { continue }
+            withAnimation(.easeInOut(duration: 0.5)) { demo = 0.7 }
+            try? await Task.sleep(for: .seconds(0.55))
+            withAnimation(.easeOut(duration: 0.35)) { demo = 0 }
+            try? await Task.sleep(for: .seconds(6))
+        }
+        demo = 0
+    }
+
     // MARK: The touch
 
     private var press: some Gesture {
@@ -157,6 +193,7 @@ struct HoldToTalk: View {
                     downAt = .now
                     drifted = false
                     touched += 1
+                    demo = 0
                     let quick = canHold && VoiceInput.ready
                     early = quick
                     // listening from the first instant, so nothing said at once is lost
@@ -276,9 +313,10 @@ struct HoldToTalk: View {
 
     @ViewBuilder
     private var panel: some View {
+        let shown = holding || sent != nil
         ZStack(alignment: .bottom) {
-            if holding || sent != nil {
-                VStack(spacing: 18) {
+            // always there, hidden until held: the moment it starts listening only shows it, nothing is built then
+            VStack(spacing: 18) {
                     heard
                         .offset(y: rising && !reduceMotion ? -130 : 0)
                         .scaleEffect(rising && !reduceMotion ? 0.9 : 1, anchor: .bottom)
@@ -293,10 +331,9 @@ struct HoldToTalk: View {
                     .scaleEffect(holding || reduceMotion ? 1 : 0.9, anchor: .bottom)
                 }
                 .padding(.bottom, 76)
-                .transition(reduceMotion ? .opacity : .asymmetric(
-                    insertion: .scale(scale: 0.85, anchor: .bottom).combined(with: .opacity),
-                    removal: .scale(scale: 0.92, anchor: .bottom).combined(with: .opacity)))
-            }
+                .opacity(shown ? 1 : 0)
+                .scaleEffect(shown || reduceMotion ? 1 : 0.88, anchor: .bottom)
+                .animation(Self.spring, value: shown)
         }
         .frame(width: 320, height: 300, alignment: .bottom)
         .allowsHitTesting(false)
