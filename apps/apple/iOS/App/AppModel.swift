@@ -205,7 +205,7 @@ final class AppModel {
                 await loadSquad()
                 await loadBeacon()
                 await loadAccount()
-                Task { await Plus.watch(self) }
+                watchPlus()
                 if let e = try? await service.events() { events = e }
                 await DaySync.shared.requestNotifications()
             } else {
@@ -253,10 +253,20 @@ final class AppModel {
                 if let day = try? await reader.day(Self.dayString(date)) { history.append(day) }
             }
         }
+        // After "delete everything" the token is gone: a new egg needs a new account first.
+        try await service.signUpIfNeeded()
         view = try await service.hatch(starter: starter, installDate: Self.dayString(.now), history: history)
         // How many of the last 28 days Health gave (0: not allowed or no data), never what was in them.
         Analytics.event("hatched", ["starter": starter.rawValue, "health_days": history.count])
-        Task { await loadAccount() }  // the new account's id, without holding up the hatch
+        // What a launch with a pet loads, without holding up the hatch: the account's id, friends, events, and the
+        // App Store's updates (a restore or an approved purchase in this first session has to land too).
+        Task {
+            await loadAccount()
+            watchPlus()
+            await loadSquad()
+            await loadBeacon()
+            if let e = try? await service.events() { events = e }
+        }
         DaySync.shared.onUpdate = { [weak self] in self?.view = $0 }
         // Notifications are asked for later, the first evening (the bell in the world's top bar), when tomorrow
         // morning's reveal is close enough to make sense of.
@@ -961,6 +971,14 @@ final class AppModel {
         }
     }
 
+    /// Plus.watch listens for the life of the app: started once, whichever comes first (a launch with a pet, a hatch).
+    @ObservationIgnored private var watchingPlus = false
+    func watchPlus() {
+        guard !watchingPlus else { return }
+        watchingPlus = true
+        Task { await Plus.watch(self) }
+    }
+
     /// The App Store's current subscriptions, for the server to check; Plus on the pet follows what it finds.
     func syncPlus(_ transactions: [String]) async {
         guard !demo, service.hasAccount, !transactions.isEmpty || account?.plus == true else { return }
@@ -976,6 +994,7 @@ final class AppModel {
         if error == nil {
             if let url = Self.cacheURL { try? FileManager.default.removeItem(at: url) }
             view = nil
+            account = nil  // the next egg's purchases carry the new account's id, not this one's
             phase = .onboarding
             showSettings = false
         }
