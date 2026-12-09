@@ -35,7 +35,7 @@ struct RootView: View {
                 } description: {
                     Text(message)
                 } actions: {
-                    Button("再试一次") { Task { await model.start() } }.primaryButton()
+                    Button("再试一次") { retry() }.primaryButton()
                 }
                 .background(Palette.bg)
             }
@@ -44,8 +44,16 @@ struct RootView: View {
         .animation(Motion.base, value: model.phase)
         .task { await model.start() }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { Task { await model.refreshToday() } }
+            guard phase == .active else { return }
+            // Back from turning the network on: a launch that failed tries again by itself.
+            if case .failed = model.phase { retry() } else { Task { await model.refreshToday() } }
         }
+    }
+
+    /// The tap answers at once: the spinner comes back while it tries, and the message returns if it fails again.
+    private func retry() {
+        model.phase = .loading
+        Task { await model.start() }
     }
 }
 

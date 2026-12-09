@@ -2,4 +2,5 @@
 
 | 轮 | 时间 | 目标 | 改的文件 | commit | CI | 发现没做（P0/P1/P2） |
 |---|---|---|---|---|---|---|
-| 1 | 12-10 00:20 | 首次打开/删除后重孵：删除账号后孵化必失败（无令牌）；新用户首次会话不监听交易更新、不加载好友/活动 | iOS/App/AppModel.swift, docs/loop/* | 下一轮补 | 推送后看 apple | P1 首次断网 .failed 界面待查；P2 server eval（coach 考试）两次失败，是模型输出质量，不是构建 |
+| 1 | 12-10 00:20 | 首次打开/删除后重孵：删除账号后孵化必失败（无令牌）；新用户首次会话不监听交易更新、不加载好友/活动 | iOS/App/AppModel.swift, docs/loop/* | 21b32aa | apple push：runner 没分到（基础设施），由 16:38 的 dispatch 覆盖 | P1 首次断网 .failed 界面待查；P2 server eval（coach 考试）两次失败，是模型输出质量，不是构建 |
+| 2 | 12-10 00:40 | 首次断网：「再试一次」点了没回应、回到 App 不重试 | iOS/App/RootView.swift, docs/loop/* | 见下一轮 | 推送后看 apple | — |
