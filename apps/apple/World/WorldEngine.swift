@@ -474,6 +474,8 @@ final class WorldEngine {
     /// What it says to itself (docs/design/28): the words, when they came and when they fade. `onSpeak` lets the phone
     /// give them a voice; `quiet` keeps a visited island's pet from muttering.
     private(set) var speech: (text: String, from: Double, until: Double)?
+    /// The rest of a long answer, a bubble at a time after the one showing.
+    private var speechQueue: [String] = []
     var onSpeak: ((String) -> Void)?
     /// A visitor's line: the words, where its head is (world points), and when it came and fades. `onVisitorSpeak`
     /// gets the words and the visitor's species, for its own voice.
@@ -1130,21 +1132,57 @@ final class WorldEngine {
     func answer(_ text: String, aloud: Bool = false) {
         guard !pet.unborn else { return }
         let line: String
+        speechQueue = []
         if aloud {
-            line = text.count <= 90 ? text : String(text.prefix(89)) + "…"
-            onSpeak?(line)
+            // all of it, a few sentences to a bubble, one bubble after another: a long answer is never cut off
+            var pages = Self.pages(text, max: 56)
+            line = pages.isEmpty ? text : pages.removeFirst()
+            speechQueue = pages
+            onSpeak?(text)
         } else {
             // its first sentence, or the start of it
             let first = text.split(whereSeparator: { "。！？!?\n".contains($0) }).first.map(String.init) ?? text
             line = first.count <= 22 ? first : String(first.prefix(21)) + "…"
         }
         // long enough to read: about a quarter second a character, at least three
-        speech = (line, t, t + max(3, aloud ? min(14, 1.5 + Double(line.count) * 0.22) : Murmurs.duration(line)))
+        speech = (line, t, t + max(3, aloud ? Self.readTime(line) : Murmurs.duration(line)))
+    }
+
+    /// Long enough to read a bubble: about a quarter second a character.
+    private static func readTime(_ line: String) -> Double { min(14, 1.5 + Double(line.count) * 0.22) }
+
+    /// A long answer cut into bubbles of whole sentences, each at most `max` characters (a sentence longer than that
+    /// is cut at a comma, or where it must).
+    static func pages(_ text: String, max: Int) -> [String] {
+        var sentences: [String] = []
+        var cur = ""
+        for ch in text {
+            cur.append(ch)
+            if "。！？!?；;\n".contains(ch) { sentences.append(cur); cur = "" }
+        }
+        if !cur.isEmpty { sentences.append(cur) }
+        var parts: [String] = []
+        for s in sentences.map({ $0.trimmingCharacters(in: .whitespacesAndNewlines) }) where !s.isEmpty {
+            var rest = s
+            while rest.count > max {
+                let head = rest.prefix(max)
+                let cut = head.lastIndex(where: { "，,、 ".contains($0) }).map { rest.index(after: $0) } ?? head.endIndex
+                parts.append(String(rest[..<cut]).trimmingCharacters(in: .whitespaces))
+                rest = String(rest[cut...])
+            }
+            parts.append(rest)
+        }
+        var pages: [String] = []
+        for part in parts {
+            if let last = pages.last, last.count + part.count <= max { pages[pages.count - 1] = last + part } else { pages.append(part) }
+        }
+        return pages
     }
 
     /// It heard you and is thinking it over: three dots over its head until its answer (or `hush`) takes their place.
     func ponder() {
         guard !pet.unborn else { return }
+        speechQueue = []
         speech = ("···", t, t + 20)
     }
 
@@ -1155,7 +1193,8 @@ final class WorldEngine {
 
     /// Says something to itself: the words float up over its head and the phone (if it can) says them in its voice.
     func murmur(_ text: String) {
-        guard !quiet, !pet.unborn, speech == nil || t - (speech?.from ?? 0) > 1 else { return }
+        // never over the middle of a long answer
+        guard !quiet, !pet.unborn, speechQueue.isEmpty, speech == nil || t - (speech?.from ?? 0) > 1 else { return }
         speech = (text, t, t + Murmurs.duration(text))
         onSpeak?(text)
     }
@@ -1173,7 +1212,15 @@ final class WorldEngine {
 
     /// Every minute or two, when it's up and about and nothing else is going on, it says something.
     private func updateMurmur(_ dt: Double) {
-        if let s = speech, t >= s.until { speech = nil }
+        if let s = speech, t >= s.until {
+            // the next bubble of a long answer, straight after the last
+            if speechQueue.isEmpty {
+                speech = nil
+            } else {
+                let next = speechQueue.removeFirst()
+                speech = (next, t, t + max(3, Self.readTime(next)))
+            }
+        }
         if let s = visitorSpeech, t >= s.until { visitorSpeech = nil }
         nextMurmur -= dt
         guard nextMurmur <= 0 else { return }
