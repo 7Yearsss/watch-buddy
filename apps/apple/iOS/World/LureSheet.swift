@@ -36,6 +36,7 @@ struct LureSheet: View {
             VStack(alignment: .leading, spacing: 18) {
                 PanelTitle(title: Self.title(spot)) { Beans(n: world?.beans ?? 0, today: model.beansToday) }
                 slots
+                pull
                 if spot == "garden" { sowRow }
                 if !visitors.isEmpty { guests }
                 if !pocket.isEmpty { pocketRow }
@@ -83,6 +84,26 @@ struct LureSheet: View {
             }
         }
         .frame(maxWidth: .infinity)
+    }
+
+    // MARK: The week's pull
+
+    /// How well this week has gone (the weekly energy): at half, the rarest visitors can come (engine lure.ts).
+    private var pull: some View {
+        let w = min(1, max(0, world?.weekly ?? 0))
+        let on = w >= 0.5
+        return HStack(spacing: 8) {
+            Text("引力").font(.caption.weight(.semibold)).foregroundStyle(Paper.soft)
+            PixelBar(value: w, color: Paper.fire, segments: 10, height: 8)
+                .animation(reduceMotion ? nil : Motion.slow, value: w)
+            HStack(spacing: 1) {
+                ForEach(0..<3, id: \.self) { _ in Image(systemName: on ? "star.fill" : "star") }
+            }
+            .font(.caption2)
+            .foregroundStyle(on ? ItemLook.gold : Paper.soft.opacity(0.6))
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityValue(Text(verbatim: "\(Int((w * 100).rounded()))%"))
     }
 
     // MARK: What to plant (docs/design/46)

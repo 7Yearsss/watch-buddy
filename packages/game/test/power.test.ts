@@ -19,7 +19,7 @@ describe("战力 (packages/game power.ts)", () => {
   it("counts a skill a friend taught", () => {
     const s = liveDay(fresh("power-2"), day);
     const before = powerOf(s.pet, s.learned);
-    expect(powerOf(s.pet, [...s.learned, "spark"])).toBe(before + SKILL_POWER);
+    expect(powerOf(s.pet, [...s.learned, "night-fang"])).toBe(before + SKILL_POWER);
   });
 
   it("starts the week's count again on Monday", () => {
