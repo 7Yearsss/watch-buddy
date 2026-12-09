@@ -5,7 +5,7 @@
  * what it already shows.
  */
 
-import { profilePrompt, saneMemory, type MemoryOp } from "./memory";
+import { askedDays, profilePrompt, saneMemory, type MemoryOp } from "./memory";
 import { saneActions, toolsPrompt, withQuick, type TalkAction } from "./tools";
 import type { TalkNote } from "./store";
 
@@ -378,6 +378,15 @@ export function talkPrompt(personality: string, input: TalkInput, lang: Lang = "
     ...(() => {
       const told = withQuick(input.text, [], !!input.out);
       return told.length ? [`这句里有要你做的事，一定会做（actions 里也写上）：${JSON.stringify(told)}。reply 里自然地说你在做。`] : [];
+    })(),
+    // the days the line asks about, worked out here (the model's own date sums go wrong), and what's on them
+    ...(() => {
+      if (!input.today) return [];
+      const days = askedDays(input.text, input.today, namedDay(input.text, input.today));
+      if (!days) return [];
+      const on = input.notes.filter((n) => n.until && n.until >= days[0] && n.until <= days[1]).map((n) => n.text);
+      const span = days[0] === days[1] ? days[0] : `${days[0]} 到 ${days[1]}`;
+      return [`主人问的是 ${span}。那几天记得的事：${on.length ? JSON.stringify(on) : "没有"}。照这个答，不要自己再算日期。`];
     })(),
   ]
     .filter(Boolean)
