@@ -4395,6 +4395,10 @@
             },
             "description": "What it was told to do and will, in order (at most 2); empty when nothing"
           },
+          "free": {
+            "type": "boolean",
+            "description": "A plain command, answered without the model: it didn't use up a turn"
+          },
           "basis": {
             "type": "array",
             "items": {

@@ -111,6 +111,7 @@ export const TalkView = z
           .openapi("TalkAction"),
       )
       .openapi({ description: "What it was told to do and will, in order (at most 2); empty when nothing" }),
+    free: z.boolean().optional().openapi({ description: "A plain command, answered without the model: it didn't use up a turn" }),
     basis: z
       .array(z.object({ label: z.string().openapi({ description: "The number it was given: 'HRV 58 ms · 昨晚'" }), detail: z.string().nullable().openapi({ description: "Your usual, when there is one: '平常 52–64 ms'" }) }).openapi("TalkBasis"))
       .openapi({ description: "Where the numbers in a health answer came from (docs/design/43 §5); empty otherwise" }),

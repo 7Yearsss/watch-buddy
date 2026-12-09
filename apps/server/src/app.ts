@@ -78,7 +78,8 @@ import { FriendIsland } from "./schema";
 import { RestBody, TopperBody, SkyBody, CatchBody, CatchOutcome, GiftOpened, PartnerBody, SquadInviteBody, SquadJoinBody, SquadView, TitleBody } from "./schema";
 import type { DayRow, Store, TalkNote, TalkTurn } from "./store";
 import { islandView, petView, weeks } from "./view";
-import { say, talk, replyLang, profile as profileOf, isHeavy, heavyReply, type Facts, type Gateway, type Lang, type Promise_ } from "./ai";
+import { say, talk, replyLang, MEMORABLE, profile as profileOf, isHeavy, heavyReply, type Facts, type Gateway, type Lang, type Promise_ } from "./ai";
+import { commandOnly } from "./tools";
 import { keepTurnsFrom, keywords, pickNotes, pickRecall, profileDue, RECALL, type MemoryOp } from "./memory";
 
 export interface Deps {
@@ -848,6 +849,12 @@ export function createApp(deps: Deps) {
       if ([...text].length > tier.chars) throw new ApiFailure(422, "too_long", `At most ${tier.chars} characters`);
       const room = await talkRoom(userId, s);
       const left = room.left;
+      // a plain command ("跳个舞", "看看步数"): done and answered at once, no model, and no turn used (docs/design/45)
+      const cmd = isHeavy(text) ? null : commandOnly(text, !!(s.world?.outing || s.world?.trip), MEMORABLE);
+      if (cmd) {
+        later(c, store.countTalk(s.today.slice(0, 7), ["command"]));
+        return c.json({ reply: cmd.reply(lang), heavy: false, ...room, note: null, promise: null, actions: cmd.actions, basis: [], free: true }, 200);
+      }
       if (left <= 0) throw new ApiFailure(409, "no_talks", "No turns left today");
       // how talk goes, anonymously: a counter per month and kind, never the words (docs/design/44 §3.4)
       const count = (...kinds: string[]) => later(c, store.countTalk(s.today.slice(0, 7), kinds));

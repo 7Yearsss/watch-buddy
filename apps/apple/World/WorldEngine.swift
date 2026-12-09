@@ -1157,6 +1157,7 @@ final class WorldEngine {
             guard tool == "do", arg == "sleep" else { wakeUp(); after(0.7) { [weak self] in self?.perform(tool, arg) }; return }
             return
         }
+        if pet.mode == .nap { pet.mode = .idle }
         let thing = { (kind: WorldMap.Kind) in self.map.things.first(where: { $0.kind == kind }) }
         switch (tool, arg) {
         case ("go", "pond"):
@@ -1178,7 +1179,15 @@ final class WorldEngine {
             walk(to: pet.x, min(map.height - 30, pet.y + 34)) { [weak self] in self?.hop(0.8); self?.emote("heart", 1.4) }
         case ("do", "hop"): hop(1.2)
         case ("do", "dance"): dance()
-        case ("do", "sleep"): goToBed()
+        case ("do", "sleep"):
+            // at night to bed; in the day a nap by the tent (a minute and a half), so it isn't asleep all afternoon
+            if time == .night { goToBed() } else {
+                walk(to: map.tent.x + 18, map.tent.y + 16) { [weak self] in
+                    guard let self else { return }
+                    self.pet.mode = .nap
+                    self.pet.nap = 90
+                }
+            }
         case ("do", "swim"): care("clean")
         case ("do", "pet"): petPet()
         default: break

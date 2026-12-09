@@ -86,3 +86,29 @@ export function withQuick(text: string, asked: TalkAction[], out: boolean): Talk
   const quick = QUICK.filter((q) => q.re.test(text)).map((q) => ({ tool: q.tool, arg: q.arg }));
   return saneActions([...asked, ...quick], out);
 }
+
+type Lang = "zh" | "zh-Hant" | "en" | "ja" | "ko";
+
+/** What it says to a plain command, by what it does (no model, so instant and the same every time). */
+const SAYS: Record<string, Record<Lang, string>> = {
+  "go:come": { zh: "来啦来啦！", "zh-Hant": "來啦來啦！", en: "Coming!", ja: "いま行くね！", ko: "지금 갈게!" },
+  go: { zh: "走咯～", "zh-Hant": "走囉～", en: "On my way!", ja: "行ってくるね！", ko: "가 볼게!" },
+  "do:sleep": { zh: "那我去睡一会儿啦～", "zh-Hant": "那我去睡一會兒啦～", en: "Off for a nap!", ja: "ちょっと寝てくるね～", ko: "잠깐 자고 올게~" },
+  "do:dance": { zh: "看我跳！", "zh-Hant": "看我跳！", en: "Watch me dance!", ja: "見ててね！", ko: "춤춰 볼게!" },
+  "do:swim": { zh: "洗澡去咯～", "zh-Hant": "洗澡去囉～", en: "Bath time!", ja: "お風呂行ってくる！", ko: "목욕하러 갈게!" },
+  do: { zh: "嘿！", "zh-Hant": "嘿！", en: "Hey!", ja: "えいっ！", ko: "얍!" },
+  open: { zh: "给你打开啦～", "zh-Hant": "幫你打開囉～", en: "Here you go!", ja: "開くね！", ko: "열어 줄게!" },
+};
+
+/** A line that is only a command ("跳个舞", "去睡觉吧", "看看步数"): short, nothing in it to remember or answer.
+ *  It is done and answered here, without the model, and doesn't use up a turn. Null when it's more than that. */
+export function commandOnly(text: string, out: boolean, memorable: RegExp): { actions: TalkAction[]; reply: (lang: Lang) => string } | null {
+  const t = text.trim();
+  const short = /[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/.test(t) ? [...t].length <= 12 : t.split(/\s+/).length <= 6;
+  if (!short || memorable.test(t) || /[?？]/.test(t)) return null;
+  const actions = withQuick(t, [], out);
+  if (!actions.length) return null;
+  const a = actions[0]!;
+  const says = SAYS[`${a.tool}:${a.arg}`] ?? SAYS[a.tool]!;
+  return { actions, reply: (lang) => says[lang] };
+}

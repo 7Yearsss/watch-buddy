@@ -828,4 +828,6 @@ public struct Talk: Codable, Sendable {
     public let basis: [TalkBasis]?
     /// What it was told to do, in order (at most two); absent from an older server.
     public let actions: [TalkAction]?
+    /// A plain command answered without the model: it didn't use up a turn.
+    public let free: Bool?
 }

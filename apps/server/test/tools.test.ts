@@ -48,3 +48,18 @@ describe("plain commands from the words", () => {
     expect(withQuick("去池塘洗个澡", [], true)).toEqual([]);
   });
 });
+
+describe("a plain command", () => {
+  it("is answered without the model and uses no turn; a longer line goes to the model", async () => {
+    const { commandOnly } = await import("../src/tools");
+    const { MEMORABLE } = await import("../src/ai");
+    const c = commandOnly("跳个舞", false, MEMORABLE);
+    expect(c?.actions).toEqual([{ tool: "do", arg: "dance" }]);
+    expect(c?.reply("zh")).toBe("看我跳！");
+    expect(commandOnly("Show me my dex", false, MEMORABLE)?.reply("en")).toBe("Here you go!");
+    expect(commandOnly("跳个舞吧，我今天考完试了好开心", false, MEMORABLE)).toBeNull();
+    expect(commandOnly("你能跳舞吗？", false, MEMORABLE)).toBeNull();
+    expect(commandOnly("你今天开心吗", false, MEMORABLE)).toBeNull();
+    expect(commandOnly("去池塘", true, MEMORABLE)).toBeNull();
+  });
+});

@@ -372,6 +372,11 @@ export function talkPrompt(personality: string, input: TalkInput, lang: Lang = "
     input.recalled?.length ? `以前聊过：${JSON.stringify(input.recalled.map((t) => ({ 那天: t.day, 主人: t.you, 我: t.it })))}` : "",
     `刚才：${JSON.stringify(input.turns)}`,
     `主人说：${JSON.stringify(input.text)}`,
+    // a command in the line is done whatever the model says: it should say it's doing it, not something else
+    ...(() => {
+      const told = withQuick(input.text, [], !!input.out);
+      return told.length ? [`这句里有要你做的事，一定会做（actions 里也写上）：${JSON.stringify(told)}。reply 里自然地说你在做。`] : [];
+    })(),
   ]
     .filter(Boolean)
     .join("\n");

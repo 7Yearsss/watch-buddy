@@ -23,6 +23,8 @@ final class PetTalk {
         var basis: [TalkBasis]? = nil
         /// You flagged it as wrong (docs/design/44 §3.4).
         var flagged: Bool? = nil
+        /// A plain command ("跳个舞"): answered without the model, so it doesn't count against the day's turns.
+        var free: Bool? = nil
     }
 
     /// Turns a day and characters a turn (docs/design/43), as the server last said: free 5 of 60, Plus more and
@@ -43,7 +45,7 @@ final class PetTalk {
     private(set) var thinking = false
     private var day = ""
 
-    var left: Int { max(0, min(serverLeft ?? .max, perDay - lines.filter(\.mine).count)) }
+    var left: Int { max(0, min(serverLeft ?? .max, perDay - lines.filter { $0.mine && $0.free != true }.count)) }
 
     /// The on-device model can talk on this phone (iOS 26, Apple Intelligence on and ready).
     var available: Bool {
@@ -87,6 +89,7 @@ final class PetTalk {
             answer = reply
             promise = r.promise
             basis = r.basis?.isEmpty == false ? r.basis : nil
+            if r.free == true, let i = lines.lastIndex(where: \.mine) { lines[i].free = true }
             if let a = r.actions, !a.isEmpty {
                 actions = a
                 actionsRun += 1
