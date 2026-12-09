@@ -89,8 +89,11 @@ describe("checking a health answer", () => {
   const given = { 数据: { HRV: { 昨晚: "58 毫秒" } }, 知识: [{ id: "hrv.self" }] };
   it("lets it run longer, but keeps calories, weight, supplements and condition names out", () => {
     const long = "昨晚 HRV 58 毫秒，比你平常高一点，看来睡得不错。今天可以照常动一动，记得别太晚睡，我们一起保持这个节奏吧，明天早上我再看看你的数字，好不好呀。";
-    expect(check("talk", long, given, "zh")).toBeNull();
+    // too long for a plain line: it ends at its last whole sentence that fits
+    expect(check("talk", long, given, "zh")).toBe("昨晚 HRV 58 毫秒，比你平常高一点，看来睡得不错。");
     expect(check("talk", long, given, "zh", 100)).toBe(long);
+    // and a run-on with nowhere to stop is still too long
+    expect(check("talk", "啊".repeat(90), given, "zh")).toBeNull();
     expect(check("talk", "要不要算算卡路里", given, "zh", 100)).toBeNull();
     expect(check("talk", "Maybe try a supplement", given, "en", 100)).toBeNull();
     expect(check("talk", "可能是血压的问题", given, "zh", 100)).toBeNull();
