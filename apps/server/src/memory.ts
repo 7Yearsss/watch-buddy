@@ -1,3 +1,4 @@
+import { z } from "zod";
 /**
  * What it remembers (docs/design/43 §4), the rules around the model: which notes to bring to a turn, which old turns
  * to recall, whether a change the model asked for is sane, and the weekly profile. The model never sees the whole
@@ -121,6 +122,18 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/;
  * The model's memory change, if it's sane: a known op, a kind (else a fact), words of at most 30 characters for add
  * and update, an end date within the year ahead (else none), and for update and forget a note it was actually shown.
  */
+/** The memory part of a talk answer's schema; saneMemory then checks it against the notes and the day. */
+export const MEMORY = z
+  .object({
+    op: z.enum(["add", "update", "forget"]),
+    id: z.string().nullable().optional(),
+    kind: z.enum(["fact", "like", "goal", "plan", "event"]).nullable().optional(),
+    text: z.string().nullable().optional(),
+    until: z.string().nullable().optional(),
+  })
+  .nullable()
+  .catch(null);
+
 export function saneMemory(raw: unknown, shown: string[], today: string): MemoryOp | null {
   const o = raw as { op?: unknown; id?: unknown; kind?: unknown; text?: unknown; until?: unknown } | null;
   if (!o || typeof o !== "object") return null;

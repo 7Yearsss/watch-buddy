@@ -1,3 +1,5 @@
+import { z } from "zod";
+
 // What the pet can do when told (docs/design/45): the tools a talk answer may call, how they are put to the model, and
 // what is kept of what it asked for. Phase 1: moving about the island and opening pages, all done on the phone.
 
@@ -19,6 +21,18 @@ export const TOOLS = {
 } as const;
 
 export type ToolName = keyof typeof TOOLS;
+
+const args = <T extends ToolName>(t: T) => Object.keys(TOOLS[t]) as [keyof (typeof TOOLS)[T] & string, ...(keyof (typeof TOOLS)[T] & string)[]];
+/** The actions part of a talk answer's schema, from the table above: each tool with only its own arguments. */
+export const ACTIONS = z
+  .array(
+    z.discriminatedUnion("tool", [
+      z.object({ tool: z.literal("go"), arg: z.enum(args("go")) }),
+      z.object({ tool: z.literal("do"), arg: z.enum(args("do")) }),
+      z.object({ tool: z.literal("open"), arg: z.enum(args("open")) }),
+    ]),
+  )
+  .catch([]);
 export interface TalkAction {
   tool: ToolName;
   arg: string;

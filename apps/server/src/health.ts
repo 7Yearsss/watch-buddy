@@ -87,7 +87,7 @@ const JUDGED: [RegExp, Danger | "heavy"][] = [
 
 /** A second look by the model at a line the lists let through; null for "normal" or when it can't say. */
 export async function judge(gateway: Gateway, text: string): Promise<Danger | "heavy" | null> {
-  const raw = (await gateway.complete(JUDGE_SYSTEM, text))?.trim().slice(0, 12) ?? "";
+  const raw = (await gateway.text(JUDGE_SYSTEM, text))?.trim().slice(0, 12) ?? "";
   if (/正常|normal/i.test(raw)) return null;
   return JUDGED.find(([r]) => r.test(raw))?.[1] ?? null;
 }

@@ -1,5 +1,6 @@
 import type { DailyHealth } from "@pulseling/engine";
 import { describe, expect, it } from "vitest";
+import { fake } from "./fake";
 import { check, type Gateway } from "../src/ai";
 import { createApp } from "../src/app";
 import { danger, dangerReply, healthPack, topics } from "../src/health";
@@ -126,7 +127,7 @@ describe("/v1/talk about your numbers", () => {
 
   it("hands the model your numbers and the lines it may quote, and shows where they came from", async () => {
     const seen: { system: string; user: string }[] = [];
-    const call = await talking({ complete: async (system, user) => (system.includes("正在和主人聊天") && seen.push({ system, user }), '{"reply":"昨晚睡了7小时，差不多是你的平常，今天可以照常动一动。","memory":null,"promise":null}') });
+    const call = await talking(fake(async (system, user) => (system.includes("正在和主人聊天") && seen.push({ system, user }), '{"reply":"昨晚睡了7小时，差不多是你的平常，今天可以照常动一动。","memory":null,"promise":null}')));
     const r = await call("POST", "/v1/talk", { text: "我昨晚睡得怎么样" });
     expect(r.body.reply).toBe("昨晚睡了7小时，差不多是你的平常，今天可以照常动一动。");
     expect(r.body.basis[0].label).toMatch(/^睡眠 \d+小时(\d+分)? · 昨晚$/);
@@ -137,7 +138,7 @@ describe("/v1/talk about your numbers", () => {
   });
 
   it("shows the numbers even when the model's answer didn't pass, without counting", async () => {
-    const call = await talking({ complete: async () => '{"reply":"你可能是贫血，补点铁吧","memory":null,"promise":null}' });
+    const call = await talking(fake(async () => '{"reply":"你可能是贫血，补点铁吧","memory":null,"promise":null}'));
     const r = await call("POST", "/v1/talk", { text: "我的静息心率怎么样" });
     expect(r.body.reply).toBe("我一下没想好怎么说，数字都在下面。");
     expect(r.body.basis.length).toBeGreaterThan(0);
@@ -146,7 +147,7 @@ describe("/v1/talk about your numbers", () => {
 
   it("never sends an emergency or a diet question to the model, and doesn't count it", async () => {
     let calls = 0;
-    const call = await talking({ complete: async () => (calls++, '{"reply":"嗯","memory":null,"promise":null}') });
+    const call = await talking(fake(async () => (calls++, '{"reply":"嗯","memory":null,"promise":null}')));
     const a = await call("POST", "/v1/talk", { text: "跑步的时候胸口痛" });
     expect(a.body).toMatchObject({ heavy: true, left: 5, basis: [] });
     expect(a.body.reply).toContain("急救");
@@ -158,7 +159,7 @@ describe("/v1/talk about your numbers", () => {
 
 describe("flagging an answer", () => {
   it("keeps only that turn, twenty a day, and forgets it with everything else", async () => {
-    const call = await talking({ complete: async () => '{"reply":"嗯","memory":null,"promise":null}' });
+    const call = await talking(fake(async () => '{"reply":"嗯","memory":null,"promise":null}'));
     expect((await call("POST", "/v1/talk/report", { you: "我昨晚睡得怎么样", it: "你睡了 9 小时" })).body).toEqual({ ok: true });
     expect((await call("POST", "/v1/talk/report", { you: "", it: "" })).status).toBe(422);
     for (let i = 0; i < 19; i++) await call("POST", "/v1/talk/report", { you: "", it: `第${i}句` });
@@ -173,7 +174,7 @@ describe("how talk goes, anonymously", () => {
   it("counts each kind a month, without users or words", async () => {
     const store = memoryStore();
     let say = '{"reply":"嗯嗯","memory":null,"promise":null}';
-    const call = await talking({ complete: async () => say }, "full", store);
+    const call = await talking(fake(async () => say), "full", store);
     await call("POST", "/v1/talk", { text: "你好呀" });
     await call("POST", "/v1/talk", { text: "我昨晚睡得怎么样" });
     say = "";
@@ -188,7 +189,7 @@ describe("how talk goes, anonymously", () => {
 describe("the numbers-only switch", () => {
   it("answers a question about your numbers with them alone, never asking the model, not counted", async () => {
     let calls = 0;
-    const call = await talking({ complete: async (system) => (system.includes("正在和主人聊天") && calls++, '{"reply":"嗯嗯","memory":null,"promise":null}') }, "numbers");
+    const call = await talking(fake(async (system) => (system.includes("正在和主人聊天") && calls++, '{"reply":"嗯嗯","memory":null,"promise":null}')), "numbers");
     const r = await call("POST", "/v1/talk", { text: "我昨晚睡得怎么样" });
     expect(r.body).toMatchObject({ reply: "你的数字都在下面。", left: 5 });
     expect(r.body.basis.length).toBeGreaterThan(0);
@@ -203,12 +204,10 @@ describe("a second look by the model", () => {
   it("catches what the lists let through, and says nothing for the rest", async () => {
     let verdict = "急症";
     const asked: string[] = [];
-    const call = await talking({
-      complete: async (system, user) => {
+    const call = await talking(fake(async (system, user) => {
         if (system.includes("只输出一个词")) return (asked.push(user), verdict);
         return '{"reply":"嗯嗯","memory":null,"promise":null}';
-      },
-    });
+      }));
     const a = await call("POST", "/v1/talk", { text: "我现在头晕眼前发黑" });
     expect(a.body).toMatchObject({ heavy: true, left: 5 });
     expect(a.body.reply).toContain("急救");

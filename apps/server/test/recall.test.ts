@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { fake } from "./fake";
 import type { Gateway } from "../src/ai";
 import { createApp } from "../src/app";
 import { pickRecall } from "../src/memory";
@@ -36,13 +37,11 @@ describe("the morning line remembers", () => {
     const store = memoryStore();
     let clock = "2027-03-01";
     const users: string[] = [];
-    const gateway: Gateway = {
-      complete: async (system, user) => {
+    const gateway: Gateway = fake(async (system, user) => {
         users.push(user);
         if (system.includes("正在和主人聊天")) return '{"reply":"加油呀","memory":{"op":"add","kind":"event","text":"主人明天考试","until":"2027-03-03"},"promise":null}';
         return "考试怎么样呀";
-      },
-    };
+      });
     const app = createApp({ store, now: () => new Date(`${clock}T12:00:00Z`), gateway });
     const { token } = (await (await app.request("/v1/accounts", { method: "POST" })).json()) as { token: string };
     const call = async (method: string, path: string, body?: unknown) => {
@@ -72,7 +71,7 @@ describe("recall by meaning", () => {
     const recall = memoryRecall();
     let clock = "2027-03-01";
     const users: string[] = [];
-    const gateway: Gateway = { complete: async (system, user) => (system.includes("正在和主人聊天") && users.push(user), '{"reply":"好呀","memory":null,"promise":null}') };
+    const gateway: Gateway = fake(async (system, user) => (system.includes("正在和主人聊天") && users.push(user), '{"reply":"好呀","memory":null,"promise":null}'));
     // a stand-in that finds the turn about the cat for any line about a pet
     const app = createApp({
       store,

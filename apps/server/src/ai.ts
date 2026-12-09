@@ -5,14 +5,28 @@
  * what it already shows.
  */
 
-import { askedDays, profilePrompt, saneMemory, type MemoryOp } from "./memory";
-import { saneActions, toolsPrompt, withQuick, type TalkAction } from "./tools";
+import { askedDays, MEMORY, profilePrompt, saneMemory, type MemoryOp } from "./memory";
+import { ACTIONS, saneActions, toolsPrompt, withQuick, type TalkAction } from "./tools";
 import type { TalkNote } from "./store";
+import { APICallError, extractJsonMiddleware, extractReasoningMiddleware, generateText, NoObjectGeneratedError, Output, wrapLanguageModel, type LanguageModel } from "ai";
+import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
+import { createWorkersAI } from "workers-ai-provider";
+import { z } from "zod";
 
-/** An OpenAI-compatible chat endpoint (the user's own new-api gateway; Groq, Gemini and others sit behind it). */
+/** The model behind the pet's words, on the AI SDK (ai-sdk.dev): one or more models in order, the next one asked only
+ *  when the one before gives nothing (an error, a timeout, an empty answer). A line comes back as text; a talk answer
+ *  as an object the SDK has checked against its schema. */
 export interface Gateway {
-  /** `json`: the answer must be one JSON object (asked of the gateway where it can promise that). */
-  complete(system: string, user: string, json?: boolean): Promise<string | null>;
+  /** A plain line; null when no model answered. */
+  text(system: string, user: string): Promise<string | null>;
+  /** An object for `schema`: the value, or the model's raw words when they didn't fit (so the caller can say what was
+   *  wrong and ask again); null when no model answered. */
+  object<T>(schema: z.ZodType<T>, system: string, user: string): Promise<{ value: T } | { raw: string } | null>;
+}
+
+interface Leg {
+  model: LanguageModel;
+  timeoutMs: number;
 }
 
 /** A short line needs (almost) no thinking. What each model accepts, as measured by the gateway check:
@@ -23,82 +37,93 @@ export function effort(model: string): string | undefined {
   return undefined;
 }
 
-export function openAiGateway(url: string, key: string, model: string, fetchImpl: typeof fetch = fetch, timeoutMs = 8000): Gateway {
+/** Thinking in <think> tags is not the line, and a JSON answer may come in a code fence. */
+const tidy = (model: LanguageModel) =>
+  wrapLanguageModel({ model: model as Parameters<typeof wrapLanguageModel>[0]["model"], middleware: [extractReasoningMiddleware({ tagName: "think" }), extractJsonMiddleware()] });
+
+/** Why a model gave nothing, for the Worker's logs: the status or the error's name, never the words (docs/design/44 §3.4). */
+const why = (e: unknown) => (APICallError.isInstance(e) ? e.statusCode ?? "call" : e instanceof Error ? e.name : "error");
+
+export function gatewayOf(legs: Leg[]): Gateway {
+  const call = (leg: Leg, system: string, user: string, temperature: number) => ({
+    model: tidy(leg.model),
+    system,
+    prompt: user,
+    temperature,
+    // a reasoning model spends part of this thinking; keep that short so the line itself fits
+    maxOutputTokens: 500,
+    // the next model is the retry
+    maxRetries: 0,
+    timeout: leg.timeoutMs,
+  });
   return {
-    async complete(system, user, json) {
-      try {
-        const res = await fetchImpl(url, {
-          method: "POST",
-          headers: { "content-type": "application/json", authorization: `Bearer ${key}` },
-          body: JSON.stringify({
-            model,
-            // a talk line (JSON) steadier, letters and postcards freer
-            temperature: json ? 0.6 : 0.9,
-            // a reasoning model spends part of this thinking; keep that short so the line itself fits
-            max_tokens: 500,
-            ...(effort(model) ? { reasoning_effort: effort(model) } : {}),
-            // Cerebras keeps to a JSON object when asked (its structured outputs); elsewhere the prompt asks for it
-            ...(json && url.includes("cerebras") ? { response_format: { type: "json_object" } } : {}),
-            messages: [{ role: "system", content: system }, { role: "user", content: user }],
-          }),
-          signal: AbortSignal.timeout(timeoutMs),
-        });
-        if (!res.ok) {
-          // the status only, never the words (the Worker's logs, docs/design/44 §3.4)
-          console.warn("gateway", res.status);
-          return null;
+    async text(system, user) {
+      for (const leg of legs) {
+        try {
+          const { text } = await generateText(call(leg, system, user, 0.9));
+          if (text.trim()) return text.trim();
+          console.warn("gateway", "empty");
+        } catch (e) {
+          console.warn("gateway", why(e));
         }
-        const data = (await res.json()) as { choices?: { message?: { content?: string } }[]; error?: unknown };
-        const content = data.choices?.[0]?.message?.content?.trim();
-        if (!content) console.warn("gateway", "empty");
-        return content || null;
-      } catch (e) {
-        console.warn("gateway", e instanceof Error ? e.name : "error");
-        return null;
       }
+      return null;
+    },
+    async object(schema, system, user) {
+      for (const leg of legs) {
+        try {
+          // a talk answer steadier than a letter
+          const { output } = await generateText({ ...call(leg, system, user, 0.6), output: Output.object({ schema }) });
+          return { value: output as never };
+        } catch (e) {
+          // it answered, but not in the shape asked for: that is the caller's to ask again, not the next model's
+          if (NoObjectGeneratedError.isInstance(e) && e.text?.trim()) return { raw: e.text.trim() };
+          console.warn("gateway", why(e));
+        }
+      }
+      return null;
     },
   };
 }
 
+/** An OpenAI-compatible endpoint (the user's own new-api gateway; Groq, Gemini and others sit behind it). `url` is the
+ *  full chat-completions address. It is asked for JSON-schema answers; its effort setting per model. */
+export function openAiGateway(url: string, key: string, model: string, fetchImpl: typeof fetch = fetch, timeoutMs = 8000): Gateway {
+  return gatewayOf([{ model: openAiModel(url, key, model, fetchImpl), timeoutMs }]);
+}
+
+function openAiModel(url: string, key: string, model: string, fetchImpl: typeof fetch): LanguageModel {
+  const e = effort(model);
+  const provider = createOpenAICompatible({
+    name: "gateway",
+    baseURL: url.replace(/\/chat\/completions\/?$/, ""),
+    apiKey: key,
+    fetch: fetchImpl,
+    supportsStructuredOutputs: true,
+    transformRequestBody: (body) => ({
+      ...body,
+      ...(e ? { reasoning_effort: e } : {}),
+      // the schema guides the answer; a model that can't keep to it exactly still answers (the SDK checks it after)
+      ...(body.response_format?.json_schema ? { response_format: { ...body.response_format, json_schema: { ...body.response_format.json_schema, strict: false } } } : {}),
+    }),
+  });
+  return provider.chatModel(model);
+}
+
 /** The model on Workers AI that answers when the main gateway doesn't (out of credit, busy, slow): no key, the account's
- *  free daily allowance first. The fastest of the candidates the gateway check measured, with natural Chinese.
- *  Chat-style messages in; the answer comes back as `response` (already parsed, when it is JSON) or as OpenAI `choices`. */
+ *  free daily allowance first. The fastest of the candidates the gateway check measured, with natural Chinese. */
 export const FALLBACK_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
 
-export function workersAiGateway(ai: Pick<Ai, "run">, model = FALLBACK_MODEL): Gateway {
-  return {
-    async complete(system, user) {
-      try {
-        const run = ai.run as (model: string, input: unknown) => Promise<unknown>;
-        const out = (await Promise.race([
-          run(model, {
-            messages: [{ role: "system", content: system }, { role: "user", content: user }],
-            max_tokens: 500,
-            temperature: 0.9,
-          }),
-          new Promise((_, reject) => setTimeout(() => reject(new Error("TimeoutError")), 8000)),
-        ])) as { response?: unknown; choices?: { message?: { content?: string } }[] };
-        const r = out?.response;
-        const raw = typeof r === "string" ? r : r && typeof r === "object" ? JSON.stringify(r) : out?.choices?.[0]?.message?.content;
-        // a thinking model may put its thoughts first; only what follows is the line
-        const content = raw?.replace(/<think>[\s\S]*?<\/think>/g, "").trim();
-        if (!content) console.warn("fallback", "empty");
-        return content || null;
-      } catch (e) {
-        console.warn("fallback", e instanceof Error ? e.message.slice(0, 80) : "error");
-        return null;
-      }
-    },
-  };
+export function workersAiGateway(ai: Ai, model = FALLBACK_MODEL): Gateway {
+  return gatewayOf([{ model: createWorkersAI({ binding: ai })(model as never), timeoutMs: 8000 }]);
 }
 
 /** The main gateway first; when it gives nothing, the fallback. Either alone if that's all there is. */
 export function withFallback(main: Gateway | undefined, fallback: Gateway | undefined): Gateway | undefined {
   if (!main || !fallback) return main ?? fallback;
   return {
-    async complete(system, user, json) {
-      return (await main.complete(system, user, json)) ?? (await fallback.complete(system, user, json));
-    },
+    text: async (system, user) => (await main.text(system, user)) ?? (await fallback.text(system, user)),
+    object: async (schema, system, user) => (await main.object(schema, system, user)) ?? (await fallback.object(schema, system, user)),
   };
 }
 
@@ -153,9 +178,9 @@ export type Facts = { [key: string]: Fact };
 
 const PERSONA: Record<string, string> = {
   genki: "元气满满，爱用感叹号，像刚睡醒就想出去玩的小孩",
-  tsundere: "傲娇，嘴上嫌弃其实在意；被夸或被关心时才嘴硬说“才不是”，回答问题时先好好回答",
+  tsundere: "傲娇，嘴上嫌弃其实在意；被夸或被关心时才嘴硬，主人问问题时第一句先好好回答，不以“才不是”开头",
   gentle: "温柔，说话轻轻的，像在身边小声讲",
-  chuuni: "中二，偶尔冒一个夸张的词（“命运”“封印”这类），点到为止，事情本身说得清清楚楚，不失可爱",
+  chuuni: "中二，偶尔冒一个夸张的说法（每次换着说，一句最多一个），点到为止，事情本身说得清清楚楚，不失可爱",
   chill: "佛系，慢悠悠，凡事随缘",
 };
 
@@ -276,7 +301,7 @@ export async function say(gateway: Gateway | undefined, scene: Scene, personalit
   if (!gateway) return null;
   const { system, user } = prompt(scene, personality, facts, lang);
   for (let i = 0; i < 2; i++) {
-    const line = check(scene, await gateway.complete(system, user), facts, lang);
+    const line = check(scene, await gateway.text(system, user), facts, lang);
     if (line && inLang(line, lang, namesIn(facts))) return line;
   }
   return null;
@@ -341,6 +366,15 @@ export interface TalkOut {
 }
 
 /** A promise the rules can check, with sane numbers; anything else is dropped. */
+/** The shape of a talk answer, which the SDK asks the model for and checks. A part that doesn't fit is dropped (the
+ *  reply still counts); what is kept of each part is then checked against the game (sanePromise, saneMemory, saneActions). */
+export const TALK = z.object({
+  reply: z.string(),
+  memory: MEMORY,
+  promise: z.object({ kind: z.enum(["steps", "sleep", "workout"]), target: z.number() }).nullable().catch(null),
+  actions: ACTIONS,
+});
+
 export function sanePromise(raw: unknown): Promise_ | null {
   const o = raw as { kind?: unknown; target?: unknown } | null;
   if (!o || typeof o.target !== "number" || !Number.isFinite(o.target)) return null;
@@ -411,33 +445,19 @@ export function talkPrompt(personality: string, input: TalkInput, lang: Lang = "
   return { system, user };
 }
 
-/** Pulls the reply and memory change out of what the model said; a plain sentence counts as a reply with nothing to keep.
- * An older-style `note` string is taken as a fact to add. */
-/** A JSON cut off or malformed: its "reply" alone, if it's there whole. */
-function salvage(raw: string): { reply: string; memory: null; promise: null } | null {
-  const m = raw.match(/"reply"\s*:\s*"((?:[^"\\]|\\.)*)"/);
-  if (!m) return null;
-  try {
-    return { reply: JSON.parse(`"${m[1]}"`) as string, memory: null, promise: null };
-  } catch {
-    return null;
-  }
-}
-
-export function readTalk(raw: string | null): { reply: string; memory: unknown; promise: Promise_ | null; actions?: unknown } | null {
+/** What is left of an answer that didn't fit the talk shape: a JSON cut off mid-way keeps its "reply" if that much is
+ *  whole; a plain sentence is the reply. Nothing kept, promised or done either way. */
+export function readTalk(raw: string | null): { reply: string; memory: null; promise: null; actions: [] } | null {
   if (!raw) return null;
-  const m = raw.match(/\{[\s\S]*\}/);
+  const m = raw.match(/"reply"\s*:\s*"((?:[^"\\]|\\.)*)"/);
   if (m) {
     try {
-      const o = JSON.parse(m[0]) as { reply?: unknown; note?: unknown; memory?: unknown; promise?: unknown; actions?: unknown };
-      if (typeof o.reply !== "string") return null;
-      const memory = o.memory ?? (typeof o.note === "string" && o.note !== "null" ? { op: "add", kind: "fact", text: o.note } : null);
-      return { reply: o.reply, memory, promise: sanePromise(o.promise), actions: o.actions };
+      return { reply: JSON.parse(`"${m[1]}"`) as string, memory: null, promise: null, actions: [] };
     } catch {
-      return salvage(raw);
+      return null;
     }
   }
-  return salvage(raw) ?? { reply: raw, memory: null, promise: null };
+  return raw.includes("{") ? null : { reply: raw, memory: null, promise: null, actions: [] };
 }
 
 const WEEKDAYS = ["星期日", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六"];
@@ -520,14 +540,8 @@ export async function extractMemory(gateway: Gateway, input: TalkInput, lang: La
   ]
     .filter(Boolean)
     .join("\n");
-  const raw = await gateway.complete(system, user, true);
-  const m = raw?.match(/\{[\s\S]*\}/);
-  if (!m) return null;
-  try {
-    return (JSON.parse(m[0]) as { memory?: unknown }).memory ?? null;
-  } catch {
-    return null;
-  }
+  const got = await gateway.object(z.object({ memory: MEMORY }), system, user);
+  return got && "value" in got ? got.value.memory : null;
 }
 
 /** `failed` hears why each try didn't make it (a short code, for the anonymous counts and the logs). */
@@ -553,11 +567,12 @@ export async function talk(gateway: Gateway | undefined, personality: string, in
   const shown = input.notes.map((n) => n.id);
   let again = "";
   for (let i = 0; i < 2; i++) {
-    const raw = await gateway.complete(system, user + again, true);
-    const out = readTalk(raw);
+    const got = await gateway.object(TALK, system, user + again);
+    // an answer that didn't fit the shape: its reply alone when that much is there whole (cut off, or a plain sentence)
+    const out = got && "value" in got ? { ...got.value, promise: sanePromise(got.value.promise) } : readTalk(got && "raw" in got ? got.raw : null);
     if (!out) {
-      failed?.(raw ? "not_json" : "no_answer");
-      again = raw ? `\n（上一次没有按格式：这次只输出那一个 JSON。）` : "";
+      failed?.(got ? "not_json" : "no_answer");
+      again = got ? `\n（上一次没有按格式：这次只输出那一个 JSON。）` : "";
       continue;
     }
     const v = verdict("talk", out.reply, given, lang, max);
@@ -607,10 +622,10 @@ ${REPLY_IN[lang]} 不以“主人”开头，用这种语言里对主人的称�
   const user = base.user;
   const given: Facts = { 记得: notes.map((n) => `${n.text} ${n.until ?? ""}`), 旧: old ?? undefined };
   for (let i = 0; i < 2; i++) {
-    const raw = (await gateway.complete(system, user))?.trim().replace(/\s*\n\s*/g, " ");
+    const raw = (await gateway.text(system, user))?.trim().replace(/\s*\n\s*/g, " ");
     // longer than a line, so its own length; the same words and numbers rules
     const nums = new Set(JSON.stringify(given).match(/\d+/g) ?? []);
-    if (raw && [...raw].length <= 300 * ROOM[lang] && inLang(raw, lang) && !banned(raw) && (raw.match(/\d+/g) ?? []).every((n) => nums.has(n))) return raw;
+    if (raw && [...raw].length <= 300 * ROOM[lang] && inLang(raw, lang) && !banned(raw) && (raw.match(/\d+/g) ?? []).every((n: string) => nums.has(n))) return raw;
   }
   return null;
 }
