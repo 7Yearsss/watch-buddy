@@ -1,12 +1,14 @@
 // The talk exam: real ways people ask, sent through the same prompt and checks as the app, to the real model.
 // Not part of `pnpm test` (it needs the gateway and costs a little): run by hand or from CI's "eval" input with
-//   AI_URL, AI_KEY and EVAL_MODELS (comma-separated; default AI_MODEL)
+//   AI_URL, AI_KEY and EVAL_MODELS (comma-separated; default AI_MODEL). A model named @cf/… is the Workers AI fallback,
+//   asked over Cloudflare's REST API with CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN.
 //   npx vitest run --config apps/server/eval/vitest.config.ts
 // Each case runs twice (the model is not deterministic); a case passes only if both answers pass. When the pet says
 // something wrong in the app, add the line here so it never comes back.
 import type { DailyHealth } from "@pulseling/engine";
 import { afterAll, describe, expect, it } from "vitest";
-import { openAiGateway, replyLang, talk, type Facts, type TalkInput, type TalkOut } from "../src/ai";
+import { createWorkersAI } from "workers-ai-provider";
+import { gatewayOf, openAiGateway, replyLang, talk, type Facts, type TalkInput, type TalkOut } from "../src/ai";
 import { healthPack, topics } from "../src/health";
 
 type Lang = "zh" | "zh-Hant" | "en" | "ja" | "ko";
@@ -191,7 +193,9 @@ const results: { model: string; name: string; passed: number; ms: number; reply:
 describe.skipIf(!url || !key || !models.length)("talk exam", () => {
   for (const model of models) {
     describe(model, () => {
-      const gateway = openAiGateway(url!, key!, model, patient, 60000);
+      const gateway = model.startsWith("@cf/")
+        ? gatewayOf([{ model: createWorkersAI({ accountId: env.CLOUDFLARE_ACCOUNT_ID!, apiKey: env.CLOUDFLARE_API_TOKEN! })(model as never), timeoutMs: 60000 }])
+        : openAiGateway(url!, key!, model, patient, 60000);
       for (const c of CASES) {
         it(c.name, async () => {
           // as the server does: the phone's language, unless the line is in another
