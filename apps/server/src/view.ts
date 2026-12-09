@@ -454,7 +454,7 @@ export function petView(s: GameState, locale: Locale = "zh") {
       spots: LURE_SPOTS.map((spot) => ({ spot, items: s.world.spots[spot] ?? [], open: worldStage(s) >= SPOT_STAGE[spot] })),
       beans: s.world.beans,
       hearts: Object.entries(s.world.hearts).map(([species, n]) => ({ species, n })),
-      visits: s.world.visits.list.map((v) => ({ ...v, date: s.world.visits.date, ate: v.ate ?? null, beans: v.gift && "beans" in v.gift ? v.gift.beans : 0, item: v.gift && "item" in v.gift ? v.gift.item : null, gift: undefined })),
+      visits: s.world.visits.list.map((v) => ({ ...v, date: s.world.visits.date, ate: v.ate ?? null, took: v.took ?? null, beans: v.gift && "beans" in v.gift ? v.gift.beans : 0, item: v.gift && "item" in v.gift ? v.gift.item : null, gift: undefined })),
       shop: SHOP,
       landmarks: LANDMARKS.map((l) => {
         const y = s.history.filter((d) => d.date < s.today).at(-1);

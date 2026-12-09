@@ -162,7 +162,7 @@ export const WorldView = z
     beans: z.number().int().optional().openapi({ description: "Heartbeat beans to spend in the shop" }),
     hearts: z.array(z.object({ species: z.string(), n: z.number().int() })).optional().openapi({ description: "Hearts from visits per species; three befriend it" }),
     visits: z
-      .array(z.object({ species: z.string(), spot: z.string(), hour: z.number(), shiny: z.boolean(), date: z.string(), ate: z.string().nullable(), beans: z.number().int(), item: z.string().nullable() }))
+      .array(z.object({ species: z.string(), spot: z.string(), hour: z.number(), shiny: z.boolean(), date: z.string(), ate: z.string().nullable(), took: z.string().nullable().optional().openapi({ description: "The keepsake from its home it came for" }), beans: z.number().int(), item: z.string().nullable() }))
       .optional()
       .openapi({ description: "The last settled day's visitors: when, where, what they ate and left" }),
     shop: z.array(z.object({ item: z.string(), price: z.number().int() })).optional(),

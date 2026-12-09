@@ -976,13 +976,24 @@ final class AppModel {
         refreshVisitors()
     }
 
+    /// Each open place's keepsake → its residents not yet befriended, or all once they are (the server's keepsakeGuests).
+    static func keepsakeGuests(_ w: WorldState) -> [String: [String]] {
+        var out: [String: [String]] = [:]
+        for l in w.lands ?? [] where l.open {
+            let left = l.residents.filter { !$0.captured }.map(\.species)
+            out[l.item] = left.isEmpty ? l.residents.map(\.species) : left
+        }
+        return out
+    }
+
     /// Who has turned up by now (the draw is for the whole day; each comes at its hour).
     func refreshVisitors() {
         // An older server sends none of this: no visitors then.
         guard let w = view?.world, let places = w.spots, let seed = w.seed else { visitorsToday = []; return }
         let spots = Dictionary(places.filter(\.open).map { ($0.spot, $0.items) }, uniquingKeysWith: { a, _ in a })
         let input = RulesEngine.LureInput(userId: seed, date: Self.dayString(.now), spots: spots, echoes: echoesToday, weekly: w.weekly ?? 0, shinyOdds: w.shinyOdds ?? 64,
-                                             friends: (w.lands ?? []).flatMap { $0.residents.filter { $0.hearts >= 3 && $0.captured }.map(\.species) })
+                                             friends: (w.lands ?? []).flatMap { $0.residents.filter { $0.hearts >= 3 && $0.captured }.map(\.species) },
+                                             keepsakes: Self.keepsakeGuests(w))
         let now = Calendar.current.dateComponents([.hour, .minute], from: .now)
         let hour = Double(now.hour ?? 0) + Double(now.minute ?? 0) / 60
         visitorsToday = RulesEngine.shared.visits(input).filter { $0.hour <= hour }

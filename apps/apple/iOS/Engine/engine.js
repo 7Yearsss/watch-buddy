@@ -451,7 +451,11 @@ var PulselingEngine = (() => {
     { id: "pot", kind: "furniture", tags: ["fire", "fighting"], price: 50 },
     { id: "flute", kind: "toy", tags: ["flying", "electric"], price: 70 },
     { id: "mirror", kind: "toy", tags: ["shadow", "electric"] },
-    { id: "cup", kind: "treasure", tags: ["dragon"] }
+    { id: "cup", kind: "treasure", tags: ["dragon"] },
+    // Keepsakes from the places (the acorn above is the forest's): set one out and someone from there may come for it.
+    { id: "clover", kind: "keepsake", tags: ["grass"] },
+    { id: "shell", kind: "keepsake", tags: ["water"] },
+    { id: "star", kind: "keepsake", tags: ["electric"] }
   ];
   var lureItem = (id) => LURE_ITEMS.find((i) => i.id === id);
   var WINDOWS = { day: [9, 17], evening: [17, 21], night: [21, 24], any: [8, 22], morning: [6, 10] };
@@ -540,6 +544,19 @@ var PulselingEngine = (() => {
         visits2.push({ species: species.id, spot, hour, shiny: rng() < 1 / (input.shinyOdds ?? 64), ...food ? { ate: food } : {}, ...gift ? { gift } : {} });
       }
     }
+    const k = createRng(`${input.userId}:${input.date}:keepsake`);
+    for (const spot of LURE_SPOTS) {
+      for (const item of [...left[spot]]) {
+        const who = input.keepsakes?.[item] ?? [];
+        if (!who.length || visits2.length >= MAX_VISITS || k() >= KEEPSAKE_ODDS) continue;
+        left[spot].splice(left[spot].indexOf(item), 1);
+        const species = who[Math.floor(k() * who.length)];
+        const [from, to] = WINDOWS.any;
+        const hour = from + k() * (to - from);
+        const gift = k() < 0.5 ? { beans: 2 + Math.floor(k() * 3) } : void 0;
+        visits2.push({ species, spot, hour, shiny: false, took: item, ...gift ? { gift } : {} });
+      }
+    }
     const friends = input.friends ?? [];
     if (friends.length && visits2.length < MAX_VISITS) {
       const f = createRng(`${input.userId}:${input.date}:friend`);
@@ -554,6 +571,7 @@ var PulselingEngine = (() => {
     }
     return visits2.sort((a, b) => a.hour - b.hour);
   }
+  var KEEPSAKE_ODDS = 0.6;
   var FRIEND_ODDS = 0.35;
   var BEAN_RULES = {
     stepsPer: 1e3,

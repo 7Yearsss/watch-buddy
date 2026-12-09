@@ -83,7 +83,7 @@ import { itemIdFromName, itemMsg, ITEMS, pickSurprise, TREASURE_ITEMS, type Idle
 import { expeditionFor, PLACE_ITEMS, type Expedition } from "./expedition";
 import { collectMail, endTrip, startTrip, type Dest, type Mail, type Trip } from "./trip";
 import { nightCatch, reel as reelIn, type Rod } from "./fishing";
-import { gatheredToday, greetedToday, LAND_RESIDENTS, landItem, landOpen, residentFriends } from "./lands";
+import { gatheredToday, greetedToday, keepsakeGuests, LAND_RESIDENTS, landItem, landOpen, residentFriends } from "./lands";
 import { bump as bumpNeeds, CATCH_MOOD, comeHome, FOOD_FULL, goOut, OutingRefusal, stroke, type Needs, type Outing, type Return } from "./outing";
 import { CHALLENGE_GROWTH, CHALLENGE_ITEMS, stepChallenge, type Challenge } from "./challenge";
 import { badges } from "./badges";
@@ -494,7 +494,7 @@ export function liveDay(prev: GameState, input: DayInput): GameState {
     }
   }
   // The day's visitors to what was set out, and the beans the day earned (docs/design/18).
-  settleVisits(s, dayVisits({ userId: s.userId, date, spots: s.world.spots, echoes: settled.result.echoes, weekly: weeklyEnergyFraction(weeklyEnergy(s.results, date), E()), shinyOdds: rollCfg.encounter.shinyOdds, friends: residentFriends(s) }), date, morning);
+  settleVisits(s, dayVisits({ userId: s.userId, date, spots: s.world.spots, echoes: settled.result.echoes, weekly: weeklyEnergyFraction(weeklyEnergy(s.results, date), E()), shinyOdds: rollCfg.encounter.shinyOdds, friends: residentFriends(s), keepsakes: keepsakeGuests(s) }), date, morning);
   // A low-readiness morning (engine fitness.ts): resting that day earns the workout beans too.
   const ready = readiness(s.history.filter((d) => d.date < date));
   s.world.beans += dayBeans(day, usualSleep(s.history, date), !!ready && ready.score < REST_BELOW);
@@ -1357,9 +1357,10 @@ export const worldStage = (s: GameState) => STAGE_STEPS.filter((n) => n <= grown
 function settleVisits(s: GameState, list: Visit[], date: string, morning: string) {
   const w = s.world;
   for (const v of list) {
-    if (v.ate) {
+    for (const gone of [v.ate, v.took]) {
+      if (!gone) continue;
       const at = w.spots[v.spot] ?? [];
-      const i = at.indexOf(v.ate);
+      const i = at.indexOf(gone);
       if (i >= 0) at.splice(i, 1);
     }
     const entry = (s.dex[v.species] ??= { seen: date });

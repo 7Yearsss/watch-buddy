@@ -57,4 +57,32 @@ describe("heartbeat beans", () => {
     expect(came).toBeGreaterThan(8);
     expect(came).toBeLessThan(40);
   });
+
+  it("someone from a place comes for its keepsake and takes it, without changing the rest of the draw", () => {
+    let came = 0;
+    for (let i = 0; i < 40; i++) {
+      const input = { ...base, date: `2026-11-${i}`, spots: { pond: ["fish", "shell"] } };
+      const without = dayVisits(input);
+      const withK = dayVisits({ ...input, keepsakes: { shell: ["dolphin", "wavedolphin"] } });
+      const k = withK.filter((v) => v.took);
+      expect(withK.filter((v) => !v.took)).toEqual(without);
+      for (const v of k) {
+        expect(v.took).toBe("shell");
+        expect(["dolphin", "wavedolphin"]).toContain(v.species);
+      }
+      expect(k.length).toBeLessThanOrEqual(1);
+      came += k.length;
+      // Nobody from the seaside yet: the shell just sits there.
+      expect(dayVisits({ ...input, keepsakes: {} }).some((v) => v.took)).toBe(false);
+    }
+    expect(came).toBeGreaterThan(12);
+    expect(came).toBeLessThan(36);
+  });
+
+  it("an eaten acorn isn't also taken home", () => {
+    for (let i = 0; i < 40; i++) {
+      const v = dayVisits({ ...base, date: `2026-11-${i}`, spots: { rock: ["acorn"] }, keepsakes: { acorn: ["squirrel"] } });
+      expect(v.filter((x) => x.ate === "acorn" || x.took === "acorn").length).toBeLessThanOrEqual(1);
+    }
+  });
 });

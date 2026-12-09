@@ -990,7 +990,7 @@ struct PocketSheet: View {
     static let foods: Set<String> = ["carrot", "radish", "beet", "berry", "onigiri", "fish", "honey"]
     /// What can also be set out for visitors (the engine's LURE_ITEMS that aren't keepsakes).
     static let lures: Set<String> = ["onigiri", "berry", "carrot", "fish", "honey", "blanket", "stool", "pot", "flute", "mirror", "cup"]
-    /// Keepsakes go on the shelf (they count from the pocket).
+    /// Keepsakes go on the shelf (they count from the pocket), or out for someone from their place to come for.
     static let keepsakes: Set<String> = ["acorn", "clover", "shell", "star"]
     private static let all = ["seed", "carrot", "radish", "beet", "berry", "onigiri", "fish", "honey", "acorn", "blanket", "stool", "pot", "flute", "mirror", "cup", "star", "clover", "shell"]
     static func order(_ item: String) -> Int { all.firstIndex(of: item) ?? all.count }
@@ -1068,7 +1068,10 @@ struct PocketSheet: View {
         } else if item == "seed" {
             button("Sow", Text("种"), enabled: true) { act(.plant) }
         } else if Self.keepsakes.contains(item) {
-            button("Keep", Text("收藏"), enabled: true) { act(.keep) }
+            HStack(spacing: 6) {
+                putMenu(item, compact: true)
+                button("Keep", Text("收藏"), enabled: true) { act(.keep) }
+            }
         } else {
             putMenu(item, compact: false)
         }

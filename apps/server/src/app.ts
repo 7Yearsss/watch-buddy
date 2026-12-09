@@ -673,6 +673,7 @@ export function createApp(deps: Deps) {
             闪光: top.shiny,
             亲近度: `${Math.min(hearts[top.species] ?? 0, 3)}/3`,
             吃了: top.ate ? t(itemMsg(top.ate), lang) : null,
+            带走了家乡的: top.took ? t(itemMsg(top.took), lang) : null,
             留下: top.gift ? ("item" in top.gift ? t(itemMsg(top.gift.item), lang) : `${top.gift.beans}颗豆子`) : null,
             今天一共来了几位: v.list.length,
           };

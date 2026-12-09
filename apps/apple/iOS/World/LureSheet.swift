@@ -15,7 +15,7 @@ struct LureSheet: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// Things that bring visitors, in the shop's order (packages/engine lure.ts LURE_ITEMS).
-    static let lureItems = ["onigiri", "berry", "carrot", "acorn", "fish", "honey", "blanket", "stool", "pot", "flute", "mirror", "cup"]
+    static let lureItems = ["onigiri", "berry", "carrot", "acorn", "fish", "honey", "blanket", "stool", "pot", "flute", "mirror", "cup", "clover", "shell", "star"]
 
     private var world: WorldState? { view.world }
     private var here: [String] { world?.spots?.first { $0.spot == spot }?.items ?? [] }

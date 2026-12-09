@@ -24,8 +24,9 @@ export const SPOT_ITEMS = 2;
 
 export interface LureItem {
   id: string;
-  /** Food is eaten (one per visitor); furniture, toys and treasure stay. */
-  kind: "food" | "furniture" | "toy" | "treasure";
+  /** Food is eaten (one per visitor); furniture, toys and treasure stay; a keepsake is taken home by a resident of
+   * the place it comes from. */
+  kind: "food" | "furniture" | "toy" | "treasure" | "keepsake";
   tags: ElementType[];
   /** In heartbeat beans; none: not sold (found, given, or won). */
   price?: number;
@@ -44,6 +45,10 @@ export const LURE_ITEMS: LureItem[] = [
   { id: "flute", kind: "toy", tags: ["flying", "electric"], price: 70 },
   { id: "mirror", kind: "toy", tags: ["shadow", "electric"] },
   { id: "cup", kind: "treasure", tags: ["dragon"] },
+  // Keepsakes from the places (the acorn above is the forest's): set one out and someone from there may come for it.
+  { id: "clover", kind: "keepsake", tags: ["grass"] },
+  { id: "shell", kind: "keepsake", tags: ["water"] },
+  { id: "star", kind: "keepsake", tags: ["electric"] },
 ];
 export const lureItem = (id: string) => LURE_ITEMS.find((i) => i.id === id);
 
@@ -94,6 +99,9 @@ export interface LureInput {
   shinyOdds?: number;
   /** Residents of the places you've befriended: now and then one drops in at home, nothing set out needed. */
   friends?: string[];
+  /** A place's keepsake → who lives there (open places only; those not yet befriended, or all once they are): one of
+   * them may come for it when it's set out, and takes it home. */
+  keepsakes?: Record<string, string[]>;
 }
 
 export interface Visit {
@@ -104,6 +112,8 @@ export interface Visit {
   shiny: boolean;
   /** The food it ate, if any was out. */
   ate?: string;
+  /** The keepsake from its home it came for, and took. */
+  took?: string;
   /** What it left: beans or an item. */
   gift?: { beans: number } | { item: string };
 }
@@ -187,6 +197,21 @@ export function dayVisits(input: LureInput, roster = WILD_ROSTER): Visit[] {
       visits.push({ species: species.id, spot, hour, shiny: rng() < 1 / (input.shinyOdds ?? 64), ...(food ? { ate: food } : {}), ...(gift ? { gift } : {}) });
     }
   }
+  // Someone from a place comes for its keepsake: its own draw, so the rest of the day's is the same with or without.
+  const k = createRng(`${input.userId}:${input.date}:keepsake`);
+  for (const spot of LURE_SPOTS) {
+    // What the day's visitors left (an acorn may have been eaten).
+    for (const item of [...left[spot]!]) {
+      const who = input.keepsakes?.[item] ?? [];
+      if (!who.length || visits.length >= MAX_VISITS || k() >= KEEPSAKE_ODDS) continue;
+      left[spot]!.splice(left[spot]!.indexOf(item), 1);
+      const species = who[Math.floor(k() * who.length)]!;
+      const [from, to] = WINDOWS.any;
+      const hour = from + k() * (to - from);
+      const gift: Visit["gift"] | undefined = k() < 0.5 ? { beans: 2 + Math.floor(k() * 3) } : undefined;
+      visits.push({ species, spot, hour, shiny: false, took: item, ...(gift ? { gift } : {}) });
+    }
+  }
   // A befriended resident drops in, one some days: its own draw, so the rest of the day's is the same with or without.
   const friends = input.friends ?? [];
   if (friends.length && visits.length < MAX_VISITS) {
@@ -202,6 +227,9 @@ export function dayVisits(input: LureInput, roster = WILD_ROSTER): Visit[] {
   }
   return visits.sort((a, b) => a.hour - b.hour);
 }
+
+/** How often someone from a place comes for its keepsake set out at home (each one, each day). */
+export const KEEPSAKE_ODDS = 0.6;
 
 /** How often a befriended resident drops in. */
 export const FRIEND_ODDS = 0.35;

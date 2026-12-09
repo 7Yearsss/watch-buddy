@@ -36,6 +36,8 @@ final class RulesEngine {
         let hour: Double
         let shiny: Bool
         let ate: String?
+        /// The keepsake from its home it came for, and took.
+        var took: String? = nil
     }
 
     struct LureInput: Encodable {
@@ -47,6 +49,8 @@ final class RulesEngine {
         let shinyOdds: Double
         /// Befriended residents of the places, in the server's order: one drops in some days.
         var friends: [String] = []
+        /// An open place's keepsake → who from there might come for it (packages/game lands.ts keepsakeGuests).
+        var keepsakes: [String: [String]] = [:]
     }
 
     /// The day's visitors to what's set out: the very draw the server settles the next morning.

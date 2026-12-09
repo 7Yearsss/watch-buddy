@@ -43,3 +43,16 @@ export const landItem = (land: Dest) => destOf(land)!.souvenir;
 /** Residents befriended (three hearts): they drop in at home now and then. */
 export const residentFriends = (s: GameState) =>
   LANDS.flatMap((l) => LAND_RESIDENTS[l]).filter((sp) => (s.world.hearts[sp] ?? 0) >= 3 && s.dex[sp]?.captured);
+
+/** Each open place's keepsake → who might come home for it: its residents not yet befriended, or all of them once
+ * they are (engine lure.ts). The phone builds the same from the view's lands. */
+export function keepsakeGuests(s: GameState): Record<string, string[]> {
+  const out: Record<string, string[]> = {};
+  for (const l of LANDS) {
+    if (!landOpen(s, l)) continue;
+    const all = LAND_RESIDENTS[l];
+    const left = all.filter((sp) => !s.dex[sp]?.captured);
+    out[landItem(l)] = [...(left.length ? left : all)];
+  }
+  return out;
+}
