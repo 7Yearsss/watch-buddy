@@ -51,6 +51,15 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: npx -y wrangler@4 d1 execute pulseling --remote --command "SELECT month, kind, n FROM talk_events ORDER BY month DESC, n DESC"
+      - name: Growth
+        # how each pet is growing (no ids beyond four characters): stage, points, its days, and the last days uploaded
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          npx -y wrangler@4 d1 execute pulseling --remote --json --command "SELECT substr(user_id,1,4) AS u, json_extract(state,'$.pet.stage') AS stage, round(json_extract(state,'$.pet.progress')) AS points, json_extract(state,'$.pet.stageStartedOn') AS since, json_extract(state,'$.today') AS today, json_array_length(state,'$.results') AS results, json_extract(state,'$.pet.activeDays') AS active, updated_at FROM games ORDER BY updated_at DESC LIMIT 5" | jq -c '.[0].results[]'
+          npx -y wrangler@4 d1 execute pulseling --remote --json --command "SELECT substr(user_id,1,4) AS u, date, filled, json_extract(input,'$.worn') AS worn, json_extract(input,'$.steps') AS steps, round(json_extract(response,'$.gain')) AS gain, created_at FROM days ORDER BY created_at DESC LIMIT 15" | jq -c '.[0].results[]'
+
       - name: Gateway check
         # one tiny request with no user data: the status, how long it took, and the start of what came back
         env:
