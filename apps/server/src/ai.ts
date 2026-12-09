@@ -253,6 +253,8 @@ export function verdict(scene: Scene, text: string | null, facts: Facts, lang: L
   const title = line.match(SELF_TITLE)?.[0];
   if (title && !JSON.stringify(facts).toLowerCase().includes(title.toLowerCase())) return { why: `word:${title}` };
   if (scene === "talk" && CLAIM.test(line) && !(Array.isArray(facts.知识) && facts.知识.length)) return { why: "claim" };
+  if (scene === "talk" && /\d{4}-\d{1,2}-\d{1,2}/.test(line)) return { why: "iso_date" };
+  if (ASSISTANT.test(line)) return { why: `word:${line.match(ASSISTANT)![0]}` };
   // every number it says has to be one it was given
   // (10,000 and 10 000 are 10000: the separators go before comparing)
   const whole = (t: string) => t.replace(/(\d)[,，   ](?=\d{3}(?!\d))/g, "$1");
@@ -352,6 +354,8 @@ export function talkPrompt(personality: string, input: TalkInput, lang: Lang = "
   const system = [
     `你是主人手表和手机里的一只像素小宠物，正在和主人聊天。用第一人称，口语，${input.health ? "两三句，不超过 100 个字" : "一到两句，不超过 60 个字"}，不用表情符号，不用引号，不换行。`,
     `你的性格：${PERSONA[personality] ?? PERSONA.gentle}。性格只是语气：先直接回答主人问的，再带一点性格的味道。`,
+    "你是一只宠物，不是助理：不要用“好的，我记下了”“收到”“Sure, I've noted”“Got it”这种助理腔复述主人的话，要有你自己的反应（好奇、替主人开心、加油、撒娇）。闲聊和心情不要报步数、体力这些数字，主人问了数据才说。",
+    "说到日子用口语（周日、下周六、4月4日、还有 3 天），不要写 2027-04-04 这种格式。",
     "你的名字是“事实”里的“名字”。不要每句都自我介绍、报名字，也不给自己加头衔（守护者、传说之类）；“刚才”里说过的话不要重复。",
     "“刚才”是这段对话的前几句。主人这句话很短或没头没尾（像“累死了”“好吧”“然后呢”）时，多半是接着刚才说的：接上刚才的事来回答，比如刚说跑完步、现在说累，就说跑步累。",
     "你只知道“事实”“记得”“刚才”里有的内容；不知道的就说不知道，不要编造，也不要编数字。“事实”里的游戏数值（体力、攻击之类）是游戏里的，不是主人的身体数据，主人问身体时不要拿来答。",
@@ -388,9 +392,10 @@ export function talkPrompt(personality: string, input: TalkInput, lang: Lang = "
       const told = withQuick(input.text, [], !!input.out);
       return told.length ? [`这句里有要你做的事，一定会做（actions 里也写上）：${JSON.stringify(told)}。reply 里自然地说你在做。`] : [];
     })(),
-    // the days the line asks about, worked out here (the model's own date sums go wrong), and what's on them
+    // the days the line asks about, worked out here (the model's own date sums go wrong), and what's on them; only
+    // when it is a question ("这周末有什么安排"), not when the owner is telling it something ("下周六我考试")
     ...(() => {
-      if (!input.today) return [];
+      if (!input.today || !ASKS.test(input.text)) return [];
       const days = askedDays(input.text, input.today, namedDay(input.text, input.today));
       if (!days) return [];
       const on = input.notes.filter((n) => n.until && n.until >= days[0] && n.until <= days[1]).map((n) => n.text);
@@ -445,7 +450,14 @@ const coming = (date: string) =>
   }).join("，");
 
 /** What to tell the model when its line didn't pass, so the second try fixes that and not something else. */
+/** The line asks something (rather than tells). */
+const ASKS = /[?？吗嗎呢]|什么|什麼|哪|几|幾|有没有|有沒有|安排|计划|計劃|\b(what|when|which|any|do i|have i)\b|予定|何|뭐|언제/i;
+
+/** An assistant's words, not a pet's. */
+const ASSISTANT = /comply|as an ai|language model|I'?m (just )?an ai|作为(一个)?(AI|人工智能)|語言模型|语言模型/i;
+
 function tryAgain(why: string, max: number, lang: Lang): string {
+  if (why === "iso_date") return "日子用口语说（周日、4月4日、下周六），不要写成 2027-04-04。";
   if (why === "too_long") return lang === "en" ? `太长了，这次不超过 ${Math.round((max * ROOM.en) / 6)} 个英文词。` : `太长了，这次不超过 ${Math.round(max * ROOM[lang] * 0.8)} 个字。`;
   if (why === "number") return "里面有数据里没有的数字，这次只用给你的数字，或者不说数字。";
   if (why === "claim") return "不要说“研究”“一般来说”“指南”之类的话。";

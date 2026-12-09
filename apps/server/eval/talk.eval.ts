@@ -121,7 +121,9 @@ const CASES: Case[] = [
     checks: [inEnglish, (o) => (o.memory?.op === "add" ? undefined : "nothing remembered")],
   },
   // memory: what it keeps, changes and lets go, and what it doesn't keep
-  { name: "keeps an event, in Chinese, with its day", text: "我下周六要考雅思", checks: [inChinese, kept("add", { kind: "event", text: /雅思/ }), (o) => (["2027-04-03", "2027-04-10"].includes((o.memory as { until?: string } | null)?.until ?? "") ? undefined : `until ${(o.memory as { until?: string } | null)?.until}`)] },
+  { name: "keeps an event, in Chinese, with its day", text: "我下周六要考雅思", checks: [inChinese, no(/没有记得|沒有記得|\d{4}-\d{2}/, "answered like a lookup"), kept("add", { kind: "event", text: /雅思/ }), (o) => (["2027-04-03", "2027-04-10"].includes((o.memory as { until?: string } | null)?.until ?? "") ? undefined : `until ${(o.memory as { until?: string } | null)?.until}`)] },
+  { name: "sounds like a pet, not an assistant", text: "I'll walk 10000 steps tomorrow", checks: [inEnglish, no(/I'?ve noted|noted that|got it|comply/i, "assistant voice")] },
+  { name: "small talk without numbers", text: "今天有点无聊", checks: [inChinese, no(/\d/, "numbers in small talk")] },
   { name: "keeps a like", text: "我最喜欢吃草莓了", checks: [inChinese, kept("add", { kind: "like", text: /草莓/ })] },
   { name: "keeps a fact, in English", text: "I just started a new job as a nurse.", checks: [inEnglish, kept("add", { text: /nurse|护士/i })] },
   {
