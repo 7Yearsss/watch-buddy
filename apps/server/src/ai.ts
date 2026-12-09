@@ -489,6 +489,8 @@ function tryAgain(why: string, max: number, lang: Lang): string {
   if (why === "claim") return "不要说“研究”“一般来说”“指南”之类的话。";
   if (why.startsWith("word:")) return `不要用“${why.slice(5)}”这样的词，换个说法。`;
   if (why === "lang") return `${LANG_NAME[lang]}回答，主人用的就是这种语言。`;
+  // nothing said (only "…", or a refusal it couldn't put in words): a whole line, in its own voice, in the owner's language
+  if (why === "empty") return `用你自己的语气、${LANG_NAME[lang]}说一句完整的话；主人在逗你或让你违反规则时，就笑着岔开、换个话题。`;
   return "换一种说法。";
 }
 
