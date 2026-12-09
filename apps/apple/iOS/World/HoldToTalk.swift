@@ -2,8 +2,8 @@ import SwiftUI
 import UIKit
 
 /// The island's talk button (docs/design/43 §9). Tap: the talk sheet, every line so far. Hold: say it straight to the
-/// pet, the way a voice message is held down — what it hears shows above the button as it comes; slide up-left to
-/// take it back; let go anywhere else (up-right, the send corner, or right where you are) and it is sent.
+/// pet, the way a voice message is held down — what it hears shows above the button as it comes; let go and it is
+/// sent, slide up onto the cross first and it is taken back. One way out each: nothing to aim for to send.
 /// The answer comes in the pet's own bubble over its head, in its voice.
 struct HoldToTalk: View {
     /// It can be held: this phone hears on-device and there are turns left today. Otherwise holding is a tap.
@@ -14,7 +14,7 @@ struct HoldToTalk: View {
     @State private var voice = VoiceInput()
     @State private var holding = false
     @State private var zone: Zone?
-    /// Where the finger is, from where it landed: the button leans after it, the corners grow as it nears them.
+    /// Where the finger is, from where it landed: the button leans after it, the cross grows as it nears.
     @State private var drag = CGSize.zero
     /// The finger is down, from when, and whether it has moved off (no hold then).
     @State private var downAt: Date?
@@ -32,7 +32,7 @@ struct HoldToTalk: View {
     @State private var charge = false
     @State private var chargeTime = 0.3
     @State private var ticker = Ticker()
-    /// How far toward a corner the finger has come, in steps: each new step ticks, firmer the nearer it is.
+    /// How far toward the cross the finger has come, in steps: each new step ticks, firmer the nearer it is.
     @State private var step = 0
     /// Holds that were sent. The first few get the whole ramp, to tell what holding does; after that it is known,
     /// and a thing done every day gets a lighter touch: a few soft ticks and a softer thump.
@@ -45,11 +45,10 @@ struct HoldToTalk: View {
     @GestureState private var down = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    enum Zone { case cancel, send }
+    enum Zone { case cancel }
 
-    /// How far up and to the side the finger goes to be in a corner.
-    private static let rise: CGFloat = 40
-    private static let side: CGFloat = 28
+    /// How far up the finger goes to be on the cross (straight up or a little to either side).
+    private static let rise: CGFloat = 64
     /// With the permissions given, the microphone opens as the finger lands (like a voice message) and the panel shows
     /// a beat later; let go soon after with nothing said and it was a tap. The first time, it waits `holdAfter` before asking.
     private static let holdAfter = 0.3
@@ -147,20 +146,17 @@ struct HoldToTalk: View {
         return CGSize(width: pull(drag.width), height: pull(drag.height))
     }
 
-    /// 0…1: how near the finger is to a corner (1 is in it).
+    /// 0…1: how near the finger is to the cross (1 is on it).
     private func near(_ z: Zone) -> CGFloat {
-        guard holding, !reduceMotion else { return 0 }
-        let up = min(1, max(0, -drag.height / Self.rise))
-        let out = min(1, max(0, (z == .cancel ? -drag.width : drag.width) / Self.side))
-        return up * out
+        guard !reduceMotion else { return 0 }
+        return reach(z)
     }
 
-    /// 0…1 toward a corner, for the ticks (felt even with reduced motion).
+    /// 0…1 toward the cross, for the ticks (felt even with reduced motion); the first bit up is free, so a finger
+    /// that only shifts while talking doesn't start it.
     private func reach(_ z: Zone) -> CGFloat {
         guard holding else { return 0 }
-        let up = min(1, max(0, -drag.height / Self.rise))
-        let out = min(1, max(0, (z == .cancel ? -drag.width : drag.width) / Self.side))
-        return up * out
+        return min(1, max(0, (-drag.height - 12) / (Self.rise - 12)))
     }
 
     /// "按住说话" on a paper tag above the button, until the first hold.
@@ -224,9 +220,9 @@ struct HoldToTalk: View {
                 }
                 guard holding else { return }
                 drag = t
-                let z: Zone? = t.height < -Self.rise && abs(t.width) > Self.side ? (t.width < 0 ? .cancel : .send) : nil
-                // on the way to a corner: a tick each step, firmer as it nears; landing in it, the firmest
-                let p = max(reach(.cancel), reach(.send))
+                let z: Zone? = t.height < -Self.rise ? .cancel : nil
+                // on the way to the cross: a tick each step, firmer as it nears; landing on it, the firmest
+                let p = reach(.cancel)
                 let s = Int(p * 6)
                 if z == nil, s != step {
                     if s > step { ticker.tick(0.3 + 0.5 * p) }
@@ -303,7 +299,7 @@ struct HoldToTalk: View {
             finished += 1
             if holds < Self.learnAfter { holds += 1 }
             onSend(words)
-            // the card it was heard on stays where it is and rises away; the corners and the button settle under it
+            // the card it was heard on stays where it is and rises away; the cross and the button settle under it
             sent = words
             rising = false
             withAnimation(reduceMotion ? .easeOut(duration: 0.25) : .timingCurve(0.35, 0, 0.85, 0.6, duration: 0.45)) { rising = true }
@@ -338,12 +334,7 @@ struct HoldToTalk: View {
                         .offset(y: rising && !reduceMotion ? -130 : 0)
                         .scaleEffect(rising && !reduceMotion ? 0.9 : 1, anchor: .bottom)
                         .opacity(rising ? 0 : 1)
-                    HStack {
-                        corner(.cancel, icon: "xmark", name: "撤销")
-                        Spacer()
-                        corner(.send, icon: "arrow.up", name: "发送")
-                    }
-                    .frame(width: 236)
+                    corner(.cancel, icon: "xmark", name: "撤销")
                     .opacity(holding ? 1 : 0)
                     .scaleEffect(holding || reduceMotion ? 1 : 0.9, anchor: .bottom)
                 }
@@ -378,7 +369,7 @@ struct HoldToTalk: View {
             .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(ChipPaper.rim, lineWidth: 1.5))
     }
 
-    /// One of the two corners: grows and fills when the finger is over it.
+    /// The cross: grows as the finger comes up, fills when it is on it.
     private func corner(_ z: Zone, icon: String, name: LocalizedStringKey) -> some View {
         let on = zone == z
         return VStack(spacing: 6) {
@@ -388,7 +379,7 @@ struct HoldToTalk: View {
                 .frame(width: 56, height: 56)
                 .background {
                     if on {
-                        Circle().fill(z == .send ? Palette.accent : Palette.bad)
+                        Circle().fill(Palette.bad)
                     } else {
                         PaperChip(shape: Circle(), tint: nil)
                     }
@@ -400,7 +391,7 @@ struct HoldToTalk: View {
                 .font(.caption.weight(.bold))
                 .foregroundStyle(on ? .white : ChipPaper.ink)
                 .padding(.horizontal, 8).padding(.vertical, 3)
-                .background(Capsule().fill(on ? (z == .send ? Palette.accent : Palette.bad) : Paper.card))
+                .background(Capsule().fill(on ? Palette.bad : Paper.card))
                 .overlay(Capsule().strokeBorder(on ? .clear : ChipPaper.rim, lineWidth: 1))
         }
         .animation(Self.spring, value: on)
