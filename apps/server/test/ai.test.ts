@@ -295,7 +295,8 @@ describe("/v1/line", () => {
 
       it("brings back an older line that shares words with this one", async () => {
         const seen: string[] = [];
-        const t = await hatched({ complete: async (_s, u) => (seen.push(u), '{"reply":"嗯嗯","memory":null}') });
+        // the talk prompts only (a line like the first one also gets the narrower question of what to keep)
+        const t = await hatched({ complete: async (s, u) => (s.includes("只判断主人这句话") || seen.push(u), '{"reply":"嗯嗯","memory":null}') });
         await t.call("POST", "/v1/talk", { text: "我开始学吉他了" });
         t.setNow("2027-03-10");
         await t.call("POST", "/v1/days", { date: "2027-03-09", health: { worn: true, steps: 5000, sleepMinutes: 450 } });
@@ -402,5 +403,27 @@ describe("inLang", () => {
     expect(inLang("抱歉，我没有听懂。", "en")).toBe(false);
     expect(inLang("今天走了很多 steps", "zh")).toBe(true);
     expect(inLang("Sounds good!", "zh")).toBe(false);
+  });
+});
+
+describe("the narrower question of what to keep", () => {
+  it("is asked when the answer kept nothing from a line that may hold something", async () => {
+    const { talk } = await import("../src/ai");
+    const asked: string[] = [];
+    const gateway = {
+      complete: async (system: string) => {
+        asked.push(system.includes("只判断主人这句话") ? "memory" : "talk");
+        return system.includes("只判断主人这句话")
+          ? '{"memory":{"op":"add","kind":"event","text":"主人下周六考雅思","until":"2027-04-03"}}'
+          : '{"reply":"加油呀","memory":null,"promise":null}';
+      },
+    };
+    const input = { text: "我下周六要考雅思", facts: {}, notes: [], turns: [], today: "2027-03-29", health: null };
+    const out = await talk(gateway, "gentle", input, "zh");
+    expect(asked).toEqual(["talk", "memory"]);
+    expect(out?.memory).toMatchObject({ op: "add", kind: "event", until: "2027-04-03" });
+    asked.length = 0;
+    await talk(gateway, "gentle", { ...input, text: "哈哈哈" }, "zh");
+    expect(asked).toEqual(["talk"]);
   });
 });

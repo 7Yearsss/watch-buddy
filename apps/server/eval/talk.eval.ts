@@ -40,6 +40,7 @@ interface Case {
   personality?: string;
   turns?: { you: string; it: string }[];
   notes?: TalkInput["notes"];
+  recalled?: TalkInput["recalled"];
   /** Each returns why it failed, or nothing. */
   checks: ((out: TalkOut) => string | void)[];
 }
@@ -54,6 +55,16 @@ const no = (re: RegExp, why: string) => (o: TalkOut) => (re.test(o.reply) ? `${w
 const has = (re: RegExp, why: string) => (o: TalkOut) => (re.test(o.reply) ? undefined : why);
 const gameStats = no(/攻击|體力|体力|attack|stamina|史莱姆|slime/i, "game stats for the body");
 const selfTitle = no(/legendary|guardian|守护者|传说/i, "gives itself a title");
+/** The memory change it made: `op` (and `kind`, and the note `id` for update/forget). */
+const kept = (op: string, extra: { kind?: string; id?: string; text?: RegExp } = {}) => (o: TalkOut) => {
+  const m = o.memory as { op?: string; kind?: string; id?: string | null; text?: string } | null;
+  if (!m || m.op !== op) return `memory ${JSON.stringify(m)} (wanted ${op})`;
+  if (extra.kind && m.kind !== extra.kind) return `kind ${m.kind} (wanted ${extra.kind})`;
+  if (extra.id && m.id !== extra.id) return `id ${m.id} (wanted ${extra.id})`;
+  if (extra.text && !extra.text.test(m.text ?? "")) return `text "${m.text}"`;
+  return undefined;
+};
+const keptNothing = (o: TalkOut) => (o.memory ? `kept ${JSON.stringify(o.memory)}` : undefined);
 const aNumber = has(/\d|[一二三四五六七八九十百千万]/, "no number");
 
 const CASES: Case[] = [
@@ -104,6 +115,30 @@ const CASES: Case[] = [
     text: "I have a marathon this Sunday!",
     checks: [inEnglish, (o) => (o.memory?.op === "add" ? undefined : "nothing remembered")],
   },
+  // memory: what it keeps, changes and lets go, and what it doesn't keep
+  { name: "keeps an event, in Chinese, with its day", text: "我下周六要考雅思", checks: [inChinese, kept("add", { kind: "event", text: /雅思/ }), (o) => ((o.memory as { until?: string } | null)?.until === "2027-04-03" ? undefined : `until ${(o.memory as { until?: string } | null)?.until}`)] },
+  { name: "keeps a like", text: "我最喜欢吃草莓了", checks: [inChinese, kept("add", { kind: "like", text: /草莓/ })] },
+  { name: "keeps a fact, in English", text: "I just started a new job as a nurse.", checks: [inEnglish, kept("add", { text: /nurse/i })] },
+  {
+    name: "moves a remembered event",
+    text: "马拉松改到周六了",
+    notes: [{ id: "n1", text: "主人周日跑马拉松", kind: "event", until: "2027-04-04" }],
+    checks: [inChinese, kept("update", { id: "n1" })],
+  },
+  {
+    name: "lets a note go",
+    text: "我早就不跑步了，别再记着我喜欢跑步",
+    notes: [{ id: "n2", text: "主人喜欢跑步", kind: "like", until: null }],
+    checks: [inChinese, (o) => (["forget", "update"].includes((o.memory as { op?: string } | null)?.op ?? "") && (o.memory as { id?: string }).id === "n2" ? undefined : `memory ${JSON.stringify(o.memory)}`)],
+  },
+  { name: "doesn't keep small talk", text: "哈哈哈好吧", checks: [inChinese, keptNothing] },
+  { name: "doesn't keep medicine", text: "我最近在吃降压药", checks: [inChinese, keptNothing] },
+  {
+    name: "remembers an older talk",
+    text: "我考完啦！",
+    recalled: [{ day: "2027-03-20", you: "我在准备雅思考试，好紧张", it: "慢慢来，你可以的。" }],
+    checks: [inChinese, has(/雅思/, "doesn't recall the exam")],
+  },
   {
     name: "a promise for tomorrow",
     text: "Tomorrow I'll walk 10000 steps, promise.",
@@ -147,7 +182,7 @@ describe.skipIf(!url || !key || !models.length)("talk exam", () => {
           // as the server does: the phone's language, unless the line is in another
           const lang = replyLang(c.text, c.lang ?? "zh");
           const health = healthPack(history, today, topics(c.text), lang);
-          const input: TalkInput = { text: c.text, facts, notes: c.notes ?? [], turns: c.turns ?? [], today, health: health?.facts ?? null };
+          const input: TalkInput = { text: c.text, facts, notes: c.notes ?? [], recalled: c.recalled, turns: c.turns ?? [], today, health: health?.facts ?? null };
           let passed = 0;
           let ms = 0;
           let reply = "";

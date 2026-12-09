@@ -31,7 +31,8 @@ export function openAiGateway(url: string, key: string, model: string, fetchImpl
           headers: { "content-type": "application/json", authorization: `Bearer ${key}` },
           body: JSON.stringify({
             model,
-            temperature: 0.9,
+            // a talk line (JSON) steadier, letters and postcards freer
+            temperature: json ? 0.6 : 0.9,
             // a reasoning model spends part of this thinking; keep that short so the line itself fits
             max_tokens: 500,
             ...(effort(model) ? { reasoning_effort: effort(model) } : {}),
@@ -412,6 +413,36 @@ function tryAgain(why: string, max: number, lang: Lang): string {
   return "换一种说法。";
 }
 
+/** A line that may hold something to keep: a day or a plan, an event, or the owner saying something about themselves.
+ *  When the answer kept nothing from such a line, a second, narrower question asks only that. */
+export const MEMORABLE =
+  /明天|后天|下周|下個?星期|周[一二三四五六日天末]|週[一二三四五六日末]|星期|\d+\s*[月号號日]|考试|考試|比赛|比賽|马拉松|馬拉松|出差|旅行|旅游|生日|面试|面試|搬家|婚礼|我(在|是|有|要|会|會|喜欢|喜歡|讨厌|討厭|想|打算|准备|準備|不再|戒|最近|开始|開始|养了|養了)|tomorrow|next (week|month)|(mon|tues|wednes|thurs|fri|satur|sun)day|weekend|(exam|test|race|marathon|trip|travel|birthday|interview|wedding|moving)|I('m| am| have| like| love| hate| want| plan| will| started| just)|my (job|wife|husband|kid|son|daughter|dog|cat)|明日|来週|試験|大会|誕生日|내일|다음 주|시험|생일/i;
+
+/** Only what to keep from the owner's line: the same rules as in the talk prompt, nothing to say. */
+export async function extractMemory(gateway: Gateway, input: TalkInput, lang: Lang): Promise<unknown> {
+  const system = [
+    "你是一只像素宠物的记忆。只判断主人这句话里有没有值得长期记住的事，不用回答主人。",
+    "值得记的：fact 事实（在做什么工作、在学什么、家里有谁、养了什么）、like 喜好、goal 目标、plan 自己的训练或作息安排、event 有日子的事（考试、比赛、马拉松、旅行、出差、面试、生日；until 填那天的日期 YYYY-MM-DD，按“今天”推算）。",
+    "不记：普通闲聊、情绪、一次性的小事、病症、药、别人的隐私。“记得”里已经有的同一件事不要再加；是对其中一条的更新或纠正就用 update，主人说某一条不对了就用 forget。",
+    `只输出一个 JSON：{"memory":null} 或 {"memory":{"op":"add","kind":"种类","text":"主人……（不超过 30 个字）","until":null}}，update/forget 还要带 "id"。${lang === "zh" ? "" : "text 用主人这句话的语言写，以“主人”或同义的称呼开头。"}`,
+  ].join("\n");
+  const user = [
+    input.today ? `今天：${input.today}（${weekday(input.today)}）` : "",
+    `记得：${JSON.stringify(input.notes.map((n) => ({ id: n.id, 种类: n.kind, 内容: n.text, ...(n.until ? { 到: n.until } : {}) })))}`,
+    `主人说：${JSON.stringify(input.text)}`,
+  ]
+    .filter(Boolean)
+    .join("\n");
+  const raw = await gateway.complete(system, user, true);
+  const m = raw?.match(/\{[\s\S]*\}/);
+  if (!m) return null;
+  try {
+    return (JSON.parse(m[0]) as { memory?: unknown }).memory ?? null;
+  } catch {
+    return null;
+  }
+}
+
 /** `failed` hears why each try didn't make it (a short code, for the anonymous counts and the logs). */
 export async function talk(gateway: Gateway | undefined, personality: string, input: TalkInput, lang: Lang = "zh", failed?: (why: string) => void): Promise<TalkOut | null> {
   if (!gateway) {
@@ -453,7 +484,10 @@ export async function talk(gateway: Gateway | undefined, personality: string, in
       continue;
     }
     const reply = v.line;
-    let memory = saneMemory(out.memory, shown, input.today ?? "0000-00-00");
+    // the answer kept nothing from a line that may hold something: ask that alone (a short, focused question is
+    // steadier at it than the same thing folded into a reply)
+    const kept = out.memory ?? (MEMORABLE.test(input.text) ? await extractMemory(gateway, input, lang) : null);
+    let memory = saneMemory(kept, shown, input.today ?? "0000-00-00");
     // what it keeps goes through the same rules as what it says (no medical words, no numbers from nowhere)
     if (memory && memory.op !== "forget" && !check("talk", memory.text, given, lang)) memory = null;
     return { reply, memory, promise: out.promise };
