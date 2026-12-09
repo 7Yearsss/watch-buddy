@@ -1158,6 +1158,10 @@ struct ChatSection: View {
     @State private var hearts = 0
     @State private var yawns = 0
     @State private var plusShown = false
+    /// The talking days before today, oldest first, and whether there are earlier ones still (docs/design/43 §4).
+    @State private var earlier: [TalkHistory.Day] = []
+    @State private var earlierMore = false
+    @State private var loadingEarlier = false
     /// Saying it instead of typing (on the phone's own recogniser).
     @State private var voice = VoiceInput()
     @Namespace private var space
@@ -1198,6 +1202,7 @@ struct ChatSection: View {
                         .accessibilityElement(children: .ignore)
                         .accessibilityLabel(Text("今天还能说 \(view.chatsLeft) 句"))
                     }
+                    if !earlier.isEmpty { earlierDays(proxy) }
                     VStack(alignment: .leading, spacing: 8) {
                         let lines = said
                         let typingNow = petTyping || model.talk.thinking
@@ -1258,6 +1263,8 @@ struct ChatSection: View {
                 .padding(16)
                 Color.clear.frame(height: 1).id(Self.end)
             }
+            // the last week of talk comes in above today's, the view staying where it is (at the latest line)
+            .task { await loadEarlier(nil) }
             // It opens at the latest line, and stays there as lines come and the keyboard rises.
             .defaultScrollAnchor(.bottom, for: .initialOffset)
             .defaultScrollAnchor(.bottom, for: .sizeChanges)
@@ -1420,6 +1427,68 @@ extension ChatSection {
             Said(id: "c\(i)", mine: line.from == .me, text: line.text)
         }
         return chat + model.talk.lines.map { Said(id: $0.id.uuidString, mine: $0.mine, text: $0.text, promise: $0.promise, basis: $0.basis, talk: $0.id, flagged: $0.flagged == true) }
+    }
+
+    // MARK: Earlier days
+
+    /// Earlier days, each under its date, quieter than today's; "更早" at the top brings the week before.
+    private func earlierDays(_ proxy: ScrollViewProxy) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if earlierMore {
+                Button {
+                    let first = earlier.first?.day
+                    Task {
+                        await loadEarlier(first)
+                        // stay at the day you were reading, the older ones now above it
+                        if let first { proxy.scrollTo("day-\(first)", anchor: .top) }
+                    }
+                } label: {
+                    HStack(spacing: 6) {
+                        if loadingEarlier { ProgressView().controlSize(.mini) } else { Image(systemName: "chevron.up") }
+                        Text("更早")
+                    }
+                    .font(.footnote.weight(.semibold))
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 6)
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(Palette.muted)
+                .disabled(loadingEarlier)
+            }
+            ForEach(earlier, id: \.day) { d in
+                DayMark(text: Self.dayName(d.day)).id("day-\(d.day)")
+                ForEach(Array(d.turns.enumerated()), id: \.offset) { _, t in
+                    mineRow(bubble(t.you, mine: true))
+                    petRow(face: false) { bubble(t.it, mine: false) }
+                }
+            }
+            DayMark(text: String(localized: "今天"))
+        }
+        .padding(.horizontal, 4)
+        .transition(.opacity)
+    }
+
+    private func loadEarlier(_ before: String?) async {
+        guard !loadingEarlier else { return }
+        loadingEarlier = true
+        defer { loadingEarlier = false }
+        let f = DateFormatter()
+        f.dateFormat = "yyyy-MM-dd"
+        guard let r = await model.talkHistory(before: before ?? f.string(from: .now)) else { return }
+        withAnimation(reduceMotion ? nil : Motion.base) {
+            earlier = r.days + earlier
+            earlierMore = r.more
+        }
+    }
+
+    /// "昨天", "12月7日 周一": the day in the app's language.
+    private static func dayName(_ day: String) -> String {
+        let f = DateFormatter()
+        f.dateFormat = "yyyy-MM-dd"
+        guard let d = f.date(from: day) else { return day }
+        if Calendar.current.isDateInYesterday(d) { return String(localized: "昨天") }
+        let sameYear = Calendar.current.isDate(d, equalTo: .now, toGranularity: .year)
+        return d.formatted(sameYear ? .dateTime.month().day().weekday(.abbreviated) : .dateTime.year().month().day())
     }
 
     private func bubble(_ text: String, mine: Bool) -> some View {
@@ -2290,5 +2359,20 @@ extension TodayScreen {
             return GiftLook(date: g.date, index: i, kind: g.kind.rawValue, echo: g.echo, skill: g.skill, skillName: g.skillName, stars: g.stars,
                             learned: g.learned, item: g.item, itemName: g.itemName, beans: g.beans, options: options)
         }
+    }
+}
+
+/// A day's mark in the talk: its date between two hairlines.
+private struct DayMark: View {
+    let text: String
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Rectangle().fill(Palette.line).frame(height: 1)
+            Text(verbatim: text).font(.caption2.weight(.semibold)).foregroundStyle(Palette.faint).fixedSize()
+            Rectangle().fill(Palette.line).frame(height: 1)
+        }
+        .padding(.vertical, 6)
+        .accessibilityAddTraits(.isHeader)
     }
 }

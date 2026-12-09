@@ -208,6 +208,10 @@ final class PetTalk {
         let d = Self.today
         guard d != day else { return }
         day = d
+        // earlier days live on the server now (the talk sheet's earlier days): drop the phone's old copies
+        for key in UserDefaults.standard.dictionaryRepresentation().keys where key.hasPrefix("talk.20") && key != "talk.\(d)" {
+            UserDefaults.standard.removeObject(forKey: key)
+        }
         if let data = UserDefaults.standard.data(forKey: "talk.\(d)"), let saved = try? JSONDecoder().decode([Line].self, from: data) {
             lines = saved
         } else {

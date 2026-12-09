@@ -69,7 +69,7 @@ import {
 } from "@pulseling/game";
 import { hashToken, newToken } from "./auth";
 import { AppleProofError, verifyIdentityToken, verifyNotice, verifyTransaction, type AppleKeys, type AppStoreNotice, type AppStoreTransaction } from "./apple";
-import { AiBody, Beacon, LineBody, LineView, NoteBody, ProfileBody, ReportBody, ReportView, TalkBody, TalkView, TalkNotes, Account, ApiError, ConfigBody, PublicConfig, Charge, ChatBody, DayResponse, DayUpload, EvolveBody, LoadoutBody, NewGame, PetView, TargetBody, AddFriendBody, DefenceBody, GiftPickBody, FriendsView, NameBody, ReactBody, SparBody, SparOutcome } from "./schema";
+import { AiBody, Beacon, LineBody, LineView, NoteBody, ProfileBody, ReportBody, ReportView, TalkBody, TalkView, TalkNotes, TalkHistory, Account, ApiError, ConfigBody, PublicConfig, Charge, ChatBody, DayResponse, DayUpload, EvolveBody, LoadoutBody, NewGame, PetView, TargetBody, AddFriendBody, DefenceBody, GiftPickBody, FriendsView, NameBody, ReactBody, SparBody, SparOutcome } from "./schema";
 import { friendsView, nameOf, namesOf, TOGETHER_GOAL, togetherKey, weekSteps, record, sparSummary, type StoredSpar } from "./friends";
 import { squadView, SQUAD_MAX } from "./squads";
 import { privacyPage, supportPage } from "./legal";
@@ -955,6 +955,29 @@ export function createApp(deps: Deps) {
       const userId = c.get("userId");
       const s = (await load(userId)).state;
       return c.json(await memoryView(userId, s), 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: "get",
+      path: "/v1/talk/history/{before}",
+      operationId: "talkHistory",
+      summary: "What was said on the days before this one (YYYY-MM-DD), a week of talking days at a time: free keeps a month, Plus all of it",
+      ...authed,
+      request: { params: z.object({ before: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }) },
+      responses: { 200: json(TalkHistory, "The days"), 401: errors[401], 404: errors[404], 422: errors[422] },
+    }),
+    async (c) => {
+      const userId = c.get("userId");
+      const { before } = c.req.valid("param");
+      const s = (await load(userId)).state;
+      const earlier = (await store.talkTurns(userId, keepTurnsFrom(s.today, s.trial === "active"))).filter((t) => t.day < before);
+      const byDay = new Map<string, { you: string; it: string }[]>();
+      for (const t of earlier) byDay.set(t.day, [...(byDay.get(t.day) ?? []), { you: t.you, it: t.it }]);
+      const days = [...byDay.entries()].sort(([a], [b]) => a.localeCompare(b));
+      const week = days.slice(-7);
+      return c.json({ days: week.map(([day, turns]) => ({ day, turns })), more: days.length > week.length }, 200);
     },
   );
 

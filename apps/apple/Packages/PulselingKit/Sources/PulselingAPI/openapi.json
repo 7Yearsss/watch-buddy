@@ -4564,6 +4564,56 @@
           "max"
         ]
       },
+      "TalkHistory": {
+        "type": "object",
+        "properties": {
+          "days": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TalkDay"
+            },
+            "description": "Up to a week of days with talk, oldest first"
+          },
+          "more": {
+            "type": "boolean",
+            "description": "There are earlier days still kept"
+          }
+        },
+        "required": [
+          "days",
+          "more"
+        ]
+      },
+      "TalkDay": {
+        "type": "object",
+        "properties": {
+          "day": {
+            "type": "string"
+          },
+          "turns": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "you": {
+                  "type": "string"
+                },
+                "it": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "you",
+                "it"
+              ]
+            }
+          }
+        },
+        "required": [
+          "day",
+          "turns"
+        ]
+      },
       "NoteRequest": {
         "type": "object",
         "properties": {
@@ -6570,6 +6620,70 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/TalkNotes"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or unknown token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No pet yet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/talk/history/{before}": {
+      "get": {
+        "operationId": "talkHistory",
+        "summary": "What was said on the days before this one (YYYY-MM-DD), a week of talking days at a time: free keeps a month, Plus all of it",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+            },
+            "required": true,
+            "name": "before",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The days",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TalkHistory"
                 }
               }
             }

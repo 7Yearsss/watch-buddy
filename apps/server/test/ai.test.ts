@@ -293,6 +293,16 @@ describe("/v1/line", () => {
         expect((await t.call("DELETE", "/v1/talk/memory")).body).toMatchObject({ notes: [], profile: null });
       });
 
+      it("gives back earlier days' talk, a week at a time", async () => {
+        const t = await hatched({ complete: async () => '{"reply":"嗯嗯","memory":null,"promise":null,"actions":[]}' });
+        await t.call("POST", "/v1/talk", { text: "你好呀" });
+        const r = await t.call("GET", "/v1/talk/history/2999-01-01");
+        expect(r.body.days.at(-1).turns.at(-1)).toEqual({ you: "你好呀", it: "嗯嗯" });
+        expect(r.body.more).toBe(false);
+        const none = await t.call("GET", "/v1/talk/history/2000-01-01");
+        expect(none.body.days).toEqual([]);
+      });
+
       it("hands back what it was told to do, checked (docs/design/45)", async () => {
         const t = await hatched({ complete: async () => '{"reply":"走去池塘咯","memory":null,"promise":null,"actions":[{"tool":"go","arg":"pond"},{"tool":"open","arg":"settings"}]}' });
         const r = await t.call("POST", "/v1/talk", { text: "去池塘玩吧" });

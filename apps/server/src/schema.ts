@@ -118,6 +118,12 @@ export const TalkView = z
   })
   .openapi("Talk");
 export const TalkNotes = z.object({ notes: z.array(TalkNoteView), profile: TalkProfileView.nullable().openapi({ description: "Its profile of the owner, if it has one" }), left: z.number().int(), limit: z.number().int(), max: z.number().int() }).openapi("TalkNotes");
+export const TalkHistory = z
+  .object({
+    days: z.array(z.object({ day: z.string(), turns: z.array(z.object({ you: z.string(), it: z.string() })) }).openapi("TalkDay")).openapi({ description: "Up to a week of days with talk, oldest first" }),
+    more: z.boolean().openapi({ description: "There are earlier days still kept" }),
+  })
+  .openapi("TalkHistory");
 export const ChatBody = z.object({ reply: z.enum(["pet", "cheer", "sleep-early", "move", "tired"]) }).openapi("Chat");
 export const LoadoutBody = z.object({ skills: z.array(z.string()).length(4), tactic: z.enum(["aggressive", "balanced", "cautious"]) }).openapi("Loadout");
 const variant = z.enum(["pure", "flying", "fighting", "electric", "ground", "shadow", "dragon"]);

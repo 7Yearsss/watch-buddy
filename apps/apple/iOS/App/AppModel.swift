@@ -315,6 +315,12 @@ final class AppModel {
         return r.reply == nil ? nil : r
     }
 
+    /// Earlier days' talk, before `before` (YYYY-MM-DD); nil offline or in the demo.
+    func talkHistory(before: String) async -> TalkHistory? {
+        guard !demo, view?.aiOk == true else { return nil }
+        return try? await service.talkHistory(before: before)
+    }
+
     func loadTalkNotes() async {
         guard !demo, let r = try? await service.talkNotes() else { return }
         took(r)

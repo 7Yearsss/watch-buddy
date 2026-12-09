@@ -226,6 +226,15 @@ public struct PulselingService: Sendable {
         }
     }
 
+    /// What was said on the talking days before `before` (YYYY-MM-DD), a week of them at a time, oldest first.
+    public func talkHistory(before: String) async throws -> TalkHistory {
+        switch try await client.talkHistory(path: .init(before: before)) {
+        case .ok(let r): return try JSONDecoder().decode(TalkHistory.self, from: JSONEncoder().encode(try r.body.json))
+        case .undocumented(let status, _): throw PulselingError.server(status: status)
+        case let other: throw PulselingError.rejected("\(other)")
+        }
+    }
+
     /// What it remembers being told, and how many turns are left today.
     public func talkNotes() async throws -> TalkNotes {
         switch try await client.talkNotes() {
@@ -787,6 +796,20 @@ public struct TalkProfile: Codable, Hashable, Sendable {
     public let text: String
     public let at: String
     public let by: String
+}
+
+/// Earlier days' talk (free keeps a month, Plus all of it).
+public struct TalkHistory: Codable, Sendable {
+    public struct Turn: Codable, Sendable, Hashable {
+        public let you: String
+        public let it: String
+    }
+    public struct Day: Codable, Sendable, Hashable {
+        public let day: String
+        public let turns: [Turn]
+    }
+    public let days: [Day]
+    public let more: Bool
 }
 
 public struct TalkNotes: Codable, Sendable {
