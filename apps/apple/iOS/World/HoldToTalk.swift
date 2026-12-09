@@ -33,6 +33,10 @@ struct HoldToTalk: View {
     @State private var ticker = Ticker()
     /// How far toward a corner the finger has come, in steps: each new step ticks, firmer the nearer it is.
     @State private var step = 0
+    /// Holds that were sent. The first few get the whole ramp, to tell what holding does; after that it is known,
+    /// and a thing done every day gets a lighter touch: a few soft ticks and a softer thump.
+    @AppStorage("talk.holds") private var holds = 0
+    private var learned: Bool { holds >= Self.learnAfter }
     @GestureState private var down = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -48,6 +52,8 @@ struct HoldToTalk: View {
     private static let tapUnder = 0.4
     /// Ticks while it gets ready: this many, closer together and harder toward the end.
     private static let ticks = 9
+    private static let ticksLearned = 3
+    private static let learnAfter = 5
     /// One spring for every change of the button's state, so pressing, growing and letting go read as one motion,
     /// and a change half-way through carries on from where it is.
     private static let spring = Animation.spring(response: 0.3, dampingFraction: 0.72)
@@ -70,7 +76,7 @@ struct HoldToTalk: View {
                 }
             }
             .sensoryFeedback(.impact(weight: .light, intensity: 0.6), trigger: touched)
-            .sensoryFeedback(.impact(weight: .heavy), trigger: began)
+            .sensoryFeedback(.impact(weight: learned ? .medium : .heavy, intensity: learned ? 0.7 : 1), trigger: began)
             .sensoryFeedback(.success, trigger: finished)
             .onDisappear { voice.stop() }
             .accessibilityElement()
@@ -201,7 +207,8 @@ struct HoldToTalk: View {
         charge = 0
         withAnimation(.linear(duration: time)) { charge = 1 }
         Task {
-            let n = Self.ticks
+            let n = learned ? Self.ticksLearned : Self.ticks
+            let soft: CGFloat = learned ? 0.5 : 1
             // gaps shrink toward the end (the last ones come close together): the k-th tick at time·(k/n)^0.7
             var at = 0.0
             for k in 1...n {
@@ -209,7 +216,7 @@ struct HoldToTalk: View {
                 try? await Task.sleep(for: .seconds(next - at))
                 at = next
                 guard down, !drifted, !holding else { break }
-                ticker.tick(0.25 + 0.6 * CGFloat(k) / CGFloat(n))
+                ticker.tick((0.25 + 0.6 * CGFloat(k) / CGFloat(n)) * soft)
             }
             if down, !drifted, !holding, canHold { begin() } else if !holding { withAnimation(Motion.fast) { charge = 0 } }
         }
@@ -240,6 +247,7 @@ struct HoldToTalk: View {
         voice.stop()
         if case .send = how, !words.isEmpty {
             finished += 1
+            if holds < Self.learnAfter { holds += 1 }
             onSend(words)
             // the card it was heard on stays where it is and rises away; the corners and the button settle under it
             sent = words
