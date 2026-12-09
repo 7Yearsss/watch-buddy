@@ -133,7 +133,7 @@ const LANG_NAME: Record<Lang, string> = { zh: "用简体中文", "zh-Hant": "用
 const REPLY_IN: Record<Lang, string> = {
   zh: "",
   "zh-Hant": "請用繁體中文回答，其餘要求不變。",
-  en: "Reply in natural, warm English (the length limit below is counted in characters, so aim for about a quarter of it in words).",
+  en: "Reply in natural, warm English (the length limit below is counted in characters, so aim for about a quarter of it in words). No Chinese characters at all: say the names of places and pages in English too.",
   ja: "日本語で、やさしい話し言葉で答えてください。ほかの条件は同じです。",
   ko: "한국어로, 부드러운 말투로 답하세요. 나머지 조건은 같습니다.",
 };
