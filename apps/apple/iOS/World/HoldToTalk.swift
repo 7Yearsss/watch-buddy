@@ -28,7 +28,7 @@ struct HoldToTalk: View {
     /// How far up and to the side the finger goes to be in a corner.
     private static let rise: CGFloat = 40
     private static let side: CGFloat = 28
-    private static let holdAfter = 0.28
+    private static let holdAfter = 0.2
 
     var body: some View {
         PixelIcon(name: "Talk", size: 30)
@@ -172,14 +172,14 @@ struct HoldToTalk: View {
     }
 
     private func card(_ text: String) -> some View {
-        Text(text)
-            .font(.system(.subheadline, design: .rounded).weight(.semibold))
-            .foregroundStyle(Paper.ink)
-            .multilineTextAlignment(.center)
-            .lineLimit(4)
-            .contentTransition(.interpolate)
-            .frame(maxWidth: 260)
-            .fixedSize(horizontal: false, vertical: true)
+        Hug(maxWidth: 260) {
+            Text(text)
+                .font(.system(.subheadline, design: .rounded).weight(.semibold))
+                .foregroundStyle(Paper.ink)
+                .multilineTextAlignment(.center)
+                .lineLimit(4)
+                .contentTransition(.interpolate)
+        }
             .padding(.horizontal, 14).padding(.vertical, 10)
             .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Paper.card))
             .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(ChipPaper.rim, lineWidth: 1.5))

@@ -12,22 +12,39 @@ final class VoiceInput {
     /// What it has heard so far.
     private(set) var heard = ""
     private var session: SpeechSession?
+    /// Still wanted: let go before the microphone was up, and it is shut as soon as it is.
+    private var wanted = false
 
-    /// This phone can recognise speech in its language without the network.
-    static var available: Bool { SFSpeechRecognizer()?.supportsOnDeviceRecognition == true }
+    /// This phone can recognise speech in its language without the network (asked once: making a recogniser isn't free,
+    /// and the island asks on every redraw).
+    static let available: Bool = SFSpeechRecognizer()?.supportsOnDeviceRecognition == true
 
     /// Starts listening (asking for the microphone and speech recognition the first time); false if it can't.
     func start() async -> Bool {
-        guard !listening, Self.available, await Self.allowed() else { return false }
+        guard !listening else { return false }
+        wanted = true
+        guard Self.available, await Self.allowed(), wanted else { return false }
         heard = ""
         let s = SpeechSession { [weak self] text in
             Task { @MainActor in self?.heard = text }
         }
+        // Ducks the island's music now, so it's already quieter as the microphone opens.
+        NotificationCenter.default.post(name: WorldSound.duck, object: true)
         do {
-            try s.start()
+            // the audio session and the engine take a moment to start: off the main thread, so the hold's panel
+            // pops at once instead of waiting for them
+            try await Task.detached(priority: .userInitiated) { try s.start() }.value
         } catch {
+            NotificationCenter.default.post(name: WorldSound.duck, object: false)
             s.stop()
             Self.restoreAudio()
+            return false
+        }
+        guard wanted else {
+            // let go while it was starting
+            s.stop()
+            Self.restoreAudio()
+            NotificationCenter.default.post(name: WorldSound.duck, object: false)
             return false
         }
         session = s
@@ -36,16 +53,20 @@ final class VoiceInput {
     }
 
     func stop() {
+        wanted = false
         guard listening else { return }
         session?.stop()
         session = nil
         listening = false
         Self.restoreAudio()
+        NotificationCenter.default.post(name: WorldSound.duck, object: false)
     }
 
     /// Off the main actor: Speech answers on a queue of its own, and a callback written in a main-actor function
     /// would be held to the main actor and stop the app when called from there (Swift 6 checks it).
     nonisolated private static func allowed() async -> Bool {
+        // already allowed (every time after the first): no round trip to ask again
+        if SFSpeechRecognizer.authorizationStatus() == .authorized, AVAudioApplication.shared.recordPermission == .granted { return true }
         let speech = await withCheckedContinuation { (c: CheckedContinuation<Bool, Never>) in
             SFSpeechRecognizer.requestAuthorization { @Sendable status in c.resume(returning: status == .authorized) }
         }
@@ -78,7 +99,8 @@ private final class SpeechSession: @unchecked Sendable {
         request.shouldReportPartialResults = true
         request.addsPunctuation = true
         let audio = AVAudioSession.sharedInstance()
-        try audio.setCategory(.playAndRecord, mode: .measurement, options: [.duckOthers, .defaultToSpeaker])
+        // mixing, not taking over: the island's music keeps playing (WorldSound turns it down), sound stays on the speaker
+        try audio.setCategory(.playAndRecord, mode: .default, options: [.mixWithOthers, .defaultToSpeaker, .allowBluetoothA2DP])
         try audio.setActive(true, options: .notifyOthersOnDeactivation)
         let input = engine.inputNode
         nonisolated(unsafe) let request = self.request

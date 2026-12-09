@@ -403,13 +403,13 @@ private struct SpeechOverlay: View {
         // kept on screen: a long (wrapped, wider) bubble needs more room from the edge than a short one
         let edge = min(text.count > 12 ? 122 : 70, size.width / 2)
         let x = min(max(anchor.x, edge), size.width - edge)
-        Text(text)
-            .font(.system(.footnote, design: .rounded).weight(.semibold))
-            .foregroundStyle(Paper.ink)
-            .multilineTextAlignment(.center)
-            // a whole answer wraps into a few lines rather than running off the screen
-            .frame(maxWidth: min(220, size.width - 60))
-            .fixedSize(horizontal: false, vertical: true)
+        // a whole answer wraps into a few lines inside the paper, a short one keeps the paper small
+        Hug(maxWidth: min(220, size.width - 60)) {
+            Text(text)
+                .font(.system(.footnote, design: .rounded).weight(.semibold))
+                .foregroundStyle(Paper.ink)
+                .multilineTextAlignment(.center)
+        }
             .padding(.horizontal, 12).padding(.vertical, 7)
             .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Paper.card))
             .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(ChipPaper.rim, lineWidth: 1.5))
@@ -434,5 +434,23 @@ private struct SpeechOverlay: View {
             p.closeSubpath()
             return p
         }
+    }
+}
+
+/// Text that is as wide as it needs up to `maxWidth`, then wraps, and is exactly as tall as its lines: what a bubble
+/// round words wants. (A frame's maxWidth alone either fills the width or, under fixedSize, lets one long line run
+/// past the bubble.)
+struct Hug: Layout {
+    let maxWidth: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard let s = subviews.first else { return .zero }
+        let one = s.sizeThatFits(.unspecified)
+        let width = min(one.width, maxWidth, proposal.width ?? .infinity)
+        return s.sizeThatFits(ProposedViewSize(width: width, height: nil))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(width: bounds.width, height: bounds.height))
     }
 }

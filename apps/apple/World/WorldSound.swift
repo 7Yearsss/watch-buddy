@@ -53,10 +53,31 @@ final class WorldSound {
             guard ended else { return }
             MainActor.assumeIsolated { self?.resumeAfterInterruption() }
         }
+        ducking = NotificationCenter.default.addObserver(forName: Self.duck, object: nil, queue: .main) { [weak self] note in
+            let on = note.object as? Bool ?? false
+            MainActor.assumeIsolated { self?.setDucked(on) }
+        }
         #endif
     }
 
     private var interruption: NSObjectProtocol?
+    private var ducking: NSObjectProtocol?
+
+    /// Posted with `true` while the microphone listens (VoiceInput), `false` after: the music and rain go quiet
+    /// underneath instead of stopping, and come back up.
+    nonisolated static let duck = Notification.Name("world.sound.duck")
+    private var ducked = false
+
+    private func setDucked(_ on: Bool) {
+        guard on != ducked else { return }
+        ducked = on
+        let scale: Float = on ? 0.25 : 1
+        if let track {
+            if !track.isPlaying { track.play() }
+            track.setVolume(Self.musicVolume * scale, fadeDuration: on ? 0.25 : 0.8)
+        }
+        if let rainLoop, !rainLoop.isPlaying { rainLoop.play() }
+    }
 
     private func resumeAfterInterruption() {
         #if !os(watchOS)
@@ -113,7 +134,7 @@ final class WorldSound {
             rainLoop?.volume = 0
             rainLoop?.play()
         }
-        rainLoop?.volume = Float(level * 0.35)
+        rainLoop?.volume = Float(level * 0.35) * (ducked ? 0.25 : 1)
     }
 
     // MARK: music
@@ -148,7 +169,7 @@ final class WorldSound {
         p.numberOfLoops = -1
         p.volume = 0
         p.play()
-        p.setVolume(Self.musicVolume, fadeDuration: 1.4)
+        p.setVolume(Self.musicVolume * (ducked ? 0.25 : 1), fadeDuration: 1.4)
         track = p
         lastTime = 0
         played = 0
