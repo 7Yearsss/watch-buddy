@@ -907,13 +907,17 @@ export function createApp(deps: Deps) {
       }
       // what it has in mind (docs/design/43 §4): the profile, the notes that matter for this line, the last few turns,
       // and older turns that share its words
-      await store.dropPastNotes(userId, addDays(s.today, -1));
-      const all = await store.talkNotes(userId);
-      const picked = pickNotes(all, text, s.today, 8, namedDay(text, s.today));
-      const prof = await store.talkProfile(userId);
+      // all at once (recall embeds the line, the slowest of them); the past notes are dropped before the notes are read
       const since = addDays(s.today, -1);
-      const turns = (await store.talkTurns(userId, since)).slice(-6).map((t) => ({ you: t.you, it: t.it }));
-      const recalled = (await recallTurns(userId, text, since)).map((t) => ({ day: t.day, you: t.you, it: t.it }));
+      const [all, prof, recent, old] = await Promise.all([
+        store.dropPastNotes(userId, addDays(s.today, -1)).then(() => store.talkNotes(userId)),
+        store.talkProfile(userId),
+        store.talkTurns(userId, since),
+        recallTurns(userId, text, since),
+      ]);
+      const picked = pickNotes(all, text, s.today, 8, namedDay(text, s.today));
+      const turns = recent.slice(-6).map((t) => ({ you: t.you, it: t.it }));
+      const recalled = old.map((t) => ({ day: t.day, you: t.you, it: t.it }));
       const out = await talk(
         deps.gateway,
         s.pet.personality,
