@@ -1194,7 +1194,7 @@ struct ChatSection: View {
                         // What's left today, as dots.
                         HStack(spacing: 4) {
                             ForEach(0..<3, id: \.self) { i in
-                                Circle().fill(i < view.chatsLeft ? Palette.accent : Palette.faint.opacity(0.4)).frame(width: 7, height: 7)
+                                Circle().fill(i < view.chatsLeft ? Palette.accent : Paper.soft.opacity(0.4)).frame(width: 7, height: 7)
                                     .scaleEffect(i < view.chatsLeft ? 1 : 0.8)
                             }
                         }
@@ -1230,7 +1230,7 @@ struct ChatSection: View {
                                         if line.flagged {
                                             Label("已标记", systemImage: "flag.fill")
                                                 .font(.caption2)
-                                                .foregroundStyle(Palette.faint)
+                                                .foregroundStyle(Paper.soft)
                                                 .transition(.opacity)
                                         }
                                         if let promise = line.promise { PromiseSlip(text: promise) }
@@ -1239,7 +1239,7 @@ struct ChatSection: View {
                                                 .onAppear { if notDoctor.isEmpty { notDoctor = line.id } }
                                             if notDoctor == line.id {
                                                 Text("我会看你的手表数据说说话，但我不是医生。")
-                                                    .font(.caption2).foregroundStyle(Palette.faint)
+                                                    .font(.caption2).foregroundStyle(Paper.soft)
                                             }
                                         }
                                     }
@@ -1325,7 +1325,7 @@ struct ChatSection: View {
                             }
                             .buttonStyle(.plain)
                             .foregroundStyle(.white)
-                            .background(typed.isEmpty ? Palette.faint : Palette.accent, in: .circle)
+                            .background(typed.isEmpty ? Paper.soft : Palette.accent, in: .circle)
                             .disabled(typed.isEmpty || model.talk.thinking)
                             .accessibilityLabel(Text("发送"))
                         }
@@ -1370,7 +1370,9 @@ struct ChatSection: View {
                 .padding(.horizontal, 16)
                 .padding(.top, 10)
                 .padding(.bottom, 8)
-                .background(.regularMaterial)
+                // the same paper as the page, a thin rule above: the box sits on it, not on a grey slab
+                .background(Paper.card)
+                .overlay(alignment: .top) { Rectangle().fill(ChipPaper.rim.opacity(0.5)).frame(height: 1) }
             }
             // Whatever arrives (your line, its dots, its answer), the end stays in sight.
             .onChange(of: endKey) {
@@ -1452,7 +1454,7 @@ extension ChatSection {
                     .padding(.vertical, 6)
                 }
                 .buttonStyle(.plain)
-                .foregroundStyle(Palette.muted)
+                .foregroundStyle(Paper.soft)
                 .disabled(loadingEarlier)
             }
             ForEach(earlier, id: \.day) { d in
@@ -1495,8 +1497,8 @@ extension ChatSection {
         Text(text)
             .padding(.horizontal, 14)
             .padding(.vertical, 9)
-            .background(mine ? Palette.accent : Palette.chip, in: .rect(cornerRadius: 18, style: .continuous))
-            .foregroundStyle(mine ? .white : Palette.ink)
+            .background(mine ? Palette.accent : Paper.well.opacity(0.35), in: .rect(cornerRadius: 18, style: .continuous))
+            .foregroundStyle(mine ? .white : Paper.ink)
     }
 
     private func mineRow(_ bubble: some View) -> some View {
@@ -1655,7 +1657,7 @@ private struct BasisChips: View {
             if let detail = unfolded?.detail {
                 Text(verbatim: detail)
                     .font(.caption.monospacedDigit())
-                    .foregroundStyle(Palette.faint)
+                    .foregroundStyle(Paper.soft)
                     .transition(.opacity.combined(with: .move(edge: .top)))
                     .id(detail)
             }
