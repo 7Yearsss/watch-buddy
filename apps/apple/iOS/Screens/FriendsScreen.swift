@@ -52,6 +52,7 @@ struct FriendsScreen: View {
                         }
                         .mainButton()
                     }
+                    if !islandFriends.isEmpty { island }
                 } else {
                     ProgressView().frame(maxWidth: .infinity, minHeight: 300)
                 }
@@ -172,6 +173,32 @@ struct FriendsScreen: View {
             .mainButton()
         }
         .frame(maxWidth: .infinity)
+        .surface()
+    }
+
+    /// The wild ones it made friends with (visitors at home, residents of the places, eggs from a trip): friends too,
+    /// so the page has someone on it before any person is added. Each with its name and where it lives.
+    private var islandFriends: [String] {
+        view.roster.filter { $0.captured && $0.how != nil && $0.how?.rawValue != "beat" }.map(\.id)
+    }
+
+    private var island: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            PixelHead(icon: "Heart", title: Text("岛上的朋友"), right: "\(islandFriends.count)")
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 76), spacing: 10)], spacing: 12) {
+                ForEach(islandFriends, id: \.self) { id in
+                    let r = view.roster.first { $0.id == id }
+                    VStack(spacing: 4) {
+                        PetFigure(look: .wild(id: id, caught: true), size: 52)
+                        Text(verbatim: r?.name ?? "").font(.caption.weight(.semibold)).lineLimit(1)
+                        if let land = r?.land {
+                            Text(Trips.name(land)).font(.caption2).foregroundStyle(Paper.soft)
+                        }
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+            }
+        }
         .surface()
     }
 
