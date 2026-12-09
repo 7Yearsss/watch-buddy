@@ -5,4 +5,5 @@
 | 1 | 12-10 00:20 | 首次打开/删除后重孵：删除账号后孵化必失败（无令牌）；新用户首次会话不监听交易更新、不加载好友/活动 | iOS/App/AppModel.swift, docs/loop/* | 21b32aa | apple push：runner 没分到（基础设施），由 16:38 的 dispatch 覆盖 | P1 首次断网 .failed 界面待查；P2 server eval（coach 考试）两次失败，是模型输出质量，不是构建 |
 | 2 | 12-10 00:40 | 首次断网：「再试一次」点了没回应、回到 App 不重试 | iOS/App/RootView.swift, docs/loop/* | d3ab2ed | apple 排队中（runner 紧张） | — |
 | 3 | 12-10 00:55 | 审：真引导页失败路径、Plus 入口与用完对话、权益是否兑现、删除确认 → 都通，空转 | docs/loop/* | 31ee6ed | apple d3ab2ed 绿（含 1、2 轮） | P2 28 处玻璃样式（待你定） |
-| 4 | 12-10 01:12 | 回到前台时今天的数据刷新两次（RootView + becameActive 并发，双读 HealthKit 28 天）→ 只留一次 | iOS/App/RootView.swift, docs/loop/* | 见下一轮 | 推送后看 apple | — |
+| 4 | 12-10 01:12 | 回到前台时今天的数据刷新两次（RootView + becameActive 并发，双读 HealthKit 28 天）→ 只留一次 | iOS/App/RootView.swift, docs/loop/* | 0341d7d | runner 没分到，已 rerun |
+| 5 | 12-10 01:33 | 审：崩溃点（强制下标/fatalError）、隐私清单覆盖、天气位置精度 → 都通，空转 | docs/loop/* | 见下一轮 | — | — |
