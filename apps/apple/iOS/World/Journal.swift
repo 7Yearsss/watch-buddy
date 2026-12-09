@@ -37,6 +37,10 @@ struct WorldHome: View {
     @State private var pocketShown = false
     /// Talking with it (docs/design/43): the half sheet from the button between the book and the pocket.
     @State private var talkShown = false
+    /// What it would like to go and do, waiting for a yes (docs/design/45 §5), and the day it last offered its own idea.
+    @State private var ask: AskCard.Ask?
+    @State private var askBusy = false
+    @AppStorage("ask.offered") private var askOffered = ""
     /// Asked once, a moment after the island is up: may a third-party AI write the pet's words.
     @State private var aiAsk = false
     /// Last night's catch, once reeled in.
@@ -134,6 +138,8 @@ struct WorldHome: View {
         .overlay(alignment: .bottomTrailing) { if visit == nil { pocketButton.animation(Motion.pop, value: view.world?.pocket.isEmpty ?? true) } }
         .overlay(alignment: .bottomTrailing) { if visit == nil { waterButton } }
         .overlay(alignment: .bottom) { if visit == nil { talkButton } }
+        .overlay(alignment: .bottom) { if visit == nil { askCard } }
+        .task(id: view.world?.board?.pick?.id) { await offerPick() }
         .sheet(isPresented: $talkShown) {
             TalkSheet(model: model, view: model.view ?? view)
         }
@@ -490,6 +496,16 @@ struct WorldHome: View {
             switch a.tool {
             case "go", "do", "garden":
                 engine?.perform(a.tool, a.arg)
+            case "work", "study", "trip":
+                // asked, not done: a card once its answer has been read, the talk sheet out of the way first
+                Task {
+                    try? await Task.sleep(for: .seconds(1.2))
+                    if talkShown {
+                        talkShown = false
+                        try? await Task.sleep(for: .milliseconds(450))
+                    }
+                    withAnimation(reduceMotion ? Motion.base : Motion.pop) { ask = .init(tool: a.tool, arg: a.arg) }
+                }
             case "open":
                 Task {
                     try? await Task.sleep(for: .seconds(1.2))
@@ -502,6 +518,67 @@ struct WorldHome: View {
             default: break
             }
         }
+    }
+
+    // MARK: Asked to go (docs/design/45 §5)
+
+    /// Over the talk button, out of the way of the pet; it goes on its own after a while, as if forgotten.
+    @ViewBuilder private var askCard: some View {
+        ZStack {
+            if let ask, !roomShown, stage == .shut {
+                AskCard(ask: ask, busy: askBusy, yes: { Task { await doAsk(ask) } }, no: { dropAsk() })
+                    .transition(.move(edge: .bottom).combined(with: .opacity).combined(with: .scale(scale: 0.9, anchor: .bottom)))
+            }
+        }
+        .padding(.bottom, 76)
+        .animation(reduceMotion ? Motion.base : Motion.pop, value: ask)
+        .task(id: ask) {
+            guard ask != nil else { return }
+            try? await Task.sleep(for: .seconds(25))
+            if !Task.isCancelled, !askBusy { dropAsk() }
+        }
+        .sensoryFeedback(.selection, trigger: ask) { _, new in new != nil }
+    }
+
+    private func dropAsk() {
+        withAnimation(reduceMotion ? Motion.base : Motion.pop) { ask = nil }
+    }
+
+    /// Yes: it sets off, the same way the board or the trip sheet sends it.
+    private func doAsk(_ a: AskCard.Ask) async {
+        askBusy = true
+        defer { askBusy = false }
+        let steps = model.stepsSoFar ?? 0
+        let done: Bool
+        switch a.tool {
+        case "work":
+            let pick = view.world?.board?.pick
+            let hours = pick?.kind.rawValue == "work" && pick?.id == a.arg ? pick?.hours ?? 4 : 4
+            done = await model.outing(.goOut(kind: "work", job: a.arg, hours: hours, todaySteps: steps, lunch: nil))
+        case "study":
+            done = await model.outing(.goOut(kind: "study", job: a.arg, hours: view.world?.board?.course.hours ?? 4, todaySteps: steps, lunch: nil))
+        default:
+            done = await model.travel(.travel(dest: a.arg, todaySteps: steps))
+        }
+        // refused (it went already, the place is shut…): the card goes all the same; the reason shows as usual
+        _ = done
+        dropAsk()
+    }
+
+    /// Its own idea for the day (board.pick), once a day: it says it over its head and the card asks. Only when the
+    /// island is just being looked at: not over the open book, a sheet or a talk.
+    private func offerPick() async {
+        try? await Task.sleep(for: .seconds(4))
+        guard !Task.isCancelled else { return }
+        let today = AppModel.dayString(.now)
+        guard askOffered != today, ask == nil, stage == .shut, !talkShown, !roomShown, visit == nil,
+              view.world?.outing == nil, view.world?.trip == nil,
+              let p = view.world?.board?.pick, let id = p.id, ["work", "study"].contains(p.kind.rawValue) else { return }
+        askOffered = today
+        let stock = OutingSheet.stockLine(kind: p.kind.rawValue, why: p.why.rawValue)
+        let line = view.aiOk == true ? await model.line("pick", key: "\(today):\(p.kind.rawValue):\(id)") : nil
+        engine?.murmur(line ?? stock)
+        withAnimation(reduceMotion ? Motion.base : Motion.pop) { ask = .init(tool: p.kind.rawValue, arg: id) }
     }
 
     private func openPage(_ page: String) {

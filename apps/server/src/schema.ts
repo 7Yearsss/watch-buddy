@@ -109,7 +109,8 @@ export const TalkView = z
         z
           .object({
             tool: z.string().openapi({ description: "go (walk somewhere on the island), do (a move), open (a page): docs/design/45; garden (plant or pick): docs/design/46" }),
-            arg: z.string().openapi({ description: "go: pond fire tent board mailbox come; do: hop dance sleep swim pet; open: today steps pet dex friends keepsakes data board room; garden: plant harvest" }),
+            arg: z.string().openapi({ description: "go: pond fire tent board mailbox come; do: hop dance sleep swim pet; open: today steps pet dex friends keepsakes data board room; garden: plant harvest; work: a job id; study: a course (stat id); trip: a place" }),
+            confirm: z.boolean().optional().openapi({ description: "Not done yet: shown as a card under the answer, done only if the owner says yes (work, study, trip)" }),
           })
           .openapi("TalkAction"),
       )

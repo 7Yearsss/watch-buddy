@@ -113,3 +113,19 @@ describe("memory, sharper (docs/design/43 §4)", () => {
     expect(check("talk", "你5月要跑马拉松哦", { 记得: ["主人周日跑马拉松 2027-04-04"] })).toBeNull();
   });
 });
+
+describe("asked, not done (docs/design/45 §5)", () => {
+  it("work, study and trip come back as cards, only for what it could do now", () => {
+    const can = { plant: false, harvest: false, work: ["courier"], study: ["hp"], trip: ["seaside"] };
+    expect(saneActions([{ tool: "work", arg: "courier" }], false, can)).toEqual([{ tool: "work", arg: "courier", confirm: true }]);
+    expect(saneActions([{ tool: "work", arg: "guide" }], false, can)).toEqual([]); // not open to it
+    expect(saneActions([{ tool: "study", arg: "hp" }, { tool: "trip", arg: "seaside" }], false, can)).toEqual([
+      { tool: "study", arg: "hp", confirm: true },
+      { tool: "trip", arg: "seaside", confirm: true },
+    ]);
+    expect(saneActions([{ tool: "trip", arg: "seaside" }], true, can)).toEqual([]); // away already
+    expect(saneActions([{ tool: "work", arg: "courier" }], false)).toEqual([]);
+    expect(toolsPrompt(false, can)).toContain("work（打工，要主人点头）：courier");
+    expect(toolsPrompt(false, { plant: false, harvest: false, work: [] })).not.toContain("work（");
+  });
+});

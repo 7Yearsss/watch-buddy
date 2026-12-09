@@ -16,6 +16,9 @@ import {
   gradeFor,
   studiedToday,
   workedToday,
+  JOBS,
+  jobOpen,
+  DESTS,
   msg,
   todayPick,
   POCKET_GIFTS,
@@ -87,7 +90,18 @@ import { RestBody, TopperBody, SkyBody, CatchBody, CatchOutcome, GiftOpened, Par
 import type { DayRow, Store, TalkNote, TalkTurn } from "./store";
 import { islandView, petView, weeks } from "./view";
 import { moments as momentLines, say, talk, replyLang, inLang, MEMORABLE, namedDay, profile as profileOf, isHeavy, heavyReply, type Facts, type Gateway, type Lang, type Promise_ } from "./ai";
-import { commandOnly } from "./tools";
+import { commandOnly, type GardenCan } from "./tools";
+
+/** What talk may do or offer now (tools.ts): the garden, and what it could set off to do (asked on a card, docs/design/45). */
+function canNow(s: GameState): GardenCan {
+  const away = !!(s.world?.outing || s.world?.trip);
+  return {
+    ...gardenCan(s),
+    work: away || workedToday(s) ? [] : JOBS.filter((j) => jobOpen(s, j.id)).map((j) => j.id),
+    study: away || studiedToday(s) ? [] : ["hp", "recovery", "attack", "speed", "defense"],
+    trip: away ? [] : DESTS.map((d) => d.id),
+  };
+}
 import { keepTurnsFrom, keywords, pickNotes, pickRecall, profileDue, RECALL, sameNote, type MemoryOp } from "./memory";
 
 export interface Deps {
@@ -931,7 +945,7 @@ export function createApp(deps: Deps) {
       const room = await talkRoom(userId, s);
       const left = room.left;
       // a plain command ("跳个舞", "看看步数"): done and answered at once, no model, and no turn used (docs/design/45)
-      const cmd = isHeavy(text) ? null : commandOnly(text, !!(s.world?.outing || s.world?.trip), MEMORABLE, gardenCan(s));
+      const cmd = isHeavy(text) ? null : commandOnly(text, !!(s.world?.outing || s.world?.trip), MEMORABLE, canNow(s));
       if (cmd) {
         later(c, store.countTalk(s.today.slice(0, 7), ["command"]));
         return c.json({ reply: cmd.reply(lang), heavy: false, ...room, note: null, promise: null, actions: cmd.actions, basis: [], free: true }, 200);
@@ -978,7 +992,7 @@ export function createApp(deps: Deps) {
       const out = await talk(
         deps.gateway,
         s.pet.personality,
-        { text, facts: talkFacts(s, lang), notes: picked.map((n) => ({ id: n.id, text: n.text, kind: n.kind, until: n.until })), profile: prof?.text ?? null, recalled, turns, today: s.today, health: health?.facts ?? null, out: !!(s.world?.outing || s.world?.trip), garden: gardenCan(s) },
+        { text, facts: talkFacts(s, lang), notes: picked.map((n) => ({ id: n.id, text: n.text, kind: n.kind, until: n.until })), profile: prof?.text ?? null, recalled, turns, today: s.today, health: health?.facts ?? null, out: !!(s.world?.outing || s.world?.trip), garden: canNow(s) },
         lang,
         (why) => {
           console.warn("talk_fail", why);

@@ -185,7 +185,7 @@ struct OutingSheet: View {
         withAnimation(reduceMotion ? nil : Motion.base) { pickLine = text }
     }
 
-    private func stockLine(kind: String, why: String) -> String {
+    static func stockLine(kind: String, why: String) -> String {
         switch (kind, why) {
         case ("study", "slept_well"): String(localized: "睡得好，想去上课")
         case ("study", _): String(localized: "想去上课")
@@ -199,7 +199,7 @@ struct OutingSheet: View {
     private func pickCard(kind: String, id: String?, hours: Int?, why: String) -> some View {
         HStack(spacing: 12) {
             PetFigure(look: .init(view.display), size: 44)
-            Text(verbatim: pickLine ?? stockLine(kind: kind, why: why))
+            Text(verbatim: pickLine ?? Self.stockLine(kind: kind, why: why))
                 .font(.callout)
                 .foregroundStyle(Paper.ink)
                 .fixedSize(horizontal: false, vertical: true)

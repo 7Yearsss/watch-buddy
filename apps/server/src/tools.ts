@@ -20,6 +20,10 @@ export const TOOLS = {
     room: "帐篷里的房间",
   },
   garden: { plant: "把空菜地都种上（用口袋里的种子）", harvest: "把熟了的菜都收了" },
+  // phase 2: these take its time or the day's one go, so they come back as a card for the owner to say yes to
+  work: { courier: "去送快递", shop: "去小店看店", porter: "去搬货", guide: "去当向导" },
+  study: { hp: "去上体力课", recovery: "去上恢复课", attack: "去上攻击课", speed: "去上速度课", defense: "去上防御课" },
+  trip: { meadow: "去花草地旅行", forest: "去森林旅行", seaside: "去海边旅行", mountain: "去雪山旅行" },
 } as const;
 
 export type ToolName = keyof typeof TOOLS;
@@ -33,27 +37,44 @@ export const ACTIONS = z
       z.object({ tool: z.literal("do"), arg: z.enum(args("do")) }),
       z.object({ tool: z.literal("open"), arg: z.enum(args("open")) }),
       z.object({ tool: z.literal("garden"), arg: z.enum(args("garden")) }),
+      z.object({ tool: z.literal("work"), arg: z.enum(args("work")) }),
+      z.object({ tool: z.literal("study"), arg: z.enum(args("study")) }),
+      z.object({ tool: z.literal("trip"), arg: z.enum(args("trip")) }),
     ]),
   )
   .catch([]);
 export interface TalkAction {
   tool: ToolName;
   arg: string;
+  /** Not done on its own: a card under its answer, done only if the owner says yes (docs/design/45 §5). */
+  confirm?: boolean;
 }
+
+/** Tools that cost time or the day's one go: asked, not done. */
+export const ASKS: readonly ToolName[] = ["work", "study", "trip"];
 
 /** At most this many in one answer. */
 export const MAX_ACTIONS = 2;
 
 /** Out working, at class or travelling: it isn't on the island, so it can't walk about there. */
 const onIsland = (tool: ToolName) => tool !== "open";
+// (work, study and trip all start from the island too: away, it can't set off on another)
 
-/** What the garden allows now (the game's gardenCan): planting needs a seed and an empty bed, picking something growing.
- *  Not given: neither. */
+/** What can be done now. The garden (the game's gardenCan): planting needs a seed and an empty bed, picking something
+ *  growing. And what it could go and do (phase 2): the jobs open to it if it hasn't worked today, the courses if it
+ *  hasn't studied, the places if it isn't away. Not given: none of it. */
 export interface GardenCan {
   plant: boolean;
   harvest: boolean;
+  work?: string[];
+  study?: string[];
+  trip?: string[];
 }
-const allowed = (tool: ToolName, arg: string, garden?: GardenCan) => tool !== "garden" || !!garden?.[arg as keyof GardenCan];
+const allowed = (tool: ToolName, arg: string, can?: GardenCan) => {
+  if (tool === "garden") return !!can?.[arg as "plant" | "harvest"];
+  if (tool === "work" || tool === "study" || tool === "trip") return !!can?.[tool]?.includes(arg);
+  return true;
+};
 
 /** The tools part of the talk prompt: what it may do now, and when to. */
 export function toolsPrompt(out: boolean, garden?: GardenCan): string {
@@ -61,12 +82,13 @@ export function toolsPrompt(out: boolean, garden?: GardenCan): string {
     .filter((t) => !out || !onIsland(t))
     .map((t) => [t, Object.entries(TOOLS[t]).filter(([k]) => allowed(t, k, garden))] as const)
     .filter(([, args]) => args.length)
-    .map(([t, args]) => `${t}（${{ go: "走到", do: "做", open: "帮主人打开", garden: "在菜园" }[t]}）：${args.map(([k, v]) => `${k} ${v}`).join("，")}`)
+    .map(([t, args]) => `${t}（${{ go: "走到", do: "做", open: "帮主人打开", garden: "在菜园", work: "打工，要主人点头", study: "上课，要主人点头", trip: "旅行，要主人点头" }[t]}）：${args.map(([k, v]) => `${k} ${v}`).join("，")}`)
     .join("；");
   return [
     `你可以用 actions 让自己动起来，或帮主人打开 App 里的页面，最多 ${MAX_ACTIONS} 个，每个是 {"tool":"…","arg":"…"}。能用的：${list}。`,
     "只在主人让你去做、或明显想看某一页时才用（“去池塘玩”“跳个舞”“我想看看步数”“打开图鉴”）；主人说“去睡觉吧”“快去睡”是叫你去睡，用 do sleep；主人想看某一页时，就算你也回答了，也要 open 那一页。闲聊、提问、心情都不用，actions 填 []。",
     "用了就在 reply 里自然地说你正在做（比如“走去池塘咯”“给你打开图鉴啦”），不要说你做不到的事。",
+    "work、study、trip 不会马上去：主人会看到一张卡，点了才去。用了就在 reply 里问一句（“那我去送快递？”“想去海边，好不好？”），不要说已经去了。主人让你去打工、上课、旅行，或者你们聊到今天去做什么时才用。",
     out ? "你现在出门在外，不在岛上，不能在岛上走动或做动作；主人让你去哪，就说等你回来再去。" : "",
   ]
     .filter(Boolean)
@@ -85,7 +107,7 @@ export function saneActions(raw: unknown, out: boolean, garden?: GardenCan): Tal
     const t = tool as ToolName;
     if (!(arg in TOOLS[t]) || (out && onIsland(t)) || !allowed(t, arg, garden)) continue;
     if (kept.some((k) => k.tool === t && k.arg === arg)) continue;
-    kept.push({ tool: t, arg });
+    kept.push(ASKS.includes(t) ? { tool: t, arg, confirm: true } : { tool: t, arg });
     if (kept.length === MAX_ACTIONS) break;
   }
   return kept;
