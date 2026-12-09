@@ -151,8 +151,10 @@ private final class SpeechSession: @unchecked Sendable {
         engine.prepare()
         try engine.start()
         let onText = self.onText
+        let words = Transcript()
         task = recognizer.recognitionTask(with: request) { result, _ in
-            if let result { onText(result.bestTranscription.formattedString) }
+            guard let result else { return }
+            onText(words.add(result.bestTranscription.formattedString, final: result.isFinal))
         }
     }
 
@@ -163,5 +165,35 @@ private final class SpeechSession: @unchecked Sendable {
         request.endAudio()
         task?.finish()
         task = nil
+    }
+}
+
+/// Everything said while held, across pauses. After a pause the recogniser starts over with a new piece (sometimes
+/// marking the last one final, sometimes not): the pieces before it are kept and the new one goes after them.
+private final class Transcript: @unchecked Sendable {
+    private var done = ""
+    private var piece = ""
+
+    func add(_ text: String, final: Bool) -> String {
+        // a new piece: the old one was final, or this one doesn't go on from it and is shorter (it started over)
+        if !piece.isEmpty, !text.hasPrefix(String(piece.prefix(2))), text.count < piece.count {
+            done = Self.join(done, piece)
+        }
+        piece = text
+        if final {
+            done = Self.join(done, piece)
+            piece = ""
+            return done
+        }
+        return Self.join(done, piece)
+    }
+
+    /// Two pieces of speech as one line: a comma between Chinese or Japanese ones without an end mark, a space
+    /// between words.
+    private static func join(_ a: String, _ b: String) -> String {
+        guard let last = a.last, !b.isEmpty else { return a + b }
+        if last.isPunctuation { return last.isASCII ? a + " " + b : a + b }
+        let wide = last.unicodeScalars.first.map { (0x3040...0x9FFF).contains($0.value) || (0xAC00...0xD7AF).contains($0.value) } ?? false
+        return wide ? a + "，" + b : a + " " + b
     }
 }
