@@ -1149,6 +1149,42 @@ final class WorldEngine {
         }
     }
 
+    /// Told to in talk (docs/design/45): `go` to a place on the island, or `do` a move. The same routes as a tap, so a
+    /// swim or a stroke counts as one. Nothing while it is out, asleep (except to be told to sleep), or unhatched.
+    func perform(_ tool: String, _ arg: String) {
+        guard !away, !onTheWay, !pet.unborn, !visiting else { return }
+        if pet.mode == .sleep {
+            guard tool == "do", arg == "sleep" else { wakeUp(); after(0.7) { [weak self] in self?.perform(tool, arg) }; return }
+            return
+        }
+        let thing = { (kind: WorldMap.Kind) in self.map.things.first(where: { $0.kind == kind }) }
+        switch (tool, arg) {
+        case ("go", "pond"):
+            let P = map.pond
+            walk(to: P.cx + P.rx + 12, P.cy + 2) { [weak self] in self?.faceToward(P.cx); self?.emote("note", 1.2) }
+        case ("go", "fire"):
+            guard let e = thing(.fire) else { return }
+            walk(to: e.x + 22, e.y + 4) { [weak self] in self?.faceToward(e.x); self?.hop(0.6) }
+        case ("go", "tent"):
+            walk(to: map.tent.x - 2, map.tent.y + 14) { [weak self] in self?.hop(0.6) }
+        case ("go", "board"):
+            guard let e = thing(.board) else { return }
+            walk(to: e.x + 30, e.y + 6) { [weak self] in self?.faceToward(e.x); self?.emote("q", 1.2) }
+        case ("go", "mailbox"):
+            guard let e = thing(.mailbox) else { return }
+            walk(to: e.x - 18, e.y + 6) { [weak self] in self?.faceToward(e.x); self?.hop(0.5) }
+        case ("go", "come"):
+            // towards you: down the island a little, facing out, glad
+            walk(to: pet.x, min(map.height - 30, pet.y + 34)) { [weak self] in self?.hop(0.8); self?.emote("heart", 1.4) }
+        case ("do", "hop"): hop(1.2)
+        case ("do", "dance"): dance()
+        case ("do", "sleep"): goToBed()
+        case ("do", "swim"): care("clean")
+        case ("do", "pet"): petPet()
+        default: break
+        }
+    }
+
     private func petPet() {
         if t - lastStroke > 600 { lastStroke = t; onDeed?(.stroke) }
         pet.taps = pet.taps.filter { t - $0 < 1.2 } + [t]

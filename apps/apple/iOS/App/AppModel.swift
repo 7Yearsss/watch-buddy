@@ -51,6 +51,8 @@ final class AppModel {
     /// Where to go: the world, or a page of its journal (set it to open that page; it goes back to `.world`).
     var tab: Tab = .world
     var showSettings = false
+    /// Today's steps sheet, asked for in talk (docs/design/45): Today opens it when it shows.
+    var showSteps = false
     /// The boss fight, full screen (before, replay, result).
     var showBattle = false
     /// Friends, codes and spars (GET /v1/friends); loaded when the tab first shows.

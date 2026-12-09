@@ -101,6 +101,8 @@ struct JournalToday: View {
                     .environment(\.colorScheme, .light)
             }
         }
+        .onAppear { takeStepsAsk() }
+        .onChange(of: model.showSteps) { _, _ in takeStepsAsk() }
         .sheet(isPresented: $stepsShown) {
             StepsSheet(model: model, view: model.view ?? view, target: stepTarget, wishTarget: walkTarget != nil)
                 .presentationDetents([.large])
@@ -433,6 +435,13 @@ struct JournalToday: View {
     }
 
     /// Today's goal for steps: the walking wish, else the guideline's day.
+    /// Talk asked for the steps (docs/design/45): open the sheet once.
+    private func takeStepsAsk() {
+        guard model.showSteps else { return }
+        model.showSteps = false
+        stepsShown = true
+    }
+
     private var stepTarget: Double { walkTarget ?? Double(view.fitness?.targets.stepsAt ?? 7000) }
 
     /// Steps, training and last night (§3.4), each as a ring towards its goal with a word against your usual.

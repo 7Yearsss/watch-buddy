@@ -805,6 +805,16 @@ public struct TalkBasis: Codable, Hashable, Sendable {
     public let detail: String?
 }
 
+/// Something it was told to do and will (docs/design/45): `go` somewhere on the island, `do` a move, `open` a page.
+public struct TalkAction: Codable, Hashable, Sendable {
+    public let tool: String
+    public let arg: String
+    public init(tool: String, arg: String) {
+        self.tool = tool
+        self.arg = arg
+    }
+}
+
 public struct Talk: Codable, Sendable {
     public let reply: String?
     public let heavy: Bool
@@ -816,4 +826,6 @@ public struct Talk: Codable, Sendable {
     public let promise: String?
     /// The numbers a health answer was given, as chips under it; empty otherwise.
     public let basis: [TalkBasis]?
+    /// What it was told to do, in order (at most two); absent from an older server.
+    public let actions: [TalkAction]?
 }

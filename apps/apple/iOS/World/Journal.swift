@@ -134,6 +134,8 @@ struct WorldHome: View {
         .sheet(isPresented: $talkShown) {
             TalkSheet(model: model, view: model.view ?? view)
         }
+        // What it was told to do (docs/design/45), from the sheet or a hold on the island alike.
+        .onChange(of: model.talk.actionsRun) { _, _ in act(model.talk.actions) }
         // Its answer, over its head on the island as well (the sheet's bubble already says it aloud).
         .onChange(of: model.talk.lines.count) { old, new in
             guard talkShown, new > old, let last = model.talk.lines.last, !last.mine else { return }
@@ -446,6 +448,44 @@ struct WorldHome: View {
             } else {
                 engine?.hush()
             }
+        }
+    }
+
+    /// Does what talk was told to (docs/design/45): moves at once, with its answer; a page a moment later, once the
+    /// answer has been read, the talk sheet out of the way first.
+    private func act(_ actions: [TalkAction]) {
+        for a in actions {
+            switch a.tool {
+            case "go", "do":
+                engine?.perform(a.tool, a.arg)
+            case "open":
+                Task {
+                    try? await Task.sleep(for: .seconds(1.2))
+                    if talkShown {
+                        talkShown = false
+                        try? await Task.sleep(for: .milliseconds(450))
+                    }
+                    openPage(a.arg)
+                }
+            default: break
+            }
+        }
+    }
+
+    private func openPage(_ page: String) {
+        switch page {
+        case "today": show(.today)
+        case "steps":
+            model.showSteps = true
+            show(.today)
+        case "pet": show(.pet)
+        case "dex": show(.dex)
+        case "friends": show(.friends)
+        case "keepsakes": show(.keepsakes)
+        case "data": show(.data)
+        case "board": boardShown = true
+        case "room": roomShown = true
+        default: break
         }
     }
 

@@ -36,6 +36,10 @@ final class PetTalk {
     private var perDay: Int { limit }
 
     private(set) var lines: [Line] = []
+    /// What the last answer was told to do (docs/design/45), and a count that moves each time there is something, for
+    /// the island and the journal to act on once.
+    private(set) var actions: [TalkAction] = []
+    private(set) var actionsRun = 0
     private(set) var thinking = false
     private var day = ""
 
@@ -83,6 +87,10 @@ final class PetTalk {
             answer = reply
             promise = r.promise
             basis = r.basis?.isEmpty == false ? r.basis : nil
+            if let a = r.actions, !a.isEmpty {
+                actions = a
+                actionsRun += 1
+            }
         } else {
             answer = await self.answer(to: words, view: view)
         }
