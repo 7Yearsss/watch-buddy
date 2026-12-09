@@ -82,7 +82,8 @@ final class WorldEngine {
     /// A mound to dig, a thing put down, a vegetable bed (docs/design/14, "捡和摆", "菜园").
     struct Mound: Equatable { let spot: Int; let x: Double; let y: Double; let u: Double; let item: String }
     struct Placed: Equatable { let id: Int; let item: String; let x: Double; let y: Double }
-    struct Bed: Equatable { var crop: String?; var at: Double }
+    /// `seed`: picking it brings a seed too (docs/design/46).
+    struct Bed: Equatable { var crop: String?; var at: Double; var seed = false }
     /// Something done in the world that the server keeps.
     enum Deed: Equatable {
         case dig(spot: Int), pickup(id: Int), plant(bed: Int), harvest(bed: Int)
@@ -837,12 +838,24 @@ final class WorldEngine {
         case -1:
             if pocket["seed", default: 0] > 0 { plant(i) } else { emote("q", 1); sound.play("boop", volume: 0.35) }
         case 3:
+            let crop = beds[i].crop ?? "", seed = beds[i].seed
             beds[i].crop = nil
+            beds[i].seed = false
             bedStage[i] = -1
             hop(0.8)
             emote("star", 1)
             burst(b.x, b.y - 20, 2, .spark)
             sound.play("coin", volume: 0.35)
+            // the crop jumps out of the ground, and the seed it gave back a beat after (docs/design/46)
+            if !crop.isEmpty {
+                effects.append(Effect(kind: .rise, x: b.x, y: b.y - 2, d: reduceMotion ? 0.2 : 0.45, item: "world-i-\(crop)"))
+                pocket[crop, default: 0] += 1
+            }
+            if seed {
+                effects.append(Effect(kind: .rise, x: b.x + 7, y: b.y - 2, t: -0.15, d: reduceMotion ? 0.2 : 0.45, item: "world-i-seed",
+                                      start: { [weak self] in self?.sound.play("pop", volume: 0.3) }))
+                pocket["seed", default: 0] += 1
+            }
             onDeed?(.harvest(bed: i))
         default:
             bedShake[i] = 1
@@ -872,6 +885,40 @@ final class WorldEngine {
         let b = map.beds[i]
         walk(to: b.x + (pet.x < b.x ? -14 : 14), b.y + 4) { [weak self] in self?.faceToward(b.x); self?.plant(i) }
         return true
+    }
+
+    /// The first bed with something ripe in it (none: nil).
+    private var ripeBed: Int? { beds.indices.first { $0 < map.beds.count && stage(beds[$0]) == 3 } }
+
+    /// Walks over to bed `i` and tends it, if it is still at a stage `want` takes (so a bed picked by a tap meanwhile
+    /// isn't planted by mistake), then `next` — unless it was sent somewhere else meanwhile.
+    private func tendAt(_ i: Int, want: @escaping (Int) -> Bool, next: (() -> Void)? = nil) {
+        let b = map.beds[i]
+        walk(to: b.x + (pet.x < b.x ? -14 : 14), b.y + 4) { [weak self] in
+            guard let self, i < self.beds.count else { return }
+            self.faceToward(b.x)
+            guard want(self.stage(self.beds[i])) else { return }
+            self.tend(i)
+            guard let next else { return }
+            self.after(0.9) { [weak self] in if self?.pet.target == nil { next() } }
+        }
+    }
+
+    /// Told to pick (docs/design/46 §6): every ripe bed, one after another. Nothing ripe: it goes and looks at one.
+    private func harvestAll(first: Bool = true) {
+        guard stage >= 1 else { return }
+        if let i = ripeBed { tendAt(i, want: { $0 == 3 }) { [weak self] in self?.harvestAll(first: false) }; return }
+        guard first else { return }
+        if let i = beds.indices.first(where: { $0 < map.beds.count && beds[$0].crop != nil }) { tendAt(i, want: { $0 >= 0 }) } else { emote("q", 1) }
+    }
+
+    /// Told to plant: every empty bed, one after another, while there are seeds.
+    private func plantAll(first: Bool = true) {
+        guard stage >= 1, pocket["seed", default: 0] > 0, let i = beds.indices.first(where: { $0 < map.beds.count && beds[$0].crop == nil }) else {
+            if first { emote("q", 1) }
+            return
+        }
+        tendAt(i, want: { $0 == -1 }) { [weak self] in self?.plantAll(first: false) }
     }
 
     /// From the pocket: put it down at the pet's feet.
@@ -1190,6 +1237,8 @@ final class WorldEngine {
             }
         case ("do", "swim"): care("clean")
         case ("do", "pet"): petPet()
+        case ("garden", "plant"): plantAll()
+        case ("garden", "harvest"): harvestAll()
         default: break
         }
     }
@@ -1224,6 +1273,8 @@ final class WorldEngine {
             return
         }
         if rain > 0.5 && Double.random(in: 0..<1) < 0.5 { dance(); return }
+        // something ripe in the garden: it goes and picks it itself, the same as a tap (docs/design/46)
+        if !lookOnly, !visiting, opening == nil, stage >= 1, let i = ripeBed, Double.random(in: 0..<1) < 0.5 { tendAt(i, want: { $0 == 3 }); return }
         if !visitors.isEmpty && Double.random(in: 0..<1) < 0.25 { greetVisitor(); return }
         let r = Double.random(in: 0..<1), P = map.pond
         if time != .night, r < 0.3, let i = flies.firstIndex(where: { hypot($0.x - pet.x, $0.y - pet.y) < 110 && $0.flee <= 0 }) {

@@ -12,10 +12,12 @@ struct LureSheet: View {
     @State private var busy = false
     /// The visitor tapped, and what it said.
     @State private var said: (species: String, line: String)?
+    /// The crop just picked, shown at once while the server takes it.
+    @State private var sowing: String?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// Things that bring visitors, in the shop's order (packages/engine lure.ts LURE_ITEMS).
-    static let lureItems = ["onigiri", "berry", "carrot", "acorn", "fish", "honey", "blanket", "stool", "pot", "flute", "mirror", "cup", "clover", "shell", "star"]
+    static let lureItems = ["onigiri", "berry", "carrot", "radish", "beet", "acorn", "fish", "honey", "blanket", "stool", "pot", "flute", "mirror", "cup", "clover", "shell", "star"]
 
     private var world: WorldState? { view.world }
     private var here: [String] { world?.spots?.first { $0.spot == spot }?.items ?? [] }
@@ -33,6 +35,7 @@ struct LureSheet: View {
             VStack(alignment: .leading, spacing: 18) {
                 PanelTitle(title: Self.title(spot)) { Beans(n: world?.beans ?? 0, today: model.beansToday) }
                 slots
+                if spot == "garden" { sowRow }
                 if !visitors.isEmpty { guests }
                 if !pocket.isEmpty { pocketRow }
                 shop
@@ -79,6 +82,39 @@ struct LureSheet: View {
             }
         }
         .frame(maxWidth: .infinity)
+    }
+
+    // MARK: What to plant (docs/design/46)
+
+    /// The crop the next seeds come up as. Each is a different visitor's favourite, and does its own thing eaten.
+    private var sowRow: some View {
+        let chosen = sowing ?? world?.sow
+        return VStack(alignment: .leading, spacing: 10) {
+            SectionHeader(title: "种")
+            HStack(spacing: 10) {
+                ForEach(["carrot", "radish", "beet"], id: \.self) { crop in
+                    let on = chosen == crop
+                    Button {
+                        guard !on else { return }
+                        sowing = crop
+                        act(.sow(item: crop))
+                    } label: {
+                        VStack(spacing: 4) {
+                            PocketTile(item: crop, size: 36)
+                            Text(PocketSheet.name(crop)).font(.caption.weight(.semibold)).foregroundStyle(on ? Paper.ink : Paper.soft)
+                        }
+                        .frame(maxWidth: .infinity, minHeight: 84)
+                        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Paper.well.opacity(on ? 0.75 : 0.25)))
+                        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Paper.ink.opacity(on ? 0.5 : 0), lineWidth: 1.5))
+                    }
+                    .buttonStyle(PressScale())
+                    .accessibilityLabel(PocketSheet.name(crop))
+                    .accessibilityAddTraits(on ? .isSelected : [])
+                }
+            }
+            .animation(reduceMotion ? nil : Motion.pop, value: chosen)
+            .sensoryFeedback(.selection, trigger: chosen)
+        }
     }
 
     // MARK: Who came
@@ -173,9 +209,11 @@ struct LureSheet: View {
         Task {
             await model.lure(action)
             busy = false
+            sowing = nil
             switch action {
             case .buy: JournalSound.world("coin")
             case .takeBack: JournalSound.world("pop", volume: 0.3)
+            case .sow: break
             default: JournalSound.world("drop", volume: 0.35)
             }
         }

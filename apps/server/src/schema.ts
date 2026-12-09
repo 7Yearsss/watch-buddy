@@ -108,8 +108,8 @@ export const TalkView = z
       .array(
         z
           .object({
-            tool: z.string().openapi({ description: "go (walk somewhere on the island), do (a move), open (a page): docs/design/45" }),
-            arg: z.string().openapi({ description: "go: pond fire tent board mailbox come; do: hop dance sleep swim pet; open: today steps pet dex friends keepsakes data board room" }),
+            tool: z.string().openapi({ description: "go (walk somewhere on the island), do (a move), open (a page): docs/design/45; garden (plant or pick): docs/design/46" }),
+            arg: z.string().openapi({ description: "go: pond fire tent board mailbox come; do: hop dance sleep swim pet; open: today steps pet dex friends keepsakes data board room; garden: plant harvest" }),
           })
           .openapi("TalkAction"),
       )
@@ -151,12 +151,15 @@ export const WorldView = z
   .object({
     pocket: z.array(z.object({ item: z.string(), count: z.number().int() })),
     placed: z.array(z.object({ id: z.number().int(), item: z.string(), x: z.number(), y: z.number() })),
-    plots: z.array(z.object({ crop: z.string().nullable(), at: z.number() })).openapi({ description: "The vegetable beds; `at` is the step count (since hatching) when it was planted" }),
+    plots: z
+      .array(z.object({ crop: z.string().nullable(), at: z.number(), seed: z.boolean().optional().openapi({ description: "Picking it brings a seed too (docs/design/46)" }) }))
+      .openapi({ description: "The vegetable beds; `at` is the step count (since hatching) when it was planted, moved back by a good night or rain" }),
     digs: z.array(z.object({ spot: z.number().int(), u: z.number(), side: z.number().int(), item: z.string() })).openapi({ description: "Today's undug mounds: `u` along the path (0 bottom … 1 camp), on which side" }),
     walked: z.number().openapi({ description: "Steps since hatching, before today; crops grow with this plus today's" }),
     grown: z.number().openapi({ description: "Growth steps since hatching, before today (past 15,000 a day count half); the world's stage follows" }),
     stageSteps: z.array(z.number()).openapi({ description: "Growth steps each stage opens at (stage 0 is 0)" }),
     growSteps: z.number().int().openapi({ description: "Steps from seed to harvest" }),
+    sow: z.string().nullable().optional().openapi({ description: "The crop chosen to plant (world action sow, item carrot / radish / beet); null: any (docs/design/46)" }),
     bitesLeft: z.number().int().openapi({ description: "How many more things it can eat today (snacks and crops share it)" }),
     cups: z
       .object({ n: z.number().int(), max: z.number().int(), at: z.number().nullable().openapi({ description: "When the last one was (ms), today" }) })
@@ -279,6 +282,11 @@ export const WorldView = z
           .nullable()
           .optional()
           .openapi({ description: "Where it would like to go today, and why (docs/design/48): a suggestion, null while it's out" }),
+        order: z
+          .object({ need: z.number().int(), beans: z.number().int(), done: z.boolean() })
+          .nullable()
+          .optional()
+          .openapi({ description: "The stall (docs/design/46): today's order of crops, any kind, for beans; the world action sell fills it. Null until the garden opens" }),
       })
       .optional()
       .openapi({ description: "The notice board: jobs, classes and what going out costs" }),
@@ -287,7 +295,7 @@ export const WorldView = z
 
 export const WorldActionBody = z
   .object({
-    action: z.enum(["dig", "place", "pickup", "plant", "harvest", "eat", "set", "unset", "buy", "furnish", "move", "stow", "pet", "bathe", "drink", "go", "recall", "claim", "travel", "mail", "home", "greet", "gather", "reel"]),
+    action: z.enum(["dig", "place", "pickup", "plant", "harvest", "eat", "set", "unset", "buy", "furnish", "move", "stow", "pet", "bathe", "drink", "go", "recall", "claim", "travel", "mail", "home", "greet", "gather", "reel", "sell", "sow"]),
     kind: z.enum(["work", "study"]).optional().openapi({ description: "Going out to work or to a class (go)" }),
     job: z.string().max(20).optional().openapi({ description: "The job or the class (go)" }),
     hours: z.number().int().optional().openapi({ description: "How long a job (go)" }),

@@ -2925,6 +2925,10 @@
                 },
                 "at": {
                   "type": "number"
+                },
+                "seed": {
+                  "type": "boolean",
+                  "description": "Picking it brings a seed too (docs/design/46)"
                 }
               },
               "required": [
@@ -2932,7 +2936,7 @@
                 "at"
               ]
             },
-            "description": "The vegetable beds; `at` is the step count (since hatching) when it was planted"
+            "description": "The vegetable beds; `at` is the step count (since hatching) when it was planted, moved back by a good night or rain"
           },
           "digs": {
             "type": "array",
@@ -2979,6 +2983,13 @@
           "growSteps": {
             "type": "integer",
             "description": "Steps from seed to harvest"
+          },
+          "sow": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The crop chosen to plant (world action sow, item carrot / radish / beet); null: any (docs/design/46)"
           },
           "bitesLeft": {
             "type": "integer",
@@ -3877,6 +3888,29 @@
                   "why"
                 ],
                 "description": "Where it would like to go today, and why (docs/design/48): a suggestion, null while it's out"
+              },
+              "order": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "need": {
+                    "type": "integer"
+                  },
+                  "beans": {
+                    "type": "integer"
+                  },
+                  "done": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "need",
+                  "beans",
+                  "done"
+                ],
+                "description": "The stall (docs/design/46): today's order of crops, any kind, for beans; the world action sell fills it. Null until the garden opens"
               }
             },
             "required": [
@@ -3974,7 +4008,9 @@
               "home",
               "greet",
               "gather",
-              "reel"
+              "reel",
+              "sell",
+              "sow"
             ]
           },
           "kind": {
@@ -4517,11 +4553,11 @@
         "properties": {
           "tool": {
             "type": "string",
-            "description": "go (walk somewhere on the island), do (a move), open (a page): docs/design/45"
+            "description": "go (walk somewhere on the island), do (a move), open (a page): docs/design/45; garden (plant or pick): docs/design/46"
           },
           "arg": {
             "type": "string",
-            "description": "go: pond fire tent board mailbox come; do: hop dance sleep swim pet; open: today steps pet dex friends keepsakes data board room"
+            "description": "go: pond fire tent board mailbox come; do: hop dance sleep swim pet; open: today steps pet dex friends keepsakes data board room; garden: plant harvest"
           }
         },
         "required": [
@@ -5573,6 +5609,10 @@
                 },
                 "at": {
                   "type": "number"
+                },
+                "seed": {
+                  "type": "boolean",
+                  "description": "Picking it brings a seed too (docs/design/46)"
                 }
               },
               "required": [
@@ -5580,7 +5620,7 @@
                 "at"
               ]
             },
-            "description": "The vegetable beds; `at` is the step count (since hatching) when it was planted"
+            "description": "The vegetable beds; `at` is the step count (since hatching) when it was planted, moved back by a good night or rain"
           },
           "walked": {
             "type": "number",

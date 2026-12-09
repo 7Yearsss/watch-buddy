@@ -443,6 +443,9 @@ var PulselingEngine = (() => {
     { id: "onigiri", kind: "food", tags: ["grass", "fighting"], price: 4 },
     { id: "berry", kind: "food", tags: ["grass", "flying"], price: 3 },
     { id: "carrot", kind: "food", tags: ["ground", "grass"] },
+    // the garden's other two crops (docs/design/46): not sold, grown
+    { id: "radish", kind: "food", tags: ["grass", "water"] },
+    { id: "beet", kind: "food", tags: ["ground", "fire"] },
     { id: "acorn", kind: "food", tags: ["ground", "shadow"], price: 3 },
     { id: "fish", kind: "food", tags: ["water", "fire"], price: 5 },
     { id: "honey", kind: "food", tags: ["flying", "electric"], price: 5 },
@@ -460,7 +463,8 @@ var PulselingEngine = (() => {
   var lureItem = (id) => LURE_ITEMS.find((i) => i.id === id);
   var WINDOWS = { day: [9, 17], evening: [17, 21], night: [21, 24], any: [8, 22], morning: [6, 10] };
   var LIKES = {
-    sprout: { items: ["onigiri"], spot: "garden", when: "day" },
+    // the garden's three each love one of its crops (docs/design/46): radish, carrot, beet
+    sprout: { items: ["onigiri", "radish"], spot: "garden", when: "day" },
     puddle: { items: ["fish"], spot: "pond", when: "any" },
     spark: { items: ["pot"], spot: "fire", when: "evening" },
     zap: { items: ["honey"], spot: "rock", when: "any" },
@@ -473,7 +477,7 @@ var PulselingEngine = (() => {
     coralis: { items: ["blanket"], spot: "pond", when: "morning" },
     cinderfox: { items: ["pot"], spot: "fire", when: "night" },
     voltail: { items: ["flute"], spot: "rock", when: "evening" },
-    dunemole: { items: ["acorn"], spot: "garden", when: "any" },
+    dunemole: { items: ["acorn", "beet"], spot: "garden", when: "any" },
     brawlbit: { items: ["stool", "onigiri"], spot: "fire", when: "day" },
     skylark: { items: ["flute", "berry"], spot: "rock", when: "morning" },
     umbra: { items: ["mirror"], spot: "pond", when: "night" },

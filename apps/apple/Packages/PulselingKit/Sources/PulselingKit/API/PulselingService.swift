@@ -57,6 +57,10 @@ public enum WorldAction: Equatable, Sendable {
     case gather(land: String)
     /// Night fishing (board ㊽): the morning tap brings last night's line in.
     case reel
+    /// The board's stall (docs/design/46): today's order of crops, for beans.
+    case sell
+    /// The crop to plant from now on (carrot, radish, beet).
+    case sow(item: String)
 
     var name: String {
         switch self {
@@ -84,6 +88,8 @@ public enum WorldAction: Equatable, Sendable {
         case .greet: "greet"
         case .gather: "gather"
         case .reel: "reel"
+        case .sell: "sell"
+        case .sow: "sow"
         }
     }
 }
@@ -687,7 +693,7 @@ public struct PulselingService: Sendable {
         case .stow(let id): json["id"] = id
         case .pickup(let id): json["id"] = id
         case .plant(let plot, let steps), .harvest(let plot, let steps): json["plot"] = plot; json["todaySteps"] = max(0, steps)
-        case .eat(let item), .buy(let item): json["item"] = item
+        case .eat(let item), .buy(let item), .sow(let item): json["item"] = item
         case .setOut(let place, let item): json["place"] = place; json["item"] = item
         case .takeBack(let place, let index): json["place"] = place; json["index"] = index
         case .stroke, .bathe, .drink: break
@@ -696,7 +702,7 @@ public struct PulselingService: Sendable {
             if let lunch { json["lunch"] = lunch }
         case .recall(let steps), .claim(let steps), .mail(let steps): json["todaySteps"] = max(0, steps)
         case .travel(let dest, let steps): json["dest"] = dest; json["todaySteps"] = max(0, steps)
-        case .home, .reel: break
+        case .home, .reel, .sell: break
         case .greet(let land, let species): json["dest"] = land; json["item"] = species
         case .gather(let land): json["dest"] = land
         }

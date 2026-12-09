@@ -78,4 +78,19 @@ describe("the small world's things", () => {
     expect(ate.body.world.bitesLeft).toBe(before - 1);
     expect((await t.act({ action: "eat", item: "shell" })).status).toBe(409);
   });
+
+  it("has a stall order on the board once the garden is open, filled with crops (docs/design/46)", async () => {
+    const t = await hatched();
+    expect(t.view.world.board.order).toBeNull();
+    for (let day = 1; day <= 2; day++) {
+      t.setNow(`2027-03-0${day + 1}`);
+      await t.call("POST", "/v1/days", { date: `2027-03-0${day}`, health: { worn: true, steps: 15_000 } });
+    }
+    const v = (await t.call("GET", "/v1/game")).body;
+    expect(v.world.board.order).toEqual({ need: 3, beans: 10, done: false });
+    expect(v.world.plots.every((p: any) => p.seed === false)).toBe(true);
+    const r = await t.act({ action: "sell" });
+    expect(r.status).toBe(409);
+    expect(r.body.error.code).toBe("not_enough_crops");
+  });
 });

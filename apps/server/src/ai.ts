@@ -6,7 +6,7 @@
  */
 
 import { askedDays, MEMORY, profilePrompt, saneMemory, type MemoryOp } from "./memory";
-import { ACTIONS, saneActions, toolsPrompt, withQuick, type TalkAction } from "./tools";
+import { ACTIONS, saneActions, toolsPrompt, withQuick, type GardenCan, type TalkAction } from "./tools";
 import type { TalkNote } from "./store";
 import { APICallError, extractJsonMiddleware, extractReasoningMiddleware, generateText, NoObjectGeneratedError, Output, wrapLanguageModel, type LanguageModel } from "ai";
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
@@ -386,6 +386,8 @@ export interface TalkInput {
   health?: Facts | null;
   /** Out working, at class or travelling: not on the island, so no moving about there. */
   out?: boolean;
+  /** What the garden allows now (docs/design/46 §6); missing: no garden tools. */
+  garden?: GardenCan;
 }
 
 /** Something the owner said they'd do tomorrow that the numbers can show: steps, sleep (minutes) or a workout. */
@@ -445,7 +447,7 @@ export function talkPrompt(personality: string, input: TalkInput, lang: Lang = "
       '{"op":"add","kind":"种类","text":"主人……（不超过 30 个字）","until":null}。种类：fact 事实（在做什么、家里有谁）、like 喜好、goal 目标、plan 自己的训练或作息安排、event 有日子的事（考试、比赛、出差，until 填那天的日期 YYYY-MM-DD）。' +
       '如果是对“记得”里某一条的更新或纠正，用 {"op":"update","id":"那一条的 id",…}；主人说某一条已经不对了，用 {"op":"forget","id":"…"}。主人提到有日子的事（考试、比赛、马拉松、旅行、出差），一定要记成 event，例如主人说“我周日跑马拉松”，memory 就是 {"op":"add","kind":"event","text":"主人周日跑马拉松","until":"那个周日的日期"}。普通闲聊、情绪、一次性的事，memory 填 null。不记病症、药和别人的隐私。',
     "如果主人答应了“明天”要做的一件事，而且能用数据看出来（走多少步、睡多久、运动一次），在 promise 里写：走路 {\"kind\":\"steps\",\"target\":步数}，睡觉 {\"kind\":\"sleep\",\"target\":分钟数}，运动 {\"kind\":\"workout\",\"target\":1}；没有就填 null。你只是记下来，不要催，不要要求。",
-    toolsPrompt(!!input.out),
+    toolsPrompt(!!input.out, input.garden),
     '只输出一个 JSON：{"reply":"……","memory":null,"promise":null,"actions":[]}。',
     lang === "zh" ? "" : `${REPLY_IN[lang]} memory 的 text 也用同一种语言写，但以“主人”或同义的称呼开头；JSON 的键和种类不变。`,
     "主人这句话用的是哪种语言，reply 就用哪种语言（主人用英文问就用英文答，用中文问就用中文答）。",
@@ -464,7 +466,7 @@ export function talkPrompt(personality: string, input: TalkInput, lang: Lang = "
     `主人说：${JSON.stringify(input.text)}`,
     // a command in the line is done whatever the model says: it should say it's doing it, not something else
     ...(() => {
-      const told = withQuick(input.text, [], !!input.out);
+      const told = withQuick(input.text, [], !!input.out, input.garden);
       return told.length ? [`这句里有要你做的事，一定会做（actions 里也写上）：${JSON.stringify(told)}。reply 里自然地说你在做。`] : [];
     })(),
     // the days the line asks about, worked out here (the model's own date sums go wrong), and what's on them; only
@@ -647,7 +649,7 @@ export async function talk(gateway: Gateway | undefined, personality: string, in
       again = `\n（上一次的回答没能用：这句话没有被记下来，不要说“记住了”“记在心里”之类的话。）`;
       continue;
     }
-    return { reply, memory, promise: out.promise, actions: withQuick(input.text, saneActions(out.actions, !!input.out), !!input.out) };
+    return { reply, memory, promise: out.promise, actions: withQuick(input.text, saneActions(out.actions, !!input.out, input.garden), !!input.out, input.garden) };
   }
   return null;
 }

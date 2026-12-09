@@ -19,6 +19,7 @@ import {
   grownBefore,
   STAGE_STEPS,
   GROW_STEPS,
+  cropOrder,
   SHOP,
   FURNITURE,
   roomOf,
@@ -447,12 +448,13 @@ export function petView(s: GameState, locale: Locale = "zh") {
     world: {
       pocket: Object.entries(s.world.pocket).map(([item, count]) => ({ item, count })),
       placed: s.world.placed,
-      plots: s.world.plots.map((p) => ({ crop: p?.crop ?? null, at: p?.at ?? 0 })),
+      plots: s.world.plots.map((p) => ({ crop: p?.crop ?? null, at: p?.at ?? 0, seed: !!p?.seed })),
       digs: digSpots(s).filter((d) => !d.dug).map((d) => ({ spot: d.i, u: d.u, side: d.side, item: d.item })),
       walked: walkedBefore(s),
       grown: grownBefore(s),
       stageSteps: STAGE_STEPS,
       growSteps: GROW_STEPS,
+      sow: s.world.sow ?? null,
       bitesLeft: Math.max(0, FEEDS_PER_DAY - (s.fed?.date === s.today ? s.fed.n : 0)),
       cups: { n: cupsToday(s), max: CUPS_MAX, at: s.world.drank?.date === s.today ? s.world.drank.at : null },
       spots: LURE_SPOTS.map((spot) => ({ spot, items: s.world.spots[spot] ?? [], open: worldStage(s) >= SPOT_STAGE[spot] })),
@@ -504,7 +506,7 @@ export function islandView(s: GameState, name: string) {
   return {
     name,
     placed: s.world.placed,
-    plots: s.world.plots.map((p) => ({ crop: p?.crop ?? null, at: p?.at ?? 0 })),
+    plots: s.world.plots.map((p) => ({ crop: p?.crop ?? null, at: p?.at ?? 0, seed: !!p?.seed })),
     walked: walkedBefore(s),
     grown: grownBefore(s),
     stageSteps: STAGE_STEPS,
@@ -578,6 +580,7 @@ function board(s: GameState, T: (x: Parameters<typeof t>[0]) => string) {
       gain: { ...COURSE_GAIN },
       moodToGo: 0,
       pick: todayPick(s, now),
+      order: cropOrder(s),
     },
   };
 }

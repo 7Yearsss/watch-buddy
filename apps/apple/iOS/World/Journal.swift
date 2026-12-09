@@ -355,7 +355,7 @@ struct WorldHome: View {
         return WorldThings(
             digs: w.digs.map { .init(spot: $0.spot, u: $0.u, side: $0.side, item: $0.item) },
             placed: w.placed.map { .init(id: $0.id, item: $0.item, x: $0.x, y: $0.y) },
-            beds: w.plots.map { .init(crop: $0.crop, at: $0.at) },
+            beds: w.plots.map { .init(crop: $0.crop, at: $0.at, seed: $0.seed ?? false) },
             pocket: Dictionary(w.pocket.map { ($0.item, $0.count) }, uniquingKeysWith: +),
             walked: w.walked,
             growSteps: Double(w.growSteps),
@@ -487,7 +487,7 @@ struct WorldHome: View {
     private func act(_ actions: [TalkAction]) {
         for a in actions {
             switch a.tool {
-            case "go", "do":
+            case "go", "do", "garden":
                 engine?.perform(a.tool, a.arg)
             case "open":
                 Task {
@@ -1020,7 +1020,7 @@ struct PocketSheet: View {
 
     static let foods: Set<String> = ["carrot", "radish", "beet", "berry", "onigiri", "fish", "honey"]
     /// What can also be set out for visitors (the engine's LURE_ITEMS that aren't keepsakes).
-    static let lures: Set<String> = ["onigiri", "berry", "carrot", "fish", "honey", "blanket", "stool", "pot", "flute", "mirror", "cup"]
+    static let lures: Set<String> = ["onigiri", "berry", "carrot", "radish", "beet", "fish", "honey", "blanket", "stool", "pot", "flute", "mirror", "cup"]
     /// Keepsakes go on the shelf (they count from the pocket), or out for someone from their place to come for.
     static let keepsakes: Set<String> = ["acorn", "clover", "shell", "star"]
     private static let all = ["seed", "carrot", "radish", "beet", "berry", "onigiri", "fish", "honey", "acorn", "blanket", "stool", "pot", "flute", "mirror", "cup", "star", "clover", "shell"]

@@ -147,7 +147,7 @@ struct WatchWorldPage: View {
         engine.setThings(
             digs: [],
             placed: w.placed.map { .init(id: $0.id, item: $0.item, x: $0.x, y: $0.y) },
-            beds: w.plots.map { .init(crop: $0.crop, at: $0.at) }
+            beds: w.plots.map { .init(crop: $0.crop, at: $0.at, seed: $0.seed ?? false) }
         )
         engine.walked = w.walked + today
         engine.setGrowth(w.grown + WorldEngine.growth(today), stageSteps: w.stageSteps, seen: nil)

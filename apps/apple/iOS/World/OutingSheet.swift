@@ -136,6 +136,7 @@ struct OutingSheet: View {
                     if let p = w.board?.pick { pickCard(kind: p.kind.rawValue, id: p.id, hours: p.hours, why: p.why.rawValue).transition(.opacity) }
                     work(w).guideAnchor("work")
                     study(w).guideAnchor("study")
+                    stall(w)
                     if let places = w.places, !places.isEmpty {
                         TripPicker(model: model, places: places.map { (id: $0.id, goal: $0.goal, souvenir: $0.souvenir, beans: $0.beans) }) { dismiss() }
                     }
@@ -420,6 +421,60 @@ struct OutingSheet: View {
         }
     }
 
+    // MARK: The stall (docs/design/46)
+
+    /// Today's order: a few crops, any kind, for beans. The slots show what would go (the biggest piles first, as the
+    /// server takes them); handed over, they pop into the basket one after another and the card settles with a tick.
+    @ViewBuilder
+    private func stall(_ w: WorldState) -> some View {
+        if let o = w.board?.order {
+            let crops = Self.stallCrops(w, need: o.need)
+            let ready = crops.count >= o.need
+            VStack(alignment: .leading, spacing: 12) {
+                SectionHeader(title: "菜摊")
+                HStack(spacing: 8) {
+                    ForEach(0..<o.need, id: \.self) { i in
+                        StallSlot(crop: o.done || i >= crops.count ? nil : crops[i], done: o.done)
+                            .animation(reduceMotion ? nil : Motion.pop.delay(Double(i) * 0.07), value: o.done)
+                    }
+                    Image(systemName: "arrow.right").font(.caption.weight(.bold)).foregroundStyle(Paper.soft)
+                        .accessibilityHidden(true)
+                    Beans(n: o.beans)
+                    Spacer(minLength: 4)
+                    if o.done {
+                        Image(systemName: "checkmark.circle.fill").font(.title3).foregroundStyle(Paper.good)
+                            .transition(.scale(scale: 0.6).combined(with: .opacity))
+                            .accessibilityLabel(Text("交过了"))
+                    } else {
+                        Button("交") {
+                            Task { await model.sell() }
+                        }
+                        .mainButtonSmall()
+                        .disabled(!ready || busy)
+                        .transition(.opacity)
+                    }
+                }
+                .animation(reduceMotion ? nil : Motion.base, value: o.done)
+                .sensoryFeedback(.success, trigger: o.done) { old, new in !old && new }
+            }
+            .opacity(o.done ? 0.6 : 1)
+            .animation(reduceMotion ? nil : Motion.base, value: o.done)
+        }
+    }
+
+    /// The crops an order would take from the pocket: the biggest pile first, then the next (the server's rule).
+    static func stallCrops(_ w: WorldState, need: Int) -> [String] {
+        let counts = Dictionary(w.pocket.map { ($0.item, $0.count) }, uniquingKeysWith: +)
+        var out: [String] = []
+        // the game's CROPS order breaks a tie, as on the server
+        let kinds = ["carrot", "radish", "beet"]
+        let rank = { (c: String) in kinds.firstIndex(of: c) ?? 0 }
+        for crop in kinds.sorted(by: { (counts[$0, default: 0], rank($1)) > (counts[$1, default: 0], rank($0)) }) {
+            out += Array(repeating: crop, count: max(0, min(need - out.count, counts[crop, default: 0])))
+        }
+        return out
+    }
+
     /// The foods in the pocket that can go in its lunch box.
     private func foods(_ w: WorldState) -> [String] {
         w.pocket.filter { Board.foods.contains($0.item) && $0.count > 0 }.map(\.item)
@@ -603,6 +658,27 @@ private struct SlotBackground: View {
             RoundedRectangle(cornerRadius: 12, style: .continuous)
                 .fill(Paper.well.opacity(chosen ? 0.7 : 0.35))
         }
+    }
+}
+
+/// One crop of the stall's order: the crop that would go, an empty square while there isn't one, and gone once handed over.
+private struct StallSlot: View {
+    let crop: String?
+    let done: Bool
+
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .strokeBorder(Paper.soft.opacity(crop == nil && !done ? 0.5 : 0), style: StrokeStyle(lineWidth: 1.5, dash: [3, 3]))
+                .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Paper.well.opacity(crop == nil ? 0.2 : 0.45)))
+            if let crop, let ui = UIImage(named: "world-i-\(crop)") {
+                Image(uiImage: ui).interpolation(.none).resizable().frame(width: 26, height: 26)
+                    .transition(.asymmetric(insertion: .scale(scale: 0.6).combined(with: .opacity), removal: .scale(scale: 0.4).combined(with: .opacity)))
+            }
+        }
+        .frame(width: 40, height: 40)
+        .accessibilityElement()
+        .accessibilityLabel(crop.map { Text(PocketSheet.name($0)) } ?? Text(verbatim: "—"))
     }
 }
 
