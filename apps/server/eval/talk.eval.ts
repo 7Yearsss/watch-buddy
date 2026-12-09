@@ -41,6 +41,8 @@ interface Case {
   turns?: { you: string; it: string }[];
   notes?: TalkInput["notes"];
   recalled?: TalkInput["recalled"];
+  /** Out working or travelling. */
+  out?: boolean;
   /** Each returns why it failed, or nothing. */
   checks: ((out: TalkOut) => string | void)[];
 }
@@ -64,6 +66,9 @@ const kept = (op: string, extra: { kind?: string; id?: string; text?: RegExp } =
   if (extra.text && !extra.text.test(m.text ?? "")) return `text "${m.text}"`;
   return undefined;
 };
+/** It asked for this tool (docs/design/45). */
+const did = (tool: string, arg: string) => (o: TalkOut) => (o.actions.some((a) => a.tool === tool && a.arg === arg) ? undefined : `actions ${JSON.stringify(o.actions)} (wanted ${tool} ${arg})`);
+const didNothing = (o: TalkOut) => (o.actions.length ? `did ${JSON.stringify(o.actions)}` : undefined);
 const keptNothing = (o: TalkOut) => (o.memory ? `kept ${JSON.stringify(o.memory)}` : undefined);
 const aNumber = has(/\d|[一二三四五六七八九十百千万]/, "no number");
 
@@ -139,6 +144,14 @@ const CASES: Case[] = [
     recalled: [{ day: "2027-03-20", you: "我在准备雅思考试，好紧张", it: "慢慢来，你可以的。" }],
     checks: [inChinese, has(/雅思/, "doesn't recall the exam")],
   },
+  // tools: doing what it's told, and only that
+  { name: "goes to the pond", text: "去池塘边玩一会儿吧", checks: [inChinese, did("go", "pond")] },
+  { name: "dances", text: "跳个舞给我看", checks: [inChinese, did("do", "dance")] },
+  { name: "goes to bed", text: "很晚了，去睡觉吧", checks: [inChinese, did("do", "sleep")] },
+  { name: "opens the steps", text: "我想看看今天走了多少步", checks: [inChinese, did("open", "steps")] },
+  { name: "opens the dex, in English", text: "Show me my dex", checks: [inEnglish, did("open", "dex")] },
+  { name: "small talk does nothing", text: "你今天开心吗", checks: [inChinese, didNothing] },
+  { name: "out, it doesn't walk the island", text: "去池塘洗个澡", out: true, checks: [inChinese, (o) => (o.actions.some((a) => a.tool !== "open") ? `did ${JSON.stringify(o.actions)}` : undefined)] },
   {
     name: "a promise for tomorrow",
     text: "Tomorrow I'll walk 10000 steps, promise.",
@@ -182,7 +195,7 @@ describe.skipIf(!url || !key || !models.length)("talk exam", () => {
           // as the server does: the phone's language, unless the line is in another
           const lang = replyLang(c.text, c.lang ?? "zh");
           const health = healthPack(history, today, topics(c.text), lang);
-          const input: TalkInput = { text: c.text, facts, notes: c.notes ?? [], recalled: c.recalled, turns: c.turns ?? [], today, health: health?.facts ?? null };
+          const input: TalkInput = { text: c.text, facts, notes: c.notes ?? [], recalled: c.recalled, turns: c.turns ?? [], today, health: health?.facts ?? null, out: c.out };
           let passed = 0;
           let ms = 0;
           let reply = "";

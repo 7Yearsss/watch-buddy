@@ -6,6 +6,7 @@
  */
 
 import { profilePrompt, saneMemory, type MemoryOp } from "./memory";
+import { saneActions, toolsPrompt, type TalkAction } from "./tools";
 import type { TalkNote } from "./store";
 
 /** An OpenAI-compatible chat endpoint (the user's own new-api gateway; Groq, Gemini and others sit behind it). */
@@ -306,6 +307,8 @@ export interface TalkInput {
   today?: string;
   /** When the question is about the owner's numbers (health.ts): `数据` worked out by the rules, `知识` the lines it may quote. */
   health?: Facts | null;
+  /** Out working, at class or travelling: not on the island, so no moving about there. */
+  out?: boolean;
 }
 
 /** Something the owner said they'd do tomorrow that the numbers can show: steps, sleep (minutes) or a workout. */
@@ -319,6 +322,8 @@ export interface TalkOut {
   /** A change to what it remembers (add, update or forget one note), or null. */
   memory: MemoryOp | null;
   promise: Promise_ | null;
+  /** What it was told to do and will (docs/design/45): moves on the island, pages to open. */
+  actions: TalkAction[];
 }
 
 /** A promise the rules can check, with sane numbers; anything else is dropped. */
@@ -350,7 +355,8 @@ export function talkPrompt(personality: string, input: TalkInput, lang: Lang = "
       '{"op":"add","kind":"种类","text":"主人……（不超过 30 个字）","until":null}。种类：fact 事实（在做什么、家里有谁）、like 喜好、goal 目标、plan 自己的训练或作息安排、event 有日子的事（考试、比赛、出差，until 填那天的日期 YYYY-MM-DD）。' +
       '如果是对“记得”里某一条的更新或纠正，用 {"op":"update","id":"那一条的 id",…}；主人说某一条已经不对了，用 {"op":"forget","id":"…"}。主人提到有日子的事（考试、比赛、马拉松、旅行、出差），一定要记成 event，例如主人说“我周日跑马拉松”，memory 就是 {"op":"add","kind":"event","text":"主人周日跑马拉松","until":"那个周日的日期"}。普通闲聊、情绪、一次性的事，memory 填 null。不记病症、药和别人的隐私。',
     "如果主人答应了“明天”要做的一件事，而且能用数据看出来（走多少步、睡多久、运动一次），在 promise 里写：走路 {\"kind\":\"steps\",\"target\":步数}，睡觉 {\"kind\":\"sleep\",\"target\":分钟数}，运动 {\"kind\":\"workout\",\"target\":1}；没有就填 null。你只是记下来，不要催，不要要求。",
-    '只输出一个 JSON：{"reply":"……","memory":null,"promise":null}。',
+    toolsPrompt(!!input.out),
+    '只输出一个 JSON：{"reply":"……","memory":null,"promise":null,"actions":[]}。',
     lang === "zh" ? "" : `${REPLY_IN[lang]} memory 的 text 也用同一种语言写，但以“主人”或同义的称呼开头；JSON 的键和种类不变。`,
     "主人这句话用的是哪种语言，reply 就用哪种语言（主人用英文问就用英文答，用中文问就用中文答）。",
   ]
@@ -385,15 +391,15 @@ function salvage(raw: string): { reply: string; memory: null; promise: null } | 
   }
 }
 
-export function readTalk(raw: string | null): { reply: string; memory: unknown; promise: Promise_ | null } | null {
+export function readTalk(raw: string | null): { reply: string; memory: unknown; promise: Promise_ | null; actions?: unknown } | null {
   if (!raw) return null;
   const m = raw.match(/\{[\s\S]*\}/);
   if (m) {
     try {
-      const o = JSON.parse(m[0]) as { reply?: unknown; note?: unknown; memory?: unknown; promise?: unknown };
+      const o = JSON.parse(m[0]) as { reply?: unknown; note?: unknown; memory?: unknown; promise?: unknown; actions?: unknown };
       if (typeof o.reply !== "string") return null;
       const memory = o.memory ?? (typeof o.note === "string" && o.note !== "null" ? { op: "add", kind: "fact", text: o.note } : null);
-      return { reply: o.reply, memory, promise: sanePromise(o.promise) };
+      return { reply: o.reply, memory, promise: sanePromise(o.promise), actions: o.actions };
     } catch {
       return salvage(raw);
     }
@@ -537,7 +543,7 @@ export async function talk(gateway: Gateway | undefined, personality: string, in
     }
     // an event's day from the owner's own words when they name one (the model's own count is often off)
     if (memory && memory.op !== "forget" && memory.kind === "event") memory = { ...memory, until: namedDay(input.text, today) ?? memory.until };
-    return { reply, memory, promise: out.promise };
+    return { reply, memory, promise: out.promise, actions: saneActions(out.actions, !!input.out) };
   }
   return null;
 }

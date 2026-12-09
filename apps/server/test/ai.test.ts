@@ -293,6 +293,12 @@ describe("/v1/line", () => {
         expect((await t.call("DELETE", "/v1/talk/memory")).body).toMatchObject({ notes: [], profile: null });
       });
 
+      it("hands back what it was told to do, checked (docs/design/45)", async () => {
+        const t = await hatched({ complete: async () => '{"reply":"走去池塘咯","memory":null,"promise":null,"actions":[{"tool":"go","arg":"pond"},{"tool":"open","arg":"settings"}]}' });
+        const r = await t.call("POST", "/v1/talk", { text: "去池塘玩吧" });
+        expect(r.body.actions).toEqual([{ tool: "go", arg: "pond" }]);
+      });
+
       it("brings back an older line that shares words with this one", async () => {
         const seen: string[] = [];
         // the talk prompts only (a line like the first one also gets the narrower question of what to keep)

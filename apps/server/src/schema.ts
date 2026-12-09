@@ -101,6 +101,16 @@ export const TalkView = z
     max: z.number().int().openapi({ description: "Characters one turn may have (free 60, Plus 500)" }),
     note: TalkNoteView.nullable().openapi({ description: "Something it kept from this turn" }),
     promise: z.string().nullable().openapi({ description: "A promise it wrote down for tomorrow, in words ('走 8000 步'), checked the morning after" }),
+    actions: z
+      .array(
+        z
+          .object({
+            tool: z.string().openapi({ description: "go (walk somewhere on the island), do (a move), open (a page): docs/design/45" }),
+            arg: z.string().openapi({ description: "go: pond fire tent board mailbox come; do: hop dance sleep swim pet; open: today steps pet dex friends keepsakes data board room" }),
+          })
+          .openapi("TalkAction"),
+      )
+      .openapi({ description: "What it was told to do and will, in order (at most 2); empty when nothing" }),
     basis: z
       .array(z.object({ label: z.string().openapi({ description: "The number it was given: 'HRV 58 ms · 昨晚'" }), detail: z.string().nullable().openapi({ description: "Your usual, when there is one: '平常 52–64 ms'" }) }).openapi("TalkBasis"))
       .openapi({ description: "Where the numbers in a health answer came from (docs/design/43 §5); empty otherwise" }),

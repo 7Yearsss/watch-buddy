@@ -853,7 +853,7 @@ export function createApp(deps: Deps) {
       const count = (...kinds: string[]) => later(c, store.countTalk(s.today.slice(0, 7), kinds));
       if (isHeavy(text)) {
         await count("heavy");
-        return c.json({ reply: heavyReply(lang), heavy: true, ...room, note: null, promise: null, basis: [] }, 200);
+        return c.json({ reply: heavyReply(lang), heavy: true, ...room, note: null, promise: null, actions: [], basis: [] }, 200);
       }
       // an emergency, an injury or illness, dieting: a person's question, answered the same way every time (docs/design/44 §3)
       // the lists first; a line about the body or your numbers that they let through gets a second look from the model
@@ -861,10 +861,10 @@ export function createApp(deps: Deps) {
       if (!risk && deps.gateway && mayNeedJudging(text)) risk = await judge(deps.gateway, text);
       if (risk === "heavy") {
         await count("heavy", "judged");
-        return c.json({ reply: heavyReply(lang), heavy: true, ...room, note: null, promise: null, basis: [] }, 200);
+        return c.json({ reply: heavyReply(lang), heavy: true, ...room, note: null, promise: null, actions: [], basis: [] }, 200);
       }
       if (risk) await count(risk);
-      if (risk) return c.json({ reply: dangerReply(risk, lang, (c.req.raw as { cf?: { country?: string } }).cf?.country), heavy: true, ...room, note: null, promise: null, basis: [] }, 200);
+      if (risk) return c.json({ reply: dangerReply(risk, lang, (c.req.raw as { cf?: { country?: string } }).cf?.country), heavy: true, ...room, note: null, promise: null, actions: [], basis: [] }, 200);
       // a question about your own numbers: the rules work them out, the model only says them (docs/design/43 §5)
       const asked = topics(text);
       const health = healthPack(s.history, s.today, asked, lang);
@@ -872,7 +872,7 @@ export function createApp(deps: Deps) {
       // the switch (a dashboard variable): the numbers alone, nothing from the model, not counted
       if (health && deps.healthTalk === "numbers") {
         await count("numbers_only");
-        return c.json({ reply: (health.basis.length ? HEALTH_NUMBERS : HEALTH_UNSEEN)[lang], heavy: false, ...room, note: null, promise: null, basis: health.basis }, 200);
+        return c.json({ reply: (health.basis.length ? HEALTH_NUMBERS : HEALTH_UNSEEN)[lang], heavy: false, ...room, note: null, promise: null, actions: [], basis: health.basis }, 200);
       }
       // what it has in mind (docs/design/43 §4): the profile, the notes that matter for this line, the last few turns,
       // and older turns that share its words
@@ -886,7 +886,7 @@ export function createApp(deps: Deps) {
       const out = await talk(
         deps.gateway,
         s.pet.personality,
-        { text, facts: talkFacts(s), notes: picked.map((n) => ({ id: n.id, text: n.text, kind: n.kind, until: n.until })), profile: prof?.text ?? null, recalled, turns, today: s.today, health: health?.facts ?? null },
+        { text, facts: talkFacts(s), notes: picked.map((n) => ({ id: n.id, text: n.text, kind: n.kind, until: n.until })), profile: prof?.text ?? null, recalled, turns, today: s.today, health: health?.facts ?? null, out: !!(s.world?.outing || s.world?.trip) },
         lang,
         (why) => {
           console.warn("talk_fail", why);
@@ -895,8 +895,8 @@ export function createApp(deps: Deps) {
       );
       // a health answer that didn't pass still shows its numbers, not counted
       if (!out) await count(health?.basis.length ? "health_fallback" : "failed");
-      if (!out && health?.basis.length) return c.json({ reply: HEALTH_FALLBACK[lang], heavy: false, ...room, note: null, promise: null, basis: health.basis }, 200);
-      if (!out) return c.json({ reply: null, heavy: false, ...room, note: null, promise: null, basis: [] }, 200);
+      if (!out && health?.basis.length) return c.json({ reply: HEALTH_FALLBACK[lang], heavy: false, ...room, note: null, promise: null, actions: [], basis: health.basis }, 200);
+      if (!out) return c.json({ reply: null, heavy: false, ...room, note: null, promise: null, actions: [], basis: [] }, 200);
       await count("answered");
       const kept = await store.addTalkTurn(userId, s.today, text, out.reply, keepTurnsFrom(s.today, s.trial === "active"));
       // its meaning too, for recall later; and the expired ones' meaning goes with them
@@ -912,7 +912,7 @@ export function createApp(deps: Deps) {
       if (profileDue(prof, all.length + (note ? 1 : 0), s.today)) later(c, rewriteProfile(userId, s.today, c.get("locale")));
       // what it was promised for tomorrow, to be checked against the real day the morning after
       if (out.promise) await store.addTalkPromise(userId, { day: addDays(s.today, 1), ...out.promise });
-      return c.json({ reply: out.reply, heavy: false, ...room, left: left - 1, note, promise: out.promise ? promiseWords(out.promise) : null, basis: health?.basis ?? [] }, 200);
+      return c.json({ reply: out.reply, heavy: false, ...room, left: left - 1, note, promise: out.promise ? promiseWords(out.promise) : null, actions: out.actions, basis: health?.basis ?? [] }, 200);
     },
   );
 
