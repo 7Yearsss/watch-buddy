@@ -198,6 +198,7 @@ final class AppModel {
             if let v = try await service.pet() {
                 view = v
                 phase = .ready
+                startedOffline = false
                 DaySync.shared.onUpdate = { [weak self] in self?.view = $0 }
                 // Yesterday's data goes up now if it hasn't yet; the morning card comes back with it.
                 if let synced = await DaySync.shared.run() { view = synced }
@@ -213,7 +214,7 @@ final class AppModel {
             }
         } catch {
             // Offline with a saved game: keep showing it, say so quietly. Only a first launch has nothing to show.
-            if phase == .ready { self.error = Self.describe(error) } else { phase = .failed(Self.describe(error)) }
+            if phase == .ready { self.error = Self.describe(error); startedOffline = true } else { phase = .failed(Self.describe(error)) }
             Analytics.event("open_failed", ["offline_copy": phase == .ready])
         }
     }
@@ -275,6 +276,8 @@ final class AppModel {
     /// Back to the app: send any finished day, and today's steps so far.
     func becameActive() async {
         guard !demo, phase == .ready else { return }
+        // Opened offline on the saved copy: the network may be back, so load the game the way a launch does.
+        if startedOffline { await start(); return }
         if let synced = await DaySync.shared.run() { view = synced }
         await refreshToday()
         await loadBeacon()
@@ -973,6 +976,8 @@ final class AppModel {
 
     /// Plus.watch listens for the life of the app: started once, whichever comes first (a launch with a pet, a hatch).
     @ObservationIgnored private var watchingPlus = false
+    /// The launch showed the saved copy and couldn't reach the server: the next return to the app loads it properly.
+    @ObservationIgnored private var startedOffline = false
     func watchPlus() {
         guard !watchingPlus else { return }
         watchingPlus = true
