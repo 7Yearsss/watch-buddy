@@ -381,8 +381,6 @@ struct WorldHome: View {
         (view.world?.pocket ?? []).map { .init(item: $0.item, count: $0.count) }.sorted { PocketSheet.order($0.item) < PocketSheet.order($1.item) }
     }
 
-    /// What's in the pocket, by the book in the other corner; it bounces when something goes in.
-    @ViewBuilder
     /// It would like a drink with you (docs/design/48, H): a cup over the pocket now and then in the day; a tap drinks
     /// one together. Never a count of what's not been drunk.
     private var waterButton: some View {
@@ -411,6 +409,8 @@ struct WorldHome: View {
         }
     }
 
+    /// What's in the pocket, by the book in the other corner; it bounces when something goes in.
+    @ViewBuilder
     private var pocketButton: some View {
         let n = (view.world?.pocket ?? []).reduce(0) { $0 + $1.count }
         if view.world != nil {
