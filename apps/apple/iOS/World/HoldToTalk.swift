@@ -216,10 +216,13 @@ struct HoldToTalk: View {
                     }
                 }
                 .scaleEffect(on && !reduceMotion ? 1.18 : 1)
+            // on a paper tag, so it reads over snow, grass or night alike
             Text(name)
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(.white)
-                .shadow(color: .black.opacity(0.5), radius: 2, y: 1)
+                .font(.caption.weight(.bold))
+                .foregroundStyle(on ? .white : ChipPaper.ink)
+                .padding(.horizontal, 8).padding(.vertical, 3)
+                .background(Capsule().fill(on ? (z == .send ? Palette.accent : Palette.bad) : Paper.card))
+                .overlay(Capsule().strokeBorder(on ? .clear : ChipPaper.rim, lineWidth: 1))
         }
         .animation(Motion.pop, value: on)
     }

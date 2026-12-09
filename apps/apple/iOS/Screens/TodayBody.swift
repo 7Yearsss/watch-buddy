@@ -629,7 +629,10 @@ struct StepsSheet: View {
     private var hourlyChart: some View {
         Chart {
             ForEach(0..<24, id: \.self) { h in
-                BarMark(x: .value("h", h), y: .value("steps", h < hours.count ? hours[h] : 0), width: .ratio(0.7))
+                // an hour's own span on a number axis (a ratio width has no band to take a ratio of there, and
+                // drew nothing)
+                BarMark(xStart: .value("from", Double(h) - 0.36), xEnd: .value("to", Double(h) + 0.36),
+                        y: .value("steps", h < hours.count ? hours[h] : 0))
                     .foregroundStyle(Paper.walk)
                     .cornerRadius(2)
             }

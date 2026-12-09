@@ -1126,7 +1126,13 @@ struct TalkSheet: View {
             .presentationDetents([.medium, .large], selection: $detent)
             // The island stays up there and alive: its answer floats over its head too.
             .presentationBackgroundInteraction(.enabled(upThrough: .medium))
-            .presentationBackground(.regularMaterial)
+            // the journal's paper, light whatever the phone's setting, like every other sheet of the island
+            .environment(\.colorScheme, .light)
+            .environment(\.inJournal, true)
+            .presentationBackground(Paper.card)
+            .presentationCornerRadius(28)
+            .presentationDragIndicator(.visible)
+            .preferredColorScheme(.light)
     }
 }
 
@@ -2039,12 +2045,12 @@ struct StepChart: View {
         VStack(alignment: .leading, spacing: 10) {
             Chart {
                 ForEach(Array(hours.enumerated()), id: \.offset) { h, steps in
-                    BarMark(x: .value("h", h), y: .value("steps", shown ? steps : 0), width: .ratio(0.7))
+                    BarMark(xStart: .value("from", Double(h) - 0.36), xEnd: .value("to", Double(h) + 0.36), y: .value("steps", shown ? steps : 0))
                         .foregroundStyle(Palette.accent.gradient)
                         .cornerRadius(3)
                 }
             }
-            .chartXScale(domain: 0...23)
+            .chartXScale(domain: -0.5...23.5)
             .chartXAxis {
                 AxisMarks(values: [0, 6, 12, 18]) { v in
                     AxisValueLabel { Text(verbatim: "\(v.as(Int.self) ?? 0)") }
