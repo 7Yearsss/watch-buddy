@@ -57,6 +57,8 @@ public enum WorldAction: Equatable, Sendable {
     case reel
     /// The board's stall (docs/design/46): today's order of crops, for beans.
     case sell
+    /// The crop to plant from now on (carrot, radish, beet).
+    case sow(item: String)
 
     var name: String {
         switch self {
@@ -84,6 +86,7 @@ public enum WorldAction: Equatable, Sendable {
         case .gather: "gather"
         case .reel: "reel"
         case .sell: "sell"
+        case .sow: "sow"
         }
     }
 }
@@ -678,7 +681,7 @@ public struct PulselingService: Sendable {
         case .stow(let id): json["id"] = id
         case .pickup(let id): json["id"] = id
         case .plant(let plot, let steps), .harvest(let plot, let steps): json["plot"] = plot; json["todaySteps"] = max(0, steps)
-        case .eat(let item), .buy(let item): json["item"] = item
+        case .eat(let item), .buy(let item), .sow(let item): json["item"] = item
         case .setOut(let place, let item): json["place"] = place; json["item"] = item
         case .takeBack(let place, let index): json["place"] = place; json["index"] = index
         case .stroke, .bathe: break

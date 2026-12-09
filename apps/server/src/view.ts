@@ -451,6 +451,7 @@ export function petView(s: GameState, locale: Locale = "zh") {
       grown: grownBefore(s),
       stageSteps: STAGE_STEPS,
       growSteps: GROW_STEPS,
+      sow: s.world.sow ?? null,
       bitesLeft: Math.max(0, FEEDS_PER_DAY - (s.fed?.date === s.today ? s.fed.n : 0)),
       spots: LURE_SPOTS.map((spot) => ({ spot, items: s.world.spots[spot] ?? [], open: worldStage(s) >= SPOT_STAGE[spot] })),
       beans: s.world.beans,

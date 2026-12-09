@@ -1281,6 +1281,8 @@ export interface WorldState {
   plots: ({ crop: string; at: number; seed?: boolean } | null)[];
   /** The day the stall's crop order was last filled (docs/design/46). */
   sold?: string;
+  /** The crop chosen to plant (docs/design/46); none chosen: each seed comes up as any of them. */
+  sow?: string;
   /** Which of today's mounds are dug. */
   dug: { date: string; spots: number[] };
   nextId: number;
@@ -1554,7 +1556,8 @@ export type WorldAction =
   | { action: "greet"; land: string; species: string }
   | { action: "gather"; land: string }
   | { action: "reel" }
-  | { action: "sell" };
+  | { action: "sell" }
+  | { action: "sow"; item: string };
 
 /** One thing done in the world at `now` (ms). Throws WorldRefusal when it can't be (nothing there, pocket empty, not ripe…). */
 export function worldAct(prev: GameState, a: WorldAction, now = Date.now()): GameState {
@@ -1594,7 +1597,7 @@ export function worldAct(prev: GameState, a: WorldAction, now = Date.now()): Gam
       if (!gardenOpen(s, a.todaySteps)) throw new WorldRefusal("garden_locked");
       take("seed");
       const h = hashStr(`${s.userId}:${s.today}:plant:${w.nextId++}`);
-      w.plots[a.plot] = { crop: CROPS[h % CROPS.length]!, at: walkedNow(s, a.todaySteps), ...((h >>> 8) % SEED_BACK_ODDS === 0 ? { seed: true } : {}) };
+      w.plots[a.plot] = { crop: w.sow && CROPS.includes(w.sow) ? w.sow : CROPS[h % CROPS.length]!, at: walkedNow(s, a.todaySteps), ...((h >>> 8) % SEED_BACK_ODDS === 0 ? { seed: true } : {}) };
       break;
     }
     case "harvest": {
@@ -1606,6 +1609,10 @@ export function worldAct(prev: GameState, a: WorldAction, now = Date.now()): Gam
       w.plots[a.plot] = null;
       break;
     }
+    case "sow":
+      if (!CROPS.includes(a.item)) throw new WorldRefusal("unknown_item");
+      w.sow = a.item;
+      break;
     case "sell": {
       // the stall's order: any crops, the ones there are most of first
       const order = cropOrder(s);

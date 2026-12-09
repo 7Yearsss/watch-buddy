@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { LIKES } from "@pulseling/engine";
 import { CROP_FOOD, cropOrder, createGame, cropStage, gardenCan, GROW_STEPS, liveDay, ORDER_BEANS, ORDER_CROPS, setSky, walkedBefore, worldAct, WorldRefusal, type GameState } from "../src";
 
 /** A save whose garden is open (two 15,000-step days behind it), with seeds in the pocket. */
@@ -86,6 +87,24 @@ describe("the garden's loop (docs/design/46)", () => {
     expect(refused(() => worldAct(sold, { action: "sell" }))).toBe("sold");
     // a new day, a new order
     expect(cropOrder(liveDay(sold, { worn: true, steps: 0 }))?.done).toBe(false);
+  });
+
+  it("plants the crop chosen; none chosen, any of them", () => {
+    let s = garden(6);
+    expect(refused(() => worldAct(s, { action: "sow", item: "onigiri" }))).toBe("unknown_item");
+    s = worldAct(s, { action: "sow", item: "beet" });
+    for (let i = 0; i < 3; i++) s = worldAct(s, { action: "plant", plot: i, todaySteps: 0 });
+    expect(s.world.plots.slice(0, 3).map((p) => p?.crop)).toEqual(["beet", "beet", "beet"]);
+    let any = garden(6);
+    for (let i = 0; i < 6; i++) any = worldAct(any, { action: "plant", plot: i, todaySteps: 0 });
+    expect(new Set(any.world.plots.map((p) => p?.crop)).size).toBeGreaterThan(1);
+  });
+
+  it("each crop is the favourite of a different visitor by the garden", () => {
+    const fans = (crop: string) => Object.entries(LIKES).filter(([, l]) => l.items.includes(crop) && l.spot === "garden").map(([sp]) => sp);
+    expect(fans("carrot")).toEqual(["thornback"]);
+    expect(fans("radish")).toEqual(["sprout"]);
+    expect(fans("beet")).toEqual(["dunemole"]);
   });
 
   it("radish and beet can be set out by the garden for visitors, like the carrot", () => {

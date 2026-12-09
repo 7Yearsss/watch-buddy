@@ -2984,6 +2984,13 @@
             "type": "integer",
             "description": "Steps from seed to harvest"
           },
+          "sow": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The crop chosen to plant (world action sow, item carrot / radish / beet); null: any (docs/design/46)"
+          },
           "bitesLeft": {
             "type": "integer",
             "description": "How many more things it can eat today (snacks and crops share it)"
@@ -3925,7 +3932,8 @@
               "greet",
               "gather",
               "reel",
-              "sell"
+              "sell",
+              "sow"
             ]
           },
           "kind": {

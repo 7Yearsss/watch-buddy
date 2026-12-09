@@ -64,7 +64,8 @@ export interface Likes {
 
 /** Each species' favourite things and place (docs/design/18, "18 只野怪喜欢什么"). */
 export const LIKES: Record<string, Likes> = {
-  sprout: { items: ["onigiri"], spot: "garden", when: "day" },
+  // the garden's three each love one of its crops (docs/design/46): radish, carrot, beet
+  sprout: { items: ["onigiri", "radish"], spot: "garden", when: "day" },
   puddle: { items: ["fish"], spot: "pond", when: "any" },
   spark: { items: ["pot"], spot: "fire", when: "evening" },
   zap: { items: ["honey"], spot: "rock", when: "any" },
@@ -77,7 +78,7 @@ export const LIKES: Record<string, Likes> = {
   coralis: { items: ["blanket"], spot: "pond", when: "morning" },
   cinderfox: { items: ["pot"], spot: "fire", when: "night" },
   voltail: { items: ["flute"], spot: "rock", when: "evening" },
-  dunemole: { items: ["acorn"], spot: "garden", when: "any" },
+  dunemole: { items: ["acorn", "beet"], spot: "garden", when: "any" },
   brawlbit: { items: ["stool", "onigiri"], spot: "fire", when: "day" },
   skylark: { items: ["flute", "berry"], spot: "rock", when: "morning" },
   umbra: { items: ["mirror"], spot: "pond", when: "night" },

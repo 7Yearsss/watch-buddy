@@ -155,6 +155,7 @@ export const WorldView = z
     grown: z.number().openapi({ description: "Growth steps since hatching, before today (past 15,000 a day count half); the world's stage follows" }),
     stageSteps: z.array(z.number()).openapi({ description: "Growth steps each stage opens at (stage 0 is 0)" }),
     growSteps: z.number().int().openapi({ description: "Steps from seed to harvest" }),
+    sow: z.string().nullable().optional().openapi({ description: "The crop chosen to plant (world action sow, item carrot / radish / beet); null: any (docs/design/46)" }),
     bitesLeft: z.number().int().openapi({ description: "How many more things it can eat today (snacks and crops share it)" }),
     landmarks: z
       .array(z.object({ id: z.enum(["sunflower", "lantern", "vane"]), price: z.number().int(), built: z.boolean(), litYesterday: z.boolean() }))
@@ -276,7 +277,7 @@ export const WorldView = z
 
 export const WorldActionBody = z
   .object({
-    action: z.enum(["dig", "place", "pickup", "plant", "harvest", "eat", "set", "unset", "buy", "furnish", "move", "stow", "pet", "bathe", "go", "recall", "claim", "travel", "mail", "home", "greet", "gather", "reel", "sell"]),
+    action: z.enum(["dig", "place", "pickup", "plant", "harvest", "eat", "set", "unset", "buy", "furnish", "move", "stow", "pet", "bathe", "go", "recall", "claim", "travel", "mail", "home", "greet", "gather", "reel", "sell", "sow"]),
     kind: z.enum(["work", "study"]).optional().openapi({ description: "Going out to work or to a class (go)" }),
     job: z.string().max(20).optional().openapi({ description: "The job or the class (go)" }),
     hours: z.number().int().optional().openapi({ description: "How long a job (go)" }),
