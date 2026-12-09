@@ -427,3 +427,11 @@ describe("the narrower question of what to keep", () => {
     expect(asked).toEqual(["talk"]);
   });
 });
+
+describe("MEMORABLE", () => {
+  it("catches lines that may hold something to keep, not small talk", async () => {
+    const { MEMORABLE } = await import("../src/ai");
+    for (const t of ["I just started a new job as a nurse.", "我最喜欢吃草莓了", "I have a marathon this Sunday!", "我下周六要考雅思"]) expect(MEMORABLE.test(t), t).toBe(true);
+    for (const t of ["哈哈哈好吧", "Hello hello", "累死了"]) expect(MEMORABLE.test(t), t).toBe(false);
+  });
+});

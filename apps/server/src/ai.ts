@@ -358,6 +358,7 @@ export function talkPrompt(personality: string, input: TalkInput, lang: Lang = "
     .join("\n");
   const user = [
     input.today ? `今天：${input.today}（${weekday(input.today)}）` : "",
+    input.today ? `接下来的日子：${coming(input.today)}` : "",
     `事实：${JSON.stringify(input.facts)}`,
     input.health ? `数据：${JSON.stringify(input.health.数据)}\n知识：${JSON.stringify(input.health.知识)}` : "",
     input.profile ? `档案：${JSON.stringify(input.profile)}` : "",
@@ -402,6 +403,15 @@ export function readTalk(raw: string | null): { reply: string; memory: unknown; 
 
 const WEEKDAYS = ["星期日", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六"];
 const weekday = (date: string) => WEEKDAYS[new Date(`${date}T12:00:00Z`).getUTCDay()]!;
+/** The next two weeks with their weekdays ("2027-03-30 星期一"), so "下周六" or "this Sunday" becomes a date by
+ *  looking it up, not by counting (which it gets wrong). */
+const coming = (date: string) =>
+  Array.from({ length: 14 }, (_, i) => {
+    const d = new Date(`${date}T12:00:00Z`);
+    d.setUTCDate(d.getUTCDate() + i + 1);
+    const day = d.toISOString().slice(0, 10);
+    return `${day} ${weekday(day)}`;
+  }).join("，");
 
 /** What to tell the model when its line didn't pass, so the second try fixes that and not something else. */
 function tryAgain(why: string, max: number, lang: Lang): string {
@@ -416,7 +426,7 @@ function tryAgain(why: string, max: number, lang: Lang): string {
 /** A line that may hold something to keep: a day or a plan, an event, or the owner saying something about themselves.
  *  When the answer kept nothing from such a line, a second, narrower question asks only that. */
 export const MEMORABLE =
-  /明天|后天|下周|下個?星期|周[一二三四五六日天末]|週[一二三四五六日末]|星期|\d+\s*[月号號日]|考试|考試|比赛|比賽|马拉松|馬拉松|出差|旅行|旅游|生日|面试|面試|搬家|婚礼|我(在|是|有|要|会|會|喜欢|喜歡|讨厌|討厭|想|打算|准备|準備|不再|戒|最近|开始|開始|养了|養了)|tomorrow|next (week|month)|(mon|tues|wednes|thurs|fri|satur|sun)day|weekend|(exam|test|race|marathon|trip|travel|birthday|interview|wedding|moving)|I('m| am| have| like| love| hate| want| plan| will| started| just)|my (job|wife|husband|kid|son|daughter|dog|cat)|明日|来週|試験|大会|誕生日|내일|다음 주|시험|생일/i;
+  /明天|后天|下周|下個?星期|周[一二三四五六日天末]|週[一二三四五六日末]|星期|\d+\s*[月号號日]|考试|考試|比赛|比賽|马拉松|馬拉松|出差|旅行|旅游|生日|面试|面試|搬家|婚礼|我.{0,2}(在|是|有|要|会|會|喜欢|喜歡|爱|愛|讨厌|討厭|想|打算|准备|準備|不再|戒|开始|開始|养了|養了|换了|換了)|最近|tomorrow|next (week|month)|\b(mon|tues|wednes|thurs|fri|satur|sun)day\b|weekend|\b(exam|test|race|marathon|trip|travel|birthday|interview|wedding|moving)\b|\bI('m| am| have| like| love| hate| want| plan| will| started| just| got)\b|\bmy (job|work|wife|husband|kid|son|daughter|dog|cat|partner)\b|明日|来週|試験|大会|誕生日|내일|다음 주|시험|생일/i;
 
 /** Only what to keep from the owner's line: the same rules as in the talk prompt, nothing to say. */
 export async function extractMemory(gateway: Gateway, input: TalkInput, lang: Lang): Promise<unknown> {
@@ -428,6 +438,7 @@ export async function extractMemory(gateway: Gateway, input: TalkInput, lang: La
   ].join("\n");
   const user = [
     input.today ? `今天：${input.today}（${weekday(input.today)}）` : "",
+    input.today ? `接下来的日子：${coming(input.today)}` : "",
     `记得：${JSON.stringify(input.notes.map((n) => ({ id: n.id, 种类: n.kind, 内容: n.text, ...(n.until ? { 到: n.until } : {}) })))}`,
     `主人说：${JSON.stringify(input.text)}`,
   ]
