@@ -6,7 +6,7 @@
  */
 
 import { profilePrompt, saneMemory, type MemoryOp } from "./memory";
-import { saneActions, toolsPrompt, type TalkAction } from "./tools";
+import { saneActions, toolsPrompt, withQuick, type TalkAction } from "./tools";
 import type { TalkNote } from "./store";
 
 /** An OpenAI-compatible chat endpoint (the user's own new-api gateway; Groq, Gemini and others sit behind it). */
@@ -543,7 +543,7 @@ export async function talk(gateway: Gateway | undefined, personality: string, in
     }
     // an event's day from the owner's own words when they name one (the model's own count is often off)
     if (memory && memory.op !== "forget" && memory.kind === "event") memory = { ...memory, until: namedDay(input.text, today) ?? memory.until };
-    return { reply, memory, promise: out.promise, actions: saneActions(out.actions, !!input.out) };
+    return { reply, memory, promise: out.promise, actions: withQuick(input.text, saneActions(out.actions, !!input.out), !!input.out) };
   }
   return null;
 }

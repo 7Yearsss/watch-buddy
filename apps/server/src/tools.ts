@@ -38,7 +38,7 @@ export function toolsPrompt(out: boolean): string {
     .join("；");
   return [
     `你可以用 actions 让自己动起来，或帮主人打开 App 里的页面，最多 ${MAX_ACTIONS} 个，每个是 {"tool":"…","arg":"…"}。能用的：${list}。`,
-    "只在主人让你去做、或明显想看某一页时才用（“去池塘玩”“跳个舞”“去睡吧”“我想看看步数”“打开图鉴”）；闲聊、提问、心情都不用，actions 填 []。",
+    "只在主人让你去做、或明显想看某一页时才用（“去池塘玩”“跳个舞”“我想看看步数”“打开图鉴”）；主人说“去睡觉吧”“快去睡”是叫你去睡，用 do sleep；主人想看某一页时，就算你也回答了，也要 open 那一页。闲聊、提问、心情都不用，actions 填 []。",
     "用了就在 reply 里自然地说你正在做（比如“走去池塘咯”“给你打开图鉴啦”），不要说你做不到的事。",
     out ? "你现在出门在外，不在岛上，不能在岛上走动或做动作；主人让你去哪，就说等你回来再去。" : "",
   ]
@@ -62,4 +62,27 @@ export function saneActions(raw: unknown, out: boolean): TalkAction[] {
     if (kept.length === MAX_ACTIONS) break;
   }
   return kept;
+}
+
+/** Plain commands caught from the words themselves, so they work even when the model only talks (it answers "how many
+ *  steps" with the number and forgets to open the page): asking to see a page, or telling it to go or do something.
+ *  Only clear imperatives to the pet — "我去睡觉了" is the owner going to bed, "去睡觉吧" is the pet sent to bed. */
+const QUICK: { re: RegExp; tool: ToolName; arg: string }[] = [
+  { re: /(看看|看下|看一下|打开|给我看|show me|open).{0,8}(步数|走了多少|steps?\b)|(步数|steps?).{0,4}(详情|页)/i, tool: "open", arg: "steps" },
+  { re: /(看看|打开|给我看|show me|open).{0,6}(图鉴|dex\b|collection of monsters)/i, tool: "open", arg: "dex" },
+  { re: /(看看|打开|给我看|show me|open).{0,6}(好友|朋友们|friends)/i, tool: "open", arg: "friends" },
+  { re: /(看看|打开|给我看|show me|open).{0,6}(数据|data\b)/i, tool: "open", arg: "data" },
+  { re: /(看看|打开|给我看|show me|open).{0,6}(告示板|打工|上课|旅行|board\b)/i, tool: "open", arg: "board" },
+  { re: /(看看|打开|给我看|show me|open).{0,6}(进化|宠物页|你的能力|evolution)/i, tool: "open", arg: "pet" },
+  { re: /(^|[，,。！!\s])(你)?(快|先)?去睡(觉)?(吧|啦)|go to (bed|sleep)\b/i, tool: "do", arg: "sleep" },
+  { re: /跳(个|支)?舞|dance for me|do a dance/i, tool: "do", arg: "dance" },
+  { re: /(去|到)池塘|go to the pond/i, tool: "go", arg: "pond" },
+  { re: /(去|到)火堆|go to the fire/i, tool: "go", arg: "fire" },
+  { re: /^(过来|来这里|到我这来|come here)/i, tool: "go", arg: "come" },
+];
+
+/** The model's actions, with any plain command in the owner's words it left out added (still checked, at most two). */
+export function withQuick(text: string, asked: TalkAction[], out: boolean): TalkAction[] {
+  const quick = QUICK.filter((q) => q.re.test(text)).map((q) => ({ tool: q.tool, arg: q.arg }));
+  return saneActions([...asked, ...quick], out);
 }

@@ -35,3 +35,16 @@ describe("talk tools (docs/design/45)", () => {
     expect(toolsPrompt(false)).toContain("go（");
   });
 });
+
+describe("plain commands from the words", () => {
+  it("adds what the model left out, and not for the owner's own plans", async () => {
+    const { withQuick } = await import("../src/tools");
+    expect(withQuick("我想看看今天走了多少步", [], false)).toEqual([{ tool: "open", arg: "steps" }]);
+    expect(withQuick("很晚了，去睡觉吧", [], false)).toEqual([{ tool: "do", arg: "sleep" }]);
+    expect(withQuick("Show me my dex", [], false)).toEqual([{ tool: "open", arg: "dex" }]);
+    expect(withQuick("我去睡觉了", [], false)).toEqual([]);
+    expect(withQuick("你今天开心吗", [], false)).toEqual([]);
+    expect(withQuick("去池塘边玩一会儿吧", [{ tool: "go", arg: "pond" }], false)).toEqual([{ tool: "go", arg: "pond" }]);
+    expect(withQuick("去池塘洗个澡", [], true)).toEqual([]);
+  });
+});
