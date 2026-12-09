@@ -13,6 +13,8 @@ import {
   migrate,
   giftFor,
   giveFromPocket,
+  msg,
+  todayPick,
   POCKET_GIFTS,
   playCatch,
   feedSnack,
@@ -679,6 +681,17 @@ export function createApp(deps: Deps) {
             留下: top.gift ? ("item" in top.gift ? t(itemMsg(top.gift.item), lang) : `${top.gift.beans}颗豆子`) : null,
             今天一共来了几位: v.list.length,
           };
+        }
+      } else if (scene === "pick") {
+        // where it would like to go today (docs/design/48): the rule's suggestion, said in its voice
+        key = s.today;
+        const p = todayPick(s, now().getTime());
+        if (p) {
+          facts = {
+            想做: p.kind === "study" ? `去上${t(msg(`stat.${p.id}`), lang)}课` : p.kind === "work" ? `去打工：${t(msg(`job.${p.id}`), lang)}，${p.hours}小时` : "在家",
+            为什么: { slept_well: "昨晚睡得好，今天上课能拿 A", next_job: "多上这门课，能做更好的工作", earn: "今天还没打工，出去走走能赚心跳豆", low: "肚子饿了或者有点闷，想先在家", done: "今天课也上了、工也打了" }[p.why],
+          };
+          key = `${s.today}:${p.kind}:${p.id ?? ""}`;
         }
       } else if (scene === "battle") {
         // a line after the week's boss fight: Plus's, like the long letter

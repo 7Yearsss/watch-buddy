@@ -3808,6 +3808,51 @@
               "moodToGo": {
                 "type": "integer",
                 "description": "Kept for older phones: always 0, it never refuses to go"
+              },
+              "pick": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "study",
+                      "work",
+                      "home"
+                    ]
+                  },
+                  "id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "hours": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "why": {
+                    "type": "string",
+                    "enum": [
+                      "slept_well",
+                      "next_job",
+                      "earn",
+                      "low",
+                      "done"
+                    ]
+                  }
+                },
+                "required": [
+                  "kind",
+                  "id",
+                  "hours",
+                  "why"
+                ],
+                "description": "Where it would like to go today, and why (docs/design/48): a suggestion, null while it's out"
               }
             },
             "required": [
@@ -4301,7 +4346,8 @@
               "battle",
               "visit",
               "month",
-              "year"
+              "year",
+              "pick"
             ]
           },
           "key": {

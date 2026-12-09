@@ -179,7 +179,7 @@ const SELF_TITLE = /guardian|legendary|守护者|守護者|传说中的|傳說�
 /** A line in English runs about three times as long as the same line in Chinese; Japanese and Korean about one and a half. */
 const ROOM: Record<Lang, number> = { zh: 1, "zh-Hant": 1, en: 2.8, ja: 1.6, ko: 1.6 };
 
-export type Scene = "morning" | "postcard" | "weekly" | "insight" | "battle" | "visit" | "talk" | "month" | "year";
+export type Scene = "morning" | "postcard" | "weekly" | "insight" | "battle" | "visit" | "talk" | "month" | "year" | "pick";
 
 /** What happened, as plain values. The model may only use what's here; numbers in its line must come from here. */
 export type Fact = string | number | boolean | null | undefined | Fact[] | { [key: string]: Fact };
@@ -199,6 +199,7 @@ const SCENES: Record<Scene, { ask: string; max: number }> = {
   battle: { ask: "这是你和对手打完一场之后的一句话：说说打得怎么样，可以提到最得意的一招、对手的名字、险不险。赢了不骄傲，输了不丧气，不要提到“主人”以外的事。", max: 30 },
   visit: { ask: "这是你看着昨天来做客的一位小伙伴时说的一句话：它是谁、吃了什么、留下了什么、是不是又来了。不要说它说了什么，只说你看到的。", max: 30 },
   talk: { ask: "", max: 60 },
+  pick: { ask: "这是你跟主人商量今天想做什么的一句话：说你想去做“想做”里的事，原因只用“为什么”里给的，像商量，不催，不命令；如果“想做”是在家，就说想在家待着，吃点东西、让主人陪陪。", max: 30 },
   insight: {
     ask: "这是你对主人这一周的一句观察：事实里有这周和上周的几项平均。挑变化最明显的一项，对比上周说一句。只说看到的，不评价好坏，不给建议，不催促；差不多就说差不多。",
     max: 40,

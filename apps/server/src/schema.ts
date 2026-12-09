@@ -68,7 +68,7 @@ export const DayUpload = z.object({ date, health: DayHealth }).openapi("DayUploa
 export const Charge = z.object({ charge: z.number().min(0).max(1).openapi({ description: "The watch tap, 0–1" }) }).openapi("Charge");
 export const LineBody = z
   .object({
-    scene: z.enum(["morning", "postcard", "weekly", "insight", "battle", "visit", "month", "year"]),
+    scene: z.enum(["morning", "postcard", "weekly", "insight", "battle", "visit", "month", "year", "pick"]),
     key: z.string().max(40).optional().openapi({ description: "Which one: a postcard's outing (its return time), a weekly letter's date, the Monday of the week an insight is about, a boss fight's date, the day of the visitors, the month (YYYY-MM) of a month's report, the year of the year's story. Morning needs none." }),
   })
   .openapi("LineRequest");
@@ -262,6 +262,16 @@ export const WorldView = z
         grade: z.enum(["A", "B", "C"]).openapi({ description: "A class today would get this grade (last night's sleep)" }),
         gain: z.object({ A: z.number().int(), B: z.number().int(), C: z.number().int() }),
         moodToGo: z.number().int().openapi({ description: "Kept for older phones: always 0, it never refuses to go" }),
+        pick: z
+          .object({
+            kind: z.enum(["study", "work", "home"]),
+            id: z.string().nullable(),
+            hours: z.number().int().nullable(),
+            why: z.enum(["slept_well", "next_job", "earn", "low", "done"]),
+          })
+          .nullable()
+          .optional()
+          .openapi({ description: "Where it would like to go today, and why (docs/design/48): a suggestion, null while it's out" }),
       })
       .optional()
       .openapi({ description: "The notice board: jobs, classes and what going out costs" }),

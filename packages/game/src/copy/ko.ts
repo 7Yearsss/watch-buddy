@@ -30,6 +30,7 @@ export const ko: Record<string, string> = {
   "variant.shadow": "그림자",
   "variant.dragon": "드래곤",
   "form.leafcat": "새싹냥", "form.capybara": "카피바라", "form.squirrel": "붉은다람", "form.tit": "박새", "form.owl": "흰올빼미", "form.moth": "얼음나방", "form.bear": "바위곰", "form.badger": "오소리", "form.ringtail": "링테일", "form.rhino": "코뿔뿔", "form.armadillo": "용암갑", "form.whirl": "모래회오리", "form.tidedragon": "조수룡", "form.scaledragon": "보라비늘룡", "form.lavadillo": "용암아르마딜로", "form.voltfox": "번개여우", "form.shadewolf": "그림자늑대",
+  "job.courier": "배달", "job.shop": "가게 보기", "job.porter": "짐 나르기", "job.guide": "길잡이",
   "stat.hp": "체력",
   "stat.recovery": "회복",
   "stat.attack": "공격",

@@ -133,6 +133,7 @@ struct OutingSheet: View {
                     TripCard(model: model)
                         .transition(.opacity.combined(with: .scale(scale: 0.97)))
                 } else if let w, w.board != nil {
+                    if let p = w.board?.pick { pickCard(kind: p.kind.rawValue, id: p.id, hours: p.hours, why: p.why.rawValue).transition(.opacity) }
                     work(w).guideAnchor("work")
                     study(w).guideAnchor("study")
                     if let places = w.places, !places.isEmpty {
@@ -158,6 +159,69 @@ struct OutingSheet: View {
             GuideStep(id: "study", line: "上课：练属性，打架更强"),
         ], key: "board", look: .init(view.display), replay: $guideAgain)
         .islandPanel()
+        .task(id: pickKey) { await loadPickLine() }
+        .onAppear {
+            // The board opens on what it would like to do today.
+            guard let p = w?.board?.pick, let id = p.id else { return }
+            if p.kind.rawValue == "work" { job = id; hours = p.hours ?? hours } else if p.kind.rawValue == "study" { course = id }
+        }
+    }
+
+    // MARK: Today's pick (docs/design/48)
+
+    /// What it said about today, once the server has written it (a stock line until then, or without AI).
+    @State private var pickLine: String?
+
+    private var pickKey: String {
+        guard let p = w?.board?.pick else { return "" }
+        return "\(AppModel.dayString(.now)):\(p.kind.rawValue):\(p.id ?? "")"
+    }
+
+    private func loadPickLine() async {
+        pickLine = nil
+        guard !pickKey.isEmpty, view.aiOk == true else { return }
+        let text = await model.line("pick", key: pickKey)
+        withAnimation(reduceMotion ? nil : Motion.base) { pickLine = text }
+    }
+
+    private func stockLine(kind: String, why: String) -> String {
+        switch (kind, why) {
+        case ("study", "slept_well"): String(localized: "睡得好，想去上课")
+        case ("study", _): String(localized: "想去上课")
+        case ("work", _): String(localized: "想出去打工")
+        case (_, "low"): String(localized: "想在家待着")
+        default: String(localized: "今天够啦")
+        }
+    }
+
+    /// Its line about today, and the one button that does it (the sections below still offer everything).
+    private func pickCard(kind: String, id: String?, hours: Int?, why: String) -> some View {
+        HStack(spacing: 12) {
+            PetFigure(look: .init(view.display), size: 44)
+            Text(verbatim: pickLine ?? stockLine(kind: kind, why: why))
+                .font(.callout)
+                .foregroundStyle(Paper.ink)
+                .fixedSize(horizontal: false, vertical: true)
+                .contentTransition(.opacity)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            if let id, let w {
+                let study = kind == "study"
+                Button {
+                    let action: WorldAction = study
+                        ? .goOut(kind: "study", job: id, hours: w.board?.course.hours ?? 4, todaySteps: model.stepsSoFar ?? 0, lunch: nil)
+                        : .goOut(kind: "work", job: id, hours: hours ?? 4, todaySteps: model.stepsSoFar ?? 0, lunch: nil)
+                    Task { if await model.outing(action) { dismiss() } }
+                } label: {
+                    HStack(spacing: 6) {
+                        PixelIcon(name: study ? Board.coursePixel(id) : "Boot", size: 18)
+                        study ? Text(Board.course(id)) : Text(Board.job(id))
+                    }
+                }
+                .mainButtonSmall()
+                .disabled(busy)
+            }
+        }
+        .paperCard(padding: 12)
     }
 
     // MARK: How it's doing

@@ -16,6 +16,7 @@ export const en: Record<string, string> = {
   "variant.pure": "Pure", "variant.flying": "Flying", "variant.fighting": "Fighting", "variant.ground": "Ground",
   "variant.electric": "Electric", "variant.shadow": "Shadow", "variant.dragon": "Dragon",
   "form.leafcat": "Leafcat", "form.capybara": "Capybara", "form.squirrel": "Redtail", "form.tit": "Tit", "form.owl": "Snowowl", "form.moth": "Frostmoth", "form.bear": "Rockbear", "form.badger": "Badger", "form.ringtail": "Ringtail", "form.rhino": "Rhino", "form.armadillo": "Emberdillo", "form.whirl": "Sandwhirl", "form.tidedragon": "Tidedragon", "form.scaledragon": "Scaledragon", "form.lavadillo": "Lavadillo", "form.voltfox": "Voltfox", "form.shadewolf": "Shadewolf",
+  "job.courier": "Courier", "job.shop": "Shopkeeping", "job.porter": "Porter", "job.guide": "Guide",
   "stat.hp": "Stamina", "stat.recovery": "Recovery", "stat.attack": "Attack", "stat.speed": "Speed", "stat.defense": "Defense",
   "personality.genki": "Bubbly", "personality.tsundere": "Prickly", "personality.gentle": "Gentle", "personality.chuuni": "Dramatic", "personality.chill": "Chill",
   "tactic.aggressive": "Bold", "tactic.balanced": "Steady", "tactic.cautious": "Careful",

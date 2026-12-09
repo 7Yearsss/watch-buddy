@@ -55,6 +55,7 @@ import {
   COURSE_GAIN,
   COURSE_HOURS,
   coursesTaken,
+  todayPick,
   freshNeeds,
   gradeFor,
   JOBS,
@@ -573,6 +574,7 @@ function board(s: GameState, T: (x: Parameters<typeof t>[0]) => string) {
       grade: gradeFor(s),
       gain: { ...COURSE_GAIN },
       moodToGo: 0,
+      pick: todayPick(s, now),
     },
   };
 }
