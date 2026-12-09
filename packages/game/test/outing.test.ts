@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createGame, liveDay, needsAt, worldAct, type GameState } from "../src";
+import { createGame, liveDay, needsAt, WORK_BASE, worldAct, type GameState } from "../src";
 
 const H = 3_600_000;
 const T0 = Date.UTC(2026, 2, 2, 8);
@@ -22,7 +22,7 @@ describe("needs (docs/design/19)", () => {
 });
 
 describe("outings", () => {
-  it("work pays for the walking meanwhile, a bean for coming home, one shift a day", () => {
+  it("work pays for the walking meanwhile, a few beans for coming home, one shift a day", () => {
     let s = game();
     const beans = s.world.beans;
     s = worldAct(s, { action: "go", kind: "work", id: "courier", hours: 4, todaySteps: 1000 }, T0);
@@ -30,15 +30,15 @@ describe("outings", () => {
     expect(() => worldAct(s, { action: "claim", todaySteps: 2000 }, T0 + H)).toThrow(); // not back yet
     s = worldAct(s, { action: "claim", todaySteps: 6500 }, T0 + 4 * H);
     expect(s.world.outing).toBeNull();
-    expect(s.world.back).toMatchObject({ kind: "work", beans: 5 + 1 });
-    expect(s.world.beans).toBe(beans + 6);
+    expect(s.world.back).toMatchObject({ kind: "work", beans: 5 + WORK_BASE });
+    expect(s.world.beans).toBe(beans + 5 + WORK_BASE);
     expect(() => worldAct(s, { action: "go", kind: "work", id: "courier", hours: 1, todaySteps: 6500 }, T0 + 5 * H)).toThrow(); // one a day
   });
 
-  it("left to wait, a shift brings home only its bean; a long walk is capped", () => {
+  it("left to wait, a shift brings home only its base pay; a long walk is capped", () => {
     let s = worldAct(game(), { action: "go", kind: "work", id: "courier", hours: 8, todaySteps: 0 }, T0);
     s = worldAct(s, { action: "claim", todaySteps: 0 }, T0 + 8 * H);
-    expect(s.world.back).toMatchObject({ beans: 1 });
+    expect(s.world.back).toMatchObject({ beans: WORK_BASE });
     s = liveDay(s, day(470));
     s = worldAct(s, { action: "go", kind: "work", id: "courier", hours: 8, todaySteps: 0 }, T0 + 24 * H);
     s = worldAct(s, { action: "claim", todaySteps: 40000 }, T0 + 32 * H);

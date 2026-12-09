@@ -72,7 +72,7 @@ export const JOBS: { id: Job; rate: number; needs: Partial<Record<Course, number
   { id: "guide", rate: 3, needs: { speed: 4, hp: 2 } },
 ];
 /** For coming home at its time. */
-export const WORK_BASE = 1;
+export const WORK_BASE = 4;
 /** The most one shift pays (with the base). */
 export const WORK_MAX = 15;
 export const WORK_HOURS = [1, 4, 8];
