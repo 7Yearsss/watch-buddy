@@ -4360,6 +4360,21 @@
           "scene"
         ]
       },
+      "Moments": {
+        "type": "object",
+        "properties": {
+          "lines": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "A line per moment that may happen today (harvest, classA, work, visitor, trip, water): absent when there's none"
+          }
+        },
+        "required": [
+          "lines"
+        ]
+      },
       "Talk": {
         "type": "object",
         "properties": {
@@ -6505,6 +6520,50 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Line"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or unknown token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No pet yet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/moments": {
+      "post": {
+        "operationId": "petMoments",
+        "summary": "The pet's lines for what may happen today, written ahead in one go (docs/design/48 §6.2)",
+        "description": "One model call a day per language, then kept; each line checked against its own facts. Empty when AI writing is off.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Today's lines",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Moments"
                 }
               }
             }

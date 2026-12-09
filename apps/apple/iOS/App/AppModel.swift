@@ -295,6 +295,34 @@ final class AppModel {
         if let words, !words.isEmpty { Diary.add(date: date, text: words) }
     }
 
+    // MARK: Lines written ahead (docs/design/48 §6.2)
+
+    /// Today's lines for what may happen, by moment; each said once a day, when it happens.
+    private var momentLines: [String: String] = [:]
+    private var momentsDay = ""
+    private var visitorsPrimed = false
+    private var momentsSaid: Set<String> = []
+    /// What it says right now about what just happened; the island shows it over its head (`n` tells repeats apart).
+    struct Said: Equatable { let n: Int; let text: String }
+    var said: Said?
+
+    /// Fetches today's lines once a day (nothing without AI writing).
+    func loadMoments() async {
+        let day = Self.dayString(.now)
+        guard !demo, view?.aiOk == true, momentsDay != day else { return }
+        guard let lines = try? await service.moments() else { return }
+        momentLines = lines
+        momentsDay = day
+        momentsSaid = []
+    }
+
+    /// `moment` just happened: its line, if there's one today and it hasn't been said yet.
+    func moment(_ moment: String) {
+        guard momentsDay == Self.dayString(.now), !momentsSaid.contains(moment), let text = momentLines[moment] else { return }
+        momentsSaid.insert(moment)
+        said = Said(n: (said?.n ?? 0) + 1, text: text)
+    }
+
     /// The pet's own words for a letter (`weekly`, by its date) or a postcard (by when it came home): kept on the phone
     /// once the server has written them. Nil when there's none (no gateway, not Plus, offline).
     func line(_ scene: String, key: String) async -> String? {
@@ -749,6 +777,7 @@ final class AppModel {
         }
         do {
             view = try await service.world(action)
+            if case .harvest = deed { moment("harvest") }
             Analytics.event("world", ["deed": Analytics.kind(action)])
         } catch {
             Analytics.event("world_failed", ["deed": Analytics.kind(action)])
@@ -769,6 +798,9 @@ final class AppModel {
             // off it goes, or back it comes (a touch higher)
             if case .recall = action { JournalSound.world("swoosh", volume: 0.35, rate: 1.15) } else { JournalSound.world("swoosh") }
             await noticeReturn()
+            if case .claim = action, let b = view?.world?.back {
+                moment(b.kind.rawValue == "work" ? "work" : b.grade?.rawValue == "A" ? "classA" : "")
+            }
             Analytics.event("outing", ["action": Analytics.kind(action)])
             return true
         } catch {
@@ -826,6 +858,7 @@ final class AppModel {
             defer { busy = nil }
             guard let v = try? await service.world(.mail(todaySteps: stepsSoFar ?? 0)) else { return }
             view = v
+            moment("trip")
             Analytics.event("trip", ["action": "mail"])
         }
     }
@@ -939,6 +972,7 @@ final class AppModel {
 
     /// Steps so far today, for the wish's progress. Local only.
     func refreshToday() async {
+        await loadMoments()
         guard !demo, HealthReader.isAvailable else { return }
         // New kinds of Health data (breathing, VO2max) need their own yes: asked once, only of players who share Health.
         if view?.calendar.contains(where: { $0.steps != nil }) == true, await reader.needsAsking() {
@@ -998,7 +1032,11 @@ final class AppModel {
                                              keepsakes: Self.keepsakeGuests(w))
         let now = Calendar.current.dateComponents([.hour, .minute], from: .now)
         let hour = Double(now.hour ?? 0) + Double(now.minute ?? 0) / 60
-        visitorsToday = RulesEngine.shared.visits(input).filter { $0.hour <= hour }
+        let came = RulesEngine.shared.visits(input).filter { $0.hour <= hour }
+        // someone new turned up while the app was open (not the ones already here when it opened)
+        if visitorsPrimed, came.count > visitorsToday.count { moment("visitor") }
+        visitorsPrimed = true
+        visitorsToday = came
     }
 
     private func act(_ id: String, _ work: @escaping () async throws -> PetView?) async {

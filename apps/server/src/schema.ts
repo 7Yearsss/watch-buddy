@@ -73,6 +73,9 @@ export const LineBody = z
   })
   .openapi("LineRequest");
 export const LineView = z.object({ text: z.string().nullable().openapi({ description: "The pet's line for today, or null: nothing extra to show" }) }).openapi("Line");
+export const MomentsView = z
+  .object({ lines: z.record(z.string(), z.string()).openapi({ description: "A line per moment that may happen today (harvest, classA, work, visitor, trip, water): absent when there's none" }) })
+  .openapi("Moments");
 export const TalkBody = z.object({ text: z.string().trim().min(1).max(500) }).openapi("TalkRequest");
 const TalkNoteView = z.object({
   id: z.string(),

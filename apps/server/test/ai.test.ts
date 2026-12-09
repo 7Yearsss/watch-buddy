@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { fake } from "./fake";
-import { check, heavyReply, isHeavy, prompt, say, type Gateway } from "../src/ai";
+import { check, heavyReply, isHeavy, moments, prompt, say, type Gateway } from "../src/ai";
 import { createApp } from "../src/app";
 import { memoryStore } from "../src/store";
 
@@ -459,5 +459,22 @@ describe("namedDay", () => {
     expect(namedDay("I have a marathon this Sunday!", t)).toBe("2027-04-04");
     expect(namedDay("next Monday I start", t)).toBe("2027-04-05");
     expect(namedDay("我在学吉他", t)).toBeNull();
+  });
+});
+
+describe("moments written ahead (docs/design/48 §6.2)", () => {
+  it("keeps one checked line per moment asked for, and drops the rest", async () => {
+    const gw = fake(async (system, user) => {
+      expect(system).toContain("JSON");
+      expect(user).toContain("harvest");
+      return JSON.stringify({ lines: { harvest: "胡萝卜熟啦，我拔出来了！", water: "咕嘟咕嘟，好喝", visitor: "来了 99 位客人", extra: "多出来的" } });
+    });
+    const lines = await moments(gw, "genki", { harvest: { 事: "刚收了菜", 菜: ["胡萝卜"] }, water: { 事: "一起喝水" }, visitor: { 事: "有小伙伴来" } }, "zh");
+    expect(lines).toEqual({ harvest: "胡萝卜熟啦，我拔出来了！", water: "咕嘟咕嘟，好喝" }); // 99 wasn't given; extra wasn't asked
+  });
+
+  it("nothing without a gateway or when the answer isn't the shape", async () => {
+    expect(await moments(undefined, "genki", { water: { 事: "x" } })).toEqual({});
+    expect(await moments(fake(async () => "随便说说"), "genki", { water: { 事: "x" } })).toEqual({});
   });
 });

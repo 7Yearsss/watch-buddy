@@ -13,6 +13,9 @@ import {
   migrate,
   giftFor,
   giveFromPocket,
+  gradeFor,
+  studiedToday,
+  workedToday,
   msg,
   todayPick,
   POCKET_GIFTS,
@@ -73,7 +76,7 @@ import {
 } from "@pulseling/game";
 import { hashToken, newToken } from "./auth";
 import { AppleProofError, verifyIdentityToken, verifyNotice, verifyTransaction, type AppleKeys, type AppStoreNotice, type AppStoreTransaction } from "./apple";
-import { AiBody, Beacon, LineBody, LineView, NoteBody, ProfileBody, ReportBody, ReportView, TalkBody, TalkView, TalkNotes, TalkHistory, Account, ApiError, ConfigBody, PublicConfig, Charge, ChatBody, DayResponse, DayUpload, EvolveBody, LoadoutBody, NewGame, PetView, TargetBody, AddFriendBody, DefenceBody, GiftQuery, GiftPickBody, FriendsView, NameBody, ReactBody, SparBody, SparOutcome } from "./schema";
+import { AiBody, Beacon, LineBody, LineView, MomentsView, NoteBody, ProfileBody, ReportBody, ReportView, TalkBody, TalkView, TalkNotes, TalkHistory, Account, ApiError, ConfigBody, PublicConfig, Charge, ChatBody, DayResponse, DayUpload, EvolveBody, LoadoutBody, NewGame, PetView, TargetBody, AddFriendBody, DefenceBody, GiftQuery, GiftPickBody, FriendsView, NameBody, ReactBody, SparBody, SparOutcome } from "./schema";
 import { friendsView, nameOf, namesOf, TOGETHER_GOAL, togetherKey, weekSteps, record, sparSummary, type StoredSpar } from "./friends";
 import { squadView, SQUAD_MAX } from "./squads";
 import { privacyPage, supportPage } from "./legal";
@@ -82,7 +85,7 @@ import { FriendIsland } from "./schema";
 import { RestBody, TopperBody, SkyBody, CatchBody, CatchOutcome, GiftOpened, PartnerBody, SquadInviteBody, SquadJoinBody, SquadView, TitleBody } from "./schema";
 import type { DayRow, Store, TalkNote, TalkTurn } from "./store";
 import { islandView, petView, weeks } from "./view";
-import { say, talk, replyLang, inLang, MEMORABLE, namedDay, profile as profileOf, isHeavy, heavyReply, type Facts, type Gateway, type Lang, type Promise_ } from "./ai";
+import { moments as momentLines, say, talk, replyLang, inLang, MEMORABLE, namedDay, profile as profileOf, isHeavy, heavyReply, type Facts, type Gateway, type Lang, type Promise_ } from "./ai";
 import { commandOnly } from "./tools";
 import { keepTurnsFrom, keywords, pickNotes, pickRecall, profileDue, RECALL, sameNote, type MemoryOp } from "./memory";
 
@@ -786,6 +789,40 @@ export function createApp(deps: Deps) {
       await store.putLine(userId, key, lineScene, text ?? "");
       if (text && recall) await store.putLine(userId, s.today, "recall", recall.note.id);
       return c.json({ text }, 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: "post",
+      path: "/v1/moments",
+      operationId: "petMoments",
+      summary: "The pet's lines for what may happen today, written ahead in one go (docs/design/48 §6.2)",
+      description: "One model call a day per language, then kept; each line checked against its own facts. Empty when AI writing is off.",
+      ...authed,
+      responses: { 200: json(MomentsView, "Today's lines"), 401: errors[401], 404: errors[404] },
+    }),
+    async (c) => {
+      const userId = c.get("userId");
+      const lang = c.get("locale");
+      const s = (await load(userId)).state;
+      const scene = `moments:${lang}`;
+      const kept = await store.getLine(userId, s.today, scene);
+      if (kept !== null) return c.json({ lines: kept ? (JSON.parse(kept) as Record<string, string>) : {} }, 200);
+      if (!deps.gateway || s.aiOk !== true) return c.json({ lines: {} }, 200);
+      const w = s.world;
+      const crops = [...new Set(w.plots.filter((p) => p).map((p) => t(itemMsg(p!.crop), lang)))];
+      const events: Record<string, Facts> = {
+        water: { 事: "主人刚和你一起喝了一杯水" },
+        visitor: { 事: "有一位小伙伴来岛上做客了" },
+      };
+      if (crops.length) events.harvest = { 事: "刚从菜园收了菜", 菜: crops };
+      if (!studiedToday(s) && gradeFor(s) === "A") events.classA = { 事: "上完课回来，拿了 A", 为什么: "昨晚睡得好" };
+      if (!workedToday(s)) events.work = { 事: "打工回来了，带回了心跳豆" };
+      if (w.trip) events.trip = { 事: "旅行路上寄回了一张明信片", 去: DEST_NAMES[w.trip.dest] ?? w.trip.dest };
+      const lines = await momentLines(deps.gateway, s.pet.personality, events, lang);
+      await store.putLine(userId, s.today, scene, Object.keys(lines).length ? JSON.stringify(lines) : "");
+      return c.json({ lines }, 200);
     },
   );
 

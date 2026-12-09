@@ -215,6 +215,15 @@ public struct PulselingService: Sendable {
         }
     }
 
+    /// Its lines for what may happen today (harvest, classA, work, visitor, trip, water), written ahead in one go.
+    public func moments() async throws -> [String: String] {
+        switch try await client.petMoments() {
+        case .ok(let r): return try r.body.json.lines.additionalProperties
+        case .undocumented(let status, _): throw PulselingError.server(status: status)
+        case let other: throw PulselingError.rejected("\(other)")
+        }
+    }
+
     /// Say something to the pet (Plus). The answer is nil when it didn't catch that (not counted); `heavy` marks the fixed,
     /// gentle answer to heavy words, which never reached the model.
     public func talk(_ text: String) async throws -> Talk {

@@ -179,7 +179,7 @@ const SELF_TITLE = /guardian|legendary|守护者|守護者|传说中的|傳說�
 /** A line in English runs about three times as long as the same line in Chinese; Japanese and Korean about one and a half. */
 const ROOM: Record<Lang, number> = { zh: 1, "zh-Hant": 1, en: 2.8, ja: 1.6, ko: 1.6 };
 
-export type Scene = "morning" | "postcard" | "weekly" | "insight" | "battle" | "visit" | "talk" | "month" | "year" | "pick";
+export type Scene = "morning" | "postcard" | "weekly" | "insight" | "battle" | "visit" | "talk" | "month" | "year" | "pick" | "moment";
 
 /** What happened, as plain values. The model may only use what's here; numbers in its line must come from here. */
 export type Fact = string | number | boolean | null | undefined | Fact[] | { [key: string]: Fact };
@@ -199,6 +199,7 @@ const SCENES: Record<Scene, { ask: string; max: number }> = {
   battle: { ask: "这是你和对手打完一场之后的一句话：说说打得怎么样，可以提到最得意的一招、对手的名字、险不险。赢了不骄傲，输了不丧气，不要提到“主人”以外的事。", max: 30 },
   visit: { ask: "这是你看着昨天来做客的一位小伙伴时说的一句话：它是谁、吃了什么、留下了什么、是不是又来了。不要说它说了什么，只说你看到的。", max: 30 },
   talk: { ask: "", max: 60 },
+  moment: { ask: "", max: 24 },
   pick: { ask: "这是你跟主人商量今天想做什么的一句话：说你想去做“想做”里的事，原因只用“为什么”里给的，像商量，不催，不命令；如果“想做”是在家，就说想在家待着，吃点东西、让主人陪陪。", max: 30 },
   insight: {
     ask: "这是你对主人这一周的一句观察：事实里有这周和上周的几项平均。挑变化最明显的一项，对比上周说一句。只说看到的，不评价好坏，不给建议，不催促；差不多就说差不多。",
@@ -315,6 +316,33 @@ export async function say(gateway: Gateway | undefined, scene: Scene, personalit
     if (line && inLang(line, lang, namesIn(facts))) return line;
   }
   return null;
+}
+
+/**
+ * Lines written ahead for what may happen today (docs/design/48 §6.2, tier 1): one call a day, a line per moment,
+ * each checked against its own facts; the phone says the one that fits the moment it happens, without waiting.
+ */
+export async function moments(gateway: Gateway | undefined, personality: string, events: Record<string, Facts>, lang: Lang = "zh"): Promise<Record<string, string>> {
+  const names = Object.keys(events);
+  if (!gateway || !names.length) return {};
+  const system = [
+    "你是主人手表和手机里的一只像素小宠物。下面每一件事，都是今天可能发生的事。为每件事写一句：这件事刚刚发生时，你当场脱口而出的话，用第一人称对主人说。",
+    `你的性格：${PERSONA[personality] ?? PERSONA.gentle}。`,
+    `每句不超过 ${SCENES.moment.max} 个字，不用表情符号，不用引号，不换行。几句话各不相同，不要都用同一个开头。`,
+    REPLY_IN[lang],
+    "只能根据每件事自己的“事实”说；不要编造数字或没发生的事；数字只能用事实里出现的。",
+    "不评价主人的身体，不给任何健康、医疗或减肥建议，不催促，不责备。不要提到你是 AI 或模型。",
+    `只回答一个 JSON 对象：{"lines": {"事件名": "一句话"}}，事件名用下面给的原样，一件事一句。`,
+  ].join("\n");
+  const user = `事件：${JSON.stringify(events)}`;
+  const out = await gateway.object(z.object({ lines: z.record(z.string(), z.string()) }), system, user);
+  const lines = out && "value" in out ? out.value.lines : {};
+  const kept: Record<string, string> = {};
+  for (const name of names) {
+    const line = check("moment", lines[name] ?? null, events[name]!, lang);
+    if (line && inLang(line, lang, namesIn(events[name]!))) kept[name] = line;
+  }
+  return kept;
 }
 
 // ---- Talking with the pet (docs/design/24) ----

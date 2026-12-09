@@ -113,6 +113,8 @@ struct WorldHome: View {
             try? await Task.sleep(for: .seconds(3))
             grewSeen = date
         }
+        // A line written ahead for what just happened (a harvest, a class back with an A…), over its head.
+        .onChange(of: model.said) { _, s in if let s { engine?.murmur(s.text) } }
         .onChange(of: model.pendingVisit) { _, id in
             guard let id, let f = model.friends?.friends.first(where: { $0.id == id }) else { return }
             model.pendingVisit = nil
