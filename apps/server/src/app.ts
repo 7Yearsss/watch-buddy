@@ -457,6 +457,7 @@ export function createApp(deps: Deps) {
         : b.action === "stow" ? { action: "stow", id: need(b.id) }
         : b.action === "pet" ? { action: "pet" }
         : b.action === "bathe" ? { action: "bathe" }
+        : b.action === "drink" ? { action: "drink" }
         : b.action === "go" ? { action: "go", kind: need(b.kind), id: need(b.job), hours: b.hours ?? 0, todaySteps: steps, lunch: b.lunch ?? null }
         : b.action === "recall" ? { action: "recall", todaySteps: steps }
         : b.action === "claim" ? { action: "claim", todaySteps: steps }

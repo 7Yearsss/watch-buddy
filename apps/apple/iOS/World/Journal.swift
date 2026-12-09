@@ -132,6 +132,7 @@ struct WorldHome: View {
             }
         }
         .overlay(alignment: .bottomTrailing) { if visit == nil { pocketButton.animation(Motion.pop, value: view.world?.pocket.isEmpty ?? true) } }
+        .overlay(alignment: .bottomTrailing) { if visit == nil { waterButton } }
         .overlay(alignment: .bottom) { if visit == nil { talkButton } }
         .sheet(isPresented: $talkShown) {
             TalkSheet(model: model, view: model.view ?? view)
@@ -382,6 +383,34 @@ struct WorldHome: View {
 
     /// What's in the pocket, by the book in the other corner; it bounces when something goes in.
     @ViewBuilder
+    /// It would like a drink with you (docs/design/48, H): a cup over the pocket now and then in the day; a tap drinks
+    /// one together. Never a count of what's not been drunk.
+    private var waterButton: some View {
+        TimelineView(.periodic(from: .now, by: 60)) { ctx in
+            let show = model.thirsty(at: ctx.date) && !roomShown
+            ZStack {
+                if show {
+                    Button { Task { await model.drink() } } label: {
+                        VStack(spacing: 2) {
+                            PixelIcon(name: "Water", size: 24)
+                                .phaseAnimator([0.0, -4, 0], trigger: ctx.date) { c, y in c.offset(y: reduceMotion ? 0 : y) } animation: { _ in .spring(duration: 0.4, bounce: 0.4) }
+                            Text("一起喝").font(.caption2.weight(.semibold)).foregroundStyle(Paper.ink)
+                        }
+                        .frame(width: 56, height: 56)
+                    }
+                    .buttonStyle(PressScale())
+                    .glassCircle()
+                    .sensoryFeedback(.success, trigger: view.world?.cups?.n ?? 0)
+                    .transition(.scale(scale: 0.6).combined(with: .opacity))
+                    .accessibilityLabel(Text("一起喝"))
+                }
+            }
+            .animation(reduceMotion ? Motion.base : Motion.pop, value: show)
+            .padding(.trailing, 18)
+            .padding(.bottom, 76)
+        }
+    }
+
     private var pocketButton: some View {
         let n = (view.world?.pocket ?? []).reduce(0) { $0 + $1.count }
         if view.world != nil {

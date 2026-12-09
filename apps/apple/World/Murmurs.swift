@@ -18,6 +18,11 @@ enum Murmurs {
         [String(localized: "想洗个澡"), String(localized: "身上痒痒的")].randomElement()!
     }
 
+    /// A cup of water with you.
+    static func drink() -> String {
+        [String(localized: "咕嘟咕嘟"), String(localized: "好喝！"), String(localized: "一起喝真好")].randomElement()!
+    }
+
     static func touched() -> String {
         [String(localized: "嘿嘿"), String(localized: "再摸摸"), String(localized: "好痒"), String(localized: "喜欢")].randomElement()!
     }

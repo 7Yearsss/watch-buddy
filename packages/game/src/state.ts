@@ -1328,6 +1328,8 @@ export interface WorldState {
   /** Residents greeted today, and places today's keepsake was picked up from. */
   greeted?: { date: string; ids: string[] };
   gathered?: { date: string; lands: string[] };
+  /** Cups of water drunk with it today (docs/design/48, H): the time of the last one too. */
+  drank?: { date: string; n: number; at: number };
   /** Last night's line at the pond (fishing.ts), and the fish caught so far, one of each, in the room's tank. */
   rod?: Rod | null;
   tank?: string[];
@@ -1343,6 +1345,13 @@ export const WORLD_ITEMS = ["seed", "star", "clover", "shell", "acorn", "berry",
 export const SHOP: { item: string; price: number }[] = [{ item: "seed", price: 2 }, ...LURE_ITEMS.filter((i) => i.price).map((i) => ({ item: i.id, price: i.price! }))];
 /** Steps from seed to harvest; the crop changes look at a third and two thirds. */
 export const GROW_STEPS = 1500;
+/** Drinking water with it (docs/design/48, H). */
+export const CUPS_MAX = 8;
+export const CUP_MOOD = 4;
+/** The first this many cups a day also water the garden, each worth this much walking to the crops. */
+export const WATERINGS = 3;
+export const WATER_STEPS = 150;
+export const cupsToday = (s: GameState) => (s.world.drank?.date === s.today ? s.world.drank.n : 0);
 export const PLOTS = 6;
 export const DIGS_PER_DAY = 3;
 export const PLACED_MAX = 24;
@@ -1524,6 +1533,7 @@ export type WorldAction =
   | { action: "stow"; id: number }
   | { action: "pet" }
   | { action: "bathe" }
+  | { action: "drink" }
   | { action: "go"; kind: "work" | "study"; id: string; hours: number; todaySteps: number; lunch?: string | null }
   | { action: "recall"; todaySteps: number }
   | { action: "claim"; todaySteps: number }
@@ -1602,6 +1612,16 @@ export function worldAct(prev: GameState, a: WorldAction, now = Date.now()): Gam
     case "bathe":
       bumpNeeds(s, now, { clean: 100 });
       break;
+    case "drink": {
+      // A cup of water with it (docs/design/48, H): a little mood each, and the first few water the garden too (the
+      // crops get on by WATER_STEPS of walking). Never more than CUPS_MAX a day: drinking more gives nothing more.
+      const n = cupsToday(s);
+      if (n >= CUPS_MAX) throw new WorldRefusal("enough");
+      w.drank = { date: s.today, n: n + 1, at: now };
+      bumpNeeds(s, now, { mood: CUP_MOOD });
+      if (n < WATERINGS) for (const p of w.plots) if (p) p.at -= WATER_STEPS;
+      break;
+    }
     case "go":
     case "recall":
     case "claim":

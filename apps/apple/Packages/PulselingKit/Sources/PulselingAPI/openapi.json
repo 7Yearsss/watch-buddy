@@ -2984,6 +2984,30 @@
             "type": "integer",
             "description": "How many more things it can eat today (snacks and crops share it)"
           },
+          "cups": {
+            "type": "object",
+            "properties": {
+              "n": {
+                "type": "integer"
+              },
+              "max": {
+                "type": "integer"
+              },
+              "at": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "When the last one was (ms), today"
+              }
+            },
+            "required": [
+              "n",
+              "max",
+              "at"
+            ],
+            "description": "Cups of water drunk with it today (world action drink; docs/design/48 H)"
+          },
           "landmarks": {
             "type": "array",
             "items": {
@@ -3941,6 +3965,7 @@
               "stow",
               "pet",
               "bathe",
+              "drink",
               "go",
               "recall",
               "claim",

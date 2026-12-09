@@ -785,6 +785,27 @@ final class AppModel {
         }
     }
 
+    // MARK: A cup of water with it (docs/design/48, H)
+
+    /// It would like a drink with you: in the day, under the day's cups, an hour and a half since the last one.
+    func thirsty(at date: Date = .now) -> Bool {
+        guard !demo, let c = view?.world?.cups, c.n < c.max else { return false }
+        let hour = Calendar.current.component(.hour, from: date)
+        guard (9..<21).contains(hour) else { return false }
+        guard let at = c.at else { return true }
+        return date.timeIntervalSince1970 * 1000 - at > 90 * 60_000
+    }
+
+    /// Drinks with you: its line for it (written ahead, else a stock one) and the server's new state.
+    func drink() async {
+        let before = said?.n
+        moment("water")
+        if said?.n == before { said = Said(n: (said?.n ?? 0) + 1, text: Murmurs.drink()) }
+        JournalSound.world("boop", volume: 0.35)
+        if let v = try? await service.world(.drink) { view = v }
+        Analytics.event("drink")
+    }
+
     // MARK: Out from the notice board (docs/design/19)
 
     /// Out to work or to class, called back, or home at its time. Going out tells the phone when to say it's back.
