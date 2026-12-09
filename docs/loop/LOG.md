@@ -7,4 +7,5 @@
 | 3 | 12-10 00:55 | 审：真引导页失败路径、Plus 入口与用完对话、权益是否兑现、删除确认 → 都通，空转 | docs/loop/* | 31ee6ed | apple d3ab2ed 绿（含 1、2 轮） | P2 28 处玻璃样式（待你定） |
 | 4 | 12-10 01:12 | 回到前台时今天的数据刷新两次（RootView + becameActive 并发，双读 HealthKit 28 天）→ 只留一次 | iOS/App/RootView.swift, docs/loop/* | 0341d7d | rerun 后绿 |
 | 5 | 12-10 01:33 | 审：崩溃点（强制下标/fatalError）、隐私清单覆盖、天气位置精度 → 都通，空转 | docs/loop/* | f147138 | — | — |
-| 6 | 12-10 01:55 | 离线打开显示缓存后，联网回到 App 不重新拉宠物/好友/活动、不启动 Plus 监听 → 回前台补跑 start() | iOS/App/AppModel.swift, docs/loop/* | 见下一轮 | 推送后看 apple | — |
+| 6 | 12-10 01:55 | 离线打开显示缓存后，联网回到 App 不重新拉宠物/好友/活动、不启动 Plus 监听 → 回前台补跑 start() | iOS/App/AppModel.swift, docs/loop/* | e47ad4f | push 被 17:59 的 dispatch 取消，由该 dispatch 覆盖 | — |
+| 7 | 12-10 02:16 | 审：回访路径（早晨卡看完能从手账今天页再打开）→ 通，空转 | docs/loop/* | 见下一轮 | — | P2 App 一直开着跨过午夜，今天的步数要回前台才换天 |
