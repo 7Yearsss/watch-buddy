@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// The island's talk button (docs/design/43 §9). Tap: the talk sheet, every line so far. Hold: say it straight to the
 /// pet, the way a voice message is held down — what it hears shows above the button as it comes; slide up-left to
@@ -26,6 +27,12 @@ struct HoldToTalk: View {
     @State private var touched = 0
     @State private var began = 0
     @State private var finished = 0
+    /// 0…1 while the finger is down and it is getting ready to listen: a ring fills and the phone ticks faster and
+    /// harder, like a pull to refresh, then it thumps as listening starts.
+    @State private var charge: CGFloat = 0
+    @State private var ticker = Ticker()
+    /// How far toward a corner the finger has come, in steps: each new step ticks, firmer the nearer it is.
+    @State private var step = 0
     @GestureState private var down = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -36,9 +43,11 @@ struct HoldToTalk: View {
     private static let side: CGFloat = 28
     /// With the permissions given, the microphone opens as the finger lands (like a voice message) and the panel shows
     /// a beat later; let go soon after with nothing said and it was a tap. The first time, it waits `holdAfter` before asking.
-    private static let holdAfter = 0.2
-    private static let panelAfter = 0.15
-    private static let tapUnder = 0.35
+    private static let holdAfter = 0.3
+    private static let panelAfter = 0.3
+    private static let tapUnder = 0.4
+    /// Ticks while it gets ready: this many, closer together and harder toward the end.
+    private static let ticks = 9
     /// One spring for every change of the button's state, so pressing, growing and letting go read as one motion,
     /// and a change half-way through carries on from where it is.
     private static let spring = Animation.spring(response: 0.3, dampingFraction: 0.72)
@@ -61,8 +70,7 @@ struct HoldToTalk: View {
                 }
             }
             .sensoryFeedback(.impact(weight: .light, intensity: 0.6), trigger: touched)
-            .sensoryFeedback(.impact(weight: .medium), trigger: began)
-            .sensoryFeedback(.selection, trigger: zone)
+            .sensoryFeedback(.impact(weight: .heavy), trigger: began)
             .sensoryFeedback(.success, trigger: finished)
             .onDisappear { voice.stop() }
             .accessibilityElement()
@@ -82,6 +90,13 @@ struct HoldToTalk: View {
                 .scaleEffect(holding ? (still ? 1.2 : 1.12 + voice.level * 0.5) : 0.7)
                 .opacity(holding ? 1 : 0)
                 .animation(.easeOut(duration: 0.12), value: voice.level)
+            // getting ready: a ring fills around the button with the ticks
+            Circle()
+                .trim(from: 0, to: charge)
+                .stroke(Palette.accent, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+                .frame(width: 60, height: 60)
+                .opacity(charge > 0 && !holding ? 1 : 0)
             ZStack {
                 if holding {
                     Image(systemName: "waveform")
@@ -118,6 +133,14 @@ struct HoldToTalk: View {
         return up * out
     }
 
+    /// 0…1 toward a corner, for the ticks (felt even with reduced motion).
+    private func reach(_ z: Zone) -> CGFloat {
+        guard holding else { return 0 }
+        let up = min(1, max(0, -drag.height / Self.rise))
+        let out = min(1, max(0, (z == .cancel ? -drag.width : drag.width) / Self.side))
+        return up * out
+    }
+
     // MARK: The touch
 
     private var press: some Gesture {
@@ -132,17 +155,27 @@ struct HoldToTalk: View {
                     early = quick
                     // listening from the first instant, so nothing said at once is lost
                     if quick { Task { _ = await voice.start() } }
-                    Task {
-                        try? await Task.sleep(for: .seconds(quick ? Self.panelAfter : Self.holdAfter))
-                        if down, !drifted, !holding, canHold { begin() }
-                    }
+                    if canHold { charging(for: quick ? Self.panelAfter : Self.holdAfter) }
                 }
                 let t = g.translation
-                if !holding, hypot(t.width, t.height) > 12 { drifted = true }
+                if !holding, hypot(t.width, t.height) > 12, !drifted {
+                    drifted = true
+                    withAnimation(Motion.fast) { charge = 0 }
+                }
                 guard holding else { return }
                 drag = t
                 let z: Zone? = t.height < -Self.rise && abs(t.width) > Self.side ? (t.width < 0 ? .cancel : .send) : nil
-                if z != zone { withAnimation(Self.spring) { zone = z } }
+                // on the way to a corner: a tick each step, firmer as it nears; landing in it, the firmest
+                let p = max(reach(.cancel), reach(.send))
+                let s = Int(p * 6)
+                if z == nil, s != step {
+                    if s > step { ticker.tick(0.3 + 0.5 * p) }
+                    step = s
+                }
+                if z != zone {
+                    if z != nil { ticker.tick(1) }
+                    withAnimation(Self.spring) { zone = z }
+                }
             }
             .onEnded { _ in
                 let held = downAt.map { Date.now.timeIntervalSince($0) } ?? 0
@@ -161,7 +194,30 @@ struct HoldToTalk: View {
 
     private enum End { case send, cancel, none }
 
+    /// The finger is down and it can be held: the ring fills over `time` while the phone ticks, faster and harder
+    /// toward the end; a lift or a slide stops it, and the full ring is the hold beginning.
+    private func charging(for time: Double) {
+        ticker.prepare()
+        charge = 0
+        withAnimation(.linear(duration: time)) { charge = 1 }
+        Task {
+            let n = Self.ticks
+            // gaps shrink toward the end (the last ones come close together): the k-th tick at time·(k/n)^0.7
+            var at = 0.0
+            for k in 1...n {
+                let next = time * pow(Double(k) / Double(n), 0.7)
+                try? await Task.sleep(for: .seconds(next - at))
+                at = next
+                guard down, !drifted, !holding else { break }
+                ticker.tick(0.25 + 0.6 * CGFloat(k) / CGFloat(n))
+            }
+            if down, !drifted, !holding, canHold { begin() } else if !holding { withAnimation(Motion.fast) { charge = 0 } }
+        }
+    }
+
     private func begin() {
+        step = 0
+        charge = 0
         drag = .zero
         zone = nil
         sent = nil
@@ -203,7 +259,9 @@ struct HoldToTalk: View {
             holding = false
             zone = nil
             drag = .zero
+            charge = 0
         }
+        step = 0
     }
 
     // MARK: What shows while holding
@@ -284,5 +342,18 @@ struct HoldToTalk: View {
                 .overlay(Capsule().strokeBorder(on ? .clear : ChipPaper.rim, lineWidth: 1))
         }
         .animation(Self.spring, value: on)
+    }
+}
+
+/// Short, crisp taps whose strength can change from one to the next (a ramp of them reads as "getting there").
+@MainActor
+final class Ticker {
+    private let rigid = UIImpactFeedbackGenerator(style: .rigid)
+
+    func prepare() { rigid.prepare() }
+
+    func tick(_ intensity: CGFloat) {
+        rigid.impactOccurred(intensity: min(1, max(0.1, intensity)))
+        rigid.prepare()
     }
 }
