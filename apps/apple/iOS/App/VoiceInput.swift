@@ -19,6 +19,11 @@ final class VoiceInput {
     /// and the island asks on every redraw).
     static let available: Bool = SFSpeechRecognizer()?.supportsOnDeviceRecognition == true
 
+    /// Both permissions already given: it can start the moment a finger is down, without a prompt.
+    static var ready: Bool {
+        SFSpeechRecognizer.authorizationStatus() == .authorized && AVAudioApplication.shared.recordPermission == .granted
+    }
+
     /// Starts listening (asking for the microphone and speech recognition the first time); false if it can't.
     func start() async -> Bool {
         guard !listening else { return false }

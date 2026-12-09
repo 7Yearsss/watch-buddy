@@ -16,6 +16,8 @@ struct HoldToTalk: View {
     /// The finger is down, from when, and whether it has moved off (no hold then).
     @State private var downAt: Date?
     @State private var drifted = false
+    /// The microphone was opened as the finger landed (the permissions were already given).
+    @State private var early = false
     /// What was just sent, rising away from the button.
     @State private var flown: String?
     @State private var began = 0
@@ -28,7 +30,11 @@ struct HoldToTalk: View {
     /// How far up and to the side the finger goes to be in a corner.
     private static let rise: CGFloat = 40
     private static let side: CGFloat = 28
+    /// With the permissions given, the microphone opens as the finger lands (like a voice message) and the panel shows
+    /// a beat later; let go before `tapUnder` and it was a tap. The first time, it waits `holdAfter` before asking.
     private static let holdAfter = 0.2
+    private static let panelAfter = 0.12
+    private static let tapUnder = 0.25
 
     var body: some View {
         PixelIcon(name: "Talk", size: 30)
@@ -57,7 +63,7 @@ struct HoldToTalk: View {
                 Task {
                     try? await Task.sleep(for: .milliseconds(80))
                     downAt = nil
-                    if holding { end(.none) }
+                    if holding { end(.none) } else { voice.stop() }
                 }
             }
             .sensoryFeedback(.impact(weight: .medium), trigger: began)
@@ -79,8 +85,12 @@ struct HoldToTalk: View {
                 if downAt == nil {
                     downAt = .now
                     drifted = false
+                    let quick = canHold && VoiceInput.ready
+                    early = quick
+                    // listening from the first instant, so nothing said at once is lost
+                    if quick { Task { _ = await voice.start() } }
                     Task {
-                        try? await Task.sleep(for: .seconds(Self.holdAfter))
+                        try? await Task.sleep(for: .seconds(quick ? Self.panelAfter : Self.holdAfter))
                         if down, !drifted, !holding, canHold { begin() }
                     }
                 }
@@ -91,11 +101,14 @@ struct HoldToTalk: View {
                 if z != zone { withAnimation(Motion.fast) { zone = z } }
             }
             .onEnded { g in
+                let held = downAt.map { Date.now.timeIntervalSince($0) } ?? 0
                 defer { downAt = nil }
-                if holding {
+                if holding, held >= Self.tapUnder {
                     end(zone == .cancel ? .cancel : .send)
-                } else if !drifted {
-                    onTap()
+                } else {
+                    // a tap (or a slide off before it was a hold): whatever the microphone caught is dropped
+                    if holding { end(.none) } else { voice.stop() }
+                    if !drifted { onTap() }
                 }
             }
     }
@@ -106,8 +119,10 @@ struct HoldToTalk: View {
         withAnimation(Motion.pop) { holding = true }
         zone = nil
         began += 1
+        // already opened as the finger landed; otherwise the first hold asks for the microphone, and if it can't
+        // listen, the sheet's box is the way to say it
+        guard !early else { return }
         Task {
-            // the first hold asks for the microphone; if it can't listen, the sheet's box is the way to say it
             if await voice.start() == false, holding {
                 withAnimation(Motion.base) { holding = false }
                 onTap()
