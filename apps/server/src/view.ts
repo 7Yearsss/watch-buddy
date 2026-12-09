@@ -94,6 +94,7 @@ import {
   prevMonth,
   FREEZE_MAX,
   FREEZE_PRICE,
+  power,
 } from "@pulseling/game";
 import { adultForm, ADULT_FORMS, computeBaseline, ECHO_TYPES, STEP_GROWTH, TYPE_SKILL, WEAKNESS_BONUS, addDays, getSkill, stageThreshold, knownSkills, petStats, petTypes, RARITIES, ALL_WILD, LIKES, LURE_SPOTS, SPOT_STAGE, weeklyEnergy, weeklyEnergyFraction, prepEffects, PREP, chargeOf, WEAK_CHARGE, usualSleep, dayBeans, BEAN_RULES, goodNightAt, workoutMinutes, GUIDE, GUIDE_BEANS, guideOf, readiness, REST_BELOW, bedtimeSpread, trainingLoad, weekStart, sleepMix, VO2_STEP, VO2_BEANS, stimulusLines, grewFrom, formLine, usualRange, STIM_PER_MIN, evolutionEta, dayCounts, daysBetween, bodyWeather, afterTraining } from "@pulseling/engine";
 
@@ -315,6 +316,7 @@ function display(s: GameState, T: (x: Parameters<typeof t>[0]) => string) {
     hatchedOn: p.hatchedOn,
     activeDays: p.activeDays,
     stats: STAT_IDS.map((id) => ({ id, name: T(msg(`stat.${id}`)), value: Math.round(stats[id]) })),
+    power: power(s),
     evolution: {
       nextStage: st.nextStage,
       nextStageName: st.nextStage ? T(msg(`stage.${st.nextStage}`)) : null,
@@ -370,7 +372,7 @@ export function petView(s: GameState, locale: Locale = "zh") {
     growth: s.results.slice(-14).map((r) => ({ date: r.date, gain: Math.round(r.gain), worn: r.worn })),
     roster: ALL_WILD.map((sp) => {
       const e = s.dex[sp.id];
-      return { id: sp.id, element: sp.type as string, typeName: T(msg(`type.${sp.type}`)), rarity: sp.rarity, rarityStars: RARITIES.indexOf(sp.rarity) + 1, name: e ? T(speciesMsg(sp.id)) : null, seen: !!e, captured: !!e?.captured, shiny: !!e?.shiny, seenOn: e?.seen ?? null, caughtOn: e?.captured ?? null, how: e?.how ?? null, hearts: s.world.hearts[sp.id] ?? 0, likes: LIKES[sp.id] ?? null, land: landOf(sp.id) ?? null, bio: e?.captured ? T(msg(`bio.${sp.id}`)) : null };
+      return { id: sp.id, element: sp.type as string, typeName: T(msg(`type.${sp.type}`)), rarity: sp.rarity, rarityStars: RARITIES.indexOf(sp.rarity) + 1, name: e ? T(speciesMsg(sp.id)) : null, seen: !!e, captured: !!e?.captured, shiny: !!e?.shiny, seenOn: e?.seen ?? null, caughtOn: e?.captured ?? null, how: e?.how ?? null, hearts: s.world.hearts[sp.id] ?? 0, likes: LIKES[sp.id] ?? null, land: landOf(sp.id) ?? null, teaches: sp.teaches as string, teachesName: T(skillMsg(sp.teaches)), bio: e?.captured ? T(msg(`bio.${sp.id}`)) : null };
     }),
     dexNames: Object.fromEntries(Object.keys(s.dex).map((id) => [id, T(speciesMsg(id))])),
     collection: Object.entries(s.collection).map(([id, count]) => ({ id, name: T(itemMsg(id)), count })),

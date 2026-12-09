@@ -97,6 +97,7 @@ import { fits, furnitureOf, FURNITURE_EACH_MAX, roomCare, roomSlots, STARTER_ROO
 import { firstWish, pickWish, wishKept, wishResultLine, wishReward, WISH_GROWTH, type Wish } from "./wish";
 import { CAPSULE_DAYS, capsuleLetter, CHATS_PER_DAY, mondayLetter, promiseKept, promiseLine, replyLabel, replyLine, weeklyLetter, type PromiseKind, type ReplyId } from "./talk";
 import { asMsg, asMsgOrNull, lines, msg, raw, type Msg } from "./i18n";
+import { markPower, powerMark, type PowerMark } from "./power";
 
 
 export interface BattleReport {
@@ -287,6 +288,8 @@ export interface GameState {
   configLog: { from: string; version: string }[];
   /** The small world's things (docs/design/14): the pocket, what's put down, the garden, today's dug mounds. */
   world: WorldState;
+  /** Where this week's 战力 count started (power.ts). */
+  powerMark?: PowerMark;
 }
 
 export type DayInput = Omit<DailyHealth, "date">;
@@ -391,6 +394,7 @@ export function liveDay(prev: GameState, input: DayInput): GameState {
   const version = activeConfig().version;
   if (s.configLog.at(-1)?.version !== version) s.configLog.push({ from: date, version });
   const before = s.pet;
+  markPower(s);
 
   if (s.bossPending) resolveBoss(s, 0);
   const settled = processDay(s.pet, day, s.history, { active: true }, E());
@@ -992,6 +996,7 @@ export function swapPartner(prev: GameState): GameState {
   const s: GameState = structuredClone(prev);
   [s.pet, s.partner] = [s.partner!, s.pet];
   s.loadout = null;
+  s.powerMark = powerMark(s);
   return s;
 }
 
@@ -1203,6 +1208,7 @@ export function setPetName(prev: GameState, name: string): GameState {
 /** Fill fields added after a save was written, so old saves keep loading. */
 export function migrate(s: GameState): GameState {
   s.world ??= newWorld();
+  markPower(s);
   if (!s.world.spots) {
     // The picnic blanket is there from the start, by the pond.
     s.world.spots = { pond: ["blanket"] };
@@ -1365,6 +1371,8 @@ export const CUP_MOOD = 4;
 /** The first this many cups a day also water the garden, each worth this much walking to the crops. */
 export const WATERINGS = 3;
 export const WATER_STEPS = 150;
+/** A befriended visitor waters the garden this far on. */
+export const FRIEND_WATER_STEPS = 300;
 export const cupsToday = (s: GameState) => (s.world.drank?.date === s.today ? s.world.drank.n : 0);
 export const PLOTS = 6;
 export const DIGS_PER_DAY = 3;
@@ -1403,6 +1411,11 @@ function settleVisits(s: GameState, list: Visit[], date: string, morning: string
       if (i >= 0) at.splice(i, 1);
     }
     const entry = (s.dex[v.species] ??= { seen: date });
+    // A friend already (docs/design/48 C): it comes to help, not only to eat. It waters the garden and leaves a seed.
+    if (entry.captured) {
+      for (const p of w.plots) if (p) p.at -= FRIEND_WATER_STEPS;
+      w.pocket.seed = (w.pocket.seed ?? 0) + 1;
+    }
     w.hearts[v.species] = Math.min(HEARTS_TO_CAPTURE + 2, (w.hearts[v.species] ?? 0) + 1);
     if (w.hearts[v.species]! >= HEARTS_TO_CAPTURE && !entry.captured) befriend(s, v.species, morning, "visit");
     if (v.shiny && entry.captured) entry.shiny = true;

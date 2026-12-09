@@ -11,6 +11,8 @@ struct JournalBattle: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var statsShown = false
+    /// 战力 when this page was last looked at: the number counts up from there.
+    @AppStorage("power.seen") private var powerSeen = 0
 
     var body: some View {
             VStack(alignment: .leading, spacing: 14) {
@@ -90,16 +92,52 @@ struct JournalBattle: View {
     }
 
     /// Its five stats (the same bars as on its own page); tap one for what grows it.
+    /// 战力 (packages/game power.ts): one number, from health data only. It counts up from what was last seen to now;
+    /// what this week added sits beside it, and the parts the stat bars don't show (an evolution, skills) under them.
     private var power: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            PixelHead(icon: "Power", title: Text("战力"))
+        let p = view.display.power
+        let extra = (p?.parts ?? []).filter { $0.id == "evolve" || $0.id == "skill" }
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .center, spacing: 8) {
+                PixelHead(icon: "Power", title: Text("战力"))
+                Spacer(minLength: 8)
+                if let p {
+                    let shown = statsShown || powerSeen == 0 ? p.value : powerSeen
+                    if p.gain > 0 {
+                        Text("本周 +\(p.gain)")
+                            .font(.caption.weight(.bold).monospacedDigit())
+                            .foregroundStyle(Paper.good)
+                            .transition(.opacity)
+                    }
+                    Text(verbatim: "\(shown)")
+                        .font(PixelFont.font(26))
+                        .monospacedDigit()
+                        .contentTransition(.numericText(value: Double(shown)))
+                        .animation(reduceMotion ? nil : Motion.slow, value: shown)
+                }
+            }
+            .accessibilityElement(children: .combine)
             StatBars(
                 axes: view.display.stats.map { StatBars.Axis(id: $0.id, name: $0.name, value: $0.value) },
                 color: Palette.type(view.display.starter.rawValue),
                 shown: statsShown
             )
+            if !extra.isEmpty {
+                HStack(spacing: 8) {
+                    ForEach(extra, id: \.id) { part in
+                        HStack(spacing: 4) {
+                            Text(part.id == "evolve" ? "进化" : "招式").font(.caption.weight(.semibold)).foregroundStyle(Paper.soft)
+                            Text(verbatim: "+\(part.n)").font(.caption.weight(.bold).monospacedDigit()).foregroundStyle(Paper.good)
+                        }
+                        .padding(.horizontal, 8).padding(.vertical, 3)
+                        .background(Capsule().fill(Paper.well.opacity(0.5)))
+                    }
+                }
+                .accessibilityElement(children: .combine)
+            }
         }
         .pixelCard()
+        .onChange(of: statsShown) { _, on in if on, let p { powerSeen = p.value } }
     }
 
     private func bossTitle(_ type: String) -> String {

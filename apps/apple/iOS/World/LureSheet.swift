@@ -28,6 +28,7 @@ struct LureSheet: View {
     }
     private var beans: Int { world?.beans ?? 0 }
     private var visitors: [RulesEngine.Visit] { model.visitorsToday.filter { $0.spot == spot } }
+    private var locked: [String: String] { PocketSheet.locked(world) }
     private var hearts: [String: Int] { Dictionary((world?.hearts ?? []).map { ($0.species, $0.n) }, uniquingKeysWith: max) }
 
     var body: some View {
@@ -119,32 +120,75 @@ struct LureSheet: View {
 
     // MARK: Who came
 
+    /// Today's visitors here, each species once with how many came.
+    private struct Guest: Hashable { let species: String; var n: Int }
+    private var guestGroups: [Guest] {
+        var out: [Guest] = []
+        for v in visitors {
+            if let i = out.firstIndex(where: { $0.species == v.species }) { out[i].n += 1 } else { out.append(Guest(species: v.species, n: 1)) }
+        }
+        return out
+    }
+
+    /// Who came: its hearts, and under them what they lead to. Not yet a friend: the skill three hearts teach. A friend
+    /// already: what it does when it comes (a seed left in the pocket, the garden watered).
     private var guests: some View {
         VStack(alignment: .leading, spacing: 10) {
-        HStack(spacing: 14) {
-            ForEach(Array(visitors.enumerated()), id: \.offset) { _, v in
-                Button {
-                    let pet = view.petName ?? view.display.stageName
-                    guard let line = ResidentLines.say(v.species, hearts: hearts[v.species] ?? 0, pet: pet, steps: model.stepsSoFar) else { return }
-                    JournalSound.world("boop", volume: 0.3)
-                    said = said?.species == v.species ? nil : (v.species, line)
-                } label: {
-                VStack(spacing: 4) {
-                    PetFigure(look: .wild(id: v.species, caught: true), size: 64)
-                    HStack(spacing: 2) {
-                        ForEach(0..<3, id: \.self) { k in
-                            Image(systemName: k < (hearts[v.species] ?? 0) + 1 ? "heart.fill" : "heart")
-                                .font(.caption2).foregroundStyle(Color(red: 0.86, green: 0.3, blue: 0.35))
+            HStack(alignment: .top, spacing: 14) {
+                ForEach(guestGroups, id: \.species) { g in
+                    let entry = view.roster.first { $0.id == g.species }
+                    let friend = entry?.captured ?? false
+                    let h = friend ? 3 : min(3, (hearts[g.species] ?? 0) + 1)
+                    Button {
+                        let pet = view.petName ?? view.display.stageName
+                        guard let line = ResidentLines.say(g.species, hearts: hearts[g.species] ?? 0, pet: pet, steps: model.stepsSoFar) else { return }
+                        JournalSound.world("boop", volume: 0.3)
+                        said = said?.species == g.species ? nil : (g.species, line)
+                    } label: {
+                        VStack(spacing: 4) {
+                            PetFigure(look: .wild(id: g.species, caught: true), size: 64)
+                                .overlay(alignment: .topTrailing) {
+                                    if g.n > 1 {
+                                        Text(verbatim: "×\(g.n)").font(.caption2.weight(.heavy).monospacedDigit())
+                                            .padding(.horizontal, 5).padding(.vertical, 1)
+                                            .background(Capsule().fill(Paper.ink)).foregroundStyle(.white)
+                                    }
+                                }
+                            HStack(spacing: 2) {
+                                ForEach(0..<3, id: \.self) { k in
+                                    Image(systemName: k < h ? "heart.fill" : "heart")
+                                        .font(.caption2).foregroundStyle(Color(red: 0.86, green: 0.3, blue: 0.35))
+                                }
+                            }
+                            if friend {
+                                HStack(spacing: 6) {
+                                    HStack(spacing: 2) {
+                                        PocketTile.sprite("seed", size: 12)
+                                        Text("种子").font(.caption2.weight(.semibold))
+                                    }
+                                    HStack(spacing: 2) {
+                                        Image(systemName: "drop.fill").font(.caption2).foregroundStyle(Paper.night)
+                                        Text("浇水").font(.caption2.weight(.semibold))
+                                    }
+                                }
+                                .foregroundStyle(Paper.soft)
+                            } else if let skill = entry?.teachesName {
+                                HStack(spacing: 2) {
+                                    Image(systemName: "sparkles").font(.caption2)
+                                    Text(verbatim: skill).font(.caption2.weight(.semibold)).lineLimit(1)
+                                }
+                                .foregroundStyle(Paper.soft)
+                            }
                         }
+                        .frame(minWidth: 84)
                     }
-                    .accessibilityElement()
-                    .accessibilityLabel(Text("\(min(3, (hearts[v.species] ?? 0) + 1))/3"))
+                    .buttonStyle(PressScale())
+                    .accessibilityElement(children: .combine)
+                    .accessibilityLabel(Text(verbatim: entry?.name ?? ""))
+                    .accessibilityValue(friend ? Text("朋友") : Text("\(h)/3"))
                 }
-                }
-                .buttonStyle(PressScale())
+                Spacer(minLength: 0)
             }
-            Spacer(minLength: 0)
-        }
             if let said {
                 Text(verbatim: "「\(said.line)」")
                     .font(.callout)
@@ -166,13 +210,18 @@ struct LureSheet: View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 68), spacing: 10)], alignment: .leading, spacing: 10) {
             Group {
                 ForEach(pocket, id: \.item) { p in
+                    let land = locked[p.item]
                     Button { act(.setOut(place: spot, item: p.item)) } label: {
-                        PocketTile(item: p.item, size: 48, count: p.count)
+                        VStack(spacing: 3) {
+                            PocketTile(item: p.item, size: 48, count: p.count)
+                                .opacity(land == nil ? 1 : 0.45)
+                            if let land { LockedLand(land: land) }
+                        }
                     }
                     .buttonStyle(PressScale())
-                    .disabled(here.count >= 2 || busy)
+                    .disabled(here.count >= 2 || busy || land != nil)
                     .accessibilityLabel(PocketSheet.name(p.item))
-                    .accessibilityHint(Text("摆在这里"))
+                    .accessibilityHint(land == nil ? Text("摆在这里") : Text(""))
                 }
             }
         }
@@ -226,6 +275,13 @@ struct PocketTile: View {
     var size: CGFloat
     var count = 0
 
+    /// Just the sprite, no tile: small, beside a word.
+    @ViewBuilder static func sprite(_ item: String, size: CGFloat) -> some View {
+        if let ui = UIImage(named: "world-i-\(item)") {
+            Image(uiImage: ui).interpolation(.none).resizable().scaledToFit().frame(width: size, height: size)
+        }
+    }
+
     var body: some View {
         ZStack(alignment: .bottomTrailing) {
             Group {
@@ -244,6 +300,19 @@ struct PocketTile: View {
                     .offset(x: 4, y: 4)
             }
         }
+    }
+}
+
+/// A keepsake from a place not open yet: a lock and the place's name (a trip there opens it).
+struct LockedLand: View {
+    let land: String
+    var body: some View {
+        HStack(spacing: 3) {
+            Image(systemName: "lock.fill").font(.caption2)
+            Text(Trips.name(land)).font(.caption2.weight(.semibold)).lineLimit(1)
+        }
+        .foregroundStyle(Paper.soft)
+        .accessibilityElement(children: .combine)
     }
 }
 

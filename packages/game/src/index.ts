@@ -12,6 +12,7 @@ export * from "./surprise";
 export * from "./expedition";
 export * from "./outing";
 export * from "./pick";
+export * from "./power";
 export * from "./trip";
 export * from "./lands";
 export * from "./challenge";

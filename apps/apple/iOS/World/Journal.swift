@@ -227,7 +227,8 @@ struct WorldHome: View {
         }
         .sheet(isPresented: $pocketShown) {
             PocketSheet(items: pocketItems, canEat: (view.world?.bitesLeft ?? 0) > 0,
-                        spots: (view.world?.spots ?? []).filter(\.open).map { .init(id: $0.spot, room: $0.items.count < 2) }) { action in
+                        spots: (view.world?.spots ?? []).filter(\.open).map { .init(id: $0.spot, room: $0.items.count < 2) },
+                        locked: PocketSheet.locked(view.world)) { action in
                 pocketShown = false
                 switch action {
                 case .eat(let item) where roomShown:
@@ -1016,7 +1017,13 @@ struct PocketSheet: View {
     let canEat: Bool
     /// The open places, and whether each has room for one more.
     let spots: [Spot]
+    /// Keepsakes whose place isn't open yet → that place: no one there to come for it, so it can't be set out.
+    var locked: [String: String] = [:]
     let act: (Action) -> Void
+
+    static func locked(_ w: WorldState?) -> [String: String] {
+        Dictionary((w?.lands ?? []).filter { !$0.open }.map { ($0.item, $0.id) }, uniquingKeysWith: { a, _ in a })
+    }
 
     static let foods: Set<String> = ["carrot", "radish", "beet", "berry", "onigiri", "fish", "honey"]
     /// What can also be set out for visitors (the engine's LURE_ITEMS that aren't keepsakes).
@@ -1100,7 +1107,7 @@ struct PocketSheet: View {
             button("Sow", Text("种"), enabled: true) { act(.plant) }
         } else if Self.keepsakes.contains(item) {
             HStack(spacing: 6) {
-                putMenu(item, compact: true)
+                if let land = locked[item] { LockedLand(land: land) } else { putMenu(item, compact: true) }
                 button("Keep", Text("收藏"), enabled: true) { act(.keep) }
             }
         } else {

@@ -482,6 +482,13 @@
                     "null"
                   ],
                   "description": "The place it lives in (met there, not lured home)"
+                },
+                "teaches": {
+                  "type": "string",
+                  "description": "The skill it teaches once befriended"
+                },
+                "teachesName": {
+                  "type": "string"
                 }
               },
               "required": [
@@ -2457,6 +2464,43 @@
                 "value"
               ]
             }
+          },
+          "power": {
+            "type": "object",
+            "properties": {
+              "value": {
+                "type": "integer"
+              },
+              "gain": {
+                "type": "integer",
+                "description": "Added this week (Monday on)"
+              },
+              "parts": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "description": "A stat id, evolve or skill"
+                    },
+                    "n": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "n"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "value",
+              "gain",
+              "parts"
+            ],
+            "description": "战力: the stats plus skills learned and stars, from health data only (packages/game power.ts)"
           },
           "evolution": {
             "type": "object",
