@@ -499,9 +499,9 @@ public struct PulselingService: Sendable {
         }
     }
 
-    /// Today's gift to a friend (one per friend per day).
-    public func sendGift(to id: String) async throws -> FriendsView {
-        switch try await client.sendGift(path: .init(id: id)) {
+    /// Today's gift to a friend (one per friend per day): the day's own, or `item` from the pocket.
+    public func sendGift(to id: String, item: String? = nil) async throws -> FriendsView {
+        switch try await client.sendGift(path: .init(id: id), query: .init(item: item)) {
         case .ok(let r): return try r.body.json
         case .undocumented(let status, _): throw PulselingError.server(status: status)
         case let other: throw PulselingError.rejected("\(other)")

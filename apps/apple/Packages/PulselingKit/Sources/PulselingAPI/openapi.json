@@ -8594,7 +8594,7 @@
     "/v1/friends/{id}/gift": {
       "post": {
         "operationId": "sendGift",
-        "summary": "Send a friend today's gift (one per friend per day)",
+        "summary": "Send a friend today's gift (one per friend per day): the day's own, or something from your pocket",
         "security": [
           {
             "bearer": []
@@ -8608,6 +8608,17 @@
             "required": true,
             "name": "id",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 40,
+              "description": "Something from your pocket (food, a seed or a keepsake) instead of the day's gift: it goes into their pocket"
+            },
+            "required": false,
+            "description": "Something from your pocket (food, a seed or a keepsake) instead of the day's gift: it goes into their pocket",
+            "name": "item",
+            "in": "query"
           }
         ],
         "responses": {
@@ -8642,7 +8653,7 @@
             }
           },
           "409": {
-            "description": "Already sent them a gift today",
+            "description": "Already sent them a gift today, or it isn't in your pocket",
             "content": {
               "application/json": {
                 "schema": {

@@ -1021,10 +1021,26 @@ export function giftFor(sender: GameState, receiverId: string, date: string): { 
   return { item: list[(h >>> 8) % list.length]!, rare: false };
 }
 
-/** A friend's gift unwrapped: into the collection book, and a line in the feed. */
+/** What can be given to a friend from the pocket instead of the day's gift: food (crops, fish, berries…), seeds and
+ * the places' keepsakes. It arrives in their pocket, to eat, plant or set out. */
+export const POCKET_GIFTS: { has(item: string): boolean } = { has: (item) => WORLD_FOODS.includes(item) || ["seed", "acorn", "clover", "shell", "star"].includes(item) };
+
+/** Give a friend something from the pocket (the gift itself is stored by the server). */
+export function giveFromPocket(prev: GameState, item: string): GameState {
+  if (!POCKET_GIFTS.has(item)) throw new WorldRefusal("unknown_item");
+  if (!prev.world.pocket[item]) throw new WorldRefusal("not_in_pocket");
+  const s: GameState = structuredClone(prev);
+  s.world.pocket[item] -= 1;
+  if (!s.world.pocket[item]) delete s.world.pocket[item];
+  return s;
+}
+
+/** A friend's gift unwrapped: into the collection book, and a line in the feed; a thing for the world goes into the
+ * pocket too, to use. */
 export function openGift(prev: GameState, gift: { item: string; from: Parameters<typeof raw>[0] }): GameState {
   const s: GameState = structuredClone(prev);
   s.collection[gift.item] = (s.collection[gift.item] ?? 0) + 1;
+  if (POCKET_GIFTS.has(gift.item)) s.world.pocket[gift.item] = (s.world.pocket[gift.item] ?? 0) + 1;
   s.feed.unshift({ date: s.today, text: msg("feed.gift", { name: raw(gift.from), item: itemMsg(gift.item) }), kind: "info" });
   return s;
 }

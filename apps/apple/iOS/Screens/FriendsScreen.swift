@@ -8,6 +8,12 @@ import SwiftUI
 struct FriendsScreen: View {
     @Bindable var model: AppModel
     let view: PetView
+
+    /// What in the pocket can go to a friend instead of the day's gift (packages/game POCKET_GIFTS).
+    static func giftable(_ view: PetView) -> [String] {
+        (view.world?.pocket ?? []).filter { $0.count > 0 && (PocketSheet.foods.contains($0.item) || PocketSheet.keepsakes.contains($0.item) || $0.item == "seed") }
+            .map(\.item).sorted { PocketSheet.order($0) < PocketSheet.order($1) }
+    }
     @State private var sparring: Friend?
     @State private var profile: String?
     /// The friend whose card was held: its little paper menu.
@@ -82,12 +88,13 @@ struct FriendsScreen: View {
                 FriendProfile(
                     friend: friend,
                     spars: (model.friends?.recent ?? []).filter { $0.friendId == friend.id },
-                    canSpar: !friend.sparredToday && (model.friends?.sparsLeft ?? 0) > 0
+                    canSpar: !friend.sparredToday && (model.friends?.sparsLeft ?? 0) > 0,
+                    pocket: Self.giftable(view)
                 ) {
                     profile = nil
                     Task { try? await Task.sleep(for: .milliseconds(350)); sparring = friend }
-                } gift: {
-                    Task { await model.sendGift(friend.id) }
+                } gift: { item in
+                    Task { await model.sendGift(friend.id, item: item) }
                 } wave: {
                     Task { await model.wave(at: friend.id) }
                 }
@@ -905,8 +912,11 @@ private struct FriendProfile: View {
     /// Your recent spars with this friend, newest first (FriendsView.recent, last 3 days).
     let spars: [SparSummary]
     let canSpar: Bool
+    /// What in the pocket could go instead of the day's gift (held down on the gift button).
+    let pocket: [String]
     let spar: () -> Void
-    let gift: () -> Void
+    /// nil: the day's own gift.
+    let gift: (String?) -> Void
     let wave: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var shown = false
@@ -967,14 +977,22 @@ private struct FriendProfile: View {
             }
             if !spars.isEmpty || friend.streak >= 2 { form }
             HStack(spacing: 12) {
-                Button(action: gift) {
+                // A tap gives the day's gift; held, it offers what's in the pocket instead.
+                Menu {
+                    ForEach(pocket, id: \.self) { item in
+                        Button { gift(item) } label: { Text(PocketSheet.name(item)) }
+                    }
+                } label: {
                     ZStack {
                         PixelIcon(name: "Gift", size: 30).opacity(friend.giftedToday ? 0.35 : 1)
                         if friend.giftedToday { PixelGlyph(kind: .check, color: Paper.good, size: 16) }
                     }
                     .frame(width: 56, height: 56)
                     .pixelBox(fill: friend.giftedToday ? Paper.well.opacity(0.25) : Color.pink.opacity(0.22), border: friend.giftedToday ? Paper.soft.opacity(0.35) : Paper.ink, notch: 6)
+                } primaryAction: {
+                    gift(nil)
                 }
+                .menuStyle(.button)
                 .buttonStyle(PressScale())
                 .disabled(friend.giftedToday)
                 .accessibilityLabel(Text("送礼物"))

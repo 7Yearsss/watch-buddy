@@ -132,6 +132,7 @@ export const EvolveBody = z.object({ variant, form: z.string().nullable().option
 // assault beats ambush beats guard beats assault. Registered without a description: a described $ref becomes an allOf wrapper in the Swift client.
 export const SparTactic = z.enum(["assault", "ambush", "guard"]).openapi("SparTactic");
 export const NameBody = z.object({ name: z.string().max(40) }).openapi("PetName");
+export const GiftQuery = z.object({ item: z.string().max(40).optional().openapi({ description: "Something from your pocket (food, a seed or a keepsake) instead of the day's gift: it goes into their pocket" }) });
 export const GiftPickBody = z.object({ skill: z.string().max(40) }).openapi("GiftPick");
 export const DefenceBody =z.object({ tactic: SparTactic }).openapi("Defence");
 export const AddFriendBody = z.object({ code: z.string().min(4).max(12) }).openapi("AddFriend");

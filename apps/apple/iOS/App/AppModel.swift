@@ -525,13 +525,15 @@ final class AppModel {
         }
     }
 
-    /// Today's gift to a friend; the button flips to a check at once and flips back if it didn't go through.
-    func sendGift(_ friendID: String) async {
+    /// Today's gift to a friend (or `item` from the pocket); the button flips to a check at once and flips back if it
+    /// didn't go through.
+    func sendGift(_ friendID: String, item: String? = nil) async {
         guard let i = friends?.friends.firstIndex(where: { $0.id == friendID }), friends?.friends[i].giftedToday == false else { return }
         friends?.friends[i].giftedToday = true
         if demo { return }
-        if let next = try? await service.sendGift(to: friendID) {
+        if let next = try? await service.sendGift(to: friendID, item: item) {
             friends = next
+            if item != nil, let v = try? await service.pet() { view = v }
         } else if let j = friends?.friends.firstIndex(where: { $0.id == friendID }) {
             friends?.friends[j].giftedToday = false
         }

@@ -12,6 +12,8 @@ import {
   liveDay,
   migrate,
   giftFor,
+  giveFromPocket,
+  POCKET_GIFTS,
   playCatch,
   feedSnack,
   setTopper,
@@ -69,7 +71,7 @@ import {
 } from "@pulseling/game";
 import { hashToken, newToken } from "./auth";
 import { AppleProofError, verifyIdentityToken, verifyNotice, verifyTransaction, type AppleKeys, type AppStoreNotice, type AppStoreTransaction } from "./apple";
-import { AiBody, Beacon, LineBody, LineView, NoteBody, ProfileBody, ReportBody, ReportView, TalkBody, TalkView, TalkNotes, TalkHistory, Account, ApiError, ConfigBody, PublicConfig, Charge, ChatBody, DayResponse, DayUpload, EvolveBody, LoadoutBody, NewGame, PetView, TargetBody, AddFriendBody, DefenceBody, GiftPickBody, FriendsView, NameBody, ReactBody, SparBody, SparOutcome } from "./schema";
+import { AiBody, Beacon, LineBody, LineView, NoteBody, ProfileBody, ReportBody, ReportView, TalkBody, TalkView, TalkNotes, TalkHistory, Account, ApiError, ConfigBody, PublicConfig, Charge, ChatBody, DayResponse, DayUpload, EvolveBody, LoadoutBody, NewGame, PetView, TargetBody, AddFriendBody, DefenceBody, GiftQuery, GiftPickBody, FriendsView, NameBody, ReactBody, SparBody, SparOutcome } from "./schema";
 import { friendsView, nameOf, namesOf, TOGETHER_GOAL, togetherKey, weekSteps, record, sparSummary, type StoredSpar } from "./friends";
 import { squadView, SQUAD_MAX } from "./squads";
 import { privacyPage, supportPage } from "./legal";
@@ -1475,15 +1477,18 @@ export function createApp(deps: Deps) {
   // ───── gifts (每天给好友送一件) ─────
 
   app.openapi(
-    createRoute({ method: "post", path: "/v1/friends/{id}/gift", operationId: "sendGift", summary: "Send a friend today's gift (one per friend per day)", ...authed, request: { params: z.object({ id: z.string() }) }, responses: { 200: json(FriendsView, "Sent"), 401: errors[401], 404: err("Not a friend"), 409: err("Already sent them a gift today") } }),
+    createRoute({ method: "post", path: "/v1/friends/{id}/gift", operationId: "sendGift", summary: "Send a friend today's gift (one per friend per day): the day's own, or something from your pocket", ...authed, request: { params: z.object({ id: z.string() }), query: GiftQuery }, responses: { 200: json(FriendsView, "Sent"), 401: errors[401], 404: err("Not a friend"), 409: err("Already sent them a gift today, or it isn't in your pocket") } }),
     async (c) => {
       const userId = c.get("userId");
       const friendId = c.req.valid("param").id;
       if (!(await store.friendIds(userId)).includes(friendId)) throw new ApiFailure(404, "not_friend", "Not on your friends list");
       const me = (await load(userId)).state;
-      const { item, rare } = giftFor(me, friendId, me.today);
+      const own = c.req.valid("query").item ?? null;
+      if (own && (!POCKET_GIFTS.has(own) || !me.world.pocket[own])) throw new ApiFailure(409, "not_in_pocket", "Not in your pocket");
+      const { item, rare } = own ? { item: own, rare: false } : giftFor(me, friendId, me.today);
       const sent = await store.addGift({ id: crypto.randomUUID(), sender: userId, receiver: friendId, date: me.today, item, rare, openedAt: null, createdAt: now().toISOString() });
       if (!sent) throw new ApiFailure(409, "gifted_today", "Already sent them a gift today");
+      if (own) await mutate(userId, (s) => (s.world.pocket[own] ? { state: giveFromPocket(s, own), result: null } : { done: null }));
       return c.json(await friendsFor(userId, c.get("locale")), 200);
     },
   );

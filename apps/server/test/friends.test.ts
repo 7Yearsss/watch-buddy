@@ -118,6 +118,31 @@ describe("gifts", () => {
     const pet = (await t.call("GET", "/v1/game")).body;
     expect(pet.feed[0].text).toContain(opened.body.itemName);
   });
+
+  it("can be something from the pocket instead: it leaves yours and lands in theirs, to use", async () => {
+    const t = setup();
+    const a = await t.player("water");
+    const b = await t.player("fire");
+    const code = (await t.call("GET", "/v1/friends")).body.code as string;
+    t.as(0);
+    await t.call("POST", "/v1/friends", { code });
+    const pocket = async () => Object.fromEntries(((await t.call("GET", "/v1/game")).body.world.pocket as { item: string; count: number }[]).map((p) => [p.item, p.count]));
+    // Nothing in the pocket yet: refused, and today's gift is still to give.
+    expect((await t.call("POST", `/v1/friends/${b}/gift?item=shell`)).status).toBe(409);
+    expect((await t.call("POST", `/v1/friends/${b}/gift?item=mirror`)).status).toBe(409);
+    const g = await t.store.getGame(a);
+    g!.state.world.pocket = { shell: 2 };
+    await t.store.saveGame(a, g!.state, g!.rev, `${TODAY}T12:00:00Z`);
+    expect((await t.call("POST", `/v1/friends/${b}/gift?item=shell`)).status).toBe(200);
+    expect((await pocket()).shell).toBe(1);
+    expect((await t.call("POST", `/v1/friends/${b}/gift?item=shell`)).status).toBe(409); // one a day
+    expect((await pocket()).shell).toBe(1);
+
+    t.as(1);
+    const gift = (await t.call("GET", "/v1/friends")).body.gifts[0];
+    expect((await t.call("POST", `/v1/gifts/${gift.id}/open`)).body.item).toBe("shell");
+    expect((await pocket()).shell).toBe(1);
+  });
 });
 
 describe("walk together", () => {
