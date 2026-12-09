@@ -82,12 +82,18 @@ struct PetScreen: View {
                         FacetPicker(facet: $facet) { f in
                             withAnimation(reduceMotion ? nil : Motion.slow) { proxy.scrollTo(f, anchor: UnitPoint(x: 0.5, y: 0.09)) }
                         }
-                        .padding(.horizontal, 16).padding(.vertical, 8)
+                        // in the journal, clear of the strap that closes it (it hangs over the page's top corner)
+                        .padding(.leading, inJournal ? JournalCloseButton.width + 6 : 16).padding(.trailing, 16).padding(.vertical, 8)
                         .background {
-                            // The page scrolls under the chips: cover it (up to the page's top) and fade out below.
+                            // The page scrolls under the chips: covered solid (up to the page's top) all the way down
+                            // past the chips, then a short fade, so nothing shows between or under them.
                             if inJournal {
-                                LinearGradient(stops: [.init(color: Paper.sheet, location: 0.8), .init(color: Paper.sheet.opacity(0), location: 1)], startPoint: .top, endPoint: .bottom)
-                                    .padding(.top, -80).padding(.bottom, -12)
+                                VStack(spacing: 0) {
+                                    Paper.sheet
+                                    LinearGradient(colors: [Paper.sheet, Paper.sheet.opacity(0)], startPoint: .top, endPoint: .bottom)
+                                        .frame(height: 14)
+                                }
+                                .padding(.top, -80).padding(.bottom, -14)
                             } else {
                                 Rectangle().fill(Tone.bg)
                             }

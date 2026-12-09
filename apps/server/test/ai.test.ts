@@ -405,7 +405,9 @@ describe("numbers with separators", () => {
 describe("inLang", () => {
   it("an English line may carry a Chinese name, not be Chinese", async () => {
     const { inLang } = await import("../src/ai");
-    expect(inLang("Hi, I'm 小蓝, nice to see you!", "en")).toBe(true);
+    expect(inLang("Hi, I'm 小蓝, nice to see you!", "en", ["小蓝"])).toBe(true);
+    expect(inLang("I began on 12月04日 as a baby", "en")).toBe(false);
+    expect(inLang("今天好开心！ありがとう", "zh")).toBe(false);
     expect(inLang("抱歉，我没有听懂。", "en")).toBe(false);
     expect(inLang("今天走了很多 steps", "zh")).toBe(true);
     expect(inLang("Sounds good!", "zh")).toBe(false);

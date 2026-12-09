@@ -123,14 +123,21 @@ export function replyLang(text: string, locale: Lang): Lang {
 }
 
 /** Whether a line is written in `lang` (a reply in Chinese to an English question goes back for another try). */
-export function inLang(line: string, lang: Lang): boolean {
+/** The line is in the app's language and only that: no Chinese in an English line, no kana or hangul in a Chinese
+ *  one. Names it was given (`keep`, the pet's own name) may be in any script. */
+export function inLang(line: string, lang: Lang, keep: string[] = []): boolean {
+  for (const k of keep) if (k) line = line.split(k).join(" ");
   const han = /[\u3400-\u9fff]/.test(line);
-  // a Chinese pet name inside an English line is fine; a line mostly in Chinese characters isn't
-  if (lang === "en") return (line.match(/[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/g)?.length ?? 0) <= [...line].length * 0.2;
-  if (lang === "ja") return /[\u3040-\u30ff]/.test(line) || han;
-  if (lang === "ko") return /[\uac00-\ud7af]/.test(line);
-  return han;
+  const kana = /[\u3040-\u30ff]/.test(line);
+  const hangul = /[\uac00-\ud7af]/.test(line);
+  if (lang === "en") return !han && !kana && !hangul;
+  if (lang === "ja") return kana && !hangul;
+  if (lang === "ko") return hangul && !han && !kana;
+  return han && !kana && !hangul;
 }
+
+/** Names that may appear in any script: the pet's own. */
+const namesIn = (facts: Facts) => [facts.\u540d\u5b57, facts.name].filter((x): x is string => typeof x === "string");
 
 /** Titles it gives itself ("your pixel guardian", "legendary…"): its name is enough. */
 const SELF_TITLE = /guardian|legendary|守护者|守護者|传说中的|傳說中的|守り神|수호자/i;
@@ -242,7 +249,9 @@ export function verdict(scene: Scene, text: string | null, facts: Facts, lang: L
   }
   const word = line.match(BANNED)?.[0] ?? line.match(BANNED_EN)?.[0] ?? (scene === "talk" ? line.match(TALK_BANNED)?.[0] : undefined);
   if (word) return { why: `word:${word}` };
-  if (scene === "talk" && SELF_TITLE.test(line)) return { why: `word:${line.match(SELF_TITLE)![0]}` };
+  // a title it gives itself, unless it was given that word (a legendary find)
+  const title = line.match(SELF_TITLE)?.[0];
+  if (title && !JSON.stringify(facts).toLowerCase().includes(title.toLowerCase())) return { why: `word:${title}` };
   if (scene === "talk" && CLAIM.test(line) && !(Array.isArray(facts.知识) && facts.知识.length)) return { why: "claim" };
   // every number it says has to be one it was given
   // (10,000 and 10 000 are 10000: the separators go before comparing)
@@ -265,7 +274,7 @@ export async function say(gateway: Gateway | undefined, scene: Scene, personalit
   const { system, user } = prompt(scene, personality, facts, lang);
   for (let i = 0; i < 2; i++) {
     const line = check(scene, await gateway.complete(system, user), facts, lang);
-    if (line) return line;
+    if (line && inLang(line, lang, namesIn(facts))) return line;
   }
   return null;
 }
@@ -539,7 +548,7 @@ export async function talk(gateway: Gateway | undefined, personality: string, in
       again = `\n（上一次的回答没能用：${tryAgain(v.why, max, lang)}）`;
       continue;
     }
-    if (!inLang(v.line, lang)) {
+    if (!inLang(v.line, lang, namesIn(given))) {
       failed?.("lang");
       again = `\n（上一次的回答没能用：${tryAgain("lang", max, lang)}）`;
       continue;
@@ -565,15 +574,19 @@ export async function talk(gateway: Gateway | undefined, personality: string, in
 }
 
 /** The owner's profile, rewritten from the notes (weekly): null when there's no gateway or it didn't pass the rules. */
-export async function profile(gateway: Gateway | undefined, notes: TalkNote[], old: string | null, _lang: Lang = "zh"): Promise<string | null> {
+export async function profile(gateway: Gateway | undefined, notes: TalkNote[], old: string | null, lang: Lang = "zh"): Promise<string | null> {
   if (!gateway || !notes.length) return null;
-  const { system, user } = profilePrompt(notes, old);
+  const base = profilePrompt(notes, old);
+  // written in the app's language (the notes page shows it), whatever language the notes were kept in
+  const system = lang === "zh" ? base.system : `${base.system}
+${REPLY_IN[lang]} 不以“主人”开头，用这种语言里对主人的称呼开头（比如 My owner…）。`;
+  const user = base.user;
   const given: Facts = { 记得: notes.map((n) => `${n.text} ${n.until ?? ""}`), 旧: old ?? undefined };
   for (let i = 0; i < 2; i++) {
     const raw = (await gateway.complete(system, user))?.trim().replace(/\s*\n\s*/g, " ");
     // longer than a line, so its own length; the same words and numbers rules
     const nums = new Set(JSON.stringify(given).match(/\d+/g) ?? []);
-    if (raw && [...raw].length <= 300 && !banned(raw) && (raw.match(/\d+/g) ?? []).every((n) => nums.has(n))) return raw;
+    if (raw && [...raw].length <= 300 * ROOM[lang] && inLang(raw, lang) && !banned(raw) && (raw.match(/\d+/g) ?? []).every((n) => nums.has(n))) return raw;
   }
   return null;
 }

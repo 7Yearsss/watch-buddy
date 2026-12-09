@@ -78,7 +78,7 @@ import { FriendIsland } from "./schema";
 import { RestBody, TopperBody, SkyBody, CatchBody, CatchOutcome, GiftOpened, PartnerBody, SquadInviteBody, SquadJoinBody, SquadView, TitleBody } from "./schema";
 import type { DayRow, Store, TalkNote, TalkTurn } from "./store";
 import { islandView, petView, weeks } from "./view";
-import { say, talk, replyLang, MEMORABLE, namedDay, profile as profileOf, isHeavy, heavyReply, type Facts, type Gateway, type Lang, type Promise_ } from "./ai";
+import { say, talk, replyLang, inLang, MEMORABLE, namedDay, profile as profileOf, isHeavy, heavyReply, type Facts, type Gateway, type Lang, type Promise_ } from "./ai";
 import { commandOnly } from "./tools";
 import { keepTurnsFrom, keywords, pickNotes, pickRecall, profileDue, RECALL, sameNote, type MemoryOp } from "./memory";
 
@@ -144,7 +144,18 @@ const authed = { security: [{ bearer: [] }] };
 // Notes are a line each and cheap to keep: free 100, Plus without a shown limit (a quiet 2000, oldest go first).
 const TALK = { free: { turns: 5, chars: 60, notes: 100 }, plus: { turns: 200, chars: 500, notes: 2000 } } as const;
 const talkTier = (s: GameState) => (s.trial === "active" ? TALK.plus : TALK.free);
-const promiseWords = (p: Promise_) => (p.kind === "steps" ? `走 ${p.target} 步` : p.kind === "sleep" ? `睡够 ${Math.floor(p.target / 60)} 小时${p.target % 60 ? ` ${p.target % 60} 分` : ""}` : "运动一次");
+/** A promise in words, in the app's language (it shows under the answer). */
+const promiseWords = (p: Promise_, lang: Lang = "zh") => {
+  const h = Math.floor(p.target / 60), m = p.target % 60;
+  const W: Record<Lang, { steps: string; sleep: string; workout: string }> = {
+    zh: { steps: `走 ${p.target} 步`, sleep: `睡够 ${h} 小时${m ? ` ${m} 分` : ""}`, workout: "运动一次" },
+    "zh-Hant": { steps: `走 ${p.target} 步`, sleep: `睡夠 ${h} 小時${m ? ` ${m} 分` : ""}`, workout: "運動一次" },
+    en: { steps: `Walk ${p.target} steps`, sleep: `Sleep ${h} h${m ? ` ${m} min` : ""}`, workout: "One workout" },
+    ja: { steps: `${p.target} 歩あるく`, sleep: `${h} 時間${m ? `${m} 分` : ""}ねる`, workout: "運動を1回" },
+    ko: { steps: `${p.target}걸음 걷기`, sleep: `${h}시간${m ? ` ${m}분` : ""} 자기`, workout: "운동 한 번" },
+  };
+  return W[lang][p.kind === "steps" ? "steps" : p.kind === "sleep" ? "sleep" : "workout"];
+};
 /** Did that day's numbers keep the promise? Undefined when the day wasn't worn (nothing to check). */
 const promiseKept = (p: Promise_, d: DailyHealth | undefined): boolean | undefined => {
   if (!d?.worn) return undefined;
@@ -604,6 +615,8 @@ export function createApp(deps: Deps) {
       const userId = c.get("userId");
       const { scene, key: asked } = c.req.valid("json");
       const s = (await load(userId)).state;
+      // the facts in the app's language, so names, places and things come to the model already in it
+      const lang = c.get("locale");
       // what this scene is about, and the facts for it; null when there's nothing to say (or it isn't theirs to have)
       let key: string;
       let facts: Facts | null = null;
@@ -615,9 +628,9 @@ export function createApp(deps: Deps) {
         const made = await store.talkPromises(userId, yesterday);
         const kept = made.map((m) => {
           const k = promiseKept(m as Promise_, s.history.find((d) => d.date === yesterday));
-          return `${promiseWords(m as Promise_)}：${k === undefined ? "没戴表，不知道" : k ? "做到了" : "没做到"}`;
+          return `${promiseWords(m as Promise_, lang)}：${k === undefined ? "没戴表，不知道" : k ? "做到了" : "没做到"}`;
         });
-        const card = petView(s, "zh").card;
+        const card = petView(s, lang).card;
         // now and then it brings up something it remembers (docs/design/43 §4), by the rules' pick
         recall = s.morning && s.aiOk === true ? pickRecall(await store.talkNotes(userId), s.today, await recentRecalls(userId, s.today)) : null;
         if (s.morning)
@@ -628,7 +641,7 @@ export function createApp(deps: Deps) {
             highlights: card?.highlights,
             news: card?.surprise.text,
             outing: card?.expedition ? { place: card.expedition.placeName, brought: card.expedition.itemName } : undefined,
-            visitors: (s.world?.visits.list ?? []).map((v) => t(speciesMsg(v.species), "zh")),
+            visitors: (s.world?.visits.list ?? []).map((v) => t(speciesMsg(v.species), lang)),
             beans: s.world?.beans,
             约定: kept.length ? kept : undefined,
             returned: s.world?.back ? { job: s.world.back.kind, grade: s.world.back.grade, found: s.world.back.found ?? null, beans: s.world.back.beans } : undefined,
@@ -656,11 +669,11 @@ export function createApp(deps: Deps) {
           const hearts = s.world?.hearts ?? {};
           const top = [...v.list].sort((a, b) => Number(b.shiny) - Number(a.shiny) || (hearts[b.species] ?? 0) - (hearts[a.species] ?? 0))[0]!;
           facts = {
-            来访者: t(speciesMsg(top.species), "zh"),
+            来访者: t(speciesMsg(top.species), lang),
             闪光: top.shiny,
             亲近度: `${Math.min(hearts[top.species] ?? 0, 3)}/3`,
-            吃了: top.ate ? t(itemMsg(top.ate), "zh") : null,
-            留下: top.gift ? ("item" in top.gift ? t(itemMsg(top.gift.item), "zh") : `${top.gift.beans}颗豆子`) : null,
+            吃了: top.ate ? t(itemMsg(top.ate), lang) : null,
+            留下: top.gift ? ("item" in top.gift ? t(itemMsg(top.gift.item), lang) : `${top.gift.beans}颗豆子`) : null,
             今天一共来了几位: v.list.length,
           };
         }
@@ -672,10 +685,10 @@ export function createApp(deps: Deps) {
           const mine = b.result.log.filter((e) => e.actor === "a");
           const best = mine.reduce<(typeof mine)[number] | null>((m, e) => ((e.damage ?? 0) > (m?.damage ?? 0) ? e : m), null);
           facts = {
-            对手: t(speciesMsg(b.opponentName), "zh"),
+            对手: t(speciesMsg(b.opponentName), lang),
             结果: b.result.winner === "a" ? "赢了" : "没赢",
             回合数: b.result.turns,
-            最强一击: best ? { 招式: t(skillMsg(best.skill), "zh"), 伤害: Math.round(best.damage ?? 0) } : null,
+            最强一击: best ? { 招式: t(skillMsg(best.skill), lang), 伤害: Math.round(best.damage ?? 0) } : null,
             暴击次数: mine.filter((e) => e.crit).length,
             闪避次数: b.result.log.filter((e) => e.actor !== "a" && e.dodged).length,
             属性克制: b.matchup === "petAdvantage" ? "占优" : b.matchup === "bossAdvantage" ? "吃亏" : "均势",
@@ -697,17 +710,22 @@ export function createApp(deps: Deps) {
         key = asked ?? "";
         const y = yearBook(s);
         if (s.trial === "active" && y && key === y.year) {
-          const stage: Record<string, string> = { baby: "幼年", juvenile: "少年", adult: "成年" };
+          const wins = s.bosses.filter((b) => b.date.startsWith(y.year) && b.result.winner === "a").length;
+          // dates as numbers and stages as words in the app's language: nothing in another language to copy out
+          const stage: Record<string, string> = { baby: "baby", juvenile: "juvenile", adult: "adult" };
           facts = {
             年份: y.year,
             活跃天: y.activeDays,
             总步数: y.steps,
             达标周: y.goalWeeks,
             新伙伴: y.caught,
-            最勤快的月份: y.bestMonth ? `${y.bestMonth}月` : null,
-            长大: s.album.filter((a) => a.date.startsWith(y.year)).map((a) => `${a.date.slice(5, 7)}月${a.date.slice(8)}日 ${stage[a.stage] ?? a.stage}`),
-            打赢的对手: s.bosses.filter((b) => b.date.startsWith(y.year) && b.result.winner === "a").length,
+            最勤快的月份: y.bestMonth || null,
+            长大: s.album.filter((a) => a.date.startsWith(y.year)).map((a) => ({ 日期: a.date, 阶段: lang.startsWith("zh") ? ({ baby: "幼年", juvenile: "少年", adult: "成年" } as Record<string, string>)[a.stage] ?? a.stage : stage[a.stage] ?? a.stage })),
+            // none won: left out, not said as a loss
+            打赢的对手: wins || undefined,
           };
+          // the story follows the numbers: written again when they change
+          key = `${y.year}#${y.activeDays}.${y.steps}.${y.goalWeeks}.${y.caught}.${y.litDays}.${wins}`;
         }
       } else if (scene === "weekly") {
         // the long letter is Plus's: free players keep the template letter
@@ -716,7 +734,7 @@ export function createApp(deps: Deps) {
         if (s.trial === "active" && letter) {
           // a goal or plan it remembers, for the letter to touch on
           const aim = (await store.talkNotes(userId)).filter((n) => n.kind === "goal" || n.kind === "plan").at(-1);
-          facts = { letter: t(letter.text, "zh"), 记得的事: aim?.text };
+          facts = { letter: t(letter.text, lang), 记得的事: aim?.text };
         }
       } else {
         // a postcard from an outing: the one it just came home from
@@ -729,7 +747,7 @@ export function createApp(deps: Deps) {
             name: DEST_NAMES[mail.dest] ?? mail.dest,
             走到了: mail.stop >= 3 ? "终点" : `全程的 ${mail.stop}/3`,
             beans: mail.beans,
-            found: mail.souvenir ? t(itemMsg(mail.souvenir), "zh") : null,
+            found: mail.souvenir ? t(itemMsg(mail.souvenir), lang) : null,
           };
         else if (back && key === String(Math.round(back.at)))
           facts = {
@@ -737,17 +755,19 @@ export function createApp(deps: Deps) {
             name: (back.kind === "work" ? JOB_NAMES : COURSE_NAMES)[back.id] ?? back.id,
             grade: back.grade ?? null,
             beans: back.beans,
-            found: back.found ? t(itemMsg(back.found), "zh") : null,
+            found: back.found ? t(itemMsg(back.found), lang) : null,
             calledBack: back.recalled,
           };
       }
       if (!key) return c.json({ text: null }, 200);
-      const kept = await store.getLine(userId, key, scene);
+      const lineScene = lang === "zh" ? scene : `${scene}:${lang}`;
+      // kept per language: switching the app's language never shows a line written in the old one
+      const kept = await store.getLine(userId, key, lineScene);
       if (kept !== null) return c.json({ text: kept || null }, 200);
       // Only once the player has allowed a third-party AI to write (App Review 5.1.2(i)).
       if (!deps.gateway || !facts || s.aiOk !== true) return c.json({ text: null }, 200);
-      const text = await say(deps.gateway, scene, s.pet.personality, facts, c.get("locale"));
-      await store.putLine(userId, key, scene, text ?? "");
+      const text = await say(deps.gateway, scene, s.pet.personality, facts, lang);
+      await store.putLine(userId, key, lineScene, text ?? "");
       if (text && recall) await store.putLine(userId, s.today, "recall", recall.note.id);
       return c.json({ text }, 200);
     },
@@ -779,12 +799,13 @@ export function createApp(deps: Deps) {
   };
 
   /** The facts about today it may talk from: the rules' conclusions, never raw readings. */
-  const talkFacts = (s: GameState): Facts => {
-    const card = s.morning ? petView(s, "zh").card : null;
+  const talkFacts = (s: GameState, lang: Lang): Facts => {
+    // in the app's language, so nothing in another language is there to be repeated
+    const card = s.morning ? petView(s, lang).card : null;
     return {
       // what it's called, so "what's your name?" has an answer
-      名字: s.petName ?? petView(s, "zh").display.stageName,
-      阶段: petView(s, "zh").display.stageName,
+      名字: s.petName ?? petView(s, lang).display.stageName,
+      阶段: petView(s, lang).display.stageName,
       昨晚: card?.night.text,
       昨天: card?.highlights,
       出门: card?.expedition ? { 地方: card.expedition.placeName, 带回: card.expedition.itemName } : undefined,
@@ -896,7 +917,7 @@ export function createApp(deps: Deps) {
       const out = await talk(
         deps.gateway,
         s.pet.personality,
-        { text, facts: talkFacts(s), notes: picked.map((n) => ({ id: n.id, text: n.text, kind: n.kind, until: n.until })), profile: prof?.text ?? null, recalled, turns, today: s.today, health: health?.facts ?? null, out: !!(s.world?.outing || s.world?.trip) },
+        { text, facts: talkFacts(s, lang), notes: picked.map((n) => ({ id: n.id, text: n.text, kind: n.kind, until: n.until })), profile: prof?.text ?? null, recalled, turns, today: s.today, health: health?.facts ?? null, out: !!(s.world?.outing || s.world?.trip) },
         lang,
         (why) => {
           console.warn("talk_fail", why);
@@ -919,10 +940,12 @@ export function createApp(deps: Deps) {
       }
       const note = await remember(userId, out.memory, all, s.today, tier.notes);
       // once a week, once there are a few notes, it rewrites its profile of the owner (after answering, when it can)
-      if (profileDue(prof, all.length + (note ? 1 : 0), s.today)) later(c, rewriteProfile(userId, s.today, c.get("locale")));
+      // also written again when the app's language changed since (the notes page shows it)
+      const otherLang = !!prof && prof.by === "pet" && !inLang(prof.text, c.get("locale"), [s.petName ?? ""]);
+      if (otherLang || profileDue(prof, all.length + (note ? 1 : 0), s.today)) later(c, rewriteProfile(userId, s.today, c.get("locale")));
       // what it was promised for tomorrow, to be checked against the real day the morning after
       if (out.promise) await store.addTalkPromise(userId, { day: addDays(s.today, 1), ...out.promise });
-      return c.json({ reply: out.reply, heavy: false, ...room, left: left - 1, note, promise: out.promise ? promiseWords(out.promise) : null, actions: out.actions, basis: health?.basis ?? [] }, 200);
+      return c.json({ reply: out.reply, heavy: false, ...room, left: left - 1, note, promise: out.promise ? promiseWords(out.promise, lang) : null, actions: out.actions, basis: health?.basis ?? [] }, 200);
     },
   );
 

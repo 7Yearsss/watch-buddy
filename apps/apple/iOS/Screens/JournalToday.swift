@@ -711,7 +711,8 @@ struct JournalToday: View {
     }
 
     static func short(_ n: Double) -> String {
-        n >= 10000 ? String(format: "%.1f万", n / 10000) : "\(Int(n))"
+        // 1.2万 in Chinese, 12K in English: the app's own language's way of saying it
+        n >= 10000 ? Int(n).formatted(.number.notation(.compactName).precision(.fractionLength(0...1))) : "\(Int(n))"
     }
 
     static func hours(_ minutes: Double) -> String {

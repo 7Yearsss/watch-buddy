@@ -109,7 +109,7 @@ final class PetTalk {
         if #available(iOS 26, *), SystemLanguageModel.default.isAvailable {
             let session = LanguageModelSession(instructions: Self.instructions(view))
             if let reply = try? await session.respond(to: "事实（只能引用这些）：\(facts)\n主人说：\(words)"),
-               let line = Self.checked(reply.content, facts: facts) {
+               let line = Self.checked(reply.content, facts: facts, name: view.petName) {
                 return line
             }
         }
@@ -134,13 +134,47 @@ final class PetTalk {
         你是一只叫\(view.petName ?? view.display.stageName)的像素宠物，性格是「\(view.display.personalityName)」，用这种性格的口吻说话。
         规则：只用第一人称说"我"的感受，不评价主人；不说任何疾病、医疗、诊断、减肥的话；不制造焦虑或羞耻；
         只能引用给你的事实里的数字，不能编数字；一两句话，不超过 40 个字；不用表情符号以外的特殊格式。
+        \(Self.replyIn)
         """
     }
 
-    /// The rules again, in code: short, no numbers that aren't in the facts, nothing medical or judging.
-    static func checked(_ raw: String, facts: String) -> String? {
+    /// The app's language: the answer is in that one language only.
+    private static var language: String {
+        let l = Bundle.main.preferredLocalizations.first ?? "en"
+        if l.hasPrefix("zh") { return l.contains("Hant") || l.contains("TW") || l.contains("HK") ? "zh-Hant" : "zh-Hans" }
+        return ["ja", "ko"].first { l.hasPrefix($0) } ?? "en"
+    }
+
+    private static var replyIn: String {
+        switch language {
+        case "zh-Hant": "只用繁體中文回答。"
+        case "ja": "日本語だけで答えて。"
+        case "ko": "한국어로만 대답해."
+        case "en": "Answer in English only."
+        default: "只用简体中文回答。"
+        }
+    }
+
+    /// In the app's language and only that (its own name may be in any script).
+    static func inLanguage(_ line: String, name: String?) -> Bool {
+        var l = line
+        if let name, !name.isEmpty { l = l.replacingOccurrences(of: name, with: " ") }
+        let han = l.unicodeScalars.contains { (0x3400...0x9FFF).contains($0.value) }
+        let kana = l.unicodeScalars.contains { (0x3040...0x30FF).contains($0.value) }
+        let hangul = l.unicodeScalars.contains { (0xAC00...0xD7AF).contains($0.value) }
+        switch language {
+        case "en": return !han && !kana && !hangul
+        case "ja": return kana && !hangul
+        case "ko": return hangul && !han && !kana
+        default: return han && !kana && !hangul
+        }
+    }
+
+    /// The rules again, in code: short, in the app's language, no numbers that aren't in the facts, nothing medical or
+    /// judging.
+    static func checked(_ raw: String, facts: String, name: String? = nil) -> String? {
         let line = raw.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: "\n", with: " ")
-        guard !line.isEmpty, line.count <= 60 else { return nil }
+        guard !line.isEmpty, line.count <= (language.hasPrefix("zh") ? 60 : 160), inLanguage(line, name: name) else { return nil }
         let banned = ["病", "医", "诊断", "药", "减肥", "胖", "懒", "你应该", "你太", "焦虑"]
         guard !banned.contains(where: { line.contains($0) }) else { return nil }
         let numbers = line.split(whereSeparator: { !$0.isNumber }).map(String.init)
@@ -158,7 +192,8 @@ final class PetTalk {
             "chill": ["嗯……好呀。", "慢慢来，不着急。", "我先晒会儿太阳。"],
         ]
         let set = byPersonality[view.display.personality] ?? byPersonality["gentle"]!
-        return set.randomElement()!
+        // the catalog has each in every language the app speaks
+        return NSLocalizedString(set.randomElement()!, comment: "")
     }
 
     // MARK: Today's lines, kept on the phone
