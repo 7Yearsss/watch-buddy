@@ -1,7 +1,8 @@
 import { z } from "zod";
 
 // What the pet can do when told (docs/design/45): the tools a talk answer may call, how they are put to the model, and
-// what is kept of what it asked for. Phase 1: moving about the island and opening pages, all done on the phone.
+// what is kept of what it asked for. Phase 1: moving about the island and opening pages, all done on the phone; and the
+// garden (docs/design/46 §6): planting and picking, offered only when there is something to plant or pick.
 
 /** Each tool and the arguments it takes, with the words the model sees for them. */
 export const TOOLS = {
@@ -18,6 +19,7 @@ export const TOOLS = {
     board: "告示板（打工、上课、旅行）",
     room: "帐篷里的房间",
   },
+  garden: { plant: "把空菜地都种上（用口袋里的种子）", harvest: "把熟了的菜都收了" },
 } as const;
 
 export type ToolName = keyof typeof TOOLS;
@@ -30,6 +32,7 @@ export const ACTIONS = z
       z.object({ tool: z.literal("go"), arg: z.enum(args("go")) }),
       z.object({ tool: z.literal("do"), arg: z.enum(args("do")) }),
       z.object({ tool: z.literal("open"), arg: z.enum(args("open")) }),
+      z.object({ tool: z.literal("garden"), arg: z.enum(args("garden")) }),
     ]),
   )
   .catch([]);
@@ -44,11 +47,21 @@ export const MAX_ACTIONS = 2;
 /** Out working, at class or travelling: it isn't on the island, so it can't walk about there. */
 const onIsland = (tool: ToolName) => tool !== "open";
 
+/** What the garden allows now (the game's gardenCan): planting needs a seed and an empty bed, picking something growing.
+ *  Not given: neither. */
+export interface GardenCan {
+  plant: boolean;
+  harvest: boolean;
+}
+const allowed = (tool: ToolName, arg: string, garden?: GardenCan) => tool !== "garden" || !!garden?.[arg as keyof GardenCan];
+
 /** The tools part of the talk prompt: what it may do now, and when to. */
-export function toolsPrompt(out: boolean): string {
+export function toolsPrompt(out: boolean, garden?: GardenCan): string {
   const list = (Object.keys(TOOLS) as ToolName[])
     .filter((t) => !out || !onIsland(t))
-    .map((t) => `${t}（${{ go: "走到", do: "做", open: "帮主人打开" }[t]}）：${Object.entries(TOOLS[t]).map(([k, v]) => `${k} ${v}`).join("，")}`)
+    .map((t) => [t, Object.entries(TOOLS[t]).filter(([k]) => allowed(t, k, garden))] as const)
+    .filter(([, args]) => args.length)
+    .map(([t, args]) => `${t}（${{ go: "走到", do: "做", open: "帮主人打开", garden: "在菜园" }[t]}）：${args.map(([k, v]) => `${k} ${v}`).join("，")}`)
     .join("；");
   return [
     `你可以用 actions 让自己动起来，或帮主人打开 App 里的页面，最多 ${MAX_ACTIONS} 个，每个是 {"tool":"…","arg":"…"}。能用的：${list}。`,
@@ -62,7 +75,7 @@ export function toolsPrompt(out: boolean): string {
 
 /** What is kept of the actions the model asked for: known tools with a known argument, the ones it can do now, no
  *  repeats, at most MAX_ACTIONS. Anything else is dropped without a word. */
-export function saneActions(raw: unknown, out: boolean): TalkAction[] {
+export function saneActions(raw: unknown, out: boolean, garden?: GardenCan): TalkAction[] {
   if (!Array.isArray(raw)) return [];
   const kept: TalkAction[] = [];
   for (const a of raw) {
@@ -70,7 +83,7 @@ export function saneActions(raw: unknown, out: boolean): TalkAction[] {
     const { tool, arg } = a as { tool?: unknown; arg?: unknown };
     if (typeof tool !== "string" || typeof arg !== "string" || !(tool in TOOLS)) continue;
     const t = tool as ToolName;
-    if (!(arg in TOOLS[t]) || (out && onIsland(t))) continue;
+    if (!(arg in TOOLS[t]) || (out && onIsland(t)) || !allowed(t, arg, garden)) continue;
     if (kept.some((k) => k.tool === t && k.arg === arg)) continue;
     kept.push({ tool: t, arg });
     if (kept.length === MAX_ACTIONS) break;
@@ -93,12 +106,14 @@ const QUICK: { re: RegExp; tool: ToolName; arg: string }[] = [
   { re: /(去|到)池塘|go to the pond/i, tool: "go", arg: "pond" },
   { re: /(去|到)火堆|go to the fire/i, tool: "go", arg: "fire" },
   { re: /^(过来|来这里|到我这来|come here)/i, tool: "go", arg: "come" },
+  { re: /(去|快|帮我)?种(点|些)?(菜|种子)|把(种子|菜)种上|plant (some |the )?(seeds?|veg)/i, tool: "garden", arg: "plant" },
+  { re: /(收|摘)(点|些)?菜|把菜收了|harvest (the )?(veg|crops|garden)|pick the (veg|crops)/i, tool: "garden", arg: "harvest" },
 ];
 
 /** The model's actions, with any plain command in the owner's words it left out added (still checked, at most two). */
-export function withQuick(text: string, asked: TalkAction[], out: boolean): TalkAction[] {
+export function withQuick(text: string, asked: TalkAction[], out: boolean, garden?: GardenCan): TalkAction[] {
   const quick = QUICK.filter((q) => q.re.test(text)).map((q) => ({ tool: q.tool, arg: q.arg }));
-  return saneActions([...asked, ...quick], out);
+  return saneActions([...asked, ...quick], out, garden);
 }
 
 type Lang = "zh" | "zh-Hant" | "en" | "ja" | "ko";
@@ -112,15 +127,18 @@ const SAYS: Record<string, Record<Lang, string>> = {
   "do:swim": { zh: "洗澡去咯～", "zh-Hant": "洗澡去囉～", en: "Bath time!", ja: "お風呂行ってくる！", ko: "목욕하러 갈게!" },
   do: { zh: "嘿！", "zh-Hant": "嘿！", en: "Hey!", ja: "えいっ！", ko: "얍!" },
   open: { zh: "给你打开啦～", "zh-Hant": "幫你打開囉～", en: "Here you go!", ja: "開くね！", ko: "열어 줄게!" },
+  "garden:plant": { zh: "种下去咯～", "zh-Hant": "種下去囉～", en: "Planting!", ja: "植えてくるね！", ko: "심으러 갈게!" },
+  "garden:harvest": { zh: "收菜去咯！", "zh-Hant": "收菜去囉！", en: "Off to pick them!", ja: "収穫してくるね！", ko: "수확하러 갈게!" },
+  garden: { zh: "去菜园咯～", "zh-Hant": "去菜園囉～", en: "To the garden!", ja: "畑に行くね！", ko: "밭에 갈게!" },
 };
 
 /** A line that is only a command ("跳个舞", "去睡觉吧", "看看步数"): short, nothing in it to remember or answer.
  *  It is done and answered here, without the model, and doesn't use up a turn. Null when it's more than that. */
-export function commandOnly(text: string, out: boolean, memorable: RegExp): { actions: TalkAction[]; reply: (lang: Lang) => string } | null {
+export function commandOnly(text: string, out: boolean, memorable: RegExp, garden?: GardenCan): { actions: TalkAction[]; reply: (lang: Lang) => string } | null {
   const t = text.trim();
   const short = /[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/.test(t) ? [...t].length <= 12 : t.split(/\s+/).length <= 6;
   if (!short || memorable.test(t) || /[?？]/.test(t)) return null;
-  const actions = withQuick(t, [], out);
+  const actions = withQuick(t, [], out, garden);
   if (!actions.length) return null;
   const a = actions[0]!;
   const says = SAYS[`${a.tool}:${a.arg}`] ?? SAYS[a.tool]!;

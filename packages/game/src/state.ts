@@ -38,6 +38,7 @@ import {
   runWeeklyBoss,
   prepCharges,
   usualSleep,
+  goodNight,
   readiness,
   REST_BELOW,
   VO2_STEP,
@@ -502,6 +503,7 @@ export function liveDay(prev: GameState, input: DayInput): GameState {
   closeGuideWeeks(s, date);
   vo2Record(s, day.vo2Max);
   landmarkDay(s, day);
+  gardenDay(s, day, date, morning);
   if (day.worn) {
     snowDay(s, day, date, usualSleep(s.history, date));
     beaconDay(s, day, date, usualSleep(s.history, date));
@@ -1274,8 +1276,11 @@ export interface WorldState {
   pocket: Record<string, number>;
   /** Things put down in the world, in world pixels. */
   placed: { id: number; item: string; x: number; y: number }[];
-  /** The vegetable patch: what's growing in each bed and the lifetime step count when it went in. */
-  plots: ({ crop: string; at: number } | null)[];
+  /** The vegetable patch: what's growing in each bed and the lifetime step count when it went in (moved back by a
+   *  good night or rain, docs/design/46); `seed`: picking it brings a seed too. */
+  plots: ({ crop: string; at: number; seed?: boolean } | null)[];
+  /** The day the stall's crop order was last filled (docs/design/46). */
+  sold?: string;
   /** Which of today's mounds are dug. */
   dug: { date: string; spots: number[] };
   nextId: number;
@@ -1322,7 +1327,14 @@ export const WORLD_FINDS = ["seed", "seed", "star", "clover", "shell", "acorn", 
 export const CROPS = ["carrot", "radish", "beet"];
 /** What it can eat (and take for lunch): the garden's crops and the shop's meals (the meals also bring visitors). */
 export const WORLD_FOODS = ["carrot", "radish", "beet", "berry", "onigiri", "fish", "honey"];
-export const WORLD_ITEMS = ["seed", "star", "clover", "shell", "acorn", "berry", "carrot", "radish", "beet", ...LURE_ITEMS.map((i) => i.id).filter((i) => !["acorn", "berry", "carrot"].includes(i))];
+export const WORLD_ITEMS = ["seed", "star", "clover", "shell", "acorn", "berry", "carrot", "radish", "beet", ...LURE_ITEMS.map((i) => i.id).filter((i) => !["acorn", "berry", "carrot", "radish", "beet"].includes(i))];
+/** What each crop does eaten (docs/design/46): a radish fills it most, a beet is sweet and cheers it up. Other food: FOOD_FULL. */
+export const CROP_FOOD: Record<string, { full: number; mood?: number }> = { carrot: { full: FOOD_FULL }, radish: { full: 40 }, beet: { full: 20, mood: 15 } };
+/** About one bed in SEED_BACK_ODDS gives a seed back with its crop (fixed when it's planted). */
+export const SEED_BACK_ODDS = 3;
+/** The stall on the board (docs/design/46): a day's order is ORDER_CROPS crops, any kind, for ORDER_BEANS. */
+export const ORDER_CROPS = 3;
+export const ORDER_BEANS = 10;
 /** The shop: what beans buy (seeds, and the things that bring visitors that are sold). */
 export const SHOP: { item: string; price: number }[] = [{ item: "seed", price: 2 }, ...LURE_ITEMS.filter((i) => i.price).map((i) => ({ item: i.id, price: i.price! }))];
 /** Steps from seed to harvest; the crop changes look at a third and two thirds. */
@@ -1483,6 +1495,32 @@ export const grownBefore = (s: GameState) => Math.round(s.history.reduce((n, d) 
 export const walkedBefore = (s: GameState) => s.history.reduce((n, d) => (d.date >= s.installDate && d.worn ? n + (d.steps ?? 0) : n), 0);
 const walkedNow = (s: GameState, todaySteps: number) => walkedBefore(s) + Math.max(0, Math.min(TODAY_STEPS_MAX, Math.round(todaySteps)));
 
+/** The garden opens at stage 1 (20,000 growth steps), today's steps counted. */
+const gardenOpen = (s: GameState, todaySteps: number) => grownBefore(s) + growthOf(Math.max(0, Math.min(TODAY_STEPS_MAX, todaySteps))) >= STAGE_STEPS[1]!;
+
+/** A settled day in the garden (docs/design/46): a good night, and rain on the morning it opens, each grow every bed
+ *  still growing by a third (its planting point moves back). Ripe ones stay as they are. */
+function gardenDay(s: GameState, day: DailyHealth, date: string, morning: string) {
+  const slept = day.worn && goodNight(day.sleepMinutes, usualSleep(s.history, date));
+  const rain = s.sky?.date === morning && (s.sky.kind === "rain" || s.sky.kind === "storm");
+  const push = ((slept ? 1 : 0) + (rain ? 1 : 0)) * Math.round(GROW_STEPS / 3);
+  if (!push) return;
+  const walked = walkedBefore(s);
+  for (const p of s.world.plots) if (p && cropStage(p, walked) < 3) p.at -= push;
+}
+
+/** Today's order at the stall, once the garden is open: how many crops, for how many beans, and whether it's filled. */
+export function cropOrder(s: GameState): { need: number; beans: number; done: boolean } | null {
+  if (grownBefore(s) < STAGE_STEPS[1]!) return null;
+  return { need: ORDER_CROPS, beans: ORDER_BEANS, done: s.world.sold === s.today };
+}
+
+/** What talk may ask of the garden now (docs/design/46 §6): plant (open, a seed, an empty bed), harvest (something growing). */
+export function gardenCan(s: GameState): { plant: boolean; harvest: boolean } {
+  const w = s.world;
+  return { plant: grownBefore(s) >= STAGE_STEPS[1]! && (w.pocket.seed ?? 0) > 0 && w.plots.some((p) => !p), harvest: w.plots.some((p) => !!p) };
+}
+
 /** 0 just planted … 3 ripe; -1 empty. */
 export const cropStage = (plot: WorldState["plots"][number], walked: number) => {
   if (!plot) return -1;
@@ -1515,7 +1553,8 @@ export type WorldAction =
   | { action: "home" }
   | { action: "greet"; land: string; species: string }
   | { action: "gather"; land: string }
-  | { action: "reel" };
+  | { action: "reel" }
+  | { action: "sell" };
 
 /** One thing done in the world at `now` (ms). Throws WorldRefusal when it can't be (nothing there, pocket empty, not ripe…). */
 export function worldAct(prev: GameState, a: WorldAction, now = Date.now()): GameState {
@@ -1552,9 +1591,10 @@ export function worldAct(prev: GameState, a: WorldAction, now = Date.now()): Gam
     case "plant": {
       if (a.plot < 0 || a.plot >= PLOTS || w.plots[a.plot]) throw new WorldRefusal("plot_taken");
       // the garden opens at stage 1
-      if (grownBefore(s) + growthOf(Math.max(0, Math.min(TODAY_STEPS_MAX, a.todaySteps))) < STAGE_STEPS[1]!) throw new WorldRefusal("garden_locked");
+      if (!gardenOpen(s, a.todaySteps)) throw new WorldRefusal("garden_locked");
       take("seed");
-      w.plots[a.plot] = { crop: CROPS[hashStr(`${s.userId}:${s.today}:plant:${w.nextId++}`) % CROPS.length]!, at: walkedNow(s, a.todaySteps) };
+      const h = hashStr(`${s.userId}:${s.today}:plant:${w.nextId++}`);
+      w.plots[a.plot] = { crop: CROPS[h % CROPS.length]!, at: walkedNow(s, a.todaySteps), ...((h >>> 8) % SEED_BACK_ODDS === 0 ? { seed: true } : {}) };
       break;
     }
     case "harvest": {
@@ -1562,7 +1602,20 @@ export function worldAct(prev: GameState, a: WorldAction, now = Date.now()): Gam
       if (!plot) throw new WorldRefusal("nothing_there");
       if (cropStage(plot, walkedNow(s, a.todaySteps)) < 3) throw new WorldRefusal("not_ripe");
       give(plot.crop);
+      if (plot.seed) give("seed");
       w.plots[a.plot] = null;
+      break;
+    }
+    case "sell": {
+      // the stall's order: any crops, the ones there are most of first
+      const order = cropOrder(s);
+      if (!order) throw new WorldRefusal("garden_locked");
+      if (order.done) throw new WorldRefusal("sold");
+      if (CROPS.reduce((n, c) => n + (w.pocket[c] ?? 0), 0) < order.need) throw new WorldRefusal("not_enough_crops");
+      const most = [...CROPS].sort((a, b) => (w.pocket[b] ?? 0) - (w.pocket[a] ?? 0));
+      for (let i = 0; i < order.need; i++) take(most.find((c) => w.pocket[c])!);
+      w.beans += order.beans;
+      w.sold = s.today;
       break;
     }
     case "eat": {
@@ -1571,7 +1624,7 @@ export function worldAct(prev: GameState, a: WorldAction, now = Date.now()): Gam
       take(a.item);
       s.fed = { date: s.today, n: bitesToday(s) + 1 };
       addGrowth(s, SNACK_GROWTH);
-      bumpNeeds(s, now, { full: FOOD_FULL });
+      bumpNeeds(s, now, CROP_FOOD[a.item] ?? { full: FOOD_FULL });
       break;
     }
     case "pet":

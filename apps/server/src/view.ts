@@ -19,6 +19,7 @@ import {
   grownBefore,
   STAGE_STEPS,
   GROW_STEPS,
+  cropOrder,
   SHOP,
   FURNITURE,
   roomOf,
@@ -444,7 +445,7 @@ export function petView(s: GameState, locale: Locale = "zh") {
     world: {
       pocket: Object.entries(s.world.pocket).map(([item, count]) => ({ item, count })),
       placed: s.world.placed,
-      plots: s.world.plots.map((p) => ({ crop: p?.crop ?? null, at: p?.at ?? 0 })),
+      plots: s.world.plots.map((p) => ({ crop: p?.crop ?? null, at: p?.at ?? 0, seed: !!p?.seed })),
       digs: digSpots(s).filter((d) => !d.dug).map((d) => ({ spot: d.i, u: d.u, side: d.side, item: d.item })),
       walked: walkedBefore(s),
       grown: grownBefore(s),
@@ -500,7 +501,7 @@ export function islandView(s: GameState, name: string) {
   return {
     name,
     placed: s.world.placed,
-    plots: s.world.plots.map((p) => ({ crop: p?.crop ?? null, at: p?.at ?? 0 })),
+    plots: s.world.plots.map((p) => ({ crop: p?.crop ?? null, at: p?.at ?? 0, seed: !!p?.seed })),
     walked: walkedBefore(s),
     grown: grownBefore(s),
     stageSteps: STAGE_STEPS,
@@ -573,6 +574,7 @@ function board(s: GameState, T: (x: Parameters<typeof t>[0]) => string) {
       grade: gradeFor(s),
       gain: { ...COURSE_GAIN },
       moodToGo: 0,
+      order: cropOrder(s),
     },
   };
 }

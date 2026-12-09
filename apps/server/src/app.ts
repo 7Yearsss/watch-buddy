@@ -35,6 +35,7 @@ import {
   pickGift,
   worldAct,
   WorldRefusal,
+  gardenCan,
   type WorldAction,
   sparFriend,
   snapshotOf,
@@ -459,6 +460,7 @@ export function createApp(deps: Deps) {
         : b.action === "greet" ? { action: "greet", land: need(b.dest), species: need(b.item) }
         : b.action === "gather" ? { action: "gather", land: need(b.dest) }
         : b.action === "reel" ? { action: "reel" }
+        : b.action === "sell" ? { action: "sell" }
         : { action: "eat", item: need(b.item) };
       try {
         return c.json(await viewAfter(c.get("locale"), c.get("userId"), (s) => worldAct(s, a, Date.now())), 200);
@@ -874,7 +876,7 @@ export function createApp(deps: Deps) {
       const room = await talkRoom(userId, s);
       const left = room.left;
       // a plain command ("跳个舞", "看看步数"): done and answered at once, no model, and no turn used (docs/design/45)
-      const cmd = isHeavy(text) ? null : commandOnly(text, !!(s.world?.outing || s.world?.trip), MEMORABLE);
+      const cmd = isHeavy(text) ? null : commandOnly(text, !!(s.world?.outing || s.world?.trip), MEMORABLE, gardenCan(s));
       if (cmd) {
         later(c, store.countTalk(s.today.slice(0, 7), ["command"]));
         return c.json({ reply: cmd.reply(lang), heavy: false, ...room, note: null, promise: null, actions: cmd.actions, basis: [], free: true }, 200);
@@ -921,7 +923,7 @@ export function createApp(deps: Deps) {
       const out = await talk(
         deps.gateway,
         s.pet.personality,
-        { text, facts: talkFacts(s, lang), notes: picked.map((n) => ({ id: n.id, text: n.text, kind: n.kind, until: n.until })), profile: prof?.text ?? null, recalled, turns, today: s.today, health: health?.facts ?? null, out: !!(s.world?.outing || s.world?.trip) },
+        { text, facts: talkFacts(s, lang), notes: picked.map((n) => ({ id: n.id, text: n.text, kind: n.kind, until: n.until })), profile: prof?.text ?? null, recalled, turns, today: s.today, health: health?.facts ?? null, out: !!(s.world?.outing || s.world?.trip), garden: gardenCan(s) },
         lang,
         (why) => {
           console.warn("talk_fail", why);

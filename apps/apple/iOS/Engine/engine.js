@@ -443,6 +443,9 @@ var PulselingEngine = (() => {
     { id: "onigiri", kind: "food", tags: ["grass", "fighting"], price: 4 },
     { id: "berry", kind: "food", tags: ["grass", "flying"], price: 3 },
     { id: "carrot", kind: "food", tags: ["ground", "grass"] },
+    // the garden's other two crops (docs/design/46): not sold, grown
+    { id: "radish", kind: "food", tags: ["grass", "water"] },
+    { id: "beet", kind: "food", tags: ["ground", "fire"] },
     { id: "acorn", kind: "food", tags: ["ground", "shadow"], price: 3 },
     { id: "fish", kind: "food", tags: ["water", "fire"], price: 5 },
     { id: "honey", kind: "food", tags: ["flying", "electric"], price: 5 },

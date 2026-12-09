@@ -64,6 +64,28 @@ describe("a plain command", () => {
   });
 });
 
+describe("the garden by talk (docs/design/46 §6)", () => {
+  it("is offered and kept only when there is something to plant or pick, and never while out", async () => {
+    const { commandOnly, withQuick } = await import("../src/tools");
+    const { MEMORABLE } = await import("../src/ai");
+    const both = { plant: true, harvest: true };
+    expect(saneActions([{ tool: "garden", arg: "plant" }], false)).toEqual([]);
+    expect(saneActions([{ tool: "garden", arg: "plant" }, { tool: "garden", arg: "harvest" }], false, { plant: false, harvest: true })).toEqual([{ tool: "garden", arg: "harvest" }]);
+    expect(saneActions([{ tool: "garden", arg: "plant" }], true, both)).toEqual([]);
+    expect(saneActions([{ tool: "garden", arg: "water" }], false, both)).toEqual([]);
+    expect(toolsPrompt(false)).not.toContain("garden（");
+    expect(toolsPrompt(false, { plant: true, harvest: false })).toContain("garden（在菜园）：plant");
+    expect(toolsPrompt(false, { plant: true, harvest: false })).not.toContain("harvest");
+    expect(withQuick("去种点菜吧", [], false, both)).toEqual([{ tool: "garden", arg: "plant" }]);
+    expect(withQuick("帮我把菜收了", [], false, both)).toEqual([{ tool: "garden", arg: "harvest" }]);
+    expect(withQuick("今天收获满满", [], false, both)).toEqual([]);
+    expect(withQuick("我种的菜熟了吗", [], false, both)).toEqual([]);
+    expect(commandOnly("收菜", false, MEMORABLE, both)?.reply("zh")).toBe("收菜去咯！");
+    expect(commandOnly("plant the seeds", false, MEMORABLE, both)?.actions).toEqual([{ tool: "garden", arg: "plant" }]);
+    expect(commandOnly("种菜", false, MEMORABLE, { plant: false, harvest: true })).toBeNull();
+  });
+});
+
 describe("memory, sharper (docs/design/43 §4)", () => {
   it("brings the notes for the days a line asks about", async () => {
     const { pickNotes, askedDays } = await import("../src/memory");
