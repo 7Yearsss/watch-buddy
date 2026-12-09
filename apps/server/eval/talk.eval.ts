@@ -190,7 +190,11 @@ describe.skipIf(!url || !key || !models.length)("talk exam", () => {
           for (let r = 0; r < RUNS; r++) {
             const start = Date.now();
             let reason = "";
-            const out = await talk(gateway, c.personality ?? "gentle", input, lang, (w) => (reason ||= w));
+            const notes: string[] = [];
+            const out = await talk(gateway, c.personality ?? "gentle", input, lang, (w) => {
+              reason ||= w;
+              notes.push(w);
+            });
             ms += Date.now() - start;
             if (!out) {
               why.push(`no line (${reason || "?"})`);
@@ -198,7 +202,7 @@ describe.skipIf(!url || !key || !models.length)("talk exam", () => {
             }
             reply ||= out.reply;
             const fails = c.checks.map((f) => f(out)).filter((x): x is string => !!x);
-            if (fails.length) why.push(`${fails.join("; ")} — ${out.reply}`);
+            if (fails.length) why.push(`${fails.join("; ")} — ${out.reply}${notes.length ? ` [${notes.join(", ")}]` : ""}`);
             else passed++;
           }
           results.push({ model, name: c.name, passed, ms: Math.round(ms / RUNS), reply, why });
