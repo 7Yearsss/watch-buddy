@@ -44,9 +44,9 @@ struct RootView: View {
         .animation(Motion.base, value: model.phase)
         .task { await model.start() }
         .onChange(of: scenePhase) { _, phase in
-            guard phase == .active else { return }
-            // Back from turning the network on: a launch that failed tries again by itself.
-            if case .failed = model.phase { retry() } else { Task { await model.refreshToday() } }
+            // Back from turning the network on: a launch that failed tries again by itself. (Today's numbers are
+            // refreshed by the app's becameActive, once.)
+            if phase == .active, case .failed = model.phase { retry() }
         }
     }
 

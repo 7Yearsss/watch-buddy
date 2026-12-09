@@ -2,7 +2,7 @@
 
 ## 当前阶段
 上线前打磨。第 1 轮：2026-12-10 00:20 开始。
-连续空转：1 轮。已做轮数：3 / 12。
+连续空转：0 轮。已做轮数：4 / 12。
 
 ## 上线清单
 - [x] 隐私清单 PrivacyInfo.xcprivacy（Shared/，健康、健身、用户 ID、用户内容、分析；UserDefaults 理由码）
@@ -22,6 +22,7 @@
 - [ ] 推送：只有本地通知，APNs 要你生成密钥（上线后做，不阻塞）
 
 ## 已定设计（后面轮次不推翻）
+- 回到前台只由 PulselingApp 的 becameActive 刷新今天；RootView 只负责首次失败后的自动重试。
 - 真正的首次引导是 iOS/World/WorldOnboarding.swift；OnboardingView 只给演示和截图用。
 - 注意：分支上有别的会话在同时提交，推送前先 `git pull --rebase --autostash`。
 - 引导五步：选蛋 → 健康说明 → 读数据 → 孵化 → 起名；"先不授权"也能孵化。
