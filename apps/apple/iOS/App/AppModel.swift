@@ -543,7 +543,7 @@ final class AppModel {
         return WorldThings(
             digs: [],
             placed: i.placed.map { .init(id: $0.id, item: $0.item, x: $0.x, y: $0.y) },
-            beds: i.plots.map { .init(crop: $0.crop, at: $0.at) },
+            beds: i.plots.map { .init(crop: $0.crop, at: $0.at, seed: $0.seed ?? false) },
             pocket: [:],
             walked: i.walked,
             growSteps: Double(i.growSteps),
@@ -789,6 +789,28 @@ final class AppModel {
             return true
         } catch {
             Analytics.event("land_failed", ["action": Analytics.kind(action)])
+            if let v = try? await service.pet() { view = v }
+            return false
+        }
+    }
+
+    // MARK: The stall (docs/design/46)
+
+    /// Today's crop order handed over at the board's stall, for beans. Refused (not enough crops, already today):
+    /// back to what the server has.
+    @discardableResult
+    func sell() async -> Bool {
+        if demo { return false }
+        busy = "sell"
+        defer { busy = nil }
+        do {
+            view = try await service.world(.sell)
+            JournalSound.world("coin", volume: 0.4)
+            Analytics.event("stall")
+            return true
+        } catch {
+            self.error = Self.describe(error)
+            Analytics.event("stall_failed")
             if let v = try? await service.pet() { view = v }
             return false
         }
