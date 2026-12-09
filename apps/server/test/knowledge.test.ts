@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { fake } from "./fake";
 import { verdict } from "../src/ai";
 import { createApp } from "../src/app";
-import { topics } from "../src/health";
+import type { DailyHealth } from "@pulseling/engine";
+import { ADVICE_TOPICS, dataLore, topics, wantsAdvice, zonesFor } from "../src/health";
 import { byWords, LORE_MAX, pickLore, signature, vectorKnowledge, type Knowledge } from "../src/knowledge";
 import { SPORT_FACTS } from "../src/sport-facts";
 import { memoryStore } from "../src/store";
@@ -132,6 +133,8 @@ describe("finding the lines a question needs", () => {
   it("takes meaning alone only when it's sure, and with a word or a topic when it's close", () => {
     const meant = [{ id: "rec.doms", score: 0.55 }];
     expect(pickLore("今天好累啊", [], meant)).toEqual([]);
+    // small talk came to 0.62 in the coach exam: not enough on its own
+    expect(pickLore("今天好累啊", [], [{ id: "rec.doms", score: 0.63 }])).toEqual([]);
     expect(pickLore("今天好累啊", [], [{ id: "rec.doms", score: 0.7 }]).map((f) => f.id)).toEqual(["rec.doms"]);
     expect(pickLore("练完腿以后", ["train"], meant).map((f) => f.id)).toContain("rec.doms");
     // an id it doesn't know (an older version of the lines) is dropped
@@ -224,5 +227,44 @@ describe("/v1/talk about how to train", () => {
     const call = await talking(fake(async (system, user) => (system.includes("正在和主人聊天") && seen.push(user), '{"reply":"嗯嗯","memory":null,"promise":null}')), undefined, "numbers");
     await call("POST", "/v1/talk", { text: "跑步前要不要拉伸" });
     expect(seen.join()).not.toContain("stretch.before");
+  });
+});
+
+describe("advice from your numbers", () => {
+  const day = (i: number, d: Partial<DailyHealth> = {}): DailyHealth => ({
+    date: new Date(Date.UTC(2027, 2, 1 + i)).toISOString().slice(0, 10),
+    worn: true,
+    steps: 7000,
+    sleepMinutes: 450,
+    nightHrvMs: 50,
+    restingHr: 55,
+    ...d,
+  });
+  const today = "2027-03-29";
+
+  it("hears a general ask for advice in every language", () => {
+    for (const t of ["给点建议", "基于昨天的数据有啥要跟我讲的", "今天适合练吗", "Any advice for today?", "今日のアドバイスは？", "조언 좀 해줘"]) expect(wantsAdvice(t), t).toBe(true);
+    for (const t of ["今天好开心", "我考完试了"]) expect(wantsAdvice(t), t).toBe(false);
+  });
+
+  it("picks the lines the numbers call for: a short night, a sitting day, no training, no strength", () => {
+    const history = Array.from({ length: 28 }, (_, i) => day(i, i === 27 ? { sleepMinutes: 300, steps: 3000 } : {}));
+    const ids = dataLore(history, today);
+    expect(ids).toEqual(expect.arrayContaining(["rec.loss", "dose.vilpa", "new.slow", "str.min"]));
+    expect(dataLore([], today)).toEqual([]);
+  });
+
+  it("puts what the numbers call for first, then what the question asks", () => {
+    const got = pickLore("给点建议", ADVICE_TOPICS, [], ["rec.loss", "str.min"]).map((f) => f.id);
+    expect(got.slice(0, 2)).toEqual(["rec.loss", "str.min"]);
+  });
+
+  it("works heart-rate zones out for an age the owner gave, by reserve when the watch knows the resting rate", () => {
+    const history = Array.from({ length: 28 }, (_, i) => day(i));
+    const z = zonesFor("我 30 岁，跑步心率多少合适", history, today)!;
+    expect(z.估算最大心率).toMatch(/^187 /);
+    expect(z.中等强度心率).toBe(`${Math.round(55 + 132 * 0.4)}–${Math.round(55 + 132 * 0.59)} 次/分`);
+    expect(zonesFor("I'm 40, what heart rate should I run at?", [], today)!.算法).toBe("最大心率百分比");
+    expect(zonesFor("心率区间怎么算", history, today)).toBeNull();
   });
 });

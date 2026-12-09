@@ -9,6 +9,7 @@ import type { Topic } from "./health";
 import { SPORT_FACTS } from "./sport-facts";
 import type { HealthFact } from "./health-facts";
 import type { HealthPack } from "./health";
+import type { Facts } from "./ai";
 
 export interface Knowledge {
   /** The lines closest in meaning to `text`, best first, with their similarity (0–1). */
@@ -19,8 +20,8 @@ export interface Knowledge {
 export const LORE_MAX = 5;
 /** Close enough in meaning to add a line to a question that already named a topic or a key word. */
 const NEAR = 0.5;
-/** Close enough to make an answer about training out of a line with neither. */
-const SURE = 0.62;
+/** Close enough to make an answer about training out of a line with neither (small talk came to 0.62 in the coach exam). */
+const SURE = 0.66;
 
 const BY_ID = new Map(SPORT_FACTS.map((f) => [f.id, f]));
 
@@ -43,31 +44,33 @@ export const loreOf = (f: HealthFact) => ({ id: f.id, 说法: f.says, ...(f.deta
  * The lines for this question: words and meaning together, at most LORE_MAX. Meaning alone has to be sure of itself
  * (SURE), so a passing "so tired today" doesn't turn small talk into a lecture.
  */
-export function pickLore(text: string, topics: Topic[], meant: { id: string; score: number }[]): HealthFact[] {
+export function pickLore(text: string, topics: Topic[], meant: { id: string; score: number }[], fromData: string[] = []): HealthFact[] {
   const score = new Map<string, number>();
   const words = byWords(text, topics);
-  for (const w of words) score.set(w.id, (score.get(w.id) ?? 0) + w.score);
+  // a key word the question really uses counts double: meaning alone can drift to a neighbour
+  for (const w of words) score.set(w.id, (score.get(w.id) ?? 0) + 2 * w.score);
   const anchored = words.length > 0 || topics.length > 0;
   for (const m of meant) {
     if (!BY_ID.has(m.id)) continue;
     if (m.score >= SURE || (anchored && m.score >= NEAR)) score.set(m.id, (score.get(m.id) ?? 0) + (m.score - NEAR) * 20 + 2);
   }
-  return [...score.entries()]
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, LORE_MAX)
-    .map(([id]) => BY_ID.get(id)!);
+  const asked = [...score.entries()].sort((a, b) => b[1] - a[1]).map(([id]) => id);
+  // what the owner's numbers call for (health.ts dataLore) goes first, then what the question asks, up to one more
+  const data = fromData.filter((id) => BY_ID.has(id)).slice(0, 3);
+  return [...new Set([...data, ...asked])].slice(0, LORE_MAX + (data.length ? 1 : 0)).map((id) => BY_ID.get(id)!);
 }
 
 /**
  * The answer's facts with these lines added: to the owner's numbers if the question brought some, or on their own.
  * A question with "how" words is about training even when it also brought numbers (the prompt reads `问的是`).
  */
-export function withLore(health: HealthPack | null, asked: Topic[], lore: HealthFact[]): HealthPack | null {
-  if (!lore.length) return health;
+export function withLore(health: HealthPack | null, asked: Topic[], lore: HealthFact[], advice = false, zones: Facts | null = null): HealthPack | null {
+  if (!lore.length && !zones) return health;
   const known = health?.facts.知识;
   return {
     facts: {
-      ...(!health || asked.includes("how") ? { 问的是: "怎么练" } : {}),
+      ...(advice ? { 问的是: "给建议" } : !health || asked.includes("how") ? { 问的是: "怎么练" } : {}),
+      ...(zones ? { 算好的心率区间: zones } : {}),
       数据: health?.facts.数据 ?? {},
       知识: [...(Array.isArray(known) ? known : []), ...lore.map(loreOf)],
     },

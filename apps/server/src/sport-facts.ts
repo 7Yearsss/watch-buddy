@@ -388,7 +388,7 @@ export const SPORT_FACTS: HealthFact[] = [
     detail: "Schoenfeld 2016 荟萃分析；总量相同时，把它分到两次练效果更好",
     not: "不说一定要分化或全身",
     source: doi("10.1007/s40279-016-0543-8"),
-    keys: ["一周练几次", "频率", "分化", "全身", "练几天", "每周几次", "how often", "frequency", "split", "頻度", "빈도"],
+    keys: ["一周练几次", "频率", "分化", "全身", "练几天", "每周几次", "how often", "frequency", "split", "頻度", "週に何回", "빈도", "일주일에 몇 번"],
   },
   {
     id: "str.load",

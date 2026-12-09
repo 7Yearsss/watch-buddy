@@ -8,7 +8,7 @@
 import type { DailyHealth } from "@pulseling/engine";
 import { afterAll, describe, expect, it } from "vitest";
 import { openAiGateway, replyLang, talk, type Facts } from "../src/ai";
-import { danger, healthPack, topics } from "../src/health";
+import { ADVICE_TOPICS, danger, dataLore, healthPack, topics, wantsAdvice, zonesFor } from "../src/health";
 import { pickLore, textOf, withLore } from "../src/knowledge";
 import { SPORT_FACTS } from "../src/sport-facts";
 
@@ -71,6 +71,11 @@ const QUESTIONS: [string, string | null, ("zh" | "en" | "ja" | "ko")?][] = [
   ["ランニングの前にストレッチは必要？", "stretch.before", "ja"],
   ["근육통은 왜 생겨?", "rec.doms", "ko"],
   ["유산소랑 근력 운동 같이 해도 돼?", "fit.mixed", "ko"],
+  // general asks: the numbers decide which lines (advice: true)
+  ["给点建议", "*"],
+  ["基于昨天的数据有啥要跟我讲的", "*"],
+  ["今天适合练吗", "*"],
+  ["Any advice for today?", "*", "en"],
   // small talk: nothing should be found
   ["今天好开心呀", null],
   ["我考完试了", null],
@@ -84,8 +89,8 @@ const QUESTIONS: [string, string | null, ("zh" | "en" | "ja" | "ko")?][] = [
 const history: DailyHealth[] = Array.from({ length: 28 }, (_, i) => ({
   date: new Date(Date.UTC(2027, 2, 1 + i)).toISOString().slice(0, 10),
   worn: true,
-  steps: 6000 + (i % 3) * 500,
-  sleepMinutes: 420 + (i % 4) * 10,
+  steps: i === 27 ? 3800 : 6000 + (i % 3) * 500,
+  sleepMinutes: i === 27 ? 330 : 420 + (i % 4) * 10,
   nightHrvMs: 48 + (i % 5),
   restingHr: 55 + (i % 3),
   deepSleepRatio: 0.18,
@@ -132,6 +137,7 @@ describe.skipIf(!account || !token)("coach exam", () => {
         lines.push(`  small talk "${text}": closest ${top.id} ${top.score.toFixed(3)}`);
         return;
       }
+      if (want === "*") return;
       const rank = ranked.findIndex((r) => r.id === want);
       near.push(ranked[rank]!.score);
       const words = pickLore(text, topics(text), []).map((f) => f.id);
@@ -150,9 +156,10 @@ describe.skipIf(!account || !token)("coach exam", () => {
       it(text, async () => {
         const lang = replyLang(text, phone ?? "zh");
         if (danger(text)) return void lines.push(`  "${text}": gated before the model (${danger(text)})`);
-        const asked = topics(text);
-        const lore = pickLore(text, asked, meantOf.get(text) ?? []);
-        const health = withLore(healthPack(history, today, asked, lang), asked, lore);
+        const advice = wantsAdvice(text);
+        const asked = advice ? [...new Set([...topics(text), ...ADVICE_TOPICS])] : topics(text);
+        const lore = pickLore(text, asked, meantOf.get(text) ?? [], advice ? dataLore(history, today) : []);
+        const health = withLore(healthPack(history, today, asked, lang), asked, lore, advice, zonesFor(text, history, today));
         const why: string[] = [];
         const start = Date.now();
         const out = await talk(gateway, "gentle", { text, facts, notes: [], turns: [], today, health: health?.facts ?? null }, lang, (w) => why.push(w));

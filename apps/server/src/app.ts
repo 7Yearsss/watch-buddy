@@ -1,5 +1,6 @@
 import { RECALL_SCORE, type Recall } from "./recall";
 import { pickLore, withLore, LORE_MAX, type Knowledge } from "./knowledge";
+import { ADVICE_TOPICS, dataLore, wantsAdvice, zonesFor } from "./health";
 import { danger, dangerReply, healthPack, judge, mayNeedJudging, HEALTH_FALLBACK, HEALTH_NUMBERS, HEALTH_UNSEEN, topics } from "./health";
 import { OpenAPIHono, createRoute, z } from "@hono/zod-openapi";
 import { cors } from "hono/cors";
@@ -971,7 +972,9 @@ export function createApp(deps: Deps) {
       if (risk) await count(risk);
       if (risk) return c.json({ reply: dangerReply(risk, lang, (c.req.raw as { cf?: { country?: string } }).cf?.country), heavy: true, ...room, note: null, promise: null, actions: [], basis: [] }, 200);
       // a question about your own numbers: the rules work them out, the model only says them (docs/design/43 §5)
-      const asked = topics(text);
+      // "any advice?": the morning's whole picture, and the lines the numbers call for (docs/design/44 §5)
+      const advice = wantsAdvice(text);
+      const asked = advice ? [...new Set([...topics(text), ...ADVICE_TOPICS])] : topics(text);
       let health = healthPack(s.history, s.today, asked, lang);
       if (health) await count("health", ...asked.map((t) => `topic:${t}`));
       // the switch (a dashboard variable): the numbers alone, nothing from the model, not counted
@@ -992,9 +995,10 @@ export function createApp(deps: Deps) {
         deps.knowledge && deps.healthTalk !== "numbers" ? deps.knowledge.search(text, LORE_MAX * 2).catch(() => []) : Promise.resolve([]),
       ]);
       // how to train (docs/design/44 §5): the reviewed lines that fit go with the numbers, or make the answer by themselves
-      const lore = deps.healthTalk === "numbers" ? [] : pickLore(text, asked, meant);
+      const full = deps.healthTalk !== "numbers";
+      const lore = full ? pickLore(text, asked, meant, advice ? dataLore(s.history, s.today) : []) : [];
       if (lore.length) await count("lore");
-      health = withLore(health, asked, lore);
+      health = withLore(health, asked, lore, advice, full ? zonesFor(text, s.history, s.today) : null);
       const picked = pickNotes(all, text, s.today, 8, namedDay(text, s.today));
       const turns = recent.slice(-6).map((t) => ({ you: t.you, it: t.it }));
       const recalled = old.map((t) => ({ day: t.day, you: t.you, it: t.it }));

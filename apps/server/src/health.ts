@@ -343,3 +343,70 @@ export const HEALTH_FALLBACK: Record<Lang, string> = {
   ja: "うまく言えなかったけど、数字は下にあるよ。",
   ko: "말이 잘 안 떠올랐어요. 숫자는 아래에 있어요.",
 };
+
+// ---- Advice from your numbers (docs/design/44 §5) ----
+
+/** "Any advice?", "anything I should know from yesterday?": the whole picture, and what a coach would say about it. */
+const ADVICE =
+  /建议|有啥要(跟|和)我|有什么要(跟|和)我|有什么(想|要)说|该注意|要注意|今天(怎么|该|适合|能)练|今天练什么|今天(该|能)做什么|指导|點建議|建議|アドバイス|何をすべき|조언|추천해|\b(advice|advise|suggest\w*|tips?|recommend\w*|anything i should know|what should i do)\b/i;
+export const wantsAdvice = (text: string) => ADVICE.test(text);
+/** The topics an advice question brings: the morning's picture and the week. */
+export const ADVICE_TOPICS: Topic[] = ["ready", "sleep", "steps", "train", "week"];
+
+/**
+ * Which training lines your own numbers call for (sport-facts.ts ids), most pressing first: the rules pick them, so a
+ * general question still gets a specific, sourced answer. A low morning: rest is training too; a short night: what it
+ * costs; a sitting day: moving in small bits; a week short of the guide: a little counts, or a weekend; no strength
+ * yet: the least that works; a jump in load: going gradually; a good morning: the week's hard session can be today.
+ */
+export function dataLore(history: DailyHealth[], today: string): string[] {
+  const settled = history.filter((d) => d.date < today);
+  const worn = settled.filter((d) => d.worn);
+  if (!worn.length) return [];
+  const ids: string[] = [];
+  const r = readiness(settled);
+  if (r?.grade === "low") ids.push("rec.signals", "rec.over");
+  const night = worn.filter((d) => typeof d.sleepMinutes === "number").at(-1);
+  const usual = usualSleep(settled, today);
+  if (night && (night.sleepMinutes! < 360 || (usual && night.sleepMinutes! < usual - 60))) ids.push("rec.loss");
+  const load = trainingLoad(settled, addDays(today, -1));
+  if (load?.trend === "spike") ids.push("load.spike");
+  const week = worn.filter((d) => d.date >= addDays(today, -7));
+  const trained = week.some((d) => (d.workouts ?? []).length);
+  const last = worn.at(-1);
+  if (last && typeof last.steps === "number" && last.steps < 5000) ids.push("dose.vilpa", "sit.break");
+  const from = weekStart(today);
+  const g = guideOf(settled.filter((d) => d.date >= from), usual);
+  if (!trained) ids.push("new.slow");
+  if (g.strengthDays === 0) ids.push("str.min");
+  if (r?.grade === "high" && trained && load?.trend !== "spike") ids.push("end.hard2");
+  if (g.minutes < GUIDE.minutes / 2) ids.push("dose.weekend");
+  return [...new Set(ids)];
+}
+
+/**
+ * Heart-rate zones worked out for an age the owner gave ("I'm 30"), so the model says numbers it was given instead of
+ * doing the sums: max by 208 − 0.7 × age (Tanaka), and with a resting rate from the watch, by heart-rate reserve
+ * (ACSM: moderate 40–59 %, vigorous 60–89 %); without one, by % of max (64–76 %, 77–95 %).
+ */
+export function zonesFor(text: string, history: DailyHealth[], today: string): Facts | null {
+  const m = text.match(/(\d{2})\s*(岁|歲|周岁|才|歳|살|years?\s*old|yo\b)/i) ?? text.match(/\b(?:i'?m|age|aged)\s*(\d{2})\b/i);
+  const age = m ? Number(m[1]) : NaN;
+  if (!(age >= 12 && age <= 90)) return null;
+  const max = Math.round(208 - 0.7 * age);
+  const rests = history
+    .filter((d) => d.worn && d.date < today && d.date >= addDays(today, -14) && typeof d.restingHr === "number")
+    .map((d) => d.restingHr!)
+    .sort((a, b) => a - b);
+  const rest = rests.length >= 3 ? Math.round(rests[Math.floor(rests.length / 2)]!) : null;
+  const at = (p: number) => (rest !== null ? Math.round(rest + (max - rest) * p) : Math.round(max * p));
+  const [m1, m2, v1, v2] = rest !== null ? [0.4, 0.59, 0.6, 0.89] : [0.64, 0.76, 0.77, 0.95];
+  return {
+    年龄: age,
+    估算最大心率: `${max} 次/分（208 − 0.7 × 年龄，个人可能差 10 次左右）`,
+    ...(rest !== null ? { 你的静息心率: `${rest} 次/分（近两周手表的中位数）` } : {}),
+    中等强度心率: `${at(m1)}–${at(m2)} 次/分`,
+    高强度心率: `${at(v1)}–${at(v2)} 次/分`,
+    算法: rest !== null ? "心率储备法" : "最大心率百分比",
+  };
+}
