@@ -161,6 +161,15 @@ export function inLang(line: string, lang: Lang, keep: string[] = []): boolean {
   return han && !kana && !hangul;
 }
 
+/** Why a line isn't in `lang`, for the anonymous counts (never the words): "none" when it has none of that language's
+ *  script, "mixed" when it has another's. */
+export function langMiss(line: string, lang: Lang, keep: string[] = []): "none" | "mixed" {
+  for (const k of keep) if (k) line = line.split(k).join(" ");
+  const has = { han: /[㐀-鿿]/.test(line), kana: /[぀-ヿ]/.test(line), hangul: /[가-힯]/.test(line) };
+  const own = lang === "en" ? true : lang === "ja" ? has.kana : lang === "ko" ? has.hangul : has.han;
+  return own ? "mixed" : "none";
+}
+
 /** Names that may appear in any script: the pet's own. */
 const namesIn = (facts: Facts) => [facts.\u540d\u5b57, facts.name].filter((x): x is string => typeof x === "string");
 
@@ -584,7 +593,7 @@ export async function talk(gateway: Gateway | undefined, personality: string, in
       continue;
     }
     if (!inLang(v.line, lang, namesIn(given))) {
-      failed?.("lang");
+      failed?.(`lang:${langMiss(v.line, lang, namesIn(given))}`);
       again = `\n（上一次的回答没能用：${tryAgain("lang", max, lang)}）`;
       continue;
     }
