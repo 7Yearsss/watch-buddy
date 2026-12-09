@@ -54,8 +54,11 @@ describe("saying it", () => {
     expect(await say(odd, "morning", "genki", facts)).toBeNull();
     expect(calls).toBe(2);
     let n = 0;
-    const second: Gateway = fake(async () => (n++ === 0 ? "你要去看医生" : "早安！"));
+    const asked: string[] = [];
+    const second: Gateway = fake(async (_s, user) => (asked.push(user), n++ === 0 ? "Good morning!" : "早安！"));
     expect(await say(second, "morning", "genki", facts)).toBe("早安！");
+    expect(asked[0]).not.toContain("没能用");
+    expect(asked[1]).toContain("没能用"); // the second try is told what was wrong
   });
   it("is quiet without a model", async () => {
     expect(await say(undefined, "morning", "genki", facts)).toBeNull();
@@ -464,13 +467,30 @@ describe("namedDay", () => {
 
 describe("moments written ahead (docs/design/48 §6.2)", () => {
   it("keeps one checked line per moment asked for, and drops the rest", async () => {
+    let first = true;
     const gw = fake(async (system, user) => {
       expect(system).toContain("JSON");
-      expect(user).toContain("harvest");
+      if (first) expect(user).toContain("harvest");
+      first = false;
       return JSON.stringify({ lines: { harvest: "胡萝卜熟啦，我拔出来了！", water: "咕嘟咕嘟，好喝", visitor: "来了 99 位客人", extra: "多出来的" } });
     });
     const lines = await moments(gw, "genki", { harvest: { 事: "刚收了菜", 菜: ["胡萝卜"] }, water: { 事: "一起喝水" }, visitor: { 事: "有小伙伴来" } }, "zh");
     expect(lines).toEqual({ harvest: "胡萝卜熟啦，我拔出来了！", water: "咕嘟咕嘟，好喝" }); // 99 wasn't given; extra wasn't asked
+  });
+
+  it("asks once more for the ones that didn't pass, alone, with what was wrong", async () => {
+    const users: string[] = [];
+    const gw = fake(async (_s, user) => {
+      users.push(user);
+      return users.length === 1
+        ? JSON.stringify({ lines: { water: "咕嘟咕嘟，好喝", visitor: "来了 99 位客人" } })
+        : JSON.stringify({ lines: { visitor: "有小伙伴来玩啦！" } });
+    });
+    const lines = await moments(gw, "genki", { water: { 事: "一起喝水" }, visitor: { 事: "有小伙伴来" } }, "zh");
+    expect(lines).toEqual({ water: "咕嘟咕嘟，好喝", visitor: "有小伙伴来玩啦！" });
+    expect(users).toHaveLength(2);
+    expect(users[1]).not.toContain("一起喝水");
+    expect(users[1]).toContain("数字");
   });
 
   it("nothing without a gateway or when the answer isn't the shape", async () => {

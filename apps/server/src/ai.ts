@@ -311,11 +311,25 @@ export function check(scene: Scene, text: string | null, facts: Facts, lang: Lan
 export async function say(gateway: Gateway | undefined, scene: Scene, personality: string, facts: Facts, lang: Lang = "zh"): Promise<string | null> {
   if (!gateway) return null;
   const { system, user } = prompt(scene, personality, facts, lang);
+  // a line that didn't pass goes back once, with what was wrong with it (a plain second try mostly fails the same way)
+  let again = "";
   for (let i = 0; i < 2; i++) {
-    const line = check(scene, await gateway.text(system, user), facts, lang);
-    if (line && inLang(line, lang, namesIn(facts))) return line;
+    const why = miss(scene, await gateway.text(system, user + again), facts, lang);
+    if (typeof why !== "object") {
+      again = `
+（上一次的回答没能用：${tryAgain(why, SCENES[scene].max, lang)}）`;
+      continue;
+    }
+    return why.line;
   }
   return null;
+}
+
+/** The line, or why it can't be shown (the verdict's reason, or "lang"). */
+function miss(scene: Scene, text: string | null, facts: Facts, lang: Lang): { line: string } | string {
+  const v = verdict(scene, text, facts, lang);
+  if (!("line" in v)) return v.why;
+  return inLang(v.line, lang, namesIn(facts)) ? v : "lang";
 }
 
 /**
@@ -334,13 +348,23 @@ export async function moments(gateway: Gateway | undefined, personality: string,
     "不评价主人的身体，不给任何健康、医疗或减肥建议，不催促，不责备。不要提到你是 AI 或模型。",
     `只回答一个 JSON 对象：{"lines": {"事件名": "一句话"}}，事件名用下面给的原样，一件事一句。`,
   ].join("\n");
-  const user = `事件：${JSON.stringify(events)}`;
-  const out = await gateway.object(z.object({ lines: z.record(z.string(), z.string()) }), system, user);
-  const lines = out && "value" in out ? out.value.lines : {};
   const kept: Record<string, string> = {};
-  for (const name of names) {
-    const line = check("moment", lines[name] ?? null, events[name]!, lang);
-    if (line && inLang(line, lang, namesIn(events[name]!))) kept[name] = line;
+  // the ones that didn't pass are asked once more, alone, each with what was wrong with its line
+  let ask = names;
+  let again = "";
+  for (let i = 0; i < 2 && ask.length; i++) {
+    const user = `事件：${JSON.stringify(Object.fromEntries(ask.map((n) => [n, events[n]])))}${again}`;
+    const out = await gateway.object(z.object({ lines: z.record(z.string(), z.string()) }), system, user);
+    const lines = out && "value" in out ? out.value.lines : {};
+    const missed: Record<string, string> = {};
+    for (const name of ask) {
+      const v = miss("moment", lines[name] ?? null, events[name]!, lang);
+      if (typeof v === "object") kept[name] = v.line;
+      else missed[name] = tryAgain(v, SCENES.moment.max, lang);
+    }
+    ask = Object.keys(missed);
+    again = `
+（上一次这几句没能用，重写：${ask.map((n) => `${n}：${missed[n]}`).join("；")}）`;
   }
   return kept;
 }
