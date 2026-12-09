@@ -8,6 +8,7 @@
 import type { Topic } from "./health";
 import { SPORT_FACTS } from "./sport-facts";
 import type { HealthFact } from "./health-facts";
+import type { HealthPack } from "./health";
 
 export interface Knowledge {
   /** The lines closest in meaning to `text`, best first, with their similarity (0–1). */
@@ -57,6 +58,23 @@ export function pickLore(text: string, topics: Topic[], meant: { id: string; sco
     .map(([id]) => BY_ID.get(id)!);
 }
 
+/**
+ * The answer's facts with these lines added: to the owner's numbers if the question brought some, or on their own.
+ * A question with "how" words is about training even when it also brought numbers (the prompt reads `问的是`).
+ */
+export function withLore(health: HealthPack | null, asked: Topic[], lore: HealthFact[]): HealthPack | null {
+  if (!lore.length) return health;
+  const known = health?.facts.知识;
+  return {
+    facts: {
+      ...(!health || asked.includes("how") ? { 问的是: "怎么练" } : {}),
+      数据: health?.facts.数据 ?? {},
+      知识: [...(Array.isArray(known) ? known : []), ...lore.map(loreOf)],
+    },
+    basis: health?.basis ?? [],
+  };
+}
+
 const MODEL = "@cf/baai/bge-m3";
 const NS = "kb";
 
@@ -67,7 +85,7 @@ export function signature(facts: HealthFact[] = SPORT_FACTS): string {
   return (h >>> 0).toString(36);
 }
 
-const textOf = (f: HealthFact) => `${f.says}。${f.detail ?? ""}。${(f.keys ?? []).join("、")}`;
+export const textOf = (f: HealthFact) => `${f.says}。${f.detail ?? ""}。${(f.keys ?? []).join("、")}`;
 
 export function vectorKnowledge(ai: Ai, index: VectorizeIndex, facts: HealthFact[] = SPORT_FACTS): Knowledge {
   const sig = signature(facts);

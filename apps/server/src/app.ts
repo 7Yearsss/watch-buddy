@@ -1,5 +1,5 @@
 import { RECALL_SCORE, type Recall } from "./recall";
-import { loreOf, pickLore, LORE_MAX, type Knowledge } from "./knowledge";
+import { pickLore, withLore, LORE_MAX, type Knowledge } from "./knowledge";
 import { danger, dangerReply, healthPack, judge, mayNeedJudging, HEALTH_FALLBACK, HEALTH_NUMBERS, HEALTH_UNSEEN, topics } from "./health";
 import { OpenAPIHono, createRoute, z } from "@hono/zod-openapi";
 import { cors } from "hono/cors";
@@ -993,19 +993,8 @@ export function createApp(deps: Deps) {
       ]);
       // how to train (docs/design/44 §5): the reviewed lines that fit go with the numbers, or make the answer by themselves
       const lore = deps.healthTalk === "numbers" ? [] : pickLore(text, asked, meant);
-      if (lore.length) {
-        await count("lore");
-        const known = health?.facts.知识;
-        health = {
-          facts: {
-            // a question about how to train, even when it also brought the owner's numbers
-            ...(!health || asked.includes("how") ? { 问的是: "怎么练" } : {}),
-            数据: health?.facts.数据 ?? {},
-            知识: [...(Array.isArray(known) ? known : []), ...lore.map(loreOf)],
-          },
-          basis: health?.basis ?? [],
-        };
-      }
+      if (lore.length) await count("lore");
+      health = withLore(health, asked, lore);
       const picked = pickNotes(all, text, s.today, 8, namedDay(text, s.today));
       const turns = recent.slice(-6).map((t) => ({ you: t.you, it: t.it }));
       const recalled = old.map((t) => ({ day: t.day, you: t.you, it: t.it }));
