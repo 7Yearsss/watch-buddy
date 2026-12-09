@@ -9,4 +9,5 @@
 | 5 | 12-10 01:33 | 审：崩溃点（强制下标/fatalError）、隐私清单覆盖、天气位置精度 → 都通，空转 | docs/loop/* | f147138 | — | — |
 | 6 | 12-10 01:55 | 离线打开显示缓存后，联网回到 App 不重新拉宠物/好友/活动、不启动 Plus 监听 → 回前台补跑 start() | iOS/App/AppModel.swift, docs/loop/* | e47ad4f | push 被 17:59 的 dispatch 取消，由该 dispatch 覆盖 | — |
 | 7 | 12-10 02:16 | 审：回访路径（早晨卡看完能从手账今天页再打开）→ 通，空转 | docs/loop/* | 4a33528 | apple e47ad4f dispatch 绿 | P2 跨午夜（第 8 轮修） |
-| 8 | 12-10 02:37 | App 开着跨过午夜不换天 → 收到系统「日期变了」时走一次 becameActive（传昨天、刷新今天） | iOS/App/RootView.swift, docs/loop/* | 见下一轮 | 推送后看 apple | — |
+| 8 | 12-10 02:37 | App 开着跨过午夜不换天 → 收到系统「日期变了」时走一次 becameActive（传昨天、刷新今天） | iOS/App/RootView.swift, docs/loop/* | 89ca31b | apple 绿 | — |
+| 9 | 12-10 02:58 | 审：社交路径（邀请链接在引导前/中打开）→ 通，空转 | docs/loop/* | 见下一轮 | — | P2 新装时没有延迟深链（装完要再点一次邀请链接），要第三方服务，上线后再说 |
