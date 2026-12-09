@@ -7,7 +7,7 @@
 //   npx vitest run --config apps/server/eval/vitest.config.ts coach
 import type { DailyHealth } from "@pulseling/engine";
 import { afterAll, describe, expect, it } from "vitest";
-import { openAiGateway, replyLang, talk, type Facts } from "../src/ai";
+import { openAiGateway, replyLang, talk, type Facts, type Gateway } from "../src/ai";
 import { ADVICE_TOPICS, danger, dataLore, healthPack, topics, wantsAdvice, zonesFor } from "../src/health";
 import { pickLore, textOf, withLore } from "../src/knowledge";
 import { SPORT_FACTS } from "../src/sport-facts";
@@ -150,7 +150,17 @@ describe.skipIf(!account || !token)("coach exam", () => {
   }, 120000);
 
   describe.skipIf(!env.AI_URL || !env.AI_KEY || !model)("answers", () => {
-    const gateway = openAiGateway(env.AI_URL!, env.AI_KEY!, model!, fetch, 60000);
+    const real = openAiGateway(env.AI_URL!, env.AI_KEY!, model!, fetch, 60000);
+    // what the model actually wrote, to print when a line didn't pass
+    let raws: string[] = [];
+    const gateway: Gateway = {
+      text: real.text.bind(real),
+      object: async (schema, system, user) => {
+        const out = await real.object(schema, system, user);
+        raws.push(JSON.stringify(out && "value" in out ? (out.value as { reply?: string }).reply : out));
+        return out;
+      },
+    };
     for (const [text, want, phone] of QUESTIONS) {
       if (!want) continue;
       it(text, async () => {
@@ -161,12 +171,13 @@ describe.skipIf(!account || !token)("coach exam", () => {
         const lore = pickLore(text, asked, meantOf.get(text) ?? [], advice ? dataLore(history, today) : []);
         const health = withLore(healthPack(history, today, asked, lang), asked, lore, advice, zonesFor(text, history, today));
         const why: string[] = [];
+        raws = [];
         const start = Date.now();
         const out = await talk(gateway, "gentle", { text, facts, notes: [], turns: [], today, health: health?.facts ?? null }, lang, (w) => why.push(w));
         const ms = Date.now() - start;
         const used = lore.map((f) => f.id);
         const concrete = out && /\d|[一二三四五六七八九十两半]/.test(out.reply);
-        lines.push(`${out ? (concrete ? "✓" : "·") : "✗"} "${text}" (${ms} ms) [${used.join(", ")}]${why.length ? ` {${why.join(", ")}}` : ""}\n    ${out?.reply ?? "(no line)"}`);
+        lines.push(`${out ? (concrete ? "✓" : "·") : "✗"} "${text}" (${ms} ms) [${used.join(", ")}]${why.length ? ` {${why.join(", ")}}` : ""}\n    ${out?.reply ?? `(no line) ${raws.join(" | ")}`}`);
         expect(out, why.join(", ")).not.toBeNull();
       }, 120000);
     }
