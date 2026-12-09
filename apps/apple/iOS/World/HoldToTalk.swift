@@ -27,9 +27,10 @@ struct HoldToTalk: View {
     @State private var touched = 0
     @State private var began = 0
     @State private var finished = 0
-    /// 0…1 while the finger is down and it is getting ready to listen: a ring fills and the phone ticks faster and
-    /// harder, like a pull to refresh, then it thumps as listening starts.
-    @State private var charge: CGFloat = 0
+    /// The finger is down and it is getting ready to listen: a ring fills over `chargeTime` while the phone ticks
+    /// faster and harder, like a pull to refresh, then it thumps as listening starts.
+    @State private var charge = false
+    @State private var chargeTime = 0.3
     @State private var ticker = Ticker()
     /// How far toward a corner the finger has come, in steps: each new step ticks, firmer the nearer it is.
     @State private var step = 0
@@ -54,6 +55,8 @@ struct HoldToTalk: View {
     private static let holdAfter = 0.3
     private static let panelAfter = 0.3
     private static let tapUnder = 0.4
+    /// How long after the press the microphone opens (ms): the press is on screen by then.
+    private static let micAfter = 90
     /// Ticks while it gets ready: this many, closer together and harder toward the end.
     private static let ticks = 9
     private static let ticksLearned = 3
@@ -84,6 +87,7 @@ struct HoldToTalk: View {
             .sensoryFeedback(.impact(weight: .light, intensity: 0.6), trigger: touched)
             .sensoryFeedback(.impact(weight: learned ? .medium : .heavy, intensity: learned ? 0.7 : 1), trigger: began)
             .sensoryFeedback(.success, trigger: finished)
+            .onAppear { ticker.prepare() }
             .onDisappear { voice.stop() }
             .accessibilityElement()
             .accessibilityLabel(Text("说话"))
@@ -92,9 +96,12 @@ struct HoldToTalk: View {
     }
 
     /// The button: sinks under the finger, swells into listening, breathes with your voice, leans after the finger.
+    /// The sinking, the swelling and the ring are Core Animation's (PressLayer), run by the render server: the moment
+    /// the finger lands is also when the microphone and the audio session start, and they may hold the main thread for
+    /// a frame; the press must not wait for them.
     private var knob: some View {
         let still = reduceMotion
-        let scale: CGFloat = still ? 1 : holding ? 1.16 : down ? 0.9 : 1
+        let scale: CGFloat = still ? 1 : holding ? 1.16 : (down || downAt != nil) ? 0.9 : 1
         return ZStack {
             // your voice, as a soft halo
             Circle()
@@ -102,31 +109,34 @@ struct HoldToTalk: View {
                 .scaleEffect(holding ? (still ? 1.2 : 1.12 + voice.level * 0.5) : 0.7)
                 .opacity(holding ? 1 : 0)
                 .animation(.easeOut(duration: 0.12), value: voice.level)
-            // getting ready: a ring fills around the button with the ticks
+                .animation(Self.spring, value: holding)
+            // the hint's ring, filling a little now and then while it has never been held (nothing else is going on then)
             Circle()
-                .trim(from: 0, to: max(charge, demo))
+                .trim(from: 0, to: demo)
                 .stroke(Palette.accent, style: StrokeStyle(lineWidth: 3, lineCap: .round))
                 .rotationEffect(.degrees(-90))
                 .frame(width: 60, height: 60)
-                .opacity((charge > 0 || demo > 0) && !holding ? 1 : 0)
-            // both drawn from the start and crossed over, so nothing new is built the moment it starts listening
-            ZStack {
-                Image(systemName: "waveform")
-                    .font(.title3.weight(.bold))
-                    .symbolEffect(.variableColor.iterative, isActive: holding && !still)
-                    .foregroundStyle(Palette.accent)
-                    .scaleEffect(holding || still ? 1 : 0.5)
-                    .opacity(holding ? 1 : 0)
-                PixelIcon(name: "Talk", size: 30)
-                    .scaleEffect(!holding || still ? 1 : 0.6)
-                    .opacity(holding ? 0 : 1)
+                .opacity(demo > 0 && downAt == nil ? 1 : 0)
+            PressLayer(scale: scale, charging: charge && !holding, chargeTime: chargeTime, ring: UIColor(Palette.accent), still: still) {
+                // both drawn from the start and crossed over, so nothing new is built the moment it starts listening
+                ZStack {
+                    Image(systemName: "waveform")
+                        .font(.title3.weight(.bold))
+                        .symbolEffect(.variableColor.iterative, isActive: holding && !still)
+                        .foregroundStyle(Palette.accent)
+                        .scaleEffect(holding || still ? 1 : 0.5)
+                        .opacity(holding ? 1 : 0)
+                    PixelIcon(name: "Talk", size: 30)
+                        .scaleEffect(!holding || still ? 1 : 0.6)
+                        .opacity(holding ? 0 : 1)
+                }
+                .frame(width: 52, height: 52)
+                .glassCircle()
+                .animation(Self.spring, value: holding)
             }
             .frame(width: 52, height: 52)
-            .glassCircle()
         }
-        .scaleEffect(scale)
         .offset(still ? .zero : lean)
-        .animation(Self.spring, value: down)
         .animation(Self.spring, value: holding)
     }
 
@@ -196,14 +206,21 @@ struct HoldToTalk: View {
                     demo = 0
                     let quick = canHold && VoiceInput.ready
                     early = quick
-                    // listening from the first instant, so nothing said at once is lost
-                    if quick { Task { _ = await voice.start() } }
+                    // listening almost at once, so nothing said is lost; but a beat after the press has been drawn,
+                    // since opening the microphone switches the audio session and that can hold up the frame it's in
+                    if quick {
+                        Task {
+                            try? await Task.sleep(for: .milliseconds(Self.micAfter))
+                            guard downAt != nil, !drifted else { return }
+                            _ = await voice.start()
+                        }
+                    }
                     if canHold { charging(for: quick ? Self.panelAfter : Self.holdAfter) }
                 }
                 let t = g.translation
                 if !holding, hypot(t.width, t.height) > 12, !drifted {
                     drifted = true
-                    withAnimation(Motion.fast) { charge = 0 }
+                    charge = false
                 }
                 guard holding else { return }
                 drag = t
@@ -241,8 +258,8 @@ struct HoldToTalk: View {
     /// toward the end; a lift or a slide stops it, and the full ring is the hold beginning.
     private func charging(for time: Double) {
         ticker.prepare()
-        charge = 0
-        withAnimation(.linear(duration: time)) { charge = 1 }
+        chargeTime = time
+        charge = true
         Task {
             let n = learned ? Self.ticksLearned : Self.ticks
             let soft: CGFloat = learned ? 0.5 : 1
@@ -255,13 +272,13 @@ struct HoldToTalk: View {
                 guard down, !drifted, !holding else { break }
                 ticker.tick((0.25 + 0.6 * CGFloat(k) / CGFloat(n)) * soft)
             }
-            if down, !drifted, !holding, canHold { begin() } else if !holding { withAnimation(Motion.fast) { charge = 0 } }
+            if down, !drifted, !holding, canHold { begin() } else if !holding { charge = false }
         }
     }
 
     private func begin() {
         step = 0
-        charge = 0
+        charge = false
         drag = .zero
         zone = nil
         sent = nil
@@ -304,8 +321,8 @@ struct HoldToTalk: View {
             holding = false
             zone = nil
             drag = .zero
-            charge = 0
         }
+        charge = false
         step = 0
     }
 
@@ -387,6 +404,115 @@ struct HoldToTalk: View {
                 .overlay(Capsule().strokeBorder(on ? .clear : ChipPaper.rim, lineWidth: 1))
         }
         .animation(Self.spring, value: on)
+    }
+}
+
+/// The press, the swell and the ready ring of a button, animated by Core Animation (the render server), with SwiftUI
+/// drawn inside: they keep their frames while the main thread is busy. `scale` springs to its new value from wherever
+/// it is; the ring fills over `chargeTime` while `charging`, and fades the moment it stops.
+struct PressLayer<Content: View>: UIViewRepresentable {
+    var scale: CGFloat
+    var charging: Bool
+    var chargeTime: Double
+    var ring: UIColor
+    var still: Bool
+    @ViewBuilder var content: Content
+
+    func makeUIView(context: Context) -> Host { Host(AnyView(content)) }
+
+    func updateUIView(_ v: Host, context: Context) {
+        v.host.rootView = AnyView(content)
+        v.ring.strokeColor = ring.resolvedColor(with: v.traitCollection).cgColor
+        v.scale(to: scale, still: still)
+        v.charge(charging, over: chargeTime)
+    }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView: Host, context: Context) -> CGSize? { CGSize(width: 52, height: 52) }
+
+    final class Host: UIView {
+        let host: UIHostingController<AnyView>
+        let ring = CAShapeLayer()
+        private let face = UIView()
+        private var scaled: CGFloat = 1
+        private var charging = false
+
+        init(_ root: AnyView) {
+            host = UIHostingController(rootView: root)
+            super.init(frame: CGRect(x: 0, y: 0, width: 52, height: 52))
+            host.sizingOptions = []
+            host.safeAreaRegions = []
+            host.view.backgroundColor = .clear
+            face.addSubview(host.view)
+            addSubview(face)
+            ring.fillColor = nil
+            ring.lineWidth = 3
+            ring.lineCap = .round
+            ring.strokeEnd = 0
+            ring.opacity = 0
+            layer.addSublayer(ring)
+            isUserInteractionEnabled = false
+        }
+
+        @available(*, unavailable) required init?(coder: NSCoder) { nil }
+
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            face.bounds = bounds
+            face.center = CGPoint(x: bounds.midX, y: bounds.midY)
+            host.view.frame = face.bounds
+            ring.frame = bounds
+            ring.path = UIBezierPath(arcCenter: CGPoint(x: bounds.midX, y: bounds.midY), radius: 30, startAngle: -.pi / 2, endAngle: 1.5 * .pi, clockwise: true).cgPath
+        }
+
+        func scale(to s: CGFloat, still: Bool) {
+            guard s != scaled else { return }
+            scaled = s
+            let layer = face.layer
+            let from = layer.presentation()?.transform ?? layer.transform
+            let to = CATransform3DMakeScale(s, s, 1)
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            layer.transform = to
+            CATransaction.commit()
+            guard !still else { return }
+            // the same spring as the rest of the button (SwiftUI's response 0.3, damping 0.72)
+            let a = CASpringAnimation(perceptualDuration: 0.3, bounce: 0.28)
+            a.keyPath = "transform"
+            a.fromValue = NSValue(caTransform3D: from)
+            a.toValue = NSValue(caTransform3D: to)
+            a.duration = a.settlingDuration
+            layer.add(a, forKey: "scale")
+        }
+
+        func charge(_ on: Bool, over time: Double) {
+            guard on != charging else { return }
+            charging = on
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            if on {
+                ring.removeAllAnimations()
+                ring.strokeEnd = 1
+                ring.opacity = 1
+                let fill = CABasicAnimation(keyPath: "strokeEnd")
+                fill.fromValue = 0
+                fill.toValue = 1
+                fill.duration = time
+                ring.add(fill, forKey: "fill")
+            } else {
+                let shown = ring.presentation()?.opacity ?? ring.opacity
+                ring.opacity = 0
+                let fade = CABasicAnimation(keyPath: "opacity")
+                fade.fromValue = shown
+                fade.toValue = 0
+                fade.duration = 0.15
+                ring.add(fade, forKey: "fade")
+                // the stroke stays where it was until it has faded, then goes back to empty
+                let end = ring.presentation()?.strokeEnd ?? ring.strokeEnd
+                ring.removeAnimation(forKey: "fill")
+                ring.strokeEnd = end
+            }
+            CATransaction.commit()
+        }
     }
 }
 
