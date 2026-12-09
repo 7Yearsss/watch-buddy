@@ -96,7 +96,9 @@ export function saneMemory(raw: unknown, shown: string[], today: string): Memory
   const id = typeof o.id === "string" ? o.id : null;
   if (op !== "add" && (!id || !shown.includes(id))) return null;
   const text = typeof o.text === "string" ? o.text.trim() : "";
-  if (op !== "forget" && (!text || [...text].length > 30)) return null;
+  // 30 characters of Chinese, Japanese or Korean say what about 80 letters do
+  const room = /[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/.test(text) ? 30 : 80;
+  if (op !== "forget" && (!text || [...text].length > room)) return null;
   const kind = (NOTE_KINDS as readonly unknown[]).includes(o.kind) ? (o.kind as NoteKind) : "fact";
   const until = typeof o.until === "string" && DATE.test(o.until) && o.until >= today && o.until <= addDays(today, 366) ? o.until : null;
   return { op, id: op === "add" ? null : id, kind, text, until };

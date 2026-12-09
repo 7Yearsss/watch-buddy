@@ -348,7 +348,9 @@ struct GrowthChart: View {
             // The latest day stands out, the best day wears a star, a day without the watch is a flat ghost bar.
             BarMark(
                 x: .value("日期", String(day.date.suffix(2))),
-                y: .value("成长", shown ? max(day.gain, day.worn ? 0 : 1) : 0)
+                y: .value("成长", shown ? max(day.gain, day.worn ? 0 : 1) : 0),
+                // a few days don't become a few slabs: a bar keeps a bar's width
+                width: days.count < 8 ? .fixed(22) : .automatic
             )
             .cornerRadius(0)
             .foregroundStyle(
@@ -507,7 +509,7 @@ struct WeeklyQuality: View {
     }
 }
 
-/// Twelve weeks as a grid, a column per week, Monday on top: the deeper the colour, the better the day went against
+/// Up to eight weeks as a calendar, a row per week, Monday first: the deeper the colour, the better the day went against
 /// its own usual; a day without the watch is an outline; today's square has a ring. The squares fill in column by
 /// column when the page opens.
 struct QualityCalendar: View {
@@ -523,13 +525,13 @@ struct QualityCalendar: View {
     /// The day tapped: its date and score pop up over it.
     @State private var picked: Int?
 
-    /// Columns of seven (Monday on top), the last column holding the latest day: as many weeks as there are days
-    /// (at least four, at most twelve), so a new player doesn't look at a wall of empty squares.
+    /// Weeks of seven (Monday first), the last holding the latest day: as many weeks as there are days (at least two,
+    /// at most eight), so a new player doesn't look at a wall of empty squares.
     static func weeks(_ days: [(date: String, quality: Int)]) -> Int {
         guard let lastDay = days.last?.date, let d = parse(lastDay) else { return 4 }
         let weekday = (Calendar(identifier: .gregorian).component(.weekday, from: d) + 5) % 7
         let span = days.count + (6 - weekday)
-        return min(12, max(4, Int((Double(span) / 7).rounded(.up))))
+        return min(8, max(2, Int((Double(span) / 7).rounded(.up))))
     }
 
     private var columns: [[Cell]] {
@@ -546,30 +548,24 @@ struct QualityCalendar: View {
     }
 
     var body: some View {
-        let cols = columns
-        HStack(alignment: .top, spacing: 4) {
-            // Weekday initials down the side (Monday on top), every other one, so a row reads as a day.
-            // Same squares as a week, so the labels line up with the rows at any size.
-            VStack(spacing: 4) {
+        let rows = columns
+        // Read like a calendar: a row per week (the latest at the bottom), Monday to Sunday across, the weekday
+        // initials on top. Only the weeks there are days for, so a new player sees a short calendar, not a wall.
+        VStack(spacing: 5) {
+            HStack(spacing: 5) {
                 ForEach(0..<7, id: \.self) { i in
-                    Color.clear
-                        .aspectRatio(1, contentMode: .fit)
-                        .overlay {
-                            if i % 2 == 0 {
-                                Text(Self.weekdays[i]).font(.caption2.weight(.semibold)).foregroundStyle(Tone.muted)
-                            }
-                        }
+                    Text(Self.weekdays[i]).font(.caption2.weight(.semibold)).foregroundStyle(Tone.muted)
+                        .frame(maxWidth: 34)
                 }
             }
-            .frame(maxWidth: 26)
-            ForEach(Array(cols.enumerated()), id: \.offset) { c, column in
-                VStack(spacing: 4) {
-                    ForEach(column) { cell in
-                        Rectangle()
+            ForEach(Array(rows.enumerated()), id: \.offset) { r, week in
+                HStack(spacing: 5) {
+                    ForEach(week) { cell in
+                        RoundedRectangle(cornerRadius: 4, style: .continuous)
                             .fill(fill(cell))
                             .overlay {
-                                if cell.quality == -1 { Rectangle().strokeBorder(Palette.faint, lineWidth: 1) }
-                                if cell.date != nil, cell.date == (selected ?? days.last?.date) { Rectangle().strokeBorder(Palette.ink, lineWidth: 2.5) }
+                                if cell.quality == -1 { RoundedRectangle(cornerRadius: 4, style: .continuous).strokeBorder(Palette.faint, lineWidth: 1) }
+                                if cell.date != nil, cell.date == (selected ?? days.last?.date) { RoundedRectangle(cornerRadius: 4, style: .continuous).strokeBorder(Palette.ink, lineWidth: 2.5) }
                             }
                             .overlay(alignment: .topTrailing) {
                                 if let d = cell.date, wreaths.contains(d) {
@@ -580,6 +576,7 @@ struct QualityCalendar: View {
                                 }
                             }
                             .aspectRatio(1, contentMode: .fit)
+                            .frame(maxWidth: 34)
                             .scaleEffect(picked == cell.id ? 1.2 : 1)
                             .animation(.spring(duration: 0.25, bounce: 0.4), value: picked)
                             .contentShape(.rect)
@@ -590,10 +587,9 @@ struct QualityCalendar: View {
                             }
                             .scaleEffect(shown ? 1 : 0.4)
                             .opacity(shown ? 1 : 0)
-                            .animation(.spring(duration: 0.4, bounce: 0.3).delay(Double(c) * 0.03), value: shown)
+                            .animation(.spring(duration: 0.4, bounce: 0.3).delay(Double(r) * 0.04), value: shown)
                     }
                 }
-                .frame(maxWidth: 26)
             }
         }
         .frame(maxWidth: .infinity)

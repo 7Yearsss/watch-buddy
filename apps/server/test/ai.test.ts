@@ -394,3 +394,13 @@ describe("numbers with separators", () => {
     expect(check("talk", "Got it, 12,000 steps tomorrow.", { 主人说: "Tomorrow I'll walk 10000 steps" }, "en")).toBeNull();
   });
 });
+
+describe("inLang", () => {
+  it("an English line may carry a Chinese name, not be Chinese", async () => {
+    const { inLang } = await import("../src/ai");
+    expect(inLang("Hi, I'm 小蓝, nice to see you!", "en")).toBe(true);
+    expect(inLang("抱歉，我没有听懂。", "en")).toBe(false);
+    expect(inLang("今天走了很多 steps", "zh")).toBe(true);
+    expect(inLang("Sounds good!", "zh")).toBe(false);
+  });
+});

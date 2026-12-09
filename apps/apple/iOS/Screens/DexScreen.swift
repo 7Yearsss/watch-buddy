@@ -312,7 +312,10 @@ struct DexDetail: View {
             }
             .padding(.bottom, 32)
         }
-        .background(Tone.bg)
+        // pushed out of the book's pages it would fall back to the plain white: the journal's paper instead, light
+        .background(Paper.sheet)
+        .environment(\.inJournal, true)
+        .environment(\.colorScheme, .light)
         .ignoresSafeArea(.container, edges: .top)
         // The system's back button would be glass over the sky: a paper one, beside the book's strap.
         .navigationBarBackButtonHidden()
@@ -342,7 +345,7 @@ struct DexDetail: View {
                 .padding(.bottom, 20)
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
-            Hill().fill(Tone.bg).frame(height: 70).accessibilityHidden(true)
+            Hill().fill(Paper.sheet).frame(height: 70).accessibilityHidden(true)
             monster.padding(.bottom, 30)
         }
         .frame(height: 360)

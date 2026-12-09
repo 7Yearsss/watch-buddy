@@ -556,7 +556,7 @@ struct JournalToday: View {
         let e = d.evolution
         if let eta = e.eta, e.nextStage != nil {
             EvolutionRow(look: nextLook, progress: e.progress, days: eta.days, byDays: eta.by.rawValue == "days",
-                         gain: e.todayGain, morning: view.today) { model.tab = .pet }
+                         gain: e.todayGain, points: (e.points, e.threshold), morning: view.today) { model.tab = .pet }
         }
     }
 
@@ -876,6 +876,8 @@ struct EvolutionRow: View {
     let days: Int
     let byDays: Bool
     var gain: Int? = nil
+    /// Growth points so far and needed: they move every morning even while the day count holds.
+    var points: (Int, Int)? = nil
     /// The morning `gain` belongs to: it floats up once per morning.
     var morning: String = ""
     let open: () -> Void
@@ -911,6 +913,14 @@ struct EvolutionRow: View {
                                     .transition(.asymmetric(insertion: .opacity.combined(with: .offset(y: 8)), removal: .opacity.combined(with: .offset(y: -8))))
                             }
                         }
+                    if let points, !ready {
+                        HStack(spacing: 4) {
+                            Text("成长")
+                            Text(verbatim: "\(points.0) / \(points.1)").contentTransition(.numericText(value: Double(points.0)))
+                        }
+                        .font(.caption2.weight(.bold).monospacedDigit())
+                        .foregroundStyle(Paper.soft)
+                    }
                 }
                 Image(systemName: "chevron.right").font(.caption.weight(.bold)).foregroundStyle(Paper.soft)
             }

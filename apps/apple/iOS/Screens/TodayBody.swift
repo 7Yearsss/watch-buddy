@@ -179,13 +179,20 @@ struct TodayRing: View {
                         PixelIcon(name: icon, size: 22)
                     }
                 }
-                .frame(width: 62, height: 62)
-                .padding(.bottom, 2)
-                Text(verbatim: value).font(PixelFont.font(16).monospacedDigit()).lineLimit(1).minimumScaleFactor(0.6)
+                .frame(width: 64, height: 64)
+                .padding(.bottom, 4)
+                // the number first and large, then what it is, then how far and how it compares, quieter
+                Text(verbatim: value).font(PixelFont.font(20).monospacedDigit()).lineLimit(1).minimumScaleFactor(0.6)
                     .contentTransition(.numericText())
-                Text(name).font(.caption.weight(.bold)).lineLimit(1).minimumScaleFactor(0.7)
-                if let goal { Text(verbatim: goal).font(.caption2.weight(.semibold).monospacedDigit()).foregroundStyle(Paper.soft).lineLimit(1).minimumScaleFactor(0.7) }
-                if let word { Text(word).font(.caption2.weight(.heavy)).foregroundStyle(wordColor).lineLimit(1).minimumScaleFactor(0.7) }
+                Text(name).font(.caption.weight(.bold)).foregroundStyle(Paper.soft).lineLimit(1).minimumScaleFactor(0.7)
+                if let goal { Text(verbatim: goal).font(.caption2.weight(.semibold).monospacedDigit()).foregroundStyle(Paper.soft.opacity(0.85)).lineLimit(1).minimumScaleFactor(0.7) }
+                Spacer(minLength: 0)
+                if let word {
+                    Text(word).font(.caption2.weight(.heavy)).foregroundStyle(wordColor).lineLimit(1).minimumScaleFactor(0.7)
+                        .padding(.horizontal, 7).padding(.vertical, 2)
+                        .background(Capsule().fill(wordColor.opacity(0.14)))
+                        .transition(.opacity)
+                }
             }
             .padding(.vertical, 10).padding(.horizontal, 4)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -520,13 +527,6 @@ struct StepsSheet: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                HStack {
-                    Spacer()
-                    Button { dismiss() } label: {
-                        Image(systemName: "xmark").font(.subheadline.weight(.bold)).frame(width: 44, height: 44)
-                    }
-                    .accessibilityLabel(Text("关闭"))
-                }
                 HStack(alignment: .center) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(verbatim: JournalToday.short(steps)).font(PixelFont.font(32).monospacedDigit()).foregroundStyle(Paper.walk)
@@ -547,6 +547,16 @@ struct StepsSheet: View {
                     }
                 }
                 .paperCard()
+                // the close button sits in the corner over the card's top edge, instead of taking a row of its own
+                .padding(.trailing, 40)
+                .overlay(alignment: .topTrailing) {
+                    Button { dismiss() } label: {
+                        Image(systemName: "xmark").font(.subheadline.weight(.bold)).foregroundStyle(Paper.soft)
+                            .frame(width: 44, height: 44)
+                    }
+                    .offset(x: 6)
+                    .accessibilityLabel(Text("关闭"))
+                }
 
                 SectionHeader(title: "到现在", trailing: usualNow.map { String(localized: "平常这时 \(JournalToday.short($0.lowerBound))–\(JournalToday.short($0.upperBound))") })
                 runningChart.paperCard(padding: 12)

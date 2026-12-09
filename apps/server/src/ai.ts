@@ -102,6 +102,7 @@ export function withFallback(main: Gateway | undefined, fallback: Gateway | unde
 
 /** Which language it answers in. The instructions stay Chinese; one line says how to reply. */
 export type Lang = "zh" | "zh-Hant" | "en" | "ja" | "ko";
+const LANG_NAME: Record<Lang, string> = { zh: "用简体中文", "zh-Hant": "用繁體中文", en: "用英文", ja: "用日文", ko: "用韩文" };
 const REPLY_IN: Record<Lang, string> = {
   zh: "",
   "zh-Hant": "請用繁體中文回答，其餘要求不變。",
@@ -118,6 +119,19 @@ export function replyLang(text: string, locale: Lang): Lang {
   if (/[a-z]{2}/i.test(text)) return "en";
   return locale;
 }
+
+/** Whether a line is written in `lang` (a reply in Chinese to an English question goes back for another try). */
+export function inLang(line: string, lang: Lang): boolean {
+  const han = /[\u3400-\u9fff]/.test(line);
+  // a Chinese pet name inside an English line is fine; a line mostly in Chinese characters isn't
+  if (lang === "en") return (line.match(/[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/g)?.length ?? 0) <= [...line].length * 0.2;
+  if (lang === "ja") return /[\u3040-\u30ff]/.test(line) || han;
+  if (lang === "ko") return /[\uac00-\ud7af]/.test(line);
+  return han;
+}
+
+/** Titles it gives itself ("your pixel guardian", "legendary…"): its name is enough. */
+const SELF_TITLE = /guardian|legendary|守护者|守護者|传说中的|傳說中的|守り神|수호자/i;
 
 /** A line in English runs about three times as long as the same line in Chinese; Japanese and Korean about one and a half. */
 const ROOM: Record<Lang, number> = { zh: 1, "zh-Hant": 1, en: 3.5, ja: 1.6, ko: 1.6 };
@@ -226,6 +240,7 @@ export function verdict(scene: Scene, text: string | null, facts: Facts, lang: L
   }
   const word = line.match(BANNED)?.[0] ?? line.match(BANNED_EN)?.[0] ?? (scene === "talk" ? line.match(TALK_BANNED)?.[0] : undefined);
   if (word) return { why: `word:${word}` };
+  if (scene === "talk" && SELF_TITLE.test(line)) return { why: `word:${line.match(SELF_TITLE)![0]}` };
   if (scene === "talk" && CLAIM.test(line) && !(Array.isArray(facts.知识) && facts.知识.length)) return { why: "claim" };
   // every number it says has to be one it was given
   // (10,000 and 10 000 are 10000: the separators go before comparing)
@@ -320,7 +335,8 @@ export function talkPrompt(personality: string, input: TalkInput, lang: Lang = "
   const system = [
     `你是主人手表和手机里的一只像素小宠物，正在和主人聊天。用第一人称，口语，${input.health ? "两三句，不超过 100 个字" : "一到两句，不超过 60 个字"}，不用表情符号，不用引号，不换行。`,
     `你的性格：${PERSONA[personality] ?? PERSONA.gentle}。性格只是语气：先直接回答主人问的，再带一点性格的味道。`,
-    "你的名字是“事实”里的“名字”。不要每句都自我介绍、报名字或给自己起称号；“刚才”里说过的话不要重复。",
+    "你的名字是“事实”里的“名字”。不要每句都自我介绍、报名字，也不给自己加头衔（守护者、传说之类）；“刚才”里说过的话不要重复。",
+    "“刚才”是这段对话的前几句。主人这句话很短或没头没尾（像“累死了”“好吧”“然后呢”）时，多半是接着刚才说的：接上刚才的事来回答，比如刚说跑完步、现在说累，就说跑步累。",
     "你只知道“事实”“记得”“刚才”里有的内容；不知道的就说不知道，不要编造，也不要编数字。“事实”里的游戏数值（体力、攻击之类）是游戏里的，不是主人的身体数据，主人问身体时不要拿来答。",
     input.health
       ? "主人在问自己的身体数据。“数据”是从主人手表里按规则算好的：只能用里面的数字，带上单位，跟主人自己的平常比，不跟别人比；“数据”里没有、或在“看不到”里的，就说你看不到。" +
@@ -392,6 +408,7 @@ function tryAgain(why: string, max: number, lang: Lang): string {
   if (why === "number") return "里面有数据里没有的数字，这次只用给你的数字，或者不说数字。";
   if (why === "claim") return "不要说“研究”“一般来说”“指南”之类的话。";
   if (why.startsWith("word:")) return `不要用“${why.slice(5)}”这样的词，换个说法。`;
+  if (why === "lang") return `${LANG_NAME[lang]}回答，主人用的就是这种语言。`;
   return "换一种说法。";
 }
 
@@ -428,6 +445,11 @@ export async function talk(gateway: Gateway | undefined, personality: string, in
     if (!("line" in v)) {
       failed?.(v.why);
       again = `\n（上一次的回答没能用：${tryAgain(v.why, max, lang)}）`;
+      continue;
+    }
+    if (!inLang(v.line, lang)) {
+      failed?.("lang");
+      again = `\n（上一次的回答没能用：${tryAgain("lang", max, lang)}）`;
       continue;
     }
     const reply = v.line;
