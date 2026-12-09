@@ -78,9 +78,9 @@ import { FriendIsland } from "./schema";
 import { RestBody, TopperBody, SkyBody, CatchBody, CatchOutcome, GiftOpened, PartnerBody, SquadInviteBody, SquadJoinBody, SquadView, TitleBody } from "./schema";
 import type { DayRow, Store, TalkNote, TalkTurn } from "./store";
 import { islandView, petView, weeks } from "./view";
-import { say, talk, replyLang, MEMORABLE, profile as profileOf, isHeavy, heavyReply, type Facts, type Gateway, type Lang, type Promise_ } from "./ai";
+import { say, talk, replyLang, MEMORABLE, namedDay, profile as profileOf, isHeavy, heavyReply, type Facts, type Gateway, type Lang, type Promise_ } from "./ai";
 import { commandOnly } from "./tools";
-import { keepTurnsFrom, keywords, pickNotes, pickRecall, profileDue, RECALL, type MemoryOp } from "./memory";
+import { keepTurnsFrom, keywords, pickNotes, pickRecall, profileDue, RECALL, sameNote, type MemoryOp } from "./memory";
 
 export interface Deps {
   store: Store;
@@ -799,6 +799,9 @@ export function createApp(deps: Deps) {
     }
     if (m.op === "update") return store.editTalkNote(userId, m.id!, { text: m.text, kind: m.kind, until: m.until });
     if (all.some((n) => n.text === m.text)) return null;
+    // the same thing again, in other words: the newer words replace the older note rather than sit beside it
+    const twin = all.find((n) => !n.mine && n.kind === m.kind && sameNote(n.text, m.text));
+    if (twin) return store.editTalkNote(userId, twin.id, { text: m.text, kind: m.kind, until: m.until ?? twin.until });
     return store.addTalkNote(userId, { text: m.text, at: today, kind: m.kind, until: m.until, mine: false }, limit);
   };
   const rewriteProfile = async (userId: string, today: string, lang: Lang) => {
@@ -885,7 +888,7 @@ export function createApp(deps: Deps) {
       // and older turns that share its words
       await store.dropPastNotes(userId, addDays(s.today, -1));
       const all = await store.talkNotes(userId);
-      const picked = pickNotes(all, text, s.today);
+      const picked = pickNotes(all, text, s.today, 8, namedDay(text, s.today));
       const prof = await store.talkProfile(userId);
       const since = addDays(s.today, -1);
       const turns = (await store.talkTurns(userId, since)).slice(-6).map((t) => ({ you: t.you, it: t.it }));

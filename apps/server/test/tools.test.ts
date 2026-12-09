@@ -63,3 +63,31 @@ describe("a plain command", () => {
     expect(commandOnly("去池塘", true, MEMORABLE)).toBeNull();
   });
 });
+
+describe("memory, sharper (docs/design/43 §4)", () => {
+  it("brings the notes for the days a line asks about", async () => {
+    const { pickNotes, askedDays } = await import("../src/memory");
+    // 2027-03-31 is a Wednesday
+    expect(askedDays("我这周末有什么安排", "2027-03-31")).toEqual(["2027-04-03", "2027-04-04"]);
+    expect(askedDays("下周忙吗", "2027-03-31")).toEqual(["2027-04-05", "2027-04-11"]);
+    expect(askedDays("你好", "2027-03-31")).toBeNull();
+    const notes = [
+      ...Array.from({ length: 10 }, (_, i) => ({ id: `f${i}`, text: `主人喜欢第${i}种水果`, at: "2027-03-01", kind: "fact" as const, until: null, mine: true })),
+      { id: "m", text: "主人周日跑马拉松", at: "2027-03-01", kind: "event" as const, until: "2027-04-04", mine: false },
+    ];
+    expect(pickNotes(notes, "我这周末有什么安排来着", "2027-03-31", 3).map((n) => n.id)).toContain("m");
+  });
+
+  it("knows the same thing said again", async () => {
+    const { sameNote } = await import("../src/memory");
+    expect(sameNote("主人在备考雅思", "主人在备考雅思考试")).toBe(true);
+    expect(sameNote("主人喜欢猫", "主人喜欢狗")).toBe(false);
+    expect(sameNote("主人周日跑马拉松", "主人下个月去日本")).toBe(false);
+  });
+
+  it("a date it was given may be said without its zeros", async () => {
+    const { check } = await import("../src/ai");
+    expect(check("talk", "你4月4日要跑马拉松哦", { 记得: ["主人周日跑马拉松 2027-04-04"] })).not.toBeNull();
+    expect(check("talk", "你5月要跑马拉松哦", { 记得: ["主人周日跑马拉松 2027-04-04"] })).toBeNull();
+  });
+});

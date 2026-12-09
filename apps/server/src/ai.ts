@@ -247,8 +247,10 @@ export function verdict(scene: Scene, text: string | null, facts: Facts, lang: L
   // every number it says has to be one it was given
   // (10,000 and 10 000 are 10000: the separators go before comparing)
   const whole = (t: string) => t.replace(/(\d)[,，   ](?=\d{3}(?!\d))/g, "$1");
-  const given = new Set(whole(JSON.stringify(facts)).match(/\d+/g) ?? []);
-  for (const n of whole(line).match(/\d+/g) ?? []) if (!given.has(n)) return { why: "number" };
+  // and 04 is 4: a date it was given as 2027-04-04 may be said as 4月4日
+  const bare = (n: string) => n.replace(/^0+(?=\d)/, "");
+  const given = new Set((whole(JSON.stringify(facts)).match(/\d+/g) ?? []).map(bare));
+  for (const n of whole(line).match(/\d+/g) ?? []) if (!given.has(bare(n))) return { why: "number" };
   return { line };
 }
 

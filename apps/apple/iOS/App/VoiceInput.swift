@@ -1,4 +1,5 @@
 import AVFoundation
+import QuartzCore
 import Observation
 import Speech
 
@@ -11,6 +12,8 @@ final class VoiceInput {
     private(set) var listening = false
     /// What it has heard so far.
     private(set) var heard = ""
+    /// How loud you are right now, 0…1 (about twenty times a second), so the button can breathe with your voice.
+    private(set) var level = 0.0
     private var session: SpeechSession?
     /// Still wanted: let go before the microphone was up, and it is shut as soon as it is.
     private var wanted = false
@@ -30,25 +33,25 @@ final class VoiceInput {
         wanted = true
         guard Self.available, await Self.allowed(), wanted else { return false }
         heard = ""
-        let s = SpeechSession { [weak self] text in
-            Task { @MainActor in self?.heard = text }
-        }
+        level = 0
+        let s = SpeechSession(
+            onText: { [weak self] text in Task { @MainActor in self?.heard = text } },
+            onLevel: { [weak self] v in Task { @MainActor in self?.level = v } }
+        )
         // Ducks the island's music now, so it's already quieter as the microphone opens.
         NotificationCenter.default.post(name: WorldSound.duck, object: true)
         do {
             // the audio session and the engine take a moment to start: off the main thread, so the hold's panel
             // pops at once instead of waiting for them
-            try await Task.detached(priority: .userInitiated) { try s.start() }.value
+            try await Self.onAudio { try s.start() }
         } catch {
             NotificationCenter.default.post(name: WorldSound.duck, object: false)
-            s.stop()
-            Self.restoreAudio()
+            Self.shut(s)
             return false
         }
         guard wanted else {
             // let go while it was starting
-            s.stop()
-            Self.restoreAudio()
+            Self.shut(s)
             NotificationCenter.default.post(name: WorldSound.duck, object: false)
             return false
         }
@@ -60,11 +63,30 @@ final class VoiceInput {
     func stop() {
         wanted = false
         guard listening else { return }
-        session?.stop()
+        if let s = session { Self.shut(s) }
         session = nil
         listening = false
-        Self.restoreAudio()
+        level = 0
         NotificationCenter.default.post(name: WorldSound.duck, object: false)
+    }
+
+    /// The audio session and engine take tens of milliseconds to start or stop, enough to catch a frame: all of it on
+    /// one queue of its own, in order (a stop is done before the next start begins), never on the main thread.
+    nonisolated private static let audio = DispatchQueue(label: "voice.audio", qos: .userInitiated)
+
+    nonisolated private static func onAudio(_ work: @escaping @Sendable () throws -> Void) async throws {
+        try await withCheckedThrowingContinuation { (c: CheckedContinuation<Void, Error>) in
+            audio.async {
+                do { try work(); c.resume() } catch { c.resume(throwing: error) }
+            }
+        }
+    }
+
+    nonisolated private static func shut(_ s: SpeechSession) {
+        audio.async {
+            s.stop()
+            restoreAudio()
+        }
     }
 
     /// Off the main actor: Speech answers on a queue of its own, and a callback written in a main-actor function
@@ -80,7 +102,7 @@ final class VoiceInput {
     }
 
     /// Back to the island's own sound: quiet, mixing with whatever else plays (Babble, WorldSound).
-    private static func restoreAudio() {
+    nonisolated private static func restoreAudio() {
         try? AVAudioSession.sharedInstance().setCategory(.ambient, options: .mixWithOthers)
         try? AVAudioSession.sharedInstance().setActive(true)
     }
@@ -88,18 +110,22 @@ final class VoiceInput {
 
 /// The microphone, the recogniser and their buffers: owned by one VoiceInput, touched by the audio thread.
 private final class SpeechSession: @unchecked Sendable {
-    private let engine = AVAudioEngine()
+    // made on the audio queue as it starts, not on the main thread as the finger lands
+    private var engine: AVAudioEngine?
     private let request = SFSpeechAudioBufferRecognitionRequest()
-    private let recognizer = SFSpeechRecognizer()
     private var task: SFSpeechRecognitionTask?
     private let onText: @Sendable (String) -> Void
+    private let onLevel: @Sendable (Double) -> Void
 
-    init(onText: @escaping @Sendable (String) -> Void) {
+    init(onText: @escaping @Sendable (String) -> Void, onLevel: @escaping @Sendable (Double) -> Void) {
         self.onText = onText
+        self.onLevel = onLevel
     }
 
     func start() throws {
-        guard let recognizer, recognizer.supportsOnDeviceRecognition else { throw CancellationError() }
+        guard let recognizer = SFSpeechRecognizer(), recognizer.supportsOnDeviceRecognition else { throw CancellationError() }
+        let engine = AVAudioEngine()
+        self.engine = engine
         request.requiresOnDeviceRecognition = true
         request.shouldReportPartialResults = true
         request.addsPunctuation = true
@@ -109,8 +135,18 @@ private final class SpeechSession: @unchecked Sendable {
         try audio.setActive(true, options: .notifyOthersOnDeactivation)
         let input = engine.inputNode
         nonisolated(unsafe) let request = self.request
+        let onLevel = self.onLevel
+        nonisolated(unsafe) var lastLevel = 0.0
         input.installTap(onBus: 0, bufferSize: 1024, format: input.outputFormat(forBus: 0)) { buffer, _ in
             request.append(buffer)
+            // loudness, in decibels mapped to 0…1 (-50 dB quiet room … -10 dB speaking up), at most every 50 ms
+            let now = CACurrentMediaTime()
+            guard now - lastLevel > 0.05, let ch = buffer.floatChannelData?[0], buffer.frameLength > 0 else { return }
+            lastLevel = now
+            var sum: Float = 0
+            for i in 0..<Int(buffer.frameLength) { sum += ch[i] * ch[i] }
+            let db = 20 * log10(max(1e-7, sqrt(sum / Float(buffer.frameLength))))
+            onLevel(Double(max(0, min(1, (db + 50) / 40))))
         }
         engine.prepare()
         try engine.start()
@@ -121,6 +157,7 @@ private final class SpeechSession: @unchecked Sendable {
     }
 
     func stop() {
+        guard let engine else { return }
         if engine.isRunning { engine.stop() }
         engine.inputNode.removeTap(onBus: 0)
         request.endAudio()

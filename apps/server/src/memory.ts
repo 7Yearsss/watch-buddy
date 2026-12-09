@@ -26,18 +26,40 @@ export function keywords(text: string, max = 8): string[] {
   return [...out].filter((w) => !STOP.has(w)).slice(0, max);
 }
 
+/** The days a line asks about ("这周末", "下周", "this week", or one day the caller worked out: 周六, 明天), if any. */
+export function askedDays(text: string, today: string, day: string | null = null): [string, string] | null {
+  if (day) return [day, day];
+  const dow = new Date(`${today}T12:00:00Z`).getUTCDay(); // 0 Sunday
+  if (/周末|週末|weekend/i.test(text)) return dow === 0 ? [today, today] : [addDays(today, 6 - dow), addDays(today, 7 - dow)];
+  if (/下周|下週|下个星期|下禮拜|next week/i.test(text)) {
+    const mon = addDays(today, dow === 0 ? 1 : 8 - dow);
+    return [mon, addDays(mon, 6)];
+  }
+  if (/这周|這週|本周|这个星期|this week/i.test(text)) return [today, addDays(today, dow === 0 ? 0 : 7 - dow)];
+  return null;
+}
+
+/** Asking what's coming up: plans, the schedule. */
+const ASKS_PLANS = /安排|计划|計劃|打算|行程|要干嘛|要做什么|有什么事|plans?\b|schedule|what'?s on|予定|일정/i;
+
 /**
- * The notes worth having in mind for this line: the ones it shares words with first, then the owner's own, goals and
- * plans, events coming up in the week, and the newer over the older.
+ * The notes worth having in mind for this line: the ones it shares words with first, events on the days it asks
+ * about ("这周末有什么安排"), then the owner's own, goals and plans, events coming up in the week, and the newer over
+ * the older; an event already past a little lower. `day` is a day the line names (namedDay), if any.
  */
-export function pickNotes(notes: TalkNote[], text: string, today: string, n = 8): TalkNote[] {
+export function pickNotes(notes: TalkNote[], text: string, today: string, n = 8, day: string | null = null): TalkNote[] {
   const kw = keywords(text, 12);
   const soon = addDays(today, 7);
+  const days = askedDays(text, today, day);
+  const plans = ASKS_PLANS.test(text);
   const score = (x: TalkNote, i: number) =>
     kw.filter((w) => x.text.toLowerCase().includes(w)).length * 3 +
+    (days && x.until && x.until >= days[0] && x.until <= days[1] ? 6 : 0) +
+    (plans && ((x.kind === "event" && x.until && x.until >= today) || x.kind === "plan") ? 3 : 0) +
     (x.mine ? 2 : 0) +
     (x.kind === "goal" || x.kind === "plan" ? 1.5 : 0) +
     (x.kind === "event" && x.until && x.until >= today && x.until <= soon ? 2 : 0) +
+    (x.kind === "event" && x.until && x.until < today ? -1 : 0) +
     i / Math.max(1, notes.length); // newer a little higher
   return notes
     .map((x, i) => ({ x, s: score(x, i) }))
@@ -71,6 +93,17 @@ export function pickRecall(notes: TalkNote[], today: string, recent: { date: str
   if (recent.some((r) => r.date >= addDays(today, -RECALL.quiet))) return null;
   const aim = [...fresh].reverse().sort((a, b) => Number(b.mine) - Number(a.mine)).find((n) => n.kind === "goal" || n.kind === "plan");
   return aim ? { note: aim, how: "随口关心一下这件事进展得怎么样，不催" } : null;
+}
+
+/** The same thing said again in other words ("主人在备考雅思" / "主人在准备雅思考试"): one contains the other, or
+ *  they share most of their words. Then a new note replaces the old one instead of sitting beside it. */
+export function sameNote(a: string, b: string): boolean {
+  const x = a.replace(/\s+/g, "").toLowerCase(), y = b.replace(/\s+/g, "").toLowerCase();
+  if (Math.min([...x].length, [...y].length) >= 4 && (x.includes(y) || y.includes(x))) return true;
+  const A = new Set(keywords(a, 99).filter((w) => w !== "主人")), B = new Set(keywords(b, 99).filter((w) => w !== "主人"));
+  if (A.size < 3 || B.size < 3) return false;
+  const both = [...A].filter((w) => B.has(w)).length;
+  return both / (A.size + B.size - both) >= 0.75;
 }
 
 /** A change to what it remembers, as the model asked for it. */

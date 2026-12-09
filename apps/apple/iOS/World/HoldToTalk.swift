@@ -13,13 +13,17 @@ struct HoldToTalk: View {
     @State private var voice = VoiceInput()
     @State private var holding = false
     @State private var zone: Zone?
+    /// Where the finger is, from where it landed: the button leans after it, the corners grow as it nears them.
+    @State private var drag = CGSize.zero
     /// The finger is down, from when, and whether it has moved off (no hold then).
     @State private var downAt: Date?
     @State private var drifted = false
     /// The microphone was opened as the finger landed (the permissions were already given).
     @State private var early = false
-    /// What was just sent, rising away from the button.
-    @State private var flown: String?
+    /// What was just sent: the same card it was heard on, rising away.
+    @State private var sent: String?
+    @State private var rising = false
+    @State private var touched = 0
     @State private var began = 0
     @State private var finished = 0
     @GestureState private var down = false
@@ -31,28 +35,18 @@ struct HoldToTalk: View {
     private static let rise: CGFloat = 40
     private static let side: CGFloat = 28
     /// With the permissions given, the microphone opens as the finger lands (like a voice message) and the panel shows
-    /// a beat later; let go before `tapUnder` and it was a tap. The first time, it waits `holdAfter` before asking.
+    /// a beat later; let go soon after with nothing said and it was a tap. The first time, it waits `holdAfter` before asking.
     private static let holdAfter = 0.2
-    private static let panelAfter = 0.12
-    private static let tapUnder = 0.25
+    private static let panelAfter = 0.15
+    private static let tapUnder = 0.35
+    /// One spring for every change of the button's state, so pressing, growing and letting go read as one motion,
+    /// and a change half-way through carries on from where it is.
+    private static let spring = Animation.spring(response: 0.3, dampingFraction: 0.72)
 
     var body: some View {
-        PixelIcon(name: "Talk", size: 30)
-            .opacity(holding ? 0 : 1)
-            .overlay {
-                if holding {
-                    Image(systemName: "waveform")
-                        .font(.title3.weight(.bold))
-                        .symbolEffect(.variableColor.iterative, isActive: !reduceMotion)
-                        .foregroundStyle(Palette.accent)
-                        .transition(.opacity)
-                }
-            }
+        Color.clear
             .frame(width: 52, height: 52)
-            .glassCircle()
-            .scaleEffect(holding && !reduceMotion ? 1.18 : down && !holding && !reduceMotion ? 0.92 : 1)
-            .animation(Motion.press, value: down)
-            .animation(Motion.pop, value: holding)
+            .overlay { knob }
             .overlay(alignment: .bottom) { panel }
             .contentShape(Circle())
             .gesture(press)
@@ -66,6 +60,7 @@ struct HoldToTalk: View {
                     if holding { end(.none) } else { voice.stop() }
                 }
             }
+            .sensoryFeedback(.impact(weight: .light, intensity: 0.6), trigger: touched)
             .sensoryFeedback(.impact(weight: .medium), trigger: began)
             .sensoryFeedback(.selection, trigger: zone)
             .sensoryFeedback(.success, trigger: finished)
@@ -74,6 +69,53 @@ struct HoldToTalk: View {
             .accessibilityLabel(Text("说话"))
             .accessibilityAddTraits(.isButton)
             .accessibilityAction { onTap() }
+    }
+
+    /// The button: sinks under the finger, swells into listening, breathes with your voice, leans after the finger.
+    private var knob: some View {
+        let still = reduceMotion
+        let scale: CGFloat = still ? 1 : holding ? 1.16 : down ? 0.9 : 1
+        return ZStack {
+            // your voice, as a soft halo
+            Circle()
+                .fill(Palette.accent.opacity(0.2))
+                .scaleEffect(holding ? (still ? 1.2 : 1.12 + voice.level * 0.5) : 0.7)
+                .opacity(holding ? 1 : 0)
+                .animation(.easeOut(duration: 0.12), value: voice.level)
+            ZStack {
+                if holding {
+                    Image(systemName: "waveform")
+                        .font(.title3.weight(.bold))
+                        .symbolEffect(.variableColor.iterative, isActive: !still)
+                        .foregroundStyle(Palette.accent)
+                        .transition(still ? .opacity : .scale(scale: 0.5).combined(with: .opacity))
+                } else {
+                    PixelIcon(name: "Talk", size: 30)
+                        .transition(still ? .opacity : .scale(scale: 0.6).combined(with: .opacity))
+                }
+            }
+            .frame(width: 52, height: 52)
+            .glassCircle()
+        }
+        .scaleEffect(scale)
+        .offset(still ? .zero : lean)
+        .animation(Self.spring, value: down)
+        .animation(Self.spring, value: holding)
+    }
+
+    /// The finger's way, held back: it follows a little and less the further it goes.
+    private var lean: CGSize {
+        guard holding else { return .zero }
+        let pull = { (v: CGFloat) in (v < 0 ? -1 : 1) * 18 * (1 - exp(-abs(v) / 70)) }
+        return CGSize(width: pull(drag.width), height: pull(drag.height))
+    }
+
+    /// 0…1: how near the finger is to a corner (1 is in it).
+    private func near(_ z: Zone) -> CGFloat {
+        guard holding, !reduceMotion else { return 0 }
+        let up = min(1, max(0, -drag.height / Self.rise))
+        let out = min(1, max(0, (z == .cancel ? -drag.width : drag.width) / Self.side))
+        return up * out
     }
 
     // MARK: The touch
@@ -85,6 +127,7 @@ struct HoldToTalk: View {
                 if downAt == nil {
                     downAt = .now
                     drifted = false
+                    touched += 1
                     let quick = canHold && VoiceInput.ready
                     early = quick
                     // listening from the first instant, so nothing said at once is lost
@@ -97,16 +140,19 @@ struct HoldToTalk: View {
                 let t = g.translation
                 if !holding, hypot(t.width, t.height) > 12 { drifted = true }
                 guard holding else { return }
+                drag = t
                 let z: Zone? = t.height < -Self.rise && abs(t.width) > Self.side ? (t.width < 0 ? .cancel : .send) : nil
-                if z != zone { withAnimation(Motion.fast) { zone = z } }
+                if z != zone { withAnimation(Self.spring) { zone = z } }
             }
-            .onEnded { g in
+            .onEnded { _ in
                 let held = downAt.map { Date.now.timeIntervalSince($0) } ?? 0
                 defer { downAt = nil }
-                if holding, held >= Self.tapUnder {
+                let said = !voice.heard.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                if holding, held >= Self.tapUnder || said {
                     end(zone == .cancel ? .cancel : .send)
                 } else {
-                    // a tap (or a slide off before it was a hold): whatever the microphone caught is dropped
+                    // a tap, a little long (nothing said yet), or a slide off before it was a hold: whatever the
+                    // microphone caught is dropped and the sheet opens
                     if holding { end(.none) } else { voice.stop() }
                     if !drifted { onTap() }
                 }
@@ -116,15 +162,18 @@ struct HoldToTalk: View {
     private enum End { case send, cancel, none }
 
     private func begin() {
-        withAnimation(Motion.pop) { holding = true }
+        drag = .zero
         zone = nil
+        sent = nil
+        rising = false
+        withAnimation(Self.spring) { holding = true }
         began += 1
         // already opened as the finger landed; otherwise the first hold asks for the microphone, and if it can't
         // listen, the sheet's box is the way to say it
         guard !early else { return }
         Task {
             if await voice.start() == false, holding {
-                withAnimation(Motion.base) { holding = false }
+                withAnimation(Self.spring) { holding = false }
                 onTap()
             }
         }
@@ -133,21 +182,27 @@ struct HoldToTalk: View {
     private func end(_ how: End) {
         let words = voice.heard.trimmingCharacters(in: .whitespacesAndNewlines)
         voice.stop()
-        switch how {
-        case .send where !words.isEmpty:
+        if case .send = how, !words.isEmpty {
             finished += 1
-            withAnimation(reduceMotion ? nil : Motion.base) { flown = words }
-            Task {
-                try? await Task.sleep(for: .milliseconds(30))
-                withAnimation(reduceMotion ? Motion.base : .timingCurve(0.4, 0, 1, 1, duration: 0.5)) { flown = nil }
-            }
             onSend(words)
-        default:
-            break
+            // the card it was heard on stays where it is and rises away; the corners and the button settle under it
+            sent = words
+            rising = false
+            withAnimation(reduceMotion ? .easeOut(duration: 0.25) : .timingCurve(0.35, 0, 0.85, 0.6, duration: 0.45)) { rising = true }
+            Task {
+                try? await Task.sleep(for: .milliseconds(460))
+                var quiet = Transaction()
+                quiet.disablesAnimations = true
+                withTransaction(quiet) {
+                    sent = nil
+                    rising = false
+                }
+            }
         }
-        withAnimation(Motion.base) {
+        withAnimation(Self.spring) {
             holding = false
             zone = nil
+            drag = .zero
         }
     }
 
@@ -156,23 +211,25 @@ struct HoldToTalk: View {
     @ViewBuilder
     private var panel: some View {
         ZStack(alignment: .bottom) {
-            if holding {
+            if holding || sent != nil {
                 VStack(spacing: 18) {
                     heard
+                        .offset(y: rising && !reduceMotion ? -130 : 0)
+                        .scaleEffect(rising && !reduceMotion ? 0.9 : 1, anchor: .bottom)
+                        .opacity(rising ? 0 : 1)
                     HStack {
                         corner(.cancel, icon: "xmark", name: "撤销")
                         Spacer()
                         corner(.send, icon: "arrow.up", name: "发送")
                     }
                     .frame(width: 236)
+                    .opacity(holding ? 1 : 0)
+                    .scaleEffect(holding || reduceMotion ? 1 : 0.9, anchor: .bottom)
                 }
                 .padding(.bottom, 76)
-                .transition(reduceMotion ? .opacity : .scale(scale: 0.85, anchor: .bottom).combined(with: .opacity))
-            }
-            if let flown {
-                card(flown)
-                    .padding(.bottom, 150)
-                    .transition(.asymmetric(insertion: .identity, removal: reduceMotion ? .opacity : .offset(y: -140).combined(with: .opacity)))
+                .transition(reduceMotion ? .opacity : .asymmetric(
+                    insertion: .scale(scale: 0.85, anchor: .bottom).combined(with: .opacity),
+                    removal: .scale(scale: 0.92, anchor: .bottom).combined(with: .opacity)))
             }
         }
         .frame(width: 320, height: 300, alignment: .bottom)
@@ -180,9 +237,10 @@ struct HoldToTalk: View {
     }
 
     /// What it has heard so far, on paper like the pet's own bubble; dots until the first word.
+    /// Once sent, the same card keeps the words and rises away with them.
     private var heard: some View {
-        card(voice.heard.isEmpty ? "···" : voice.heard)
-            .opacity(zone == .cancel ? 0.45 : 1)
+        card(sent ?? (voice.heard.isEmpty ? "···" : voice.heard))
+            .opacity(sent != nil ? 1 : zone == .cancel ? 0.45 : 1 - 0.4 * near(.cancel))
             .animation(Motion.fast, value: voice.heard)
     }
 
@@ -215,7 +273,8 @@ struct HoldToTalk: View {
                         PaperChip(shape: Circle(), tint: nil)
                     }
                 }
-                .scaleEffect(on && !reduceMotion ? 1.18 : 1)
+                // grows as the finger nears, the last bit with a spring as it lands in it
+                .scaleEffect(reduceMotion ? 1 : on ? 1.2 : 1 + 0.12 * near(z))
             // on a paper tag, so it reads over snow, grass or night alike
             Text(name)
                 .font(.caption.weight(.bold))
@@ -224,6 +283,6 @@ struct HoldToTalk: View {
                 .background(Capsule().fill(on ? (z == .send ? Palette.accent : Palette.bad) : Paper.card))
                 .overlay(Capsule().strokeBorder(on ? .clear : ChipPaper.rim, lineWidth: 1))
         }
-        .animation(Motion.pop, value: on)
+        .animation(Self.spring, value: on)
     }
 }
