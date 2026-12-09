@@ -428,6 +428,33 @@ function tryAgain(why: string, max: number, lang: Lang): string {
 export const MEMORABLE =
   /明天|后天|下周|下個?星期|周[一二三四五六日天末]|週[一二三四五六日末]|星期|\d+\s*[月号號日]|考试|考試|比赛|比賽|马拉松|馬拉松|出差|旅行|旅游|生日|面试|面試|搬家|婚礼|我.{0,2}(在|是|有|要|会|會|喜欢|喜歡|爱|愛|讨厌|討厭|想|打算|准备|準備|不再|戒|开始|開始|养了|養了|换了|換了)|最近|tomorrow|next (week|month)|\b(mon|tues|wednes|thurs|fri|satur|sun)day\b|weekend|\b(exam|test|race|marathon|trip|travel|birthday|interview|wedding|moving)\b|\bI('m| am| have| like| love| hate| want| plan| will| started| just| got)\b|\bmy (job|work|wife|husband|kid|son|daughter|dog|cat|partner)\b|明日|来週|試験|大会|誕生日|내일|다음 주|시험|생일/i;
 
+/** The day a line names, counted here rather than by the model (which miscounts): 明天/后天/tomorrow, 这周六/周六
+ *  (the coming one), 下周六 (the week after this one, Monday first), this/next Saturday, on Saturday. Null if none. */
+export function namedDay(text: string, today: string): string | null {
+  const at = (n: number) => {
+    const d = new Date(`${today}T12:00:00Z`);
+    d.setUTCDate(d.getUTCDate() + n);
+    return d.toISOString().slice(0, 10);
+  };
+  if (/后天|後天|day after tomorrow|明後日|모레/i.test(text)) return at(2);
+  if (/明天|tomorrow|明日|내일/i.test(text)) return at(1);
+  const now = (new Date(`${today}T12:00:00Z`).getUTCDay() + 6) % 7; // Monday 0
+  const zh = text.match(/(下个?|下個?|这|這|本)?(?:周|週|星期|礼拜|禮拜)([一二三四五六日天])/);
+  const en = text.match(/\b(next|this|on)?\s*(monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/i);
+  let want: number | null = null;
+  let next = false;
+  if (zh) {
+    want = "一二三四五六日".indexOf(zh[2] === "天" ? "日" : zh[2]!);
+    next = !!zh[1] && zh[1].startsWith("下");
+  } else if (en) {
+    want = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"].indexOf(en[2]!.toLowerCase());
+    next = en[1]?.toLowerCase() === "next";
+  }
+  if (want === null || want < 0) return null;
+  // 下周X: that day in next week; otherwise the coming one (today counts)
+  return at(next ? 7 - now + want : (want - now + 7) % 7);
+}
+
 /** Only what to keep from the owner's line: the same rules as in the talk prompt, nothing to say. */
 export async function extractMemory(gateway: Gateway, input: TalkInput, lang: Lang): Promise<unknown> {
   const system = [
@@ -470,6 +497,7 @@ export async function talk(gateway: Gateway | undefined, personality: string, in
     以前: input.recalled?.map((t) => `${t.day} ${t.you} ${t.it}`),
     刚才: input.turns.map((t) => `${t.you} ${t.it}`),
     主人说: input.text,
+    日子: input.today ? coming(input.today) : undefined,
     ...(input.health ?? {}),
   };
   const max = input.health ? 100 : SCENES.talk.max;
@@ -507,6 +535,8 @@ export async function talk(gateway: Gateway | undefined, personality: string, in
       // why the second question kept nothing, for the counts: it said nothing, or what it said didn't pass
       if (!memory) failed?.(second ? "memory_dropped" : "memory_none");
     }
+    // an event's day from the owner's own words when they name one (the model's own count is often off)
+    if (memory && memory.op !== "forget" && memory.kind === "event") memory = { ...memory, until: namedDay(input.text, today) ?? memory.until };
     return { reply, memory, promise: out.promise };
   }
   return null;

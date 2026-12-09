@@ -421,7 +421,7 @@ describe("the narrower question of what to keep", () => {
     const input = { text: "我下周六要考雅思", facts: {}, notes: [], turns: [], today: "2027-03-29", health: null };
     const out = await talk(gateway, "gentle", input, "zh");
     expect(asked).toEqual(["talk", "memory"]);
-    expect(out?.memory).toMatchObject({ op: "add", kind: "event", until: "2027-04-03" });
+    expect(out?.memory).toMatchObject({ op: "add", kind: "event", until: "2027-04-10" }); // counted from the words, not the model's date
     asked.length = 0;
     await talk(gateway, "gentle", { ...input, text: "哈哈哈" }, "zh");
     expect(asked).toEqual(["talk"]);
@@ -433,5 +433,18 @@ describe("MEMORABLE", () => {
     const { MEMORABLE } = await import("../src/ai");
     for (const t of ["I just started a new job as a nurse.", "我最喜欢吃草莓了", "I have a marathon this Sunday!", "我下周六要考雅思"]) expect(MEMORABLE.test(t), t).toBe(true);
     for (const t of ["哈哈哈好吧", "Hello hello", "累死了"]) expect(MEMORABLE.test(t), t).toBe(false);
+  });
+});
+
+describe("namedDay", () => {
+  it("counts the day a line names (2027-03-29 is a Monday)", async () => {
+    const { namedDay } = await import("../src/ai");
+    const t = "2027-03-29";
+    expect(namedDay("明天去爬山", t)).toBe("2027-03-30");
+    expect(namedDay("我周六考试", t)).toBe("2027-04-03");
+    expect(namedDay("我下周六要考雅思", t)).toBe("2027-04-10");
+    expect(namedDay("I have a marathon this Sunday!", t)).toBe("2027-04-04");
+    expect(namedDay("next Monday I start", t)).toBe("2027-04-05");
+    expect(namedDay("我在学吉他", t)).toBeNull();
   });
 });

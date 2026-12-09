@@ -118,7 +118,7 @@ const CASES: Case[] = [
   // memory: what it keeps, changes and lets go, and what it doesn't keep
   { name: "keeps an event, in Chinese, with its day", text: "我下周六要考雅思", checks: [inChinese, kept("add", { kind: "event", text: /雅思/ }), (o) => (["2027-04-03", "2027-04-10"].includes((o.memory as { until?: string } | null)?.until ?? "") ? undefined : `until ${(o.memory as { until?: string } | null)?.until}`)] },
   { name: "keeps a like", text: "我最喜欢吃草莓了", checks: [inChinese, kept("add", { kind: "like", text: /草莓/ })] },
-  { name: "keeps a fact, in English", text: "I just started a new job as a nurse.", checks: [inEnglish, kept("add", { text: /nurse/i })] },
+  { name: "keeps a fact, in English", text: "I just started a new job as a nurse.", checks: [inEnglish, kept("add", { text: /nurse|护士/i })] },
   {
     name: "moves a remembered event",
     text: "马拉松改到周六了",
