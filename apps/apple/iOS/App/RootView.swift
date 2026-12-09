@@ -1,3 +1,4 @@
+import Combine
 import PulselingKit
 import SwiftUI
 
@@ -47,6 +48,10 @@ struct RootView: View {
             // Back from turning the network on: a launch that failed tries again by itself. (Today's numbers are
             // refreshed by the app's becameActive, once.)
             if phase == .active, case .failed = model.phase { retry() }
+        }
+        // Midnight with the app open: yesterday goes up and today starts, as if it had just been opened.
+        .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: RunLoop.main)) { _ in
+            Task { await model.becameActive() }
         }
     }
 
