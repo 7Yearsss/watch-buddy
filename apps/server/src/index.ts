@@ -2,6 +2,7 @@ import { createApp } from "./app";
 import { d1Store } from "./store";
 import { openAiGateway, withFallback, workersAiGateway } from "./ai";
 import { vectorRecall } from "./recall";
+import { vectorKnowledge } from "./knowledge";
 
 export interface Env {
   DB: D1Database;
@@ -38,6 +39,7 @@ export default {
         env.AI ? workersAiGateway(env.AI) : undefined,
       ),
       recall: env.AI && env.VEC ? vectorRecall(env.AI, env.VEC) : undefined,
+      knowledge: env.AI && env.VEC ? vectorKnowledge(env.AI, env.VEC) : undefined,
       healthTalk: env.HEALTH_TALK === "numbers" ? "numbers" : "full",
       allowNewAccount: limiter ? async (key) => (await limiter.limit({ key })).success : undefined,
     });

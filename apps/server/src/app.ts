@@ -1,4 +1,5 @@
 import { RECALL_SCORE, type Recall } from "./recall";
+import { loreOf, pickLore, LORE_MAX, type Knowledge } from "./knowledge";
 import { danger, dangerReply, healthPack, judge, mayNeedJudging, HEALTH_FALLBACK, HEALTH_NUMBERS, HEALTH_UNSEEN, topics } from "./health";
 import { OpenAPIHono, createRoute, z } from "@hono/zod-openapi";
 import { cors } from "hono/cors";
@@ -122,6 +123,8 @@ export interface Deps {
   healthTalk?: "full" | "numbers";
   /** Old turns by meaning (Workers AI + Vectorize); without it, by shared words alone. */
   recall?: Recall;
+  /** The training knowledge by meaning (knowledge.ts); without it, by key words alone. */
+  knowledge?: Knowledge;
   /** Bundle ids Sign in with Apple tokens and App Store transactions must be for (the phone app's). Empty: both are refused. */
   appleBundleIds?: string[];
   /** Apple's identity-token keys; tests pass their own. */
@@ -969,7 +972,7 @@ export function createApp(deps: Deps) {
       if (risk) return c.json({ reply: dangerReply(risk, lang, (c.req.raw as { cf?: { country?: string } }).cf?.country), heavy: true, ...room, note: null, promise: null, actions: [], basis: [] }, 200);
       // a question about your own numbers: the rules work them out, the model only says them (docs/design/43 §5)
       const asked = topics(text);
-      const health = healthPack(s.history, s.today, asked, lang);
+      let health = healthPack(s.history, s.today, asked, lang);
       if (health) await count("health", ...asked.map((t) => `topic:${t}`));
       // the switch (a dashboard variable): the numbers alone, nothing from the model, not counted
       if (health && deps.healthTalk === "numbers") {
@@ -980,12 +983,29 @@ export function createApp(deps: Deps) {
       // and older turns that share its words
       // all at once (recall embeds the line, the slowest of them); the past notes are dropped before the notes are read
       const since = addDays(s.today, -1);
-      const [all, prof, recent, old] = await Promise.all([
+      const [all, prof, recent, old, meant] = await Promise.all([
         store.dropPastNotes(userId, addDays(s.today, -1)).then(() => store.talkNotes(userId)),
         store.talkProfile(userId),
         store.talkTurns(userId, since),
         recallTurns(userId, text, since),
+        // the training knowledge this line needs, by meaning (knowledge.ts); none with the switch on
+        deps.knowledge && deps.healthTalk !== "numbers" ? deps.knowledge.search(text, LORE_MAX * 2).catch(() => []) : Promise.resolve([]),
       ]);
+      // how to train (docs/design/44 §5): the reviewed lines that fit go with the numbers, or make the answer by themselves
+      const lore = deps.healthTalk === "numbers" ? [] : pickLore(text, asked, meant);
+      if (lore.length) {
+        await count("lore");
+        const known = health?.facts.知识;
+        health = {
+          facts: {
+            // a question about how to train, even when it also brought the owner's numbers
+            ...(!health || asked.includes("how") ? { 问的是: "怎么练" } : {}),
+            数据: health?.facts.数据 ?? {},
+            知识: [...(Array.isArray(known) ? known : []), ...lore.map(loreOf)],
+          },
+          basis: health?.basis ?? [],
+        };
+      }
       const picked = pickNotes(all, text, s.today, 8, namedDay(text, s.today));
       const turns = recent.slice(-6).map((t) => ({ you: t.you, it: t.it }));
       const recalled = old.map((t) => ({ day: t.day, you: t.you, it: t.it }));

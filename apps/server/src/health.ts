@@ -11,7 +11,7 @@ import { addDays, bedtimeSpread, guideOf, GUIDE, readiness, sleepMix, trainingLo
 import type { Facts, Gateway, Lang } from "./ai";
 import { factsFor } from "./health-facts";
 
-export type Topic = "sleep" | "steps" | "heart" | "ready" | "train" | "fitness" | "week";
+export type Topic = "sleep" | "steps" | "heart" | "ready" | "train" | "fitness" | "week" | "how";
 
 const TOPIC_WORDS: Record<Topic, RegExp> = {
   sleep: /睡|觉|覺|失眠|熬夜|深睡|眠|寝|잠|수면|\b(sleep\w*|slept|nap|bedtime|rem)\b/i,
@@ -20,6 +20,8 @@ const TOPIC_WORDS: Record<Topic, RegExp> = {
   ready: /状态|狀態|恢复|恢復|累|疲|精神|身体|身體|能练|能練|练不练|練不練|休息|体調|調子|回復|컨디션|회복|피곤|몸 ?상태|\b(ready|readiness|recover\w*|tired|rest|how am i)\b/i,
   train: /运动|運動|训练|訓練|锻炼|鍛鍊|跑步|跑了|健身|力量|游泳|骑车|騎車|练了|練了|筋トレ|トレーニング|ランニング|운동|훈련|달리|헬스|\b(workouts?|exercis\w*|train\w*|run\w*|gym|lift\w*)\b/i,
   fitness: /有氧|心肺|VO2|VO₂|摄氧|攝氧|负荷|負荷|体能|體能|カーディオ|체력|부하|\b(vo2\w*|fitness|cardio|load)\b/i,
+  // how to train: warming up, stretching, soreness, water, heat, how hard, heart-rate zones, keeping at it, balance
+  how: /热身|熱身|拉伸|伸展|酸痛|肌肉酸|喝水|补水|補水|太热|太熱|高温|高溫|中暑|强度|強度|多快|配速|心率区间|心率區間|最大心率|坚持|堅持|习惯|習慣|平衡|摔|怎么练|怎麼練|该怎么|ウォームアップ|ストレッチ|筋肉痛|水分|続け|워밍업|스트레칭|근육통|수분|꾸준|\b(warm[- ]?up|stretch\w*|sore\w*|hydrat\w*|water|heat|intensity|pace|zones?|max heart|habit|consisten\w*|balance)\b/i,
   week: /这周|這週|这星期|這星期|本周|本週|达标|達標|今週|이번 ?주|\b(this week|weekly|goals?)\b/i,
 };
 

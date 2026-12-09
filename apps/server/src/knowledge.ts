@@ -1,0 +1,110 @@
+/**
+ * Finding the training knowledge a question needs (docs/design/44 §5): of the reviewed lines in sport-facts.ts, the few
+ * that fit, two ways at once. By words: each line's `keys` found in the question (no model, always there). By meaning:
+ * the lines are embedded once (Workers AI, bge-m3, multilingual) into the "kb" namespace of the talk-turns Vectorize
+ * index, so "my legs hurt going downstairs the day after squats" finds soreness without the word. Only these lines,
+ * never the documents, reach the model; the validator holds it to them.
+ */
+import type { Topic } from "./health";
+import { SPORT_FACTS } from "./sport-facts";
+import type { HealthFact } from "./health-facts";
+
+export interface Knowledge {
+  /** The lines closest in meaning to `text`, best first, with their similarity (0–1). */
+  search(text: string, k: number): Promise<{ id: string; score: number }[]>;
+}
+
+/** How many lines go with one answer: enough to choose from, few enough to stay quick. */
+export const LORE_MAX = 5;
+/** Close enough in meaning to add a line to a question that already named a topic or a key word. */
+const NEAR = 0.5;
+/** Close enough to make an answer about training out of a line with neither. */
+const SURE = 0.62;
+
+const BY_ID = new Map(SPORT_FACTS.map((f) => [f.id, f]));
+
+/** The lines whose key words the question uses, scored by how much of it they explain. */
+export function byWords(text: string, topics: Topic[]): { id: string; score: number }[] {
+  const t = text.toLowerCase();
+  return SPORT_FACTS.flatMap((f) => {
+    let score = 0;
+    for (const k of f.keys ?? []) if (t.includes(k.toLowerCase())) score += Math.min(4, [...k].length);
+    if (!score) return [];
+    if (f.topics.some((x) => topics.includes(x))) score += 1;
+    return [{ id: f.id, score }];
+  });
+}
+
+/** What the model is given for one line, in the same Chinese keys as the rest of its facts. */
+export const loreOf = (f: HealthFact) => ({ id: f.id, 说法: f.says, ...(f.detail ? { 要点: f.detail } : {}), 不能说成: f.not });
+
+/**
+ * The lines for this question: words and meaning together, at most LORE_MAX. Meaning alone has to be sure of itself
+ * (SURE), so a passing "so tired today" doesn't turn small talk into a lecture.
+ */
+export function pickLore(text: string, topics: Topic[], meant: { id: string; score: number }[]): HealthFact[] {
+  const score = new Map<string, number>();
+  const words = byWords(text, topics);
+  for (const w of words) score.set(w.id, (score.get(w.id) ?? 0) + w.score);
+  const anchored = words.length > 0 || topics.length > 0;
+  for (const m of meant) {
+    if (!BY_ID.has(m.id)) continue;
+    if (m.score >= SURE || (anchored && m.score >= NEAR)) score.set(m.id, (score.get(m.id) ?? 0) + (m.score - NEAR) * 20 + 2);
+  }
+  return [...score.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, LORE_MAX)
+    .map(([id]) => BY_ID.get(id)!);
+}
+
+const MODEL = "@cf/baai/bge-m3";
+const NS = "kb";
+
+/** A short fingerprint of every line's text: a changed line is embedded again under new ids. */
+export function signature(facts: HealthFact[] = SPORT_FACTS): string {
+  let h = 5381;
+  for (const f of facts) for (const ch of `${f.id}${f.says}${f.detail ?? ""}${(f.keys ?? []).join()}`) h = ((h << 5) + h + ch.charCodeAt(0)) | 0;
+  return (h >>> 0).toString(36);
+}
+
+const textOf = (f: HealthFact) => `${f.says}。${f.detail ?? ""}。${(f.keys ?? []).join("、")}`;
+
+export function vectorKnowledge(ai: Ai, index: VectorizeIndex, facts: HealthFact[] = SPORT_FACTS): Knowledge {
+  const sig = signature(facts);
+  const prefix = `kb:${sig}:`;
+  const marker = `kb:${sig}`;
+  const embed = async (texts: string[]): Promise<number[][]> => {
+    const out = (await ai.run(MODEL, { text: texts })) as { data?: number[][]; response?: number[][] };
+    return out.data ?? out.response ?? [];
+  };
+  // once per instance: the lines are in the index already (the marker says so), or they are put there now
+  let ready: Promise<boolean> | null = null;
+  const ensure = () =>
+    (ready ??= (async () => {
+      if ((await index.getByIds([marker])).length) return true;
+      let first: number[] | undefined;
+      for (let i = 0; i < facts.length; i += 50) {
+        const part = facts.slice(i, i + 50);
+        const vectors = await embed(part.map(textOf));
+        if (vectors.length !== part.length) throw new Error("embed");
+        first ??= vectors[0];
+        await index.upsert(part.map((f, j) => ({ id: `${prefix}${f.id}`, values: vectors[j]!, namespace: NS })));
+      }
+      if (first) await index.upsert([{ id: marker, values: first, namespace: `${NS}-marker` }]);
+      return true;
+    })().catch((e) => {
+      console.warn("kb_index", String(e));
+      ready = null;
+      return false;
+    }));
+  return {
+    async search(text, k) {
+      if (!(await ensure())) return [];
+      const [v] = await embed([text]);
+      if (!v) return [];
+      // older versions of the lines may still be there: only this version's count
+      const { matches } = await index.query(v, { topK: k * 2, namespace: NS });
+      return matches.filter((m) => m.id.startsWith(prefix)).slice(0, k).map((m) => ({ id: m.id.slice(prefix.length), score: m.score }));
+    },
+  };
+}

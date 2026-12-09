@@ -11,9 +11,13 @@ export interface HealthFact {
   topics: Topic[];
   /** What it may say, in plain words. */
   says: string;
+  /** The numbers and the why behind it (sport-facts.ts): what lets it answer like a coach and not a slogan. */
+  detail?: string;
   /** What it must not be turned into. */
   not: string;
   source: string;
+  /** Words a question about it would use (sport-facts.ts): how knowledge.ts finds it without the model. */
+  keys?: string[];
 }
 
 export const HEALTH_FACTS: HealthFact[] = [
