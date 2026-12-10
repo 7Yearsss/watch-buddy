@@ -799,8 +799,11 @@ struct BattleReplayView: View {
                     .opacity(cardsIn ? 1 : 0)
                     .position(x: geo.size.width * 0.3, y: geo.size.height * 0.15)
 
+                // the move's name by whoever uses it: the pet's below-left of centre, the foe's above-right
                 banner
-                    .position(x: geo.size.width / 2, y: geo.size.height * 0.5)
+                    .frame(maxWidth: geo.size.width * 0.64)
+                    .position(x: geo.size.width * (current?.pet == false ? 0.64 : 0.36),
+                              y: geo.size.height * (current?.pet == false ? 0.46 : 0.5))
 
                 // The pet, bottom left.
                 fighter(boss: false)
@@ -934,11 +937,13 @@ struct BattleReplayView: View {
             VStack(spacing: 6) {
                 HStack(spacing: 8) {
                     PixelIcon(name: SkillLook.pixel(b.skill), size: b.kind == "ultimate" ? 34 : 26)
-                    Text(b.skillName + "！").font(PixelFont.font(b.kind == "ultimate" ? 28 : 22))
+                    Text(b.skillName + "！").font(PixelFont.font(b.kind == "ultimate" ? 26 : 20))
+                        .lineLimit(1).minimumScaleFactor(0.7)
                 }
                 .foregroundStyle(Paper.ink)
-                .padding(.horizontal, 14).padding(.vertical, 8)
-                .pixelBox(fill: ItemLook.gold, border: Paper.ink, notch: 4)
+                .padding(.horizontal, 12).padding(.vertical, 6)
+                // the pet's moves in gold, the foe's in its warning red
+                .pixelBox(fill: b.pet ? ItemLook.gold : Paper.fire.mix(with: Paper.card, by: 0.35), border: Paper.ink, notch: 4)
                 HStack(spacing: 6) {
                     if b.effectiveness > 1.2, b.damage > 0 { PixelPill(text: String(localized: "效果拔群"), color: Paper.good) }
                     else if b.effectiveness < 0.8, b.damage > 0 { PixelPill(text: String(localized: "效果一般"), color: Paper.well) }
@@ -947,7 +952,8 @@ struct BattleReplayView: View {
             }
             .id(index)
             // A quick scale-in, not Pow's pop: its burst is sized to the banner and filled the stage with a disc.
-            .transition(.asymmetric(insertion: .scale(scale: 0.7).combined(with: .opacity), removal: .opacity))
+            // it grows out of the side it belongs to
+            .transition(.asymmetric(insertion: .scale(scale: 0.7, anchor: b.pet ? .bottomLeading : .topTrailing).combined(with: .opacity), removal: .opacity))
             .changeEffect(.shine(duration: 0.9), value: index, isEnabled: b.kind == "ultimate")
         }
     }
