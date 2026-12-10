@@ -122,7 +122,8 @@ struct FxLayer: View {
 }
 
 /// A shot: it travels from `from` to `to` on a shallow arc, turned along its way, quickening as it goes
-/// (it leaves the hand, then strikes). With Reduce Motion it isn't drawn: the bloom on the target says enough.
+/// (it leaves the hand, then strikes), and is gone the moment it lands. With Reduce Motion it isn't drawn: the bloom
+/// on the target says enough.
 private struct FxFlight: View {
     let sheet: FxSheet
     let height: CGFloat
@@ -130,47 +131,27 @@ private struct FxFlight: View {
     let to: CGPoint
     let arc: CGFloat
     let duration: Double
-    @State private var t: CGFloat = 0
-    @State private var gone = false
+    @State private var start = Date.now
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         if !reduceMotion {
-            FxStrip(sheet: sheet, height: height)
-                .modifier(ArcPath(t: t, from: from, to: to, arc: arc))
-                .opacity(gone ? 0 : 1)
-                .onAppear {
-                    withAnimation(.easeIn(duration: duration)) { t = 1 }
-                    // gone the moment it lands: the bloom takes over
-                    withAnimation(.linear(duration: 0.05).delay(duration)) { gone = true }
+            TimelineView(.animation) { context in
+                let raw = context.date.timeIntervalSince(start) / duration
+                if raw < 1 {
+                    // ease in: slow off the hand, fast into the target
+                    let t = CGFloat(raw * raw)
+                    let p = point(t), q = point(min(1, t + 0.02))
+                    FxStrip(sheet: sheet, height: height)
+                        .rotationEffect(.radians(Double(atan2(q.y - p.y, q.x - p.x))))
+                        .position(p)
                 }
+            }
         }
-    }
-}
-
-/// Places a view along a quadratic arc and turns it to face where it's going.
-private struct ArcPath: ViewModifier, Animatable {
-    var t: CGFloat
-    let from: CGPoint
-    let to: CGPoint
-    let arc: CGFloat
-
-    var animatableData: CGFloat {
-        get { t }
-        set { t = newValue }
     }
 
     private func point(_ s: CGFloat) -> CGPoint {
         CGPoint(x: from.x + (to.x - from.x) * s, y: from.y + (to.y - from.y) * s - arc * 4 * s * (1 - s))
-    }
-
-    func body(content: Content) -> some View {
-        let p = point(t)
-        let q = point(min(1, t + 0.02))
-        let angle = atan2(q.y - p.y, q.x - p.x)
-        return content
-            .rotationEffect(.radians(Double(angle)))
-            .position(p)
     }
 }
 
