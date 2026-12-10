@@ -1106,7 +1106,9 @@ struct BattleReplayView: View {
         }
     }
 
-    /// One action: the attacker lunges, the hit lands (shake, sparks, number), the bar drops and its lag follows.
+    /// One action (docs/design/50): an ultimate is staged first; the attacker dashes in or leans back and shoots, the
+    /// shot flies and the hit lands (its effect and sound, a white flash and knock-back, sparks, the number), the bar drops
+    /// and its lag follows.
     /// A heavy blow also jolts and lights the stage and holds the lunge a beat (hit-stop); the finishing blow plays the KO.
     private func step(_ i: Int) async {
         let b = beats[i]
