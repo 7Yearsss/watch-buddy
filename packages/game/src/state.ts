@@ -269,6 +269,8 @@ export interface GameState {
   /** The day of the last fruit-catching game (once a day, on the watch) and the most ever caught. */
   played: string | null;
   bestCatch: number;
+  /** Fruit fed to the pet, ever (the Fruit Lover badge). */
+  fruitEaten?: number;
   /** The standing tactic friends meet when they spar with this pet (set on the phone; stays until changed). */
   defence: SparTactic;
   /** What its owner calls it; friends see this. Null until named (then the stage name stands in). */
@@ -403,6 +405,7 @@ export function liveDay(prev: GameState, input: DayInput): GameState {
   const step = stepChallenge(s.challenge, day, s.history);
   s.challenge = step.challenge;
   s.history.push(day);
+  shakeFruit(s, day, addDays(date, 1));
   s.pendingLine = null;
   s.pendingShort = null;
   for (const p of s.promises) {
@@ -1146,6 +1149,15 @@ export function goodnight(prev: GameState): GameState {
 }
 
 export const SNACKS_PER_ROUND = 5;
+/** Walking shakes fruit down: one for every FRUIT_STEPS of a worn day, at most a day's feeds, kept for the next morning. */
+export const FRUIT_STEPS = 3000;
+
+function shakeFruit(s: GameState, day: DailyHealth, morning: string) {
+  const n = day.worn ? Math.min(FEEDS_PER_DAY, Math.floor((day.steps ?? 0) / FRUIT_STEPS), SNACKS_MAX - (s.snacks ?? 0)) : 0;
+  if (n <= 0) return;
+  s.snacks = (s.snacks ?? 0) + n;
+  s.feed.unshift({ date: morning, text: msg("feed.fruit", { n }), kind: "info" });
+}
 export const SNACKS_MAX = 15;
 export const FEEDS_PER_DAY = 3;
 export const SNACK_GROWTH = 1;
@@ -1159,6 +1171,7 @@ export function feedSnack(prev: GameState, now = Date.now()): GameState {
   const s: GameState = structuredClone(prev);
   s.snacks -= 1;
   s.fed = { date: s.today, n: (s.fed?.date === s.today ? s.fed.n : 0) + 1 };
+  s.fruitEaten = (s.fruitEaten ?? 0) + 1;
   addGrowth(s, SNACK_GROWTH);
   bumpNeeds(s, now, { full: FOOD_FULL });
   return s;

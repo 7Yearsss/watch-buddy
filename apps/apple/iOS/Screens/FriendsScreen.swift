@@ -397,9 +397,6 @@ private struct FriendCard: View {
                         if friend.streak >= 2 {
                             stat(Text("连胜"), Text(verbatim: "\(friend.streak)"), color: Paper.fire)
                         }
-                        if friend.bestCatch > 0 {
-                            stat(Text("接果"), Text(verbatim: "\(friend.bestCatch)"), color: Paper.good)
-                        }
                         if friend.grudge > 0 {
                             stat(Text("不服"), Text(verbatim: "\(friend.grudge)"), color: Paper.fire)
                         }
@@ -932,7 +929,7 @@ private struct Radar: View {
 private struct ProfileID: Identifiable { let id: String }
 
 /// A friend up close: their pet big (with its topper), name and title, how long it's been around, the record between
-/// you (and your last few spars with them as pips), this week's walk together, their best fruit round; a gift and a
+/// you (and your last few spars with them as pips), this week's walk together; a gift and a
 /// spar one tap away. A rival (sparred 7 days running) wears the bolt badge, glowing.
 private struct FriendProfile: View {
     let friend: Friend
@@ -1000,7 +997,6 @@ private struct FriendProfile: View {
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(Text("一起走"))
                 .accessibilityValue(Text(verbatim: "\(friend.togetherSteps.formatted()) / \(friend.togetherGoal.formatted())"))
-                stat(Text(verbatim: "\(friend.bestCatch)"), "Harvest")
             }
             if !spars.isEmpty || friend.streak >= 2 { form }
             HStack(spacing: 12) {

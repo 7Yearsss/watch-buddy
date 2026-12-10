@@ -123,7 +123,7 @@ struct TodayScreen: View {
                     .frame(height: hill)
                     .accessibilityHidden(true)
 
-                // Fruit from the watch game: drag one onto the pet to feed it.
+                // Fruit shaken down by walking: drag one onto the pet to feed it.
                 if view.snacks > 0 {
                     SnackBasket(count: view.snacks, canEat: view.feedsLeft > 0, target: petFrame, full: { shakeNo += 1 }) {
                         ate += 1
@@ -1887,7 +1887,7 @@ enum SkyLook {
     }
 }
 
-/// The fruit saved from the watch game, in a little pile with its count. Pick one up and drop it on the pet: it shrinks
+/// The fruit shaken down by walking, in a little pile with its count. Pick one up and drop it on the pet: it shrinks
 /// into its mouth. Too full for today, the pile is dimmed and won't come off.
 struct SnackBasket: View {
     let count: Int
