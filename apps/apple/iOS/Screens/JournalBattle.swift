@@ -100,6 +100,11 @@ struct JournalBattle: View {
         return VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .center, spacing: 8) {
                 PixelHead(icon: "Power", title: Text("战力"))
+                if let lv = view.display.level {
+                    Text(verbatim: "Lv \(lv.value)")
+                        .font(.caption.weight(.bold).monospacedDigit())
+                        .foregroundStyle(Paper.soft)
+                }
                 Spacer(minLength: 8)
                 if let p {
                     let shown = statsShown || powerSeen == 0 ? p.value : powerSeen

@@ -14,3 +14,4 @@
 | 10 | 12-10 03:08 | 连续第二轮空转 → 停：整理验收单和上线清单，触发 TestFlight | docs/loop/* | 本提交 | apple 89ca31b 绿；TestFlight dispatch 已触发 | — |
 | 11 | 12-10 08:40 | 果子换来源：走路每 3000 步掉 1 个（每天最多 3），徽章改"爱吃果子"，好友卡去掉接果数 | packages/game state/badges/copy、FriendsScreen、TodayScreen 注释、test/fruit | 见下一个 commit | pnpm test 467 绿 | — |
 | 12 | 12-10 09:20 | 成长手感 A1+B 规则：等级、对手按一周前的等级 | engine/level.ts、opponents.ts、index.ts；game/state.ts foeLevel；test/level | 本提交 | pnpm test 470 绿、typecheck 绿 | P1 成长只看相对基线，活跃与普通 70 天同为 Lv 34；P1 对战胜率过于确定（见 STATE C2/C3） |
+| 13 | 12-10 09:50 | A2 接口 + A3 第一步：PetView.level、早上卡 levelFrom/To；早上卡升级标签、对战页 Lv | game/card.ts、server schema/view、openapi.json、Demo/*.json、JournalToday、JournalBattle | 本提交 | pnpm test 470 绿 | — |

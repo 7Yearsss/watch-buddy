@@ -96,7 +96,7 @@ import {
   FREEZE_PRICE,
   power,
 } from "@pulseling/game";
-import { adultForm, ADULT_FORMS, computeBaseline, ECHO_TYPES, STEP_GROWTH, TYPE_SKILL, WEAKNESS_BONUS, addDays, getSkill, stageThreshold, knownSkills, petStats, petTypes, RARITIES, ALL_WILD, LIKES, LURE_SPOTS, SPOT_STAGE, weeklyEnergy, weeklyEnergyFraction, prepEffects, PREP, chargeOf, WEAK_CHARGE, usualSleep, dayBeans, BEAN_RULES, goodNightAt, workoutMinutes, GUIDE, GUIDE_BEANS, guideOf, readiness, REST_BELOW, bedtimeSpread, trainingLoad, weekStart, sleepMix, VO2_STEP, VO2_BEANS, stimulusLines, grewFrom, formLine, usualRange, STIM_PER_MIN, evolutionEta, dayCounts, daysBetween, bodyWeather, afterTraining } from "@pulseling/engine";
+import { adultForm, levelProgress, ADULT_FORMS, computeBaseline, ECHO_TYPES, STEP_GROWTH, TYPE_SKILL, WEAKNESS_BONUS, addDays, getSkill, stageThreshold, knownSkills, petStats, petTypes, RARITIES, ALL_WILD, LIKES, LURE_SPOTS, SPOT_STAGE, weeklyEnergy, weeklyEnergyFraction, prepEffects, PREP, chargeOf, WEAK_CHARGE, usualSleep, dayBeans, BEAN_RULES, goodNightAt, workoutMinutes, GUIDE, GUIDE_BEANS, guideOf, readiness, REST_BELOW, bedtimeSpread, trainingLoad, weekStart, sleepMix, VO2_STEP, VO2_BEANS, stimulusLines, grewFrom, formLine, usualRange, STIM_PER_MIN, evolutionEta, dayCounts, daysBetween, bodyWeather, afterTraining } from "@pulseling/engine";
 
 const REPLY_IDS: ReplyId[] = ["pet", "cheer", "sleep-early", "move", "tired"];
 const STAT_IDS = ["hp", "recovery", "attack", "speed", "defense"] as const;
@@ -316,6 +316,7 @@ function display(s: GameState, T: (x: Parameters<typeof t>[0]) => string) {
     hatchedOn: p.hatchedOn,
     activeDays: p.activeDays,
     stats: STAT_IDS.map((id) => ({ id, name: T(msg(`stat.${id}`)), value: Math.round(stats[id]) })),
+    level: (({ level, into, need }) => ({ value: level, into, need }))(levelProgress(p.totalGrowth)),
     power: power(s),
     evolution: {
       nextStage: st.nextStage,

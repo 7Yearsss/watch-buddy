@@ -1,4 +1,4 @@
-import { nightGrade, usualSleep, type EchoType, type Stat } from "@pulseling/engine";
+import { levelOf, nightGrade, usualSleep, type EchoType, type Stat } from "@pulseling/engine";
 import type { GameState } from "./state";
 import { speciesMsg } from "./text";
 import { SURPRISE_ICON } from "./surprise";
@@ -14,6 +14,9 @@ export interface MorningCard {
   /** Watch-sized version of the first highlight. */
   headline: string;
   gain: number;
+  /** Level before and after yesterday's growth (docs/design/49 §A). */
+  levelFrom: number;
+  levelTo: number;
   /** Evolution bar before/after, 0–1. */
   from: number;
   to: number;
@@ -66,6 +69,8 @@ export function morningCard(s: GameState, progress: number, threshold: number, l
   }
 
   const gain = Math.round(result.gain);
+  const levelTo = levelOf(s.pet.totalGrowth);
+  const levelFrom = levelOf(s.pet.totalGrowth - result.gain);
   const to = threshold ? Math.min(1, progress / threshold) : 1;
   const from = threshold ? Math.max(0, (progress - result.gain) / threshold) : 1;
 
@@ -94,5 +99,5 @@ export function morningCard(s: GameState, progress: number, threshold: number, l
     ? { place: ex.place, placeName: T(msg(`place.${ex.place}`)), item: ex.item, itemName: T(msg(`item.${ex.item}`)), tier: ex.tier, minutes: ex.minutes, line: T(msg(`expedition.${ex.place}.${ex.tier}`)) }
     : undefined;
 
-  return { date: m.date, night, highlights, headline: highlights[0]!, gain, from, to, surprise, extras, wish, expedition };
+  return { date: m.date, night, highlights, headline: highlights[0]!, gain, levelFrom, levelTo, from, to, surprise, extras, wish, expedition };
 }

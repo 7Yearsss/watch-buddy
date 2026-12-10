@@ -2220,6 +2220,14 @@
           "gain": {
             "type": "number"
           },
+          "levelFrom": {
+            "type": "integer",
+            "description": "Level before yesterday's growth"
+          },
+          "levelTo": {
+            "type": "integer",
+            "description": "Level after it (higher: it levelled up)"
+          },
           "from": {
             "type": "number",
             "description": "Evolution bar before, 0–1"
@@ -2464,6 +2472,27 @@
                 "value"
               ]
             }
+          },
+          "level": {
+            "type": "object",
+            "properties": {
+              "value": {
+                "type": "integer"
+              },
+              "into": {
+                "type": "integer"
+              },
+              "need": {
+                "type": "integer",
+                "description": "Growth this level takes; 0 at the top"
+              }
+            },
+            "required": [
+              "value",
+              "into",
+              "need"
+            ],
+            "description": "Lv 1–100: total growth read as a level (docs/design/49 §A)"
           },
           "power": {
             "type": "object",

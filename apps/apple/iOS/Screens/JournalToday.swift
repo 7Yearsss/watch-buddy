@@ -256,10 +256,20 @@ struct JournalToday: View {
                 }
             }
             Spacer()
-            Text("+\(Int(card.gain.rounded()))")
-                .font(PixelFont.font(24).monospacedDigit())
-                .foregroundStyle(Paper.good)
-                .accessibilityLabel(Text("成长 +\(Int(card.gain.rounded()))"))
+            VStack(alignment: .trailing, spacing: 2) {
+                Text("+\(Int(card.gain.rounded()))")
+                    .font(PixelFont.font(24).monospacedDigit())
+                    .foregroundStyle(Paper.good)
+                    .accessibilityLabel(Text("成长 +\(Int(card.gain.rounded()))"))
+                // Yesterday's growth crossed a level (docs/design/49 §A): the new level, named.
+                if let from = card.levelFrom, let to = card.levelTo, to > from {
+                    Text("升级 Lv \(to)")
+                        .font(.caption.weight(.bold).monospacedDigit())
+                        .foregroundStyle(Paper.card)
+                        .padding(.horizontal, 6).padding(.vertical, 2)
+                        .background(Paper.good, in: Capsule())
+                }
+            }
         }))
         rows.append(AnyView(GrowthBar(from: card.from, to: card.to)))
         if card.surprise.kind != .small {

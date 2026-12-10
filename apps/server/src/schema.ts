@@ -344,6 +344,8 @@ const MorningCard = z
     highlights: z.array(z.string()).openapi({ description: "Up to 2; only the first carries a number" }),
     headline: z.string().openapi({ description: "Watch-sized first highlight" }),
     gain: z.number(),
+    levelFrom: z.number().int().optional().openapi({ description: "Level before yesterday's growth" }),
+    levelTo: z.number().int().optional().openapi({ description: "Level after it (higher: it levelled up)" }),
     from: z.number().openapi({ description: "Evolution bar before, 0–1" }),
     to: z.number().openapi({ description: "Evolution bar after, 0–1" }),
     surprise: z.object({ kind: z.enum(["capture", "seen", "escaped", "small"]), label: z.string(), text: z.string(), short: z.string(), species: z.string().optional(), move: z.string().optional().openapi({ description: "A move it just learned (stretch, hop, spin, wave, dance)" }) }),
@@ -376,6 +378,10 @@ const PetDisplay = z
     hatchedOn: date,
     activeDays: z.number().int(),
     stats: z.array(z.object({ id: z.string(), name: z.string(), value: z.number().int() })),
+    level: z
+      .object({ value: z.number().int(), into: z.number().int(), need: z.number().int().openapi({ description: "Growth this level takes; 0 at the top" }) })
+      .optional()
+      .openapi({ description: "Lv 1–100: total growth read as a level (docs/design/49 §A)" }),
     power: z
       .object({ value: z.number().int(), gain: z.number().int().openapi({ description: "Added this week (Monday on)" }), parts: z.array(z.object({ id: z.string().openapi({ description: "A stat id, evolve or skill" }), n: z.number().int() })) })
       .optional()
