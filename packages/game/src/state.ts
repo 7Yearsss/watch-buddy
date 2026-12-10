@@ -3,6 +3,7 @@ import {
   adultOptions,
   bossMatchup,
   bossTypeForWeek,
+  levelOf,
   conditionMultiplier,
   daysBetween,
   effectiveness,
@@ -389,6 +390,12 @@ function bump(s: GameState, before: PetState) {
 }
 
 /** Live one day with the given data, then run the next morning: encounter, daily trial and (on boss days) the weekly boss. */
+/** Foes stand at the pet's level of a week ago (docs/design/49 §B): a week of living well shows as easier fights. */
+export function foeLevel(s: GameState): number {
+  const week = s.results.slice(-7).reduce((n, r) => n + r.gain, 0);
+  return levelOf(s.pet.totalGrowth - week);
+}
+
 export function liveDay(prev: GameState, input: DayInput): GameState {
   const s: GameState = structuredClone(prev);
   const date = s.today;
@@ -481,7 +488,7 @@ export function liveDay(prev: GameState, input: DayInput): GameState {
   s.daysSinceEncounter = encounter ? 0 : s.daysSinceEncounter + 1;
   s.lastEchoes = settled.result.echoes;
 
-  const trial = runDailyTrial(s.pet, { userId: s.userId, date: morning, wild: encounter?.species ?? null, recentQualities: s.qualities.slice(-3), loadout: currentLoadout(s), tactic: s.tactic, prep: bossPrep(s, morning) }, E());
+  const trial = runDailyTrial(s.pet, { userId: s.userId, date: morning, wild: encounter?.species ?? null, foeLevel: foeLevel(s), recentQualities: s.qualities.slice(-3), loadout: currentLoadout(s), tactic: s.tactic, prep: bossPrep(s, morning) }, E());
   let newSpecies = false;
   let newSkill: SkillId | undefined;
   if (encounter) {
@@ -865,7 +872,7 @@ function resolveBoss(s: GameState, charge: number) {
   s.bossPending = null;
   // The weakness is one of the three charges now (counted more against this boss), not a gauge of its own.
   const { echo } = weaknessOn(s, type, date);
-  const { opponent, result } = runWeeklyBoss(s.pet, { userId: s.userId, date, type, recentQualities: s.qualities.slice(-3), loadout: currentLoadout(s), tactic: s.tactic, charge, prep: bossPrep(s, date), weak: chargeOf(echo) }, E());
+  const { opponent, result } = runWeeklyBoss(s.pet, { userId: s.userId, date, type, foeLevel: foeLevel(s), recentQualities: s.qualities.slice(-3), loadout: currentLoadout(s), tactic: s.tactic, charge, prep: bossPrep(s, date), weak: chargeOf(echo) }, E());
   s.boss = { date, opponentName: opponent.name, opponentType: type, result, matchup: bossMatchup(type, petTypes(s.pet)), weakness: { echo, fill: 0 } };
   s.bosses.unshift(s.boss);
   const won = result.winner === "a";

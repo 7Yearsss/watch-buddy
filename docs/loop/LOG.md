@@ -13,3 +13,4 @@
 | 9 | 12-10 02:58 | 审：社交路径（邀请链接在引导前/中打开）→ 通，空转 | docs/loop/* | ddf4f94 | — | P2 新装时没有延迟深链（装完要再点一次邀请链接），要第三方服务，上线后再说 |
 | 10 | 12-10 03:08 | 连续第二轮空转 → 停：整理验收单和上线清单，触发 TestFlight | docs/loop/* | 本提交 | apple 89ca31b 绿；TestFlight dispatch 已触发 | — |
 | 11 | 12-10 08:40 | 果子换来源：走路每 3000 步掉 1 个（每天最多 3），徽章改"爱吃果子"，好友卡去掉接果数 | packages/game state/badges/copy、FriendsScreen、TodayScreen 注释、test/fruit | 见下一个 commit | pnpm test 467 绿 | — |
+| 12 | 12-10 09:20 | 成长手感 A1+B 规则：等级、对手按一周前的等级 | engine/level.ts、opponents.ts、index.ts；game/state.ts foeLevel；test/level | 本提交 | pnpm test 470 绿、typecheck 绿 | P1 成长只看相对基线，活跃与普通 70 天同为 Lv 34；P1 对战胜率过于确定（见 STATE C2/C3） |
