@@ -182,7 +182,7 @@ describe("how talk goes, anonymously", () => {
     await call("POST", "/v1/talk", { text: "跑步时胸口痛" });
     await call("POST", "/v1/talk", { text: "我不想活了" });
     await call("POST", "/v1/talk/report", { you: "", it: "嗯嗯" });
-    expect(await store.talkEvents("2027-03")).toEqual({ answered: 2, health: 1, "topic:sleep": 1, failed: 1, "fail:no_answer": 2, urgent: 1, heavy: 1, flagged: 1 });
+    expect(await store.talkEvents("2027-03")).toEqual({ answered: 2, health: 1, "topic:sleep": 1, lore: 1, failed: 1, "fail:no_answer": 2, urgent: 1, heavy: 1, flagged: 1 });
   });
 });
 

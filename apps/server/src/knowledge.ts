@@ -5,7 +5,9 @@
  * index, so "my legs hurt going downstairs the day after squats" finds soreness without the word. Only these lines,
  * never the documents, reach the model; the validator holds it to them.
  */
-import type { Topic } from "./health";
+import { ADVICE_TOPICS, dataLore, healthPack, topics, wantsAdvice, zonesFor, type Topic } from "./health";
+import type { DailyHealth } from "@pulseling/engine";
+import type { Lang } from "./ai";
 import { SPORT_FACTS } from "./sport-facts";
 import type { HealthFact } from "./health-facts";
 import type { HealthPack } from "./health";
@@ -57,26 +59,42 @@ export function pickLore(text: string, topics: Topic[], meant: { id: string; sco
   const asked = [...score.entries()].sort((a, b) => b[1] - a[1]).map(([id]) => id);
   // what the owner's numbers call for (health.ts dataLore) goes first, then what the question asks, up to one more
   const data = fromData.filter((id) => BY_ID.has(id)).slice(0, 3);
-  return [...new Set([...data, ...asked])].slice(0, LORE_MAX + (data.length ? 1 : 0)).map((id) => BY_ID.get(id)!);
+  // what the question itself asks leads (two lines), then what the numbers call for, then the rest
+  return [...new Set([...asked.slice(0, 2), ...data, ...asked.slice(2)])].slice(0, LORE_MAX + (data.length ? 1 : 0)).map((id) => BY_ID.get(id)!);
 }
 
 /**
  * The answer's facts with these lines added: to the owner's numbers if the question brought some, or on their own.
- * A question with "how" words is about training even when it also brought numbers (the prompt reads `问的是`).
+ * What the question wants (how, data, advice) the model decides itself (ai.ts talkPrompt), not these words.
  */
-export function withLore(health: HealthPack | null, asked: Topic[], lore: HealthFact[], advice = false, zones: Facts | null = null): HealthPack | null {
+export function withLore(health: HealthPack | null, lore: HealthFact[], zones: Facts | null = null): HealthPack | null {
   if (!lore.length && !zones) return health;
   const known = health?.facts.知识;
   return {
     facts: {
-      // "how do I…" is answered with the how, even when it also asks for advice
-      ...(asked.includes("how") || !health ? { 问的是: "怎么练" } : advice ? { 问的是: "给建议" } : {}),
       // the model reads `数据` and `知识` only: the zones go with the numbers
       数据: { ...((health?.facts.数据 as Facts | undefined) ?? {}), ...(zones ? { 按你的年龄算的心率区间: zones } : {}) },
       知识: [...(Array.isArray(known) ? known : []), ...lore.map(loreOf)],
     },
     basis: health?.basis ?? [],
   };
+}
+
+/**
+ * What a line about the body gets (docs/design/44 §5, revised 2026-12-10): when it is about the body at all (topic
+ * words, advice words, or a knowledge line it surely means), the whole morning picture and the lines that fit, so the
+ * model can answer whichever it turns out to want; small talk gets nothing. Shared by the talk route and the coach exam.
+ */
+export function talkHealth(text: string, history: DailyHealth[], today: string, lang: Lang, meant: { id: string; score: number }[]) {
+  const named = topics(text);
+  const related = named.length > 0 || wantsAdvice(text) || meant.some((m) => m.score >= SURE);
+  const asked: Topic[] = related ? [...new Set([...named, ...ADVICE_TOPICS])] : [];
+  const lore = pickLore(text, asked, meant, related ? dataLore(history, today) : []);
+  const pack = related ? healthPack(history, today, asked, lang) : null;
+  // the chips under the answer: what the line named, or the whole picture when it named nothing
+  const shown = named.length ? (healthPack(history, today, named, lang)?.basis ?? []) : (pack?.basis ?? []);
+  const health = withLore(pack ? { ...pack, basis: shown } : null, lore, zonesFor(text, history, today));
+  return { health, asked, lore };
 }
 
 const MODEL = "@cf/baai/bge-m3";

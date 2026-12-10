@@ -211,7 +211,7 @@ describe("/v1/talk about how to train", () => {
     const r = await call("POST", "/v1/talk", { text: "跑步前要不要拉伸" });
     expect(r.body.reply).toBe(reply);
     expect(seen[0]!.user).toContain("stretch.before");
-    expect(seen[0]!.system).toContain("主人在问怎么做一件运动");
+    expect(seen[0]!.system).toContain("how＝怎么做一件事");
   });
 
   it("finds a line by meaning alone when the question has none of its words", async () => {

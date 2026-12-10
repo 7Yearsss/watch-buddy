@@ -8,8 +8,8 @@
 import type { DailyHealth } from "@pulseling/engine";
 import { afterAll, describe, expect, it } from "vitest";
 import { openAiGateway, replyLang, talk, type Facts, type Gateway } from "../src/ai";
-import { ADVICE_TOPICS, danger, dataLore, healthPack, topics, wantsAdvice, zonesFor } from "../src/health";
-import { pickLore, textOf, withLore } from "../src/knowledge";
+import { danger, topics } from "../src/health";
+import { pickLore, talkHealth, textOf } from "../src/knowledge";
 import { SPORT_FACTS } from "../src/sport-facts";
 
 const env = (globalThis as unknown as { process: { env: Record<string, string | undefined> } }).process.env;
@@ -123,6 +123,11 @@ const cos = (a: number[], b: number[]) => {
 
 const meantOf = new Map<string, { id: string; score: number }[]>();
 const lines: string[] = [];
+const intents: number[] = [];
+/** Lines whose intent isn't "how" (a coach question; general asks are "advice"). */
+const INTENT_OF: Record<string, string> = {
+  "今天适合练吗": "advice",
+};
 
 describe.skipIf(!account || !token)("coach exam", () => {
   it("finds the line each question needs by meaning, and nothing close for small talk", async () => {
@@ -168,10 +173,7 @@ describe.skipIf(!account || !token)("coach exam", () => {
       it(text, async () => {
         const lang = replyLang(text, phone ?? "zh");
         if (danger(text)) return void lines.push(`  "${text}": gated before the model (${danger(text)})`);
-        const advice = wantsAdvice(text);
-        const asked = advice ? [...new Set([...topics(text), ...ADVICE_TOPICS])] : topics(text);
-        const lore = pickLore(text, asked, meantOf.get(text) ?? [], advice ? dataLore(history, today) : []);
-        const health = withLore(healthPack(history, today, asked, lang), asked, lore, advice, zonesFor(text, history, today));
+        const { health, lore } = talkHealth(text, history, today, lang, meantOf.get(text) ?? []);
         const why: string[] = [];
         raws = [];
         const start = Date.now();
@@ -179,11 +181,15 @@ describe.skipIf(!account || !token)("coach exam", () => {
         const ms = Date.now() - start;
         const used = lore.map((f) => f.id);
         const concrete = out && /\d|[一二三四五六七八九十两半]/.test(out.reply);
-        lines.push(`${out ? (concrete ? "✓" : "·") : "✗"} "${text}" (${ms} ms) [${used.join(", ")}]${why.length ? ` {${why.join(", ")}}` : ""}\n    ${out?.reply ?? `(no line) ${raws.join(" | ")}`}`);
+        lines.push(`${out ? (concrete ? "✓" : "·") : "✗"} "${text}" <${out?.intent ?? "?"}> (${ms} ms) [${used.join(", ")}]${why.length ? ` {${why.join(", ")}}` : ""}\n    ${out?.reply ?? `(no line) ${raws.join(" | ")}`}`);
         expect(out, why.join(", ")).not.toBeNull();
+        // what it took the line to want: a how question is answered with the how, whatever other words it has
+        const wanted = INTENT_OF[text] ?? (want === "*" ? "advice" : "how");
+        intents.push(out?.intent === wanted ? 1 : 0);
+        if (out?.intent !== wanted) lines.push(`    ! intent ${out?.intent ?? "none"}, wanted ${wanted}`);
       }, 120000);
     }
   });
 
-  afterAll(() => console.log(`\n${lines.join("\n")}`));
+  afterAll(() => console.log(`\n${lines.join("\n")}\nintent: ${intents.reduce((a, b) => a + b, 0)} / ${intents.length} as wanted`));
 });

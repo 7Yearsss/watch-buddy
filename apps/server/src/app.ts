@@ -1,5 +1,5 @@
 import { RECALL_SCORE, type Recall } from "./recall";
-import { pickLore, withLore, LORE_MAX, type Knowledge } from "./knowledge";
+import { talkHealth, LORE_MAX, type Knowledge } from "./knowledge";
 import { ADVICE_TOPICS, dataLore, wantsAdvice, zonesFor } from "./health";
 import { danger, dangerReply, healthPack, judge, mayNeedJudging, HEALTH_FALLBACK, HEALTH_NUMBERS, HEALTH_UNSEEN, topics } from "./health";
 import { OpenAPIHono, createRoute, z } from "@hono/zod-openapi";
@@ -995,10 +995,12 @@ export function createApp(deps: Deps) {
         deps.knowledge && deps.healthTalk !== "numbers" ? deps.knowledge.search(text, LORE_MAX * 2).catch(() => []) : Promise.resolve([]),
       ]);
       // how to train (docs/design/44 §5): the reviewed lines that fit go with the numbers, or make the answer by themselves
-      const full = deps.healthTalk !== "numbers";
-      const lore = full ? pickLore(text, asked, meant, advice ? dataLore(s.history, s.today) : []) : [];
-      if (lore.length) await count("lore");
-      health = withLore(health, asked, lore, advice, full ? zonesFor(text, s.history, s.today) : null);
+      // what it is about decides what the model gets; what it wants (how, data, advice) the model decides itself
+      if (deps.healthTalk !== "numbers") {
+        const got = talkHealth(text, s.history, s.today, lang, meant);
+        health = got.health;
+        if (got.lore.length) await count("lore");
+      }
       const picked = pickNotes(all, text, s.today, 8, namedDay(text, s.today));
       const turns = recent.slice(-6).map((t) => ({ you: t.you, it: t.it }));
       const recalled = old.map((t) => ({ day: t.day, you: t.you, it: t.it }));
@@ -1016,7 +1018,7 @@ export function createApp(deps: Deps) {
       if (!out) await count(health?.basis.length ? "health_fallback" : "failed");
       if (!out && health?.basis.length) return c.json({ reply: HEALTH_FALLBACK[lang], heavy: false, ...room, note: null, promise: null, actions: [], basis: health.basis }, 200);
       if (!out) return c.json({ reply: null, heavy: false, ...room, note: null, promise: null, actions: [], basis: [] }, 200);
-      await count("answered");
+      await count("answered", ...(out.intent ? [`intent:${out.intent}`] : []));
       const kept = await store.addTalkTurn(userId, s.today, text, out.reply, keepTurnsFrom(s.today, s.trial === "active"));
       // its meaning too, for recall later; and the expired ones' meaning goes with them
       if (deps.recall) {

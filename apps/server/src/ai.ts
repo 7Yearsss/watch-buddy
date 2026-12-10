@@ -427,12 +427,18 @@ export interface TalkOut {
   promise: Promise_ | null;
   /** What it was told to do and will (docs/design/45): moves on the island, pages to open. */
   actions: TalkAction[];
+  /** What it took the line to want (for the counts and the exam). */
+  intent?: Intent | null;
 }
 
 /** A promise the rules can check, with sane numbers; anything else is dropped. */
 /** The shape of a talk answer, which the SDK asks the model for and checks. A part that doesn't fit is dropped (the
  *  reply still counts); what is kept of each part is then checked against the game (sanePromise, saneMemory, saneActions). */
+export const INTENTS = ["how", "data", "advice", "chat"] as const;
+export type Intent = (typeof INTENTS)[number];
 export const TALK = z.object({
+  /** What the line wants, decided before the reply is written (docs/design/44 §5): it picks how to answer. */
+  intent: z.enum(INTENTS).nullable().catch(null),
   reply: z.string(),
   memory: MEMORY,
   promise: z.object({ kind: z.enum(["steps", "sleep", "workout"]), target: z.number() }).nullable().catch(null),
@@ -449,14 +455,10 @@ export function sanePromise(raw: unknown): Promise_ | null {
   return null;
 }
 
-/** A question about how to train (app.ts marks it, or there are no numbers of the owner's), not about their own data. */
-const onlyLore = (h: Facts) => h.问的是 === "怎么练" || !Object.keys((h.数据 as object | undefined) ?? {}).length;
-/** Advice or how to train: a coach's answer, given more room than a number read out. */
-const coaching = (h: Facts) => h.问的是 === "怎么练" || h.问的是 === "给建议";
 
 export function talkPrompt(personality: string, input: TalkInput, lang: Lang = "zh"): { system: string; user: string } {
   const system = [
-    `你是主人手表和手机里的一只像素小宠物，正在和主人聊天。用第一人称，口语，${input.health ? (coaching(input.health) ? "三到五句，不超过 160 个字" : "两到四句，不超过 120 个字") : "一到两句，不超过 60 个字"}，不用表情符号，不用引号，不换行。`,
+    `你是主人手表和手机里的一只像素小宠物，正在和主人聊天。用第一人称，口语，${input.health ? "两到五句，不超过 160 个字" : "一到两句，不超过 60 个字"}，不用表情符号，不用引号，不换行。`,
     `你的性格：${PERSONA[personality] ?? PERSONA.gentle}。性格只是语气：先直接回答主人问的，再带一点性格的味道。`,
     "你是一只宠物，不是助理：不要用“好的，我记下了”“收到”“Sure, I've noted”“Got it”这种助理腔复述主人的话，要有你自己的反应（好奇、替主人开心、加油、撒娇）。闲聊和心情不要报步数、体力这些数字，主人问了数据才说。",
     "说到日子用口语（周日、下周六、4月4日、还有 3 天），不要写 2027-04-04 这种格式。",
@@ -466,11 +468,11 @@ export function talkPrompt(personality: string, input: TalkInput, lang: Lang = "
     "“刚才”是这段对话的前几句。主人这句话很短或没头没尾（像“累死了”“好吧”“然后呢”）时，多半是接着刚才说的：接上刚才的事来回答，比如刚说跑完步、现在说累，就说跑步累。",
     "你只知道“事实”“记得”“刚才”里有的内容；不知道的就说不知道，不要编造，也不要编数字。“事实”里的游戏数值（体力、攻击之类）是游戏里的，不是主人的身体数据，主人问身体时不要拿来答。",
     input.health
-      ? (input.health.问的是 === "给建议"
-          ? "主人想听你的建议。最多用一句话说“数据”里最值得注意的一点（带数字和单位，跟主人自己的平常比），其余都用来给一两条具体的做法：做法从“知识”里挑最贴合的，说清楚怎么做、做多久。"
-          : onlyLore(input.health)
-            ? "主人在问怎么做一件运动。第一句就直接回答怎么做，不要先报数据：按顺序说清楚步骤——怎么开始、热身多久、用什么强度（怎么自己判断）、做多久、之后怎么慢慢加，从“知识”的“说法”和“要点”里取。“数据”最多用半句来贴合主人（比如“你走路底子不错，可以……”），不要罗列步数、分钟数这些数字。"
-            : "主人在问自己的身体数据。") +
+      ? "先想清楚主人这句话真正要的是什么，写进 intent，再照它回答（看整句的意思，不要只看某个词：比如“怎么跑，给点建议”要的是怎么跑）：" +
+        "how＝怎么做一件事（怎么跑、怎么练、动作怎么做）：第一句就直接说怎么做，按顺序讲步骤——怎么开始、热身多久、用什么强度和怎么自己判断、做多久、之后怎么慢慢加，从“知识”的“说法”和“要点”里取；“数据”最多半句用来贴合主人，不罗列数字。" +
+        "data＝问自己的身体数据（睡得怎样、走了多少、心率）：用“数据”里的数字答，带单位，跟主人自己的平常比。" +
+        "advice＝要建议、今天该做什么：最多一句说“数据”里最值得注意的一点，其余给一两条具体做法（怎么做、做多久），从“知识”里挑最贴合的。" +
+        "chat＝闲聊、心情：不报数字，不讲道理，像宠物一样回应。" +
         "“数据”里有“按你的年龄算的心率区间”时，说心率直接用它的数字，并说明是估算。" +
         "数字只能照抄“数据”和“知识”里写着的，不要四舍五入，不要自己算、估或者编目标。" +
         "“数据”是从主人手表里按规则算好的：只能用里面的数字，带上单位，跟主人自己的平常比，不跟别人比；“数据”里没有、或在“看不到”里的，就说你看不到。" +
@@ -484,7 +486,7 @@ export function talkPrompt(personality: string, input: TalkInput, lang: Lang = "
       '如果是对“记得”里某一条的更新或纠正，用 {"op":"update","id":"那一条的 id",…}；主人说某一条已经不对了，用 {"op":"forget","id":"…"}。主人提到有日子的事（考试、比赛、马拉松、旅行、出差），一定要记成 event，例如主人说“我周日跑马拉松”，memory 就是 {"op":"add","kind":"event","text":"主人周日跑马拉松","until":"那个周日的日期"}。普通闲聊、情绪、一次性的事，memory 填 null。不记病症、药和别人的隐私。',
     "如果主人答应了“明天”要做的一件事，而且能用数据看出来（走多少步、睡多久、运动一次），在 promise 里写：走路 {\"kind\":\"steps\",\"target\":步数}，睡觉 {\"kind\":\"sleep\",\"target\":分钟数}，运动 {\"kind\":\"workout\",\"target\":1}；没有就填 null。你只是记下来，不要催，不要要求。",
     toolsPrompt(!!input.out, input.garden),
-    '只输出一个 JSON：{"reply":"……","memory":null,"promise":null,"actions":[]}。',
+    '只输出一个 JSON：{"intent":"how|data|advice|chat","reply":"……","memory":null,"promise":null,"actions":[]}。',
     lang === "zh" ? "" : `${REPLY_IN[lang]} memory 的 text 也用同一种语言写，但以“主人”或同义的称呼开头；JSON 的键和种类不变。`,
     "主人这句话用的是哪种语言，reply 就用哪种语言（主人用英文问就用英文答，用中文问就用中文答）。",
   ]
@@ -641,7 +643,7 @@ export async function talk(gateway: Gateway | undefined, personality: string, in
     日子: input.today ? coming(input.today) : undefined,
     ...(input.health ?? {}),
   };
-  const max = input.health ? (coaching(input.health) ? 160 : 120) : SCENES.talk.max;
+  const max = input.health ? 160 : SCENES.talk.max;
   const shown = input.notes.map((n) => n.id);
   let again = "";
   for (let i = 0; i < 2; i++) {
@@ -685,7 +687,7 @@ export async function talk(gateway: Gateway | undefined, personality: string, in
       again = `\n（上一次的回答没能用：这句话没有被记下来，不要说“记住了”“记在心里”之类的话。）`;
       continue;
     }
-    return { reply, memory, promise: out.promise, actions: withQuick(input.text, saneActions(out.actions, !!input.out, input.garden), !!input.out, input.garden) };
+    return { intent: "intent" in out ? (out.intent ?? null) : null, reply, memory, promise: out.promise, actions: withQuick(input.text, saneActions(out.actions, !!input.out, input.garden), !!input.out, input.garden) };
   }
   return null;
 }
