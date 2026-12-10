@@ -615,6 +615,24 @@ struct PetScreen: View {
         let goal = d.stage == .juvenile ? e.options.first(where: { $0.variant == e.target }) : nil
         VStack(alignment: .leading, spacing: 14) {
             PixelHead(icon: "Upgrade", title: Text("进化"), right: e.nextStageName.map { "→ \($0.localizedCapitalized)" })
+            // The level (docs/design/49 §A): it keeps climbing after the last evolution, so there's always a next step.
+            if let lv = d.level {
+                HStack(spacing: 10) {
+                    Text(verbatim: "Lv \(lv.value)")
+                        .font(PixelFont.font(20)).monospacedDigit()
+                        .contentTransition(.numericText(value: Double(lv.value)))
+                    PixelBar(value: statsShown ? (lv.need > 0 ? Double(lv.into) / Double(lv.need) : 1) : 0,
+                             color: lv.need > 0 ? Paper.good : ItemLook.gold, segments: 10, height: 10)
+                    if lv.need > 0 {
+                        Text(verbatim: "\(lv.into) / \(lv.need)")
+                            .font(PixelFont.font(12)).monospacedDigit()
+                            .foregroundStyle(Paper.soft)
+                    }
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text(verbatim: "Lv \(lv.value)"))
+                .accessibilityValue(Text(verbatim: "\(lv.into) / \(lv.need)"))
+            }
             if let eta = e.eta, e.nextStage != nil {
                 GrowthRoad(starter: d.starter.rawValue, stage: d.stage.rawValue, look: .init(d), adultForm: e.paths.first?.forms.first?.id, next: eta.days, adult: e.adultEta, shown: statsShown)
             }

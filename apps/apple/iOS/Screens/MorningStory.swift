@@ -126,7 +126,16 @@ struct MorningStory: View {
                 .frame(width: 220, height: 220)
                 .changeEffect(.ping(shape: Circle(), style: Color.white.opacity(0.6), count: 1), value: landed, isEnabled: landed > 0 && !reduceMotion)
                 .changeEffect(.spray(origin: .center) { Image(systemName: "star.fill").foregroundStyle(.yellow) }, value: landed, isEnabled: landed > 0 && !reduceMotion)
+                // It crossed a level (docs/design/49 §A): the new level pops in once the count lands.
+                if let from = card.levelFrom, let to = card.levelTo, to > from, landed > 0 || !autoplay {
+                    Text("升级 Lv \(to)")
+                        .font(.title3.weight(.heavy).monospacedDigit())
+                        .padding(.horizontal, 14).padding(.vertical, 6)
+                        .background(.white.opacity(0.22), in: Capsule())
+                        .transition(reduceMotion ? .opacity : .scale(scale: 0.6).combined(with: .opacity))
+                }
             }
+            .animation(reduceMotion ? .easeOut(duration: 0.2) : .bouncy(duration: 0.45), value: landed)
             .onAppear { if autoplay { playGrowth() } }
         case 3 where card.expedition != nil:
             if let e = card.expedition {
