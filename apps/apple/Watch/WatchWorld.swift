@@ -61,6 +61,21 @@ struct WatchWorldPage: View {
                     .accessibilityLabel(Text("今天 \(Int(steps)) 步"))
             }
         }
+        // its level, small, in the bottom corner (docs/design/51 W1)
+        .overlay(alignment: .bottomLeading) {
+            if let lv = model.view?.display.level {
+                Text(verbatim: "Lv \(lv.value)")
+                    .font(.system(.caption2, design: .rounded).weight(.heavy).monospacedDigit())
+                    .contentTransition(.numericText(value: Double(lv.value)))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 6).padding(.vertical, 2)
+                    .background(.black.opacity(0.35), in: Capsule())
+                    .padding(.leading, 18).padding(.bottom, 6)
+                    .opacity(dimmed ? 0.6 : 1)
+                    .animation(.smooth(duration: 0.4), value: lv.value)
+                    .accessibilityLabel(Text(verbatim: "Lv \(lv.value)"))
+            }
+        }
         .overlay(alignment: .topLeading) {
             if waved, !dimmed {
                 Button(action: openFriends) {
@@ -103,6 +118,7 @@ struct WatchWorldPage: View {
         .onAppear(perform: setUp)
         .onChange(of: model.view?.world) { _, _ in apply() }
         .onChange(of: steps) { _, _ in apply() }
+        .onChange(of: model.view?.aura) { _, _ in apply() }
         .onChange(of: model.view?.snacks) { _, n in engine?.snacks = n ?? 0 }
         .onChange(of: model.view?.feedsLeft) { _, n in engine?.feedsLeft = n ?? 0 }
         .onChange(of: model.petLook) { _, l in engine?.pet.sheet = WorldEngine.sheetBase(l) }
@@ -134,6 +150,12 @@ struct WatchWorldPage: View {
         guard let engine else { return }
         engine.bloom = bloom
         engine.goalMet = bloom >= 1
+        // yesterday's motes round the pet, as on the phone (docs/design/49 §C1, 51 W1)
+        if engine.body.aura != model.view?.aura ?? nil {
+            var b = engine.body
+            b.aura = model.view?.aura ?? nil
+            engine.setBody(b)
+        }
         guard let w = model.view?.world else { return }
         let out = w.outing != nil
         if !primed {

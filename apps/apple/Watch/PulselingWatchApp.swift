@@ -436,12 +436,20 @@ struct MorningPage: View {
     @State private var landed = 0
     @State private var surpriseIn = false
     @State private var sparkling = false
+    /// It crossed a level overnight: a gold "Lv N" pops onto the ring's foot after the count lands (docs/design/51 W2).
+    @State private var levelIn = false
     /// The morning already played (so paging back doesn't replay it; a new card does).
     @State private var playedFor: String?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.isLuminanceReduced) private var dimmed
 
     private var gain: Int { max(0, Int(card.gain.rounded())) }
+
+    /// The level it reached, when yesterday took it past one.
+    private var levelUp: Int? {
+        guard let from = card.levelFrom, let to = card.levelTo, to > from else { return nil }
+        return to
+    }
 
     var body: some View {
         VStack(spacing: 8) {
@@ -468,6 +476,17 @@ struct MorningPage: View {
                     .opacity(dimmed ? 0.6 : 1)
             }
             .frame(width: 96, height: 96)
+            .overlay(alignment: .bottom) {
+                if let lv = levelUp, levelIn {
+                    Text(verbatim: "Lv \(lv)")
+                        .font(.system(.caption2, design: .rounded).weight(.heavy).monospacedDigit())
+                        .foregroundStyle(.black)
+                        .padding(.horizontal, 7).padding(.vertical, 2)
+                        .background(Color(red: 1, green: 0.84, blue: 0.42).opacity(dimmed ? 0.5 : 1), in: Capsule())
+                        .offset(y: 9)
+                        .transition(reduceMotion ? AnyTransition.opacity : AnyTransition.scale(scale: 0.4, anchor: .top).combined(with: .opacity))
+                }
+            }
             .background {
                 if sparkling, !dimmed {
                     Particles(style: .sparkles([Palette.good, .white]), trigger: landed)
@@ -498,6 +517,7 @@ struct MorningPage: View {
         .navigationTitle("今天早上")
         .animation(.smooth(duration: 0.4), value: dimmed)
         .sensoryFeedback(.success, trigger: landed)
+        .sensoryFeedback(.levelChange, trigger: levelIn) { _, on in on }
         .task(id: card.date) { await play() }
     }
 
@@ -544,12 +564,14 @@ struct MorningPage: View {
             filled = true
             shownGain = total
             surpriseIn = true
+            levelIn = levelUp != nil
             if !dimmed { landed += 1 }
             return
         }
         filled = false
         shownGain = 0
         surpriseIn = false
+        levelIn = false
         try? await Task.sleep(for: .milliseconds(250))
         withAnimation(.smooth(duration: 0.9)) { filled = true }
         let ticks = min(total, 12)
@@ -564,11 +586,16 @@ struct MorningPage: View {
             filled = true
             shownGain = total
             surpriseIn = true
+            levelIn = levelUp != nil
             return
         }
         shownGain = total
         landed += 1
         sparkling = true
+        if levelUp != nil {
+            try? await Task.sleep(for: .milliseconds(200))
+            withAnimation(.spring(duration: 0.4, bounce: 0.5)) { levelIn = true }
+        }
         try? await Task.sleep(for: .milliseconds(350))
         withAnimation(.spring(duration: 0.45, bounce: 0.45)) { surpriseIn = true }
         // The sparkles are done by now; take their timeline off the screen.
