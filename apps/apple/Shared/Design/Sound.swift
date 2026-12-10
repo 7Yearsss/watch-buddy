@@ -8,6 +8,9 @@ enum Sound: String, CaseIterable {
     case tap, select, hit, crit, dodge, crack, reveal, star, win, soft, chest
     /// Stroking the pet: a low, dull "mm" (made for it, no licence needed) instead of the interface click.
     case pat
+    /// The moves' own sounds (docs/design/50; 80 CC0 RPG SFX and 50 CC0 Sci-Fi SFX by rubberduck, OpenGameArt).
+    case fxFire = "fx-fire", fxWater = "fx-water", fxWind = "fx-wind", fxSpell = "fx-spell", fxZap = "fx-zap"
+    case fxSlash = "fx-slash", fxRock = "fx-rock"
 
     static let enabledKey = "sound.on"
 

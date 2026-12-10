@@ -1134,6 +1134,7 @@ struct BattleReplayView: View {
         // the shot flies (or drops) and the hit waits for it to land
         if strikes, let shot = move.shot, move.way == .shoot || move.way == .drop {
             let flight = (move.way == .drop ? 0.34 : 0.3) * pace
+            move.launchSound?.play(volume: 0.4)
             for lane in 0..<move.count {
                 addFx(.flight(fromPet: b.pet, drop: move.way == .drop, lane: lane - move.count / 2, duration: flight),
                       shot, height: shot.frames == 9 || shot.name == "icespear" ? 64 : 56)
@@ -1142,6 +1143,7 @@ struct BattleReplayView: View {
             try? await Task.sleep(for: .seconds(flight))
         }
         // what blooms: on the target when it lands, on itself for a guard or a rest
+        if move.way == .onSelf || b.damage > 0 { move.hitSound?.play(volume: 0.42) }
         if let bloom = move.hit, move.way == .onSelf || b.damage > 0 {
             addFx(.bloom(onPet: move.way == .onSelf ? b.pet : !b.pet), bloom, height: bloomHeight(bloom, big: move.big))
         }

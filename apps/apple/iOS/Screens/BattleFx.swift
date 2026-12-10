@@ -44,6 +44,27 @@ struct MoveFx {
     /// A bigger bloom (the heavy moves).
     var big = false
 
+    /// What it sounds like as it leaves (a shot), and as it lands.
+    var launchSound: Sound? {
+        switch shot?.name {
+        case "fire", "firebomb", "blaze": .fxFire
+        case "leaf", "wind": .fxWind
+        case "dark", "darkorb", "light", "icespear": .fxSpell
+        default: nil
+        }
+    }
+
+    var hitSound: Sound? {
+        if shot?.name == "rock" { return .fxRock }
+        return switch hit?.name {
+        case "slash": .fxSlash
+        case "thunder": .fxZap
+        case "splash": .fxWater
+        case "shield", "sparks": .fxSpell
+        default: nil
+        }
+    }
+
     static func of(_ skill: String) -> MoveFx {
         switch skill {
         case "tackle", "iron-fist", "wyrm-claw": MoveFx(way: .dash, hit: .slash)
