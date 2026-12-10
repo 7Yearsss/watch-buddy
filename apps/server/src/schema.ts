@@ -473,6 +473,7 @@ export const PetView = z
     line: z.string().nullable().openapi({ description: "Something the pet wants to say first thing" }),
     short: z.string().nullable().openapi({ description: "Watch-sized line" }),
     bossPending: z.object({ date, type: z.string() }).nullable(),
+    aura: z.string().nullable().optional().openapi({ description: "Yesterday's strongest echo when it stood out (docs/design/49 §C1): drawn as motes rising round the pet all day" }),
     lastBoss: z.record(z.string(), z.unknown()).nullable(),
     lastBossName: z.string().nullable(),
     bossNames: z.record(z.string(), z.string()).optional().openapi({ description: "Each weekly boss by type: its own name" }),

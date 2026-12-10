@@ -373,6 +373,8 @@ final class WorldEngine {
         /// The shared lighthouse this week (§6.3): how far to its target (0–1), and whether everyone lit it.
         var beacon = 0.0
         var beaconLit = false
+        /// Yesterday's strongest echo when it stood out (docs/design/49 §C1): motes of its colour rise round it all day.
+        var aura: String? = nil
     }
     private(set) var body = Body()
     private var bodyPrimed = false
@@ -2515,6 +2517,7 @@ final class WorldEngine {
             for i in stride(from: 0.0, to: w, by: 6) { c.rect(x - w / 2 + i, y, 2, 11, .hex("#e8c26a", 0.8)) }
             c.rect(x - w / 2, y + 4, w, 2, .hex("#e8c26a", 0.8))
         }
+        if let aura = body.aura, pet.mode != .nap { drawAura(aura, x: x, footY: footY, headY: headY, c) }
         guard body.weather >= 1, pet.mode != .nap else { return }
         let cy = (headY - 14 + (reduceMotion ? 0 : sin(t * 1.5) * 1.5)).rounded()
         let grey: CGColor = body.weather >= 2 ? .hex("#9aa3ad") : .hex("#d8dde2", 0.9)
@@ -2524,6 +2527,30 @@ final class WorldEngine {
                 let phase = reduceMotion ? 0.5 : (t * 1.6 + Double(i) * 0.33).truncatingRemainder(dividingBy: 1)
                 c.rect(x - 6 + Double(i) * 6, cy + 5 + (phase * 12).rounded(), 1, 2, .hex("#5aa7e6", 1 - phase))
             }
+        }
+    }
+
+    /// Four motes of yesterday's best echo drifting up its sides and fading; still, half-way up, with Reduce Motion.
+    private func drawAura(_ type: String, x: Double, footY: Double, headY: Double, _ c: PixelCanvas) {
+        let hex: String = switch type {
+        case "grass": "#6cc478"
+        case "water": "#67a6ee"
+        case "fire": "#f2875e"
+        case "electric": "#f0c53f"
+        case "ground": "#c79d6b"
+        case "fighting": "#e0675f"
+        case "flying": "#93b8ea"
+        case "shadow": "#9585d0"
+        default: "#ffffff"
+        }
+        let height = max(18, footY - headY)
+        for i in 0..<4 {
+            let phase = reduceMotion ? 0.5 : (t * 0.45 + Double(i) * 0.25).truncatingRemainder(dividingBy: 1)
+            let side: Double = i.isMultiple(of: 2) ? -1 : 1
+            let mx = x + side * (10 + Double(i % 3) * 3) + (reduceMotion ? 0 : sin(t * 2 + Double(i)) * 1.5)
+            let my = footY - 4 - phase * height
+            let alpha = phase < 0.2 ? phase * 5 : 1 - (phase - 0.2) / 0.8
+            c.rect(mx.rounded(), my.rounded(), 2, 2, .hex(hex, 0.9 * alpha))
         }
     }
 

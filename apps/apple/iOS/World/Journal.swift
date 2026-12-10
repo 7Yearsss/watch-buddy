@@ -795,6 +795,7 @@ struct WorldHome: View {
         let hour = Calendar.current.component(.hour, from: .now)
         b.plaster = (view.fitness?.after.plaster ?? false) && hour < 20
         b.spring = view.fitness?.after.spring ?? false
+        b.aura = view.aura ?? nil
         b.resting = view.rest != nil
         b.snow = view.snow?.stage ?? 0
         if let bc = model.beacon {

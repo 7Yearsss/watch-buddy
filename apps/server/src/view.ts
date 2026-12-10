@@ -216,6 +216,15 @@ function calendarView(s: GameState) {
   });
 }
 
+/** Yesterday's strongest echo, if it stood out (docs/design/49 §C1): the pet carries it all day. */
+export const AURA_AT = 0.3;
+function auraOf(s: GameState): string | null {
+  const r = s.results.at(-1);
+  if (!r?.worn) return null;
+  const top = Object.entries(r.echoes).sort((a, b) => b[1] - a[1])[0];
+  return top && top[1] >= AURA_AT ? top[0] : null;
+}
+
 /** Getting ready for the boss (board ㊿): three charges from the last worn days and what each gives on the day. */
 function prepView(s: GameState) {
   const date = s.bossPending?.date ?? s.today;
@@ -362,6 +371,7 @@ export function petView(s: GameState, locale: Locale = "zh") {
     line: s.pendingLine ? T(s.pendingLine) : null,
     short: s.pendingShort ? T(s.pendingShort) : null,
     bossPending: s.bossPending,
+    aura: auraOf(s),
     lastBoss: s.boss as unknown as Record<string, unknown> | null,
     lastBossName: s.boss ? T(speciesMsg(s.boss.opponentName)) : null,
     bossNames: Object.fromEntries((["grass", "water", "fire", "shadow", "ground", "flying", "fighting", "electric"] as const).map((t) => [t, T(speciesMsg(`boss-${t}`))])),
