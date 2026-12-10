@@ -741,6 +741,10 @@ struct BattleReplayView: View {
     @State private var fx: [FxItem] = []
     @State private var fxSerial = 0
     @State private var shooting = false
+    /// The one just hit flashes white for a frame or two (true = the foe).
+    @State private var struck: Bool? = nil
+    /// How hard the last hit knocked each side back (a heavy one further).
+    @State private var knock: CGFloat = 1
     @State private var player: Task<Void, Never>?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -864,9 +868,19 @@ struct BattleReplayView: View {
                             y: attacking ? (boss ? 1 : -1) * (shooting ? -8 : 50) : 0)
                     .scaleEffect(attacking ? (shooting ? 1.1 : 1.06) : 1)
                     .animation(.spring(duration: fast ? 0.18 : 0.3, bounce: 0.25), value: lunge)
-                    .changeEffect(.shake(rate: .fast), value: hitCount, isEnabled: !reduceMotion)
-                    // The KO flicker: the fallen one blinks white before it goes.
-                    .brightness(blink && falling == boss ? 0.85 : 0)
+                    // Knocked back, away from the one who hit it, then it springs back to its spot.
+                    .keyframeAnimator(initialValue: CGFloat(0), trigger: hitCount) { [reduceMotion, knock] content, k in
+                        content.offset(x: reduceMotion ? 0 : (boss ? 1 : -1) * k * 22 * knock,
+                                       y: reduceMotion ? 0 : (boss ? -1 : 1) * k * 12 * knock)
+                    } keyframes: { _ in
+                        KeyframeTrack {
+                            CubicKeyframe(1, duration: 0.05)
+                            LinearKeyframe(1, duration: 0.08)
+                            SpringKeyframe(0, duration: 0.32, spring: .bouncy(duration: 0.32, extraBounce: 0.1))
+                        }
+                    }
+                    // The hit flash, and the KO flicker: white for a moment.
+                    .brightness((blink && falling == boss) || struck == boss ? 0.85 : 0)
                     .saturation(slump ? 0.1 : 1)
                     .opacity(slump ? 0.6 : 1)
                     .rotationEffect(.degrees(slump && !reduceMotion ? -7 : 0), anchor: .bottom)
@@ -1030,7 +1044,7 @@ struct BattleReplayView: View {
         let pace = fast ? 0.5 : 1.0
         let bossKO = (b.hp.last ?? 1) <= 0
         let petKO = (b.hp.first ?? 1) <= 0
-        let heavy = b.damage > 0 && (b.crit || b.kind == "ultimate" || b.effectiveness > 1.2 || bossKO || petKO)
+        let heavy = heavyHit(b)
         withAnimation(.snappy(duration: 0.25)) { index = i }
         // the last move's effects have finished: drop them, so nothing keeps ticking
         fx.removeAll()
@@ -1054,6 +1068,8 @@ struct BattleReplayView: View {
             addFx(.bloom(onPet: move.way == .onSelf ? b.pet : !b.pet), bloom, height: bloomHeight(bloom, big: move.big))
         }
         if b.damage > 0 {
+            knock = heavyHit(b) ? 1.6 : 1
+            struck = b.pet
             if b.pet { bossHit += 1 } else { petHit += 1 }
             popNumber(onBoss: b.pet, b)
             (b.crit || b.kind == "ultimate" || bossKO || petKO ? Sound.crit : Sound.hit).play(volume: b.pet ? 0.6 : 0.45)
@@ -1069,8 +1085,9 @@ struct BattleReplayView: View {
             quake += 1
         }
         withAnimation(.snappy(duration: 0.3)) { setBars(b) }
-        // Hit-stop: the attacker stays in the lunge for a breath, so the heavy ones land.
-        if heavy { try? await Task.sleep(for: .seconds(0.12)) }
+        // Hit-stop: the attacker stays in the lunge for a breath (the heavy ones longer), and the flash ends.
+        try? await Task.sleep(for: .seconds(heavy ? 0.12 : 0.06))
+        struck = nil
         lunge = nil
         withAnimation(.easeOut(duration: 0.6).delay(0.35 * pace)) { petLag = petHP; bossLag = bossHP }
         if bossKO || petKO {
@@ -1108,6 +1125,11 @@ struct BattleReplayView: View {
         } else {
             try? await Task.sleep(for: .seconds(0.5))
         }
+    }
+
+    /// A blow worth a jolt: a crit, an ultimate, a super-effective hit or the one that ends it.
+    private func heavyHit(_ b: Beat) -> Bool {
+        b.damage > 0 && (b.crit || b.kind == "ultimate" || b.effectiveness > 1.2 || (b.hp.last ?? 1) <= 0 || (b.hp.first ?? 1) <= 0)
     }
 
     private func addFx(_ kind: FxItem.Kind, _ sheet: FxSheet, height: CGFloat) {
