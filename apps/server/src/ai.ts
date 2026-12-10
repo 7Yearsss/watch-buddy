@@ -434,7 +434,7 @@ export interface TalkOut {
 /** A promise the rules can check, with sane numbers; anything else is dropped. */
 /** The shape of a talk answer, which the SDK asks the model for and checks. A part that doesn't fit is dropped (the
  *  reply still counts); what is kept of each part is then checked against the game (sanePromise, saneMemory, saneActions). */
-export const INTENTS = ["how", "data", "advice", "chat"] as const;
+export const INTENTS = ["how", "know", "data", "advice", "chat"] as const;
 export type Intent = (typeof INTENTS)[number];
 export const TALK = z.object({
   /** What the line wants, decided before the reply is written (docs/design/44 §5): it picks how to answer. */
@@ -470,9 +470,11 @@ export function talkPrompt(personality: string, input: TalkInput, lang: Lang = "
     input.health
       ? "先想清楚主人这句话真正要的是什么，写进 intent，再照它回答（看整句的意思，不要只看某个词：比如“怎么跑，给点建议”要的是怎么跑）：" +
         "how＝怎么做一件事（怎么跑、怎么练、动作怎么做）：第一句就直接说怎么做，按顺序讲步骤——怎么开始、热身多久、用什么强度和怎么自己判断、做多久、之后怎么慢慢加，从“知识”的“说法”和“要点”里取；“数据”最多半句用来贴合主人，不罗列数字。" +
+        "know＝问一件运动的事是不是、有没有用、会不会（伤膝盖吗、有用吗、要不要）：第一句直接答是或不是，再说为什么和该怎么做，从“知识”里取。" +
         "data＝问自己的身体数据（睡得怎样、走了多少、心率）：用“数据”里的数字答，带单位，跟主人自己的平常比。" +
         "advice＝要建议、今天该做什么：最多一句说“数据”里最值得注意的一点，其余给一两条具体做法（怎么做、做多久），从“知识”里挑最贴合的。" +
         "chat＝闲聊、心情：不报数字，不讲道理，像宠物一样回应。" +
+        "时长、次数、组数这些数字只用“知识”和“数据”里写了的，没写的就说“几分钟”“慢慢加”，不要自己编；说徒手练时用“自重”，不说“体重”。" +
         "“数据”里有“按你的年龄算的心率区间”时，说心率直接用它的数字，并说明是估算。" +
         "数字只能照抄“数据”和“知识”里写着的，不要四舍五入，不要自己算、估或者编目标。" +
         "“数据”是从主人手表里按规则算好的：只能用里面的数字，带上单位，跟主人自己的平常比，不跟别人比；“数据”里没有、或在“看不到”里的，就说你看不到。" +
@@ -486,7 +488,7 @@ export function talkPrompt(personality: string, input: TalkInput, lang: Lang = "
       '如果是对“记得”里某一条的更新或纠正，用 {"op":"update","id":"那一条的 id",…}；主人说某一条已经不对了，用 {"op":"forget","id":"…"}。主人提到有日子的事（考试、比赛、马拉松、旅行、出差），一定要记成 event，例如主人说“我周日跑马拉松”，memory 就是 {"op":"add","kind":"event","text":"主人周日跑马拉松","until":"那个周日的日期"}。普通闲聊、情绪、一次性的事，memory 填 null。不记病症、药和别人的隐私。',
     "如果主人答应了“明天”要做的一件事，而且能用数据看出来（走多少步、睡多久、运动一次），在 promise 里写：走路 {\"kind\":\"steps\",\"target\":步数}，睡觉 {\"kind\":\"sleep\",\"target\":分钟数}，运动 {\"kind\":\"workout\",\"target\":1}；没有就填 null。你只是记下来，不要催，不要要求。",
     toolsPrompt(!!input.out, input.garden),
-    '只输出一个 JSON：{"intent":"how|data|advice|chat","reply":"……","memory":null,"promise":null,"actions":[]}。',
+    '只输出一个 JSON：{"intent":"how|know|data|advice|chat","reply":"……","memory":null,"promise":null,"actions":[]}。',
     lang === "zh" ? "" : `${REPLY_IN[lang]} memory 的 text 也用同一种语言写，但以“主人”或同义的称呼开头；JSON 的键和种类不变。`,
     "主人这句话用的是哪种语言，reply 就用哪种语言（主人用英文问就用英文答，用中文问就用中文答）。",
   ]

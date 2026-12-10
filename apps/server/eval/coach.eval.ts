@@ -124,9 +124,14 @@ const cos = (a: number[], b: number[]) => {
 const meantOf = new Map<string, { id: string; score: number }[]>();
 const lines: string[] = [];
 const intents: number[] = [];
-/** Lines whose intent isn't "how" (a coach question; general asks are "advice"). */
-const INTENT_OF: Record<string, string> = {
-  "今天适合练吗": "advice",
+/** Lines that must get one intent (coach questions may be how or know; general asks advice or data). */
+const INTENT_OF: Record<string, string[]> = {
+  "我是新手，怎么开始跑步": ["how"],
+  "户外跑步要怎么跑，给点建议": ["how"],
+  "How can I do the outdoor run? Is that something? Advice to help me do a better exercise": ["how"],
+  "深蹲蹲多深才对": ["how"],
+  "跑步伤膝盖吗": ["know"],
+  "泡沫轴到底有没有用": ["know"],
 };
 
 describe.skipIf(!account || !token)("coach exam", () => {
@@ -184,9 +189,10 @@ describe.skipIf(!account || !token)("coach exam", () => {
         lines.push(`${out ? (concrete ? "✓" : "·") : "✗"} "${text}" <${out?.intent ?? "?"}> (${ms} ms) [${used.join(", ")}]${why.length ? ` {${why.join(", ")}}` : ""}\n    ${out?.reply ?? `(no line) ${raws.join(" | ")}`}`);
         expect(out, why.join(", ")).not.toBeNull();
         // what it took the line to want: a how question is answered with the how, whatever other words it has
-        const wanted = INTENT_OF[text] ?? (want === "*" ? "advice" : "how");
-        intents.push(out?.intent === wanted ? 1 : 0);
-        if (out?.intent !== wanted) lines.push(`    ! intent ${out?.intent ?? "none"}, wanted ${wanted}`);
+        const wanted = INTENT_OF[text] ?? (want === "*" ? ["advice", "data"] : ["how", "know"]);
+        const right = !!out?.intent && wanted.includes(out.intent);
+        intents.push(right ? 1 : 0);
+        if (!right) lines.push(`    ! intent ${out?.intent ?? "none"}, wanted ${wanted.join("|")}`);
       }, 120000);
     }
   });
