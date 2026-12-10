@@ -748,6 +748,9 @@ struct BattleReplayView: View {
     /// The entrance: the two slide in from either side onto their platforms, then the HP cards drop in.
     @State private var entered = false
     @State private var cardsIn = false
+    /// An ultimate: the stage dims and leans in on whoever uses it (true = the pet), and its name sweeps across.
+    @State private var ultimateBy: Bool? = nil
+    @State private var sweep: String? = nil
     @State private var player: Task<Void, Never>?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -789,6 +792,11 @@ struct BattleReplayView: View {
     var body: some View {
         GeometryReader { geo in
             ZStack {
+                // the field dims behind the fighters while an ultimate plays
+                Rectangle().fill(.black.opacity(ultimateBy == nil ? 0 : 0.38))
+                    .frame(width: geo.size.width * 1.4, height: geo.size.height * 1.4)
+                    .position(x: geo.size.width / 2, y: geo.size.height / 2)
+                    .allowsHitTesting(false)
                 // The boss, top right, facing the pet.
                 fighter(boss: true)
                     .offset(x: entered || reduceMotion ? 0 : geo.size.width * 0.6)
@@ -818,7 +826,24 @@ struct BattleReplayView: View {
                     .position(x: geo.size.width * 0.7 + 66, y: geo.size.height * 0.77 + 48)
 
                 FxLayer(items: fx, size: geo.size)
+
+                if let sweep {
+                    Text(sweep)
+                        .font(PixelFont.font(40)).lineLimit(1).minimumScaleFactor(0.5)
+                        .foregroundStyle(ItemLook.gold)
+                        .shadow(color: Paper.ink, radius: 0, x: 3, y: 3)
+                        .padding(.horizontal, 24)
+                        .frame(width: geo.size.width * 1.2, height: 68)
+                        .background(Paper.ink.opacity(0.82))
+                        .rotationEffect(.degrees(-6))
+                        .position(x: geo.size.width / 2, y: geo.size.height * 0.48)
+                        .transition(reduceMotion ? .opacity : .asymmetric(insertion: .move(edge: .leading), removal: .move(edge: .trailing)))
+                        .accessibilityHidden(true)
+                }
             }
+            // an ultimate leans the stage in on whoever uses it
+            .scaleEffect(ultimateBy != nil && !reduceMotion ? 1.08 : 1,
+                         anchor: ultimateBy == true ? UnitPoint(x: 0.3, y: 0.66) : UnitPoint(x: 0.68, y: 0.3))
             // The whole stage jolts on a heavy blow: a short, decaying sideways knock.
             .keyframeAnimator(initialValue: CGFloat(0), trigger: quake) { [reduceMotion] content, x in
                 content.offset(x: reduceMotion ? 0 : x)
@@ -1074,6 +1099,15 @@ struct BattleReplayView: View {
         fx.removeAll()
         let move = MoveFx.of(b.skill)
         let strikes = b.damage > 0 || b.dodged || b.kind == "attack" || b.kind == "ultimate"
+        // an ultimate first: the stage dims and leans in, its name sweeps across and out
+        if b.kind == "ultimate" {
+            withAnimation(.smooth(duration: 0.3 * pace)) { ultimateBy = b.pet }
+            withAnimation(.snappy(duration: 0.28 * pace)) { sweep = b.skillName }
+            Sound.reveal.play(volume: 0.5)
+            try? await Task.sleep(for: .seconds(0.55 * pace))
+            withAnimation(.snappy(duration: 0.24 * pace)) { sweep = nil }
+            try? await Task.sleep(for: .seconds(0.12 * pace))
+        }
         shooting = move.way != .dash
         if strikes, move.way != .onSelf { lunge = b.pet }
         try? await Task.sleep(for: .seconds((shooting ? 0.12 : 0.22) * pace))
@@ -1113,6 +1147,7 @@ struct BattleReplayView: View {
         try? await Task.sleep(for: .seconds(heavy ? 0.12 : 0.06))
         struck = nil
         lunge = nil
+        if ultimateBy != nil { withAnimation(.smooth(duration: 0.4)) { ultimateBy = nil } }
         withAnimation(.easeOut(duration: 0.6).delay(0.35 * pace)) { petLag = petHP; bossLag = bossHP }
         if bossKO || petKO {
             // The finish keeps full speed even at 2×: it's the one beat worth watching.
@@ -1193,6 +1228,8 @@ struct BattleReplayView: View {
     }
 
     private func skip() {
+        ultimateBy = nil
+        sweep = nil
         cardsIn = true
         entered = true
         player?.cancel()
