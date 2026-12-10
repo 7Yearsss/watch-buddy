@@ -1164,6 +1164,10 @@
                   "walk"
                 ],
                 "description": "The charge this week's boss is weak to: it counts half again"
+              },
+              "level": {
+                "type": "integer",
+                "description": "The weekly boss's level: where an ordinary player would be by its day (docs/design/49 §C3)"
               }
             },
             "required": [

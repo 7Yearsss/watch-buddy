@@ -17,3 +17,4 @@
 | 13 | 12-10 09:50 | A2 接口 + A3 第一步：PetView.level、早上卡 levelFrom/To；早上卡升级标签、对战页 Lv | game/card.ts、server schema/view、openapi.json、Demo/*.json、JournalToday、JournalBattle | 本提交 | pnpm test 470 绿 | — |
 | 14 | 12-10 10:20 | C2 身体也算成长、C3 周 Boss 固定强度（先于 A3/B2/C1 做，规则层不等 CI） | engine growth/pet/level、game state bossLevel、test/level、Demo/*.json | 本提交 | pnpm test 472 绿；模拟 70 天 Lv 30/31/39/43，Boss 胜 0/≈33%/≈67%/100% | P2 水系起手普通人 Boss 全输（克制），可在备战里补 |
 | 15 | 12-10 10:05 | A3 收尾：它页 Lv + 本级进度条；早上故事升级时刻 | PetScreen、MorningStory | 本提交 | 只改 Swift，等 apple CI | — |
+| 16 | 12-10 10:30 | B2 Boss 的 Lv 显示 | server schema/view、openapi.json、Demo/*.json、JournalBattle、BattleScreen | 本提交 | pnpm test 472 绿；b61884f apple 绿 | P2 野怪 Lv 未显示 |

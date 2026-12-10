@@ -64,6 +64,11 @@ struct JournalBattle: View {
                         if waiting {
                             HStack(spacing: 8) {
                                 PixelPill(text: typeName(type), color: tint)
+                                // Its level against the pet's (docs/design/49 §C3): green once the pet is past it.
+                                if let lv = view.prep?.level {
+                                    Text(verbatim: "Lv \(lv)").font(PixelFont.font(14)).monospacedDigit()
+                                        .foregroundStyle((view.display.level?.value ?? 0) >= lv ? Paper.good : Paper.fire)
+                                }
                                 if let d = daysLeft {
                                     Text(d == 0 ? "今天" : "\(d) 天后").font(PixelFont.font(14)).foregroundStyle(Paper.fire)
                                 }

@@ -1,5 +1,5 @@
 {
-  "code": "HNQYXW",
+  "code": "H6NXDB",
   "defence": "guard",
   "sparsLeft": 2,
   "tacticNames": {
@@ -9,7 +9,7 @@
   },
   "friends": [
     {
-      "id": "907d2c46-12da-4467-b0e1-404daa07f9a9",
+      "id": "04e9f8b3-4006-4640-8423-1a9e2ec45417",
       "name": "Dash",
       "title": null,
       "starter": "grass",
@@ -22,7 +22,7 @@
       "dayNumber": 24,
       "wins": 1,
       "losses": 4,
-      "streak": -3,
+      "streak": -4,
       "grudge": 3,
       "rival": false,
       "defenceHistory": [
@@ -40,7 +40,7 @@
       "togetherClaimed": false
     },
     {
-      "id": "62b8895a-0bf9-4195-89b9-e9fb07d58779",
+      "id": "08b359bf-bb9a-4f17-95b3-942b8e036f05",
       "name": "Mochi",
       "title": null,
       "starter": "fire",
@@ -51,10 +51,10 @@
         "fire"
       ],
       "dayNumber": 24,
-      "wins": 3,
-      "losses": 2,
-      "streak": -2,
-      "grudge": 2,
+      "wins": 4,
+      "losses": 1,
+      "streak": -1,
+      "grudge": 1,
       "rival": false,
       "defenceHistory": [
         "assault",
@@ -72,7 +72,7 @@
       "togetherClaimed": false
     },
     {
-      "id": "2266e7cd-687a-4e98-93db-fb9d208f76f0",
+      "id": "260840e6-4191-4f03-9501-c6e51bb56c9a",
       "name": "Snooze",
       "title": null,
       "starter": "grass",
@@ -106,9 +106,9 @@
   ],
   "recent": [
     {
-      "id": "b0ead7ee-e463-43d1-ac35-cc48eb216e59",
+      "id": "c64ee4d6-6cab-4a0e-9597-7322f37bf944",
       "date": "2026-03-25",
-      "friendId": "2266e7cd-687a-4e98-93db-fb9d208f76f0",
+      "friendId": "260840e6-4191-4f03-9501-c6e51bb56c9a",
       "friendName": "Snooze",
       "challenged": true,
       "won": false,
@@ -124,7 +124,7 @@
         "opponentTypeName": "Grass",
         "matchup": "neutral",
         "won": false,
-        "turns": 5,
+        "turns": 7,
         "maxHp": [
           139,
           141
@@ -164,22 +164,6 @@
           },
           {
             "turn": 2,
-            "side": "pet",
-            "skill": "tide-push",
-            "skillName": "Tide Push",
-            "kind": "attack",
-            "damage": 24,
-            "heal": 0,
-            "dodged": false,
-            "crit": true,
-            "effectiveness": 0.625,
-            "hp": [
-              139,
-              117
-            ]
-          },
-          {
-            "turn": 2,
             "side": "boss",
             "skill": "leaf-cut",
             "skillName": "Leaf Cut",
@@ -191,11 +175,11 @@
             "effectiveness": 1.6,
             "hp": [
               117,
-              117
+              141
             ]
           },
           {
-            "turn": 3,
+            "turn": 2,
             "side": "pet",
             "skill": "tide-push",
             "skillName": "Tide Push",
@@ -206,8 +190,24 @@
             "crit": false,
             "effectiveness": 0.625,
             "hp": [
+              117,
+              141
+            ]
+          },
+          {
+            "turn": 3,
+            "side": "pet",
+            "skill": "tide-push",
+            "skillName": "Tide Push",
+            "kind": "attack",
+            "damage": 15,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 0.625,
+            "hp": [
               121,
-              121
+              126
             ]
           },
           {
@@ -216,14 +216,14 @@
             "skill": "leaf-cut",
             "skillName": "Leaf Cut",
             "kind": "attack",
-            "damage": 25,
+            "damage": 22,
             "heal": 0,
             "dodged": false,
             "crit": false,
             "effectiveness": 1.6,
             "hp": [
-              96,
-              121
+              99,
+              126
             ]
           },
           {
@@ -238,8 +238,8 @@
             "crit": false,
             "effectiveness": 0.625,
             "hp": [
-              100,
-              89
+              103,
+              94
             ]
           },
           {
@@ -248,30 +248,14 @@
             "skill": "bloom-storm",
             "skillName": "Bloom Storm",
             "kind": "ultimate",
-            "damage": 85,
+            "damage": 0,
             "heal": 0,
-            "dodged": false,
+            "dodged": true,
             "crit": false,
             "effectiveness": 1.6,
             "hp": [
-              15,
-              89
-            ]
-          },
-          {
-            "turn": 5,
-            "side": "pet",
-            "skill": "tide-push",
-            "skillName": "Tide Push",
-            "kind": "attack",
-            "damage": 29,
-            "heal": 0,
-            "dodged": false,
-            "crit": false,
-            "effectiveness": 0.625,
-            "hp": [
-              19,
-              64
+              103,
+              94
             ]
           },
           {
@@ -280,23 +264,103 @@
             "skill": "leaf-cut",
             "skillName": "Leaf Cut",
             "kind": "attack",
-            "damage": 59,
+            "damage": 41,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 1.6,
+            "hp": [
+              66,
+              98
+            ]
+          },
+          {
+            "turn": 5,
+            "side": "pet",
+            "skill": "tide-push",
+            "skillName": "Tide Push",
+            "kind": "attack",
+            "damage": 0,
+            "heal": 0,
+            "dodged": true,
+            "crit": false,
+            "effectiveness": 0.625,
+            "hp": [
+              66,
+              98
+            ]
+          },
+          {
+            "turn": 6,
+            "side": "boss",
+            "skill": "leaf-cut",
+            "skillName": "Leaf Cut",
+            "kind": "attack",
+            "damage": 58,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 1.6,
+            "hp": [
+              12,
+              102
+            ]
+          },
+          {
+            "turn": 6,
+            "side": "pet",
+            "skill": "tide-push",
+            "skillName": "Tide Push",
+            "kind": "attack",
+            "damage": 0,
+            "heal": 0,
+            "dodged": true,
+            "crit": false,
+            "effectiveness": 0.625,
+            "hp": [
+              12,
+              102
+            ]
+          },
+          {
+            "turn": 7,
+            "side": "pet",
+            "skill": "tidal-crash",
+            "skillName": "Tidal Crash",
+            "kind": "ultimate",
+            "damage": 86,
+            "heal": 0,
+            "dodged": false,
+            "crit": true,
+            "effectiveness": 0.625,
+            "hp": [
+              16,
+              20
+            ]
+          },
+          {
+            "turn": 7,
+            "side": "boss",
+            "skill": "leaf-cut",
+            "skillName": "Leaf Cut",
+            "kind": "attack",
+            "damage": 56,
             "heal": 0,
             "dodged": false,
             "crit": false,
             "effectiveness": 1.6,
             "hp": [
               0,
-              64
+              20
             ]
           }
         ]
       }
     },
     {
-      "id": "3d597959-3ef1-4850-9ea2-c566aa41cce0",
+      "id": "4068ca0e-98ee-41e4-b375-cc15224a7e80",
       "date": "2026-03-25",
-      "friendId": "907d2c46-12da-4467-b0e1-404daa07f9a9",
+      "friendId": "04e9f8b3-4006-4640-8423-1a9e2ec45417",
       "friendName": "Dash",
       "challenged": false,
       "won": false,
@@ -356,14 +420,14 @@
             "skill": "tide-push",
             "skillName": "Tide Push",
             "kind": "attack",
-            "damage": 18,
+            "damage": 23,
             "heal": 0,
             "dodged": false,
             "crit": false,
             "effectiveness": 0.625,
             "hp": [
               140,
-              125
+              120
             ]
           },
           {
@@ -372,14 +436,14 @@
             "skill": "leaf-cut",
             "skillName": "Leaf Cut",
             "kind": "attack",
-            "damage": 28,
+            "damage": 27,
             "heal": 0,
             "dodged": false,
             "crit": false,
             "effectiveness": 1.6,
             "hp": [
-              112,
-              125
+              113,
+              120
             ]
           },
           {
@@ -388,14 +452,14 @@
             "skill": "tide-push",
             "skillName": "Tide Push",
             "kind": "attack",
-            "damage": 23,
+            "damage": 17,
             "heal": 0,
             "dodged": false,
             "crit": false,
             "effectiveness": 0.625,
             "hp": [
-              116,
-              106
+              117,
+              107
             ]
           },
           {
@@ -404,14 +468,30 @@
             "skill": "leaf-cut",
             "skillName": "Leaf Cut",
             "kind": "attack",
-            "damage": 30,
+            "damage": 27,
             "heal": 0,
             "dodged": false,
             "crit": false,
             "effectiveness": 1.6,
             "hp": [
-              86,
-              106
+              90,
+              107
+            ]
+          },
+          {
+            "turn": 4,
+            "side": "pet",
+            "skill": "tidal-crash",
+            "skillName": "Tidal Crash",
+            "kind": "ultimate",
+            "damage": 76,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 0.625,
+            "hp": [
+              94,
+              35
             ]
           },
           {
@@ -420,23 +500,23 @@
             "skill": "bloom-storm",
             "skillName": "Bloom Storm",
             "kind": "ultimate",
-            "damage": 124,
+            "damage": 102,
             "heal": 0,
             "dodged": false,
             "crit": false,
             "effectiveness": 1.6,
             "hp": [
               0,
-              110
+              35
             ]
           }
         ]
       }
     },
     {
-      "id": "e43aea51-17a0-4a14-8989-619996bc2729",
+      "id": "8b0a6434-9a5e-484d-9016-04afb5abaaed",
       "date": "2026-03-24",
-      "friendId": "62b8895a-0bf9-4195-89b9-e9fb07d58779",
+      "friendId": "08b359bf-bb9a-4f17-95b3-942b8e036f05",
       "friendName": "Mochi",
       "challenged": true,
       "won": false,
@@ -496,13 +576,13 @@
             "skill": "ember-bite",
             "skillName": "Ember Bite",
             "kind": "attack",
-            "damage": 22,
+            "damage": 24,
             "heal": 0,
             "dodged": false,
             "crit": false,
             "effectiveness": 0.625,
             "hp": [
-              122,
+              120,
               135
             ]
           },
@@ -512,14 +592,14 @@
             "skill": "tide-push",
             "skillName": "Tide Push",
             "kind": "attack",
-            "damage": 47,
+            "damage": 30,
             "heal": 0,
             "dodged": false,
-            "crit": true,
+            "crit": false,
             "effectiveness": 1.6,
             "hp": [
-              122,
-              88
+              120,
+              105
             ]
           },
           {
@@ -528,14 +608,14 @@
             "skill": "ember-bite",
             "skillName": "Ember Bite",
             "kind": "attack",
-            "damage": 26,
+            "damage": 39,
             "heal": 0,
             "dodged": false,
-            "crit": false,
+            "crit": true,
             "effectiveness": 0.625,
             "hp": [
-              100,
-              92
+              85,
+              109
             ]
           },
           {
@@ -544,14 +624,14 @@
             "skill": "tide-push",
             "skillName": "Tide Push",
             "kind": "attack",
-            "damage": 31,
+            "damage": 21,
             "heal": 0,
             "dodged": false,
             "crit": false,
             "effectiveness": 1.6,
             "hp": [
-              100,
-              61
+              85,
+              88
             ]
           },
           {
@@ -560,23 +640,23 @@
             "skill": "blaze-burst",
             "skillName": "Blaze Burst",
             "kind": "ultimate",
-            "damage": 105,
+            "damage": 128,
             "heal": 0,
             "dodged": false,
-            "crit": false,
+            "crit": true,
             "effectiveness": 0.625,
             "hp": [
               0,
-              65
+              92
             ]
           }
         ]
       }
     },
     {
-      "id": "9cbde614-38ac-4443-9531-12cc912cb83b",
+      "id": "0783cb46-a93c-4b49-bb72-107cae2a01c3",
       "date": "2026-03-24",
-      "friendId": "2266e7cd-687a-4e98-93db-fb9d208f76f0",
+      "friendId": "260840e6-4191-4f03-9501-c6e51bb56c9a",
       "friendName": "Snooze",
       "challenged": false,
       "won": false,
@@ -636,14 +716,14 @@
             "skill": "tide-push",
             "skillName": "Tide Push",
             "kind": "attack",
-            "damage": 0,
+            "damage": 23,
             "heal": 0,
-            "dodged": true,
-            "crit": false,
+            "dodged": false,
+            "crit": true,
             "effectiveness": 0.625,
             "hp": [
               138,
-              141
+              118
             ]
           },
           {
@@ -652,14 +732,14 @@
             "skill": "leaf-cut",
             "skillName": "Leaf Cut",
             "kind": "attack",
-            "damage": 31,
+            "damage": 41,
             "heal": 0,
             "dodged": false,
-            "crit": false,
+            "crit": true,
             "effectiveness": 1.6,
             "hp": [
-              107,
-              141
+              97,
+              118
             ]
           },
           {
@@ -668,14 +748,14 @@
             "skill": "leaf-cut",
             "skillName": "Leaf Cut",
             "kind": "attack",
-            "damage": 31,
+            "damage": 35,
             "heal": 0,
             "dodged": false,
-            "crit": false,
+            "crit": true,
             "effectiveness": 1.6,
             "hp": [
-              80,
-              141
+              66,
+              122
             ]
           },
           {
@@ -684,30 +764,14 @@
             "skill": "tide-push",
             "skillName": "Tide Push",
             "kind": "attack",
-            "damage": 18,
+            "damage": 23,
             "heal": 0,
             "dodged": false,
-            "crit": false,
+            "crit": true,
             "effectiveness": 0.625,
             "hp": [
-              80,
-              123
-            ]
-          },
-          {
-            "turn": 4,
-            "side": "pet",
-            "skill": "tidal-crash",
-            "skillName": "Tidal Crash",
-            "kind": "ultimate",
-            "damage": 30,
-            "heal": 0,
-            "dodged": false,
-            "crit": false,
-            "effectiveness": 0.625,
-            "hp": [
-              84,
-              97
+              66,
+              99
             ]
           },
           {
@@ -723,16 +787,16 @@
             "effectiveness": 1.6,
             "hp": [
               0,
-              97
+              103
             ]
           }
         ]
       }
     },
     {
-      "id": "70af98fa-18fe-4625-9e14-8df62aed7cb5",
+      "id": "901b62ed-f8ba-42c4-976e-dc823fbd60de",
       "date": "2026-03-23",
-      "friendId": "907d2c46-12da-4467-b0e1-404daa07f9a9",
+      "friendId": "04e9f8b3-4006-4640-8423-1a9e2ec45417",
       "friendName": "Dash",
       "challenged": true,
       "won": false,
@@ -792,14 +856,14 @@
             "skill": "tide-push",
             "skillName": "Tide Push",
             "kind": "attack",
-            "damage": 17,
+            "damage": 0,
             "heal": 0,
-            "dodged": false,
+            "dodged": true,
             "crit": false,
             "effectiveness": 0.625,
             "hp": [
               138,
-              124
+              141
             ]
           },
           {
@@ -808,14 +872,14 @@
             "skill": "leaf-cut",
             "skillName": "Leaf Cut",
             "kind": "attack",
-            "damage": 26,
+            "damage": 20,
             "heal": 0,
             "dodged": false,
             "crit": false,
             "effectiveness": 1.6,
             "hp": [
-              112,
-              124
+              118,
+              141
             ]
           },
           {
@@ -830,8 +894,8 @@
             "crit": false,
             "effectiveness": 0.625,
             "hp": [
-              116,
-              128
+              122,
+              141
             ]
           },
           {
@@ -840,14 +904,14 @@
             "skill": "leaf-cut",
             "skillName": "Leaf Cut",
             "kind": "attack",
-            "damage": 21,
+            "damage": 30,
             "heal": 0,
             "dodged": false,
             "crit": false,
             "effectiveness": 1.6,
             "hp": [
-              95,
-              128
+              92,
+              141
             ]
           },
           {
@@ -856,14 +920,14 @@
             "skill": "leaf-cut",
             "skillName": "Leaf Cut",
             "kind": "attack",
-            "damage": 57,
+            "damage": 59,
             "heal": 0,
             "dodged": false,
-            "crit": false,
+            "crit": true,
             "effectiveness": 1.6,
             "hp": [
-              42,
-              132
+              37,
+              141
             ]
           },
           {
@@ -872,30 +936,14 @@
             "skill": "tidal-crash",
             "skillName": "Tidal Crash",
             "kind": "ultimate",
-            "damage": 35,
+            "damage": 33,
             "heal": 0,
             "dodged": false,
             "crit": false,
             "effectiveness": 0.625,
             "hp": [
-              42,
-              97
-            ]
-          },
-          {
-            "turn": 5,
-            "side": "pet",
-            "skill": "tide-push",
-            "skillName": "Tide Push",
-            "kind": "attack",
-            "damage": 0,
-            "heal": 0,
-            "dodged": true,
-            "crit": false,
-            "effectiveness": 0.625,
-            "hp": [
-              46,
-              101
+              37,
+              108
             ]
           },
           {
@@ -904,26 +952,26 @@
             "skill": "bloom-storm",
             "skillName": "Bloom Storm",
             "kind": "ultimate",
-            "damage": 113,
+            "damage": 106,
             "heal": 0,
             "dodged": false,
             "crit": false,
             "effectiveness": 1.6,
             "hp": [
               0,
-              101
+              112
             ]
           }
         ]
       }
     },
     {
-      "id": "f4625627-c001-4f06-b83d-4a2d9affbc1b",
+      "id": "e8a568e0-cf6c-47d1-bc3b-36e48ff93fed",
       "date": "2026-03-23",
-      "friendId": "62b8895a-0bf9-4195-89b9-e9fb07d58779",
+      "friendId": "08b359bf-bb9a-4f17-95b3-942b8e036f05",
       "friendName": "Mochi",
       "challenged": false,
-      "won": false,
+      "won": true,
       "attack": "ambush",
       "defence": "guard",
       "guess": "them",
@@ -935,7 +983,7 @@
         "opponentType": "fire",
         "opponentTypeName": "Fire",
         "matchup": "neutral",
-        "won": false,
+        "won": true,
         "turns": 4,
         "maxHp": [
           143,
@@ -980,13 +1028,13 @@
             "skill": "ember-bite",
             "skillName": "Ember Bite",
             "kind": "attack",
-            "damage": 24,
+            "damage": 27,
             "heal": 0,
             "dodged": false,
             "crit": false,
             "effectiveness": 0.625,
             "hp": [
-              119,
+              116,
               134
             ]
           },
@@ -996,14 +1044,14 @@
             "skill": "tide-push",
             "skillName": "Tide Push",
             "kind": "attack",
-            "damage": 22,
+            "damage": 24,
             "heal": 0,
             "dodged": false,
             "crit": false,
             "effectiveness": 1.6,
             "hp": [
-              119,
-              112
+              116,
+              110
             ]
           },
           {
@@ -1012,14 +1060,14 @@
             "skill": "ember-bite",
             "skillName": "Ember Bite",
             "kind": "attack",
-            "damage": 33,
+            "damage": 32,
             "heal": 0,
             "dodged": false,
             "crit": false,
             "effectiveness": 0.625,
             "hp": [
-              90,
-              116
+              88,
+              114
             ]
           },
           {
@@ -1028,39 +1076,39 @@
             "skill": "tide-push",
             "skillName": "Tide Push",
             "kind": "attack",
-            "damage": 28,
+            "damage": 27,
             "heal": 0,
             "dodged": false,
             "crit": false,
             "effectiveness": 1.6,
             "hp": [
-              90,
-              88
+              88,
+              87
             ]
           },
           {
             "turn": 4,
-            "side": "boss",
-            "skill": "blaze-burst",
-            "skillName": "Blaze Burst",
+            "side": "pet",
+            "skill": "tidal-crash",
+            "skillName": "Tidal Crash",
             "kind": "ultimate",
-            "damage": 116,
+            "damage": 178,
             "heal": 0,
             "dodged": false,
-            "crit": false,
-            "effectiveness": 0.625,
+            "crit": true,
+            "effectiveness": 1.6,
             "hp": [
-              0,
-              92
+              92,
+              0
             ]
           }
         ]
       }
     },
     {
-      "id": "fdfedceb-1b94-4e38-89c6-dde940da6707",
+      "id": "4432b59b-e574-4a9f-bb79-e324f9cfbdc0",
       "date": "2026-03-22",
-      "friendId": "2266e7cd-687a-4e98-93db-fb9d208f76f0",
+      "friendId": "260840e6-4191-4f03-9501-c6e51bb56c9a",
       "friendName": "Snooze",
       "challenged": true,
       "won": true,
@@ -1076,7 +1124,7 @@
         "opponentTypeName": "Grass",
         "matchup": "neutral",
         "won": true,
-        "turns": 7,
+        "turns": 5,
         "maxHp": [
           137,
           139
@@ -1120,13 +1168,13 @@
             "skill": "leaf-cut",
             "skillName": "Leaf Cut",
             "kind": "attack",
-            "damage": 0,
+            "damage": 20,
             "heal": 0,
-            "dodged": true,
+            "dodged": false,
             "crit": false,
             "effectiveness": 1.6,
             "hp": [
-              137,
+              117,
               139
             ]
           },
@@ -1136,14 +1184,14 @@
             "skill": "tide-push",
             "skillName": "Tide Push",
             "kind": "attack",
-            "damage": 19,
+            "damage": 17,
             "heal": 0,
             "dodged": false,
             "crit": false,
             "effectiveness": 0.625,
             "hp": [
-              137,
-              120
+              117,
+              122
             ]
           },
           {
@@ -1152,14 +1200,14 @@
             "skill": "leaf-cut",
             "skillName": "Leaf Cut",
             "kind": "attack",
-            "damage": 26,
+            "damage": 25,
             "heal": 0,
             "dodged": false,
             "crit": false,
             "effectiveness": 1.6,
             "hp": [
-              111,
-              124
+              96,
+              126
             ]
           },
           {
@@ -1168,50 +1216,18 @@
             "skill": "tide-push",
             "skillName": "Tide Push",
             "kind": "attack",
-            "damage": 0,
-            "heal": 0,
-            "dodged": true,
-            "crit": false,
-            "effectiveness": 0.625,
-            "hp": [
-              111,
-              124
-            ]
-          },
-          {
-            "turn": 4,
-            "side": "boss",
-            "skill": "leaf-cut",
-            "skillName": "Leaf Cut",
-            "kind": "attack",
-            "damage": 24,
-            "heal": 0,
-            "dodged": false,
-            "crit": false,
-            "effectiveness": 1.6,
-            "hp": [
-              91,
-              128
-            ]
-          },
-          {
-            "turn": 4,
-            "side": "pet",
-            "skill": "tidal-crash",
-            "skillName": "Tidal Crash",
-            "kind": "ultimate",
-            "damage": 40,
+            "damage": 25,
             "heal": 0,
             "dodged": false,
             "crit": false,
             "effectiveness": 0.625,
             "hp": [
-              91,
-              88
+              96,
+              101
             ]
           },
           {
-            "turn": 5,
+            "turn": 4,
             "side": "boss",
             "skill": "bloom-storm",
             "skillName": "Bloom Storm",
@@ -1222,8 +1238,40 @@
             "crit": false,
             "effectiveness": 1.6,
             "hp": [
-              95,
-              92
+              100,
+              105
+            ]
+          },
+          {
+            "turn": 4,
+            "side": "pet",
+            "skill": "tidal-crash",
+            "skillName": "Tidal Crash",
+            "kind": "ultimate",
+            "damage": 102,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 0.625,
+            "hp": [
+              100,
+              3
+            ]
+          },
+          {
+            "turn": 5,
+            "side": "boss",
+            "skill": "leaf-cut",
+            "skillName": "Leaf Cut",
+            "kind": "attack",
+            "damage": 40,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 1.6,
+            "hp": [
+              64,
+              7
             ]
           },
           {
@@ -1238,71 +1286,7 @@
             "crit": false,
             "effectiveness": 0.625,
             "hp": [
-              95,
-              43
-            ]
-          },
-          {
-            "turn": 6,
-            "side": "pet",
-            "skill": "tide-push",
-            "skillName": "Tide Push",
-            "kind": "attack",
-            "damage": 32,
-            "heal": 0,
-            "dodged": false,
-            "crit": false,
-            "effectiveness": 0.625,
-            "hp": [
-              99,
-              15
-            ]
-          },
-          {
-            "turn": 6,
-            "side": "boss",
-            "skill": "leaf-cut",
-            "skillName": "Leaf Cut",
-            "kind": "attack",
-            "damage": 0,
-            "heal": 0,
-            "dodged": true,
-            "crit": false,
-            "effectiveness": 1.6,
-            "hp": [
-              99,
-              15
-            ]
-          },
-          {
-            "turn": 7,
-            "side": "boss",
-            "skill": "bloom-storm",
-            "skillName": "Bloom Storm",
-            "kind": "ultimate",
-            "damage": 85,
-            "heal": 0,
-            "dodged": false,
-            "crit": false,
-            "effectiveness": 1.6,
-            "hp": [
-              18,
-              19
-            ]
-          },
-          {
-            "turn": 7,
-            "side": "pet",
-            "skill": "tide-push",
-            "skillName": "Tide Push",
-            "kind": "attack",
-            "damage": 32,
-            "heal": 0,
-            "dodged": false,
-            "crit": false,
-            "effectiveness": 0.625,
-            "hp": [
-              18,
+              64,
               0
             ]
           }
@@ -1310,9 +1294,9 @@
       }
     },
     {
-      "id": "0449b265-f914-467f-bb23-91dc6d93d102",
+      "id": "c371d806-b3a7-48d5-a70f-b11dc14c9dfc",
       "date": "2026-03-22",
-      "friendId": "907d2c46-12da-4467-b0e1-404daa07f9a9",
+      "friendId": "04e9f8b3-4006-4640-8423-1a9e2ec45417",
       "friendName": "Dash",
       "challenged": false,
       "won": false,
@@ -1328,7 +1312,7 @@
         "opponentTypeName": "Grass",
         "matchup": "neutral",
         "won": false,
-        "turns": 4,
+        "turns": 5,
         "maxHp": [
           138,
           141
@@ -1372,14 +1356,14 @@
             "skill": "tide-push",
             "skillName": "Tide Push",
             "kind": "attack",
-            "damage": 22,
+            "damage": 20,
             "heal": 0,
             "dodged": false,
             "crit": false,
             "effectiveness": 0.625,
             "hp": [
               138,
-              119
+              121
             ]
           },
           {
@@ -1388,14 +1372,14 @@
             "skill": "leaf-cut",
             "skillName": "Leaf Cut",
             "kind": "attack",
-            "damage": 28,
+            "damage": 26,
             "heal": 0,
             "dodged": false,
             "crit": false,
             "effectiveness": 1.6,
             "hp": [
-              110,
-              119
+              112,
+              121
             ]
           },
           {
@@ -1404,14 +1388,14 @@
             "skill": "tide-push",
             "skillName": "Tide Push",
             "kind": "attack",
-            "damage": 19,
+            "damage": 23,
             "heal": 0,
             "dodged": false,
             "crit": false,
             "effectiveness": 0.625,
             "hp": [
-              114,
-              104
+              116,
+              102
             ]
           },
           {
@@ -1420,14 +1404,14 @@
             "skill": "leaf-cut",
             "skillName": "Leaf Cut",
             "kind": "attack",
-            "damage": 32,
+            "damage": 26,
             "heal": 0,
             "dodged": false,
             "crit": false,
             "effectiveness": 1.6,
             "hp": [
-              82,
-              104
+              90,
+              102
             ]
           },
           {
@@ -1436,14 +1420,14 @@
             "skill": "tidal-crash",
             "skillName": "Tidal Crash",
             "kind": "ultimate",
-            "damage": 78,
+            "damage": 73,
             "heal": 0,
             "dodged": false,
             "crit": false,
             "effectiveness": 0.625,
             "hp": [
-              86,
-              30
+              94,
+              33
             ]
           },
           {
@@ -1452,14 +1436,30 @@
             "skill": "bloom-storm",
             "skillName": "Bloom Storm",
             "kind": "ultimate",
-            "damage": 89,
+            "damage": 76,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 1.6,
+            "hp": [
+              18,
+              33
+            ]
+          },
+          {
+            "turn": 5,
+            "side": "boss",
+            "skill": "leaf-cut",
+            "skillName": "Leaf Cut",
+            "kind": "attack",
+            "damage": 48,
             "heal": 0,
             "dodged": false,
             "crit": false,
             "effectiveness": 1.6,
             "hp": [
               0,
-              30
+              37
             ]
           }
         ]
@@ -1469,36 +1469,36 @@
   "weekGrowth": 28,
   "news": [
     {
-      "key": "2266e7cd-687a-4e98-93db-fb9d208f76f0:2026-03-25:capture",
-      "friendId": "2266e7cd-687a-4e98-93db-fb9d208f76f0",
-      "date": "2026-03-25",
-      "text": "Caught Coralis!",
+      "key": "04e9f8b3-4006-4640-8423-1a9e2ec45417:2026-03-22:capture",
+      "friendId": "04e9f8b3-4006-4640-8423-1a9e2ec45417",
+      "date": "2026-03-22",
+      "text": "Caught Wyrmling!",
       "kind": "capture",
       "cheered": true
     },
     {
-      "key": "907d2c46-12da-4467-b0e1-404daa07f9a9:2026-03-23:capture",
-      "friendId": "907d2c46-12da-4467-b0e1-404daa07f9a9",
-      "date": "2026-03-23",
-      "text": "Caught Brawlbit!",
+      "key": "08b359bf-bb9a-4f17-95b3-942b8e036f05:2026-03-22:capture",
+      "friendId": "08b359bf-bb9a-4f17-95b3-942b8e036f05",
+      "date": "2026-03-22",
+      "text": "Caught Knuckle!",
       "kind": "capture",
       "cheered": false
     }
   ],
   "gifts": [
     {
-      "id": "5cc149de-affa-434d-a4f7-872526fee47f",
-      "fromId": "907d2c46-12da-4467-b0e1-404daa07f9a9",
+      "id": "a79dfca1-0773-4e63-b685-c85f8ce36582",
+      "fromId": "04e9f8b3-4006-4640-8423-1a9e2ec45417",
       "fromName": "Dash",
       "date": "2026-03-25",
       "rare": false
     },
     {
-      "id": "870be505-c69d-4409-810b-33cd7e8c2fe2",
-      "fromId": "62b8895a-0bf9-4195-89b9-e9fb07d58779",
+      "id": "69662df9-2db9-4882-ac6b-570093c88128",
+      "fromId": "08b359bf-bb9a-4f17-95b3-942b8e036f05",
       "fromName": "Mochi",
       "date": "2026-03-25",
-      "rare": false
+      "rare": true
     }
   ]
 }

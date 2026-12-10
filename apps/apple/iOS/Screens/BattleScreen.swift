@@ -264,6 +264,9 @@ private struct BattlePrep: View {
                 Text(bossName)
                     .font(.system(size: 30, weight: .black, design: .rounded))
                     .lineLimit(1).minimumScaleFactor(0.6)
+                if let lv = view.prep?.level {
+                    Text(verbatim: "Lv \(lv)").font(.headline.monospacedDigit()).opacity(0.8)
+                }
                 if matchup != 0 {
                     matchupBadge
                         .scaleEffect(squaredUp ? 1 : 0.8)

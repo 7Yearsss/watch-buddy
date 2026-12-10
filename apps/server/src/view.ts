@@ -1,5 +1,6 @@
 import {
   bossPrep,
+  bossLevel,
   chatsLeft,
   condition,
   currentLoadout,
@@ -231,6 +232,7 @@ function prepView(s: GameState) {
     heal: pct(fx.heal),
     lead: fx.lead,
     weak,
+    level: bossLevel(s, date),
   };
 }
 
