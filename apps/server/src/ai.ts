@@ -438,6 +438,8 @@ export const INTENTS = ["how", "know", "data", "advice", "chat"] as const;
 export type Intent = (typeof INTENTS)[number];
 export const TALK = z.object({
   /** What the line wants, decided before the reply is written (docs/design/44 §5): it picks how to answer. */
+  /** The line's core question in a few words, written first so the intent follows the meaning (not shown). */
+  asks: z.string().nullable().catch(null).optional(),
   intent: z.enum(INTENTS).nullable().catch(null),
   reply: z.string(),
   memory: MEMORY,
@@ -468,7 +470,7 @@ export function talkPrompt(personality: string, input: TalkInput, lang: Lang = "
     "“刚才”是这段对话的前几句。主人这句话很短或没头没尾（像“累死了”“好吧”“然后呢”）时，多半是接着刚才说的：接上刚才的事来回答，比如刚说跑完步、现在说累，就说跑步累。",
     "你只知道“事实”“记得”“刚才”里有的内容；不知道的就说不知道，不要编造，也不要编数字。“事实”里的游戏数值（体力、攻击之类）是游戏里的，不是主人的身体数据，主人问身体时不要拿来答。",
     input.health
-      ? "先想清楚主人这句话真正要的是什么，写进 intent，再照它回答（看整句的意思，不要只看某个词：比如“怎么跑，给点建议”要的是怎么跑）：" +
+      ? "先在 asks 里用几个字写下主人这句话核心在问什么，再据此在 intent 里选一类，然后照它回答。看整句的意思，不看某个词：只要是在问怎么做某件具体的事（怎么跑、how can I do…），哪怕也说了建议、advice，就是 how；只有没说具体要学什么、只问今天该怎么安排或给点建议，才是 advice：" +
         "how＝怎么做一件事（怎么跑、怎么练、动作怎么做）：第一句就直接说怎么做，按顺序讲步骤——怎么开始、热身多久、用什么强度和怎么自己判断、做多久、之后怎么慢慢加，从“知识”的“说法”和“要点”里取；“数据”最多半句用来贴合主人，不罗列数字。" +
         "know＝问一件运动的事是不是、有没有用、会不会（伤膝盖吗、有用吗、要不要）：第一句直接答是或不是，再说为什么和该怎么做，从“知识”里取。" +
         "data＝问自己的身体数据（睡得怎样、走了多少、心率）：用“数据”里的数字答，带单位，跟主人自己的平常比。" +
@@ -488,7 +490,7 @@ export function talkPrompt(personality: string, input: TalkInput, lang: Lang = "
       '如果是对“记得”里某一条的更新或纠正，用 {"op":"update","id":"那一条的 id",…}；主人说某一条已经不对了，用 {"op":"forget","id":"…"}。主人提到有日子的事（考试、比赛、马拉松、旅行、出差），一定要记成 event，例如主人说“我周日跑马拉松”，memory 就是 {"op":"add","kind":"event","text":"主人周日跑马拉松","until":"那个周日的日期"}。普通闲聊、情绪、一次性的事，memory 填 null。不记病症、药和别人的隐私。',
     "如果主人答应了“明天”要做的一件事，而且能用数据看出来（走多少步、睡多久、运动一次），在 promise 里写：走路 {\"kind\":\"steps\",\"target\":步数}，睡觉 {\"kind\":\"sleep\",\"target\":分钟数}，运动 {\"kind\":\"workout\",\"target\":1}；没有就填 null。你只是记下来，不要催，不要要求。",
     toolsPrompt(!!input.out, input.garden),
-    '只输出一个 JSON：{"intent":"how|know|data|advice|chat","reply":"……","memory":null,"promise":null,"actions":[]}。',
+    '只输出一个 JSON：{"asks":"……","intent":"how|know|data|advice|chat","reply":"……","memory":null,"promise":null,"actions":[]}。',
     lang === "zh" ? "" : `${REPLY_IN[lang]} memory 的 text 也用同一种语言写，但以“主人”或同义的称呼开头；JSON 的键和种类不变。`,
     "主人这句话用的是哪种语言，reply 就用哪种语言（主人用英文问就用英文答，用中文问就用中文答）。",
   ]
