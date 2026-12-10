@@ -320,9 +320,9 @@ export const SPORT_FACTS: HealthFact[] = [
     id: "run.start",
     topics: ["how", "train"],
     says: "刚开始跑可以跑走交替，比如跑一两分钟走一两分钟，几周里慢慢把跑的部分拉长",
-    detail: "美国身体活动指南'安全活动'一章：从低量开始，慢慢加，比一下子练很多更安全，也更容易坚持",
+    detail: "英国 NHS 新手跑步计划第一周：每次先快走 5 分钟热身，再跑 60 秒、走 90 秒交替，一共 20 分钟；一周 3 次，中间隔一天，九周练到能连续跑 30 分钟。美国身体活动指南：从低量开始慢慢加，更安全也更容易坚持",
     not: "不给固定课表",
-    source: PAG,
+    source: "https://www.nhs.uk/better-health/get-active/get-running-with-couch-to-5k/",
     keys: ["新手", "刚开始跑", "跑不动", "零基础", "跑走", "怎么开始跑", "怎么跑", "户外跑", "start running", "beginner runner", "couch to 5k", "outdoor run", "how to run", "走り始め", "달리기 시작"],
   },
 
