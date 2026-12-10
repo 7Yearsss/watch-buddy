@@ -737,6 +737,10 @@ struct BattleReplayView: View {
     @State private var petDown = false
     /// The winner's little victory hops.
     @State private var cheer = 0
+    /// The move's effects on the stage (BattleFx.swift), and whether the attacker shoots (leans back) instead of dashing.
+    @State private var fx: [FxItem] = []
+    @State private var fxSerial = 0
+    @State private var shooting = false
     @State private var player: Task<Void, Never>?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -794,6 +798,8 @@ struct BattleReplayView: View {
                     .position(x: geo.size.width * 0.7, y: geo.size.height * 0.77)
                 weakTag
                     .position(x: geo.size.width * 0.7 + 66, y: geo.size.height * 0.77 + 48)
+
+                FxLayer(items: fx, size: geo.size)
             }
             // The whole stage jolts on a heavy blow: a short, decaying sideways knock.
             .keyframeAnimator(initialValue: CGFloat(0), trigger: quake) { [reduceMotion] content, x in
@@ -853,8 +859,10 @@ struct BattleReplayView: View {
                 .opacity(boss && bossDown ? 0 : 1)
             if !(boss && bossDown) {
                 figure
-                    .offset(x: attacking ? (boss ? -70 : 70) : 0, y: attacking ? (boss ? 50 : -50) : 0)
-                    .scaleEffect(attacking ? 1.06 : 1)
+                    // a dash closes in on the other; a shot leans back as it lets go
+                    .offset(x: attacking ? (boss ? -1 : 1) * (shooting ? -14 : 70) : 0,
+                            y: attacking ? (boss ? 1 : -1) * (shooting ? -8 : 50) : 0)
+                    .scaleEffect(attacking ? (shooting ? 1.1 : 1.06) : 1)
                     .animation(.spring(duration: fast ? 0.18 : 0.3, bounce: 0.25), value: lunge)
                     .changeEffect(.shake(rate: .fast), value: hitCount, isEnabled: !reduceMotion)
                     // The KO flicker: the fallen one blinks white before it goes.
@@ -1024,8 +1032,27 @@ struct BattleReplayView: View {
         let petKO = (b.hp.first ?? 1) <= 0
         let heavy = b.damage > 0 && (b.crit || b.kind == "ultimate" || b.effectiveness > 1.2 || bossKO || petKO)
         withAnimation(.snappy(duration: 0.25)) { index = i }
-        if b.damage > 0 || b.dodged || b.kind == "attack" || b.kind == "ultimate" { lunge = b.pet }
-        try? await Task.sleep(for: .seconds(0.22 * pace))
+        // the last move's effects have finished: drop them, so nothing keeps ticking
+        fx.removeAll()
+        let move = MoveFx.of(b.skill)
+        let strikes = b.damage > 0 || b.dodged || b.kind == "attack" || b.kind == "ultimate"
+        shooting = move.way != .dash
+        if strikes, move.way != .onSelf { lunge = b.pet }
+        try? await Task.sleep(for: .seconds((shooting ? 0.12 : 0.22) * pace))
+        // the shot flies (or drops) and the hit waits for it to land
+        if strikes, let shot = move.shot, move.way == .shoot || move.way == .drop {
+            let flight = (move.way == .drop ? 0.34 : 0.3) * pace
+            for lane in 0..<move.count {
+                addFx(.flight(fromPet: b.pet, drop: move.way == .drop, lane: lane - move.count / 2, duration: flight),
+                      shot, height: shot.frames == 9 || shot.name == "icespear" ? 64 : 56)
+                if move.count > 1 { try? await Task.sleep(for: .seconds(0.07 * pace)) }
+            }
+            try? await Task.sleep(for: .seconds(flight))
+        }
+        // what blooms: on the target when it lands, on itself for a guard or a rest
+        if let bloom = move.hit, move.way == .onSelf || b.damage > 0 {
+            addFx(.bloom(onPet: move.way == .onSelf ? b.pet : !b.pet), bloom, height: bloomHeight(bloom, big: move.big))
+        }
         if b.damage > 0 {
             if b.pet { bossHit += 1 } else { petHit += 1 }
             popNumber(onBoss: b.pet, b)
@@ -1083,6 +1110,24 @@ struct BattleReplayView: View {
         }
     }
 
+    private func addFx(_ kind: FxItem.Kind, _ sheet: FxSheet, height: CGFloat) {
+        fxSerial += 1
+        fx.append(.init(id: fxSerial, kind: kind, sheet: sheet, height: height))
+        // the old ones have long finished playing
+        if fx.count > 8 { fx.removeFirst(fx.count - 8) }
+    }
+
+    private func bloomHeight(_ s: FxSheet, big: Bool) -> CGFloat {
+        let base: CGFloat = switch s.name {
+        case "slash": 120
+        case "thunder": 110
+        case "shield": 170
+        case "splash": 128
+        default: 112
+        }
+        return big ? base * 1.35 : base
+    }
+
     /// A number (or 闪开了 / +heal) pops over one side. Only the last few are kept; older ones have long faded.
     private func popNumber(onBoss: Bool, _ b: Beat) {
         popSerial += 1
@@ -1103,6 +1148,7 @@ struct BattleReplayView: View {
 
     private func skip() {
         player?.cancel()
+        fx = []
         finished()
     }
 }
