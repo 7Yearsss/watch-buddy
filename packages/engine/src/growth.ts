@@ -43,6 +43,20 @@ export function dayGrowth(raw: EchoScores, cfg: EngineConfig): DayGrowth {
   return { gain: g.base + g.bonus * best, statGains, quality };
 }
 
+/**
+ * What the day itself did, not only how it compared (docs/design/49 §C2): walking up to 10,000 steps, a night of 7 hours
+ * or more, up to 30 minutes of workout. Capped, so more than enough never gives more.
+ */
+export const BODY_GROWTH = { steps: 4, stepsFull: 10000, sleep: 3, sleepFull: 420, workout: 3, workoutFull: 30 } as const;
+
+export function bodyGrowth(day: { steps?: number; sleepMinutes?: number; cardioMinutes?: number; strengthMinutes?: number }): { gain: number; stats: Partial<Record<Stat, number>> } {
+  const b = BODY_GROWTH;
+  const walk = b.steps * Math.min(1, (day.steps ?? 0) / b.stepsFull);
+  const sleep = (day.sleepMinutes ?? 0) >= b.sleepFull ? b.sleep : 0;
+  const work = b.workout * Math.min(1, ((day.cardioMinutes ?? 0) + (day.strengthMinutes ?? 0)) / b.workoutFull);
+  return { gain: walk + sleep + work, stats: { hp: walk / 2, speed: walk / 2, recovery: sleep / 2, defense: sleep / 2, attack: work } };
+}
+
 export const noGrowth = (): DayGrowth => ({ gain: 0, statGains: zeroStats(), quality: 0 });
 
 /** Condition multiplier in [1, 1 + max] from the last few worn days. Never below 1: slacking off only means no bonus. */

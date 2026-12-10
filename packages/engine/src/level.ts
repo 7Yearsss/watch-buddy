@@ -34,13 +34,18 @@ export function levelProgress(totalGrowth: number): { level: number; into: numbe
 export function levelStats(level: number, cfg: EngineConfig): Record<Stat, number> {
   const g = cfg.growth;
   const share = (g.statBase + g.statBonus / 2) / (g.base + g.bonus / 2);
-  const v = statValue(50, share * growthForLevel(level));
+  const v = LEVEL_EDGE * statValue(50, share * growthForLevel(level));
   const out = {} as Record<Stat, number>;
   for (const s of STATS) out[s] = v;
   return out;
 }
 
+/** A real pet also has skill stars and its evolution's shape: about this much above the bare curve. */
+export const LEVEL_EDGE = 1.1;
+/** An ordinary day's growth (7,000 steps, a usual night): the level an ordinary player has after n days is levelOf(n × this). */
+export const TYPICAL_DAY_GROWTH = 22;
+
 /** A wild one's level against the foe level (rarer ones a little higher). */
 export const WILD_LEVEL_SHIFT: Record<Rarity, number> = { common: -2, uncommon: -1, rare: 0, epic: 1, legendary: 3 };
 /** The weekly boss stands this many levels above the foe level. */
-export const BOSS_LEVEL_SHIFT = 2;
+export const BOSS_LEVEL_SHIFT = 0;

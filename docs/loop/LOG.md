@@ -15,3 +15,4 @@
 | 11 | 12-10 08:40 | 果子换来源：走路每 3000 步掉 1 个（每天最多 3），徽章改"爱吃果子"，好友卡去掉接果数 | packages/game state/badges/copy、FriendsScreen、TodayScreen 注释、test/fruit | 见下一个 commit | pnpm test 467 绿 | — |
 | 12 | 12-10 09:20 | 成长手感 A1+B 规则：等级、对手按一周前的等级 | engine/level.ts、opponents.ts、index.ts；game/state.ts foeLevel；test/level | 本提交 | pnpm test 470 绿、typecheck 绿 | P1 成长只看相对基线，活跃与普通 70 天同为 Lv 34；P1 对战胜率过于确定（见 STATE C2/C3） |
 | 13 | 12-10 09:50 | A2 接口 + A3 第一步：PetView.level、早上卡 levelFrom/To；早上卡升级标签、对战页 Lv | game/card.ts、server schema/view、openapi.json、Demo/*.json、JournalToday、JournalBattle | 本提交 | pnpm test 470 绿 | — |
+| 14 | 12-10 10:20 | C2 身体也算成长、C3 周 Boss 固定强度（先于 A3/B2/C1 做，规则层不等 CI） | engine growth/pet/level、game state bossLevel、test/level、Demo/*.json | 本提交 | pnpm test 472 绿；模拟 70 天 Lv 30/31/39/43，Boss 胜 0/≈33%/≈67%/100% | P2 水系起手普通人 Boss 全输（克制），可在备战里补 |

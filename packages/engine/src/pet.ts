@@ -2,7 +2,7 @@ import { lifestyleAffinity, topAffinity } from "./affinity";
 import { sanitize } from "./baseline";
 import type { EngineConfig } from "./config";
 import { dayEchoes, isActiveDay } from "./echo";
-import { dayGrowth, noGrowth, type DayGrowth } from "./growth";
+import { bodyGrowth, dayGrowth, noGrowth, type DayGrowth } from "./growth";
 import { stageThreshold } from "./evolution";
 import { ACTIVE_DAYS_FOR_UPGRADE, rollCosmetics, rollRarity, upgradeRarity } from "./rarity";
 import { createRng, pick } from "./rng";
@@ -95,6 +95,10 @@ export function processDay(
 
   const echoes = dayEchoes(day, history, cfg);
   const growth = dayGrowth(echoes, cfg);
+  // The day's own walking, sleep and workout add to it (capped), so living actively grows more than living as usual.
+  const body = bodyGrowth(day);
+  growth.gain += body.gain;
+  for (const s of STATS) growth.statGains[s] += body.stats[s] ?? 0;
 
   const t = stageThreshold(pet.stage, cfg);
   const statGrowth = { ...pet.statGrowth };

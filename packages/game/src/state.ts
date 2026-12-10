@@ -4,6 +4,7 @@ import {
   bossMatchup,
   bossTypeForWeek,
   levelOf,
+  TYPICAL_DAY_GROWTH,
   conditionMultiplier,
   daysBetween,
   effectiveness,
@@ -394,6 +395,14 @@ function bump(s: GameState, before: PetState) {
 export function foeLevel(s: GameState): number {
   const week = s.results.slice(-7).reduce((n, r) => n + r.gain, 0);
   return levelOf(s.pet.totalGrowth - week);
+}
+
+/**
+ * The weekly boss stands where an ordinary player would be this many days after hatching (docs/design/49 §C3): above
+ * that it's easier, below it harder. Losing costs nothing.
+ */
+export function bossLevel(s: GameState, date: string): number {
+  return levelOf(TYPICAL_DAY_GROWTH * Math.max(0, daysBetween(s.installDate, date)));
 }
 
 export function liveDay(prev: GameState, input: DayInput): GameState {
@@ -872,7 +881,7 @@ function resolveBoss(s: GameState, charge: number) {
   s.bossPending = null;
   // The weakness is one of the three charges now (counted more against this boss), not a gauge of its own.
   const { echo } = weaknessOn(s, type, date);
-  const { opponent, result } = runWeeklyBoss(s.pet, { userId: s.userId, date, type, foeLevel: foeLevel(s), recentQualities: s.qualities.slice(-3), loadout: currentLoadout(s), tactic: s.tactic, charge, prep: bossPrep(s, date), weak: chargeOf(echo) }, E());
+  const { opponent, result } = runWeeklyBoss(s.pet, { userId: s.userId, date, type, foeLevel: bossLevel(s, date), recentQualities: s.qualities.slice(-3), loadout: currentLoadout(s), tactic: s.tactic, charge, prep: bossPrep(s, date), weak: chargeOf(echo) }, E());
   s.boss = { date, opponentName: opponent.name, opponentType: type, result, matchup: bossMatchup(type, petTypes(s.pet)), weakness: { echo, fill: 0 } };
   s.bosses.unshift(s.boss);
   const won = result.winner === "a";

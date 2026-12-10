@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { growthForLevel, levelOf, levelProgress } from "@pulseling/engine";
-import { createGame, foeLevel, liveDay } from "../src";
+import { bossLevel, createGame, foeLevel, liveDay } from "../src";
 
 describe("level", () => {
   it("reads total growth as Lv 1–100, quick at first", () => {
@@ -30,5 +30,27 @@ describe("level", () => {
       return wins;
     };
     expect(run(12000)).toBeGreaterThanOrEqual(run(1500));
+  });
+});
+
+describe("the body counts, not only the change (49 §C2, C3)", () => {
+  const live = (steps: number, sleepMinutes: number, cardioMinutes: number) => {
+    let s = createGame({ userId: "body", starter: "fire", installDate: "2026-03-01", history: [] });
+    for (let i = 0; i < 30; i++) s = liveDay(s, { worn: true, steps, sleepMinutes, cardioMinutes });
+    return s;
+  };
+
+  it("an active month grows more than an ordinary one, and past the caps nothing more", () => {
+    const ordinary = live(7000, 430, 5).pet.totalGrowth;
+    const active = live(11000, 470, 35).pet.totalGrowth;
+    expect(active).toBeGreaterThan(ordinary * 1.1);
+    expect(live(25000, 470, 35).pet.totalGrowth / active).toBeLessThan(1.01);
+  });
+
+  it("the weekly boss stands where an ordinary player would be, whoever fights it", () => {
+    const a = live(2000, 380, 0);
+    const b = live(11000, 470, 35);
+    expect(bossLevel(a, a.today)).toBe(bossLevel(b, b.today));
+    expect(levelOf(b.pet.totalGrowth)).toBeGreaterThan(bossLevel(b, b.today));
   });
 });
