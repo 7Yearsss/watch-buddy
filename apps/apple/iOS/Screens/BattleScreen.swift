@@ -802,7 +802,7 @@ struct BattleReplayView: View {
                     .offset(x: entered || reduceMotion ? 0 : geo.size.width * 0.6)
                     .opacity(entered ? 1 : 0)
                     .position(x: geo.size.width * 0.68, y: geo.size.height * 0.3)
-                hpCard(name: replay.opponentName, value: bossHP, lag: bossLag, max: replay.maxHp.last ?? 1, color: Paper.fire)
+                hpCard(name: replay.opponentName, value: bossHP, lag: bossLag, max: replay.maxHp.last ?? 1, color: Paper.fire, hits: bossHit)
                     .offset(y: cardsIn || reduceMotion ? 0 : -16)
                     .opacity(cardsIn ? 1 : 0)
                     .position(x: geo.size.width * 0.3, y: geo.size.height * 0.15)
@@ -818,7 +818,7 @@ struct BattleReplayView: View {
                     .offset(x: entered || reduceMotion ? 0 : -geo.size.width * 0.6)
                     .opacity(entered ? 1 : 0)
                     .position(x: geo.size.width * 0.3, y: geo.size.height * 0.66)
-                hpCard(name: display.stageName, value: petHP, lag: petLag, max: replay.maxHp.first ?? 1, color: Paper.good)
+                hpCard(name: display.stageName, value: petHP, lag: petLag, max: replay.maxHp.first ?? 1, color: Paper.good, hits: petHit)
                     .offset(y: cardsIn || reduceMotion ? 0 : 16)
                     .opacity(cardsIn ? 1 : 0)
                     .position(x: geo.size.width * 0.7, y: geo.size.height * 0.77)
@@ -939,7 +939,7 @@ struct BattleReplayView: View {
         }
     }
 
-    private func hpCard(name: String, value: Double, lag: Double, max: Double, color: Color) -> some View {
+    private func hpCard(name: String, value: Double, lag: Double, max: Double, color: Color, hits: Int) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Text(name).font(.footnote.weight(.heavy)).lineLimit(1)
@@ -954,6 +954,26 @@ struct BattleReplayView: View {
         .padding(.horizontal, 12).padding(.vertical, 10)
         .frame(width: 190)
         .pixelBox(fill: Paper.card, border: Paper.ink, notch: 4)
+        // low on HP: a red glow breathes round the card until it's over
+        .overlay {
+            if value > 0, value < 0.3, !reduceMotion {
+                RoundedRectangle(cornerRadius: 2).stroke(Paper.fire, lineWidth: 3)
+                    .phaseAnimator([0.15, 0.85]) { v, a in v.opacity(a) } animation: { _ in .easeInOut(duration: 0.55) }
+                    .padding(-3)
+                    .allowsHitTesting(false)
+                    .transition(.opacity)
+            }
+        }
+        .animation(.smooth(duration: 0.3), value: value < 0.3)
+        // a hit knocks the card down a few points and it settles
+        .keyframeAnimator(initialValue: CGFloat(0), trigger: hits) { [reduceMotion] content, y in
+            content.offset(y: reduceMotion ? 0 : y)
+        } keyframes: { _ in
+            KeyframeTrack {
+                CubicKeyframe(5, duration: 0.05)
+                SpringKeyframe(0, duration: 0.3, spring: .snappy)
+            }
+        }
     }
 
     @ViewBuilder
@@ -1176,6 +1196,9 @@ struct BattleReplayView: View {
         }
         try? await Task.sleep(for: .seconds(0.75))
         if boss {
+            // sparkles burst round the winner as it hops
+            addFx(.bloom(onPet: true), .sparks, height: 170)
+            Sound.star.play(volume: 0.45)
             for _ in 0..<2 {
                 if Task.isCancelled { return }
                 cheer += 1
