@@ -43,6 +43,23 @@ struct WatchBossPage: View {
     @State private var cheer = 0
     /// The result has settled: the boss has toppled (a win) or loomed (a loss), the pet slumped.
     @State private var settled = false
+    /// The moves' effects in flight or blooming (the phone's strips, docs/design/51 W4), and who was just struck (true = the boss).
+    @State private var effects: [WatchFx] = []
+    @State private var fxSerial = 0
+    @State private var struck: Bool? = nil
+
+    struct WatchFx: Identifiable {
+        let id: Int
+        let sheet: FxSheet
+        let from: CGPoint
+        /// Where it flies to; nil: it blooms where it is.
+        var to: CGPoint? = nil
+        let height: CGFloat
+        var duration = 0.25
+    }
+
+    private static let petSpot = CGPoint(x: 54, y: 118)
+    private static let bossSpot = CGPoint(x: 128, y: 70)
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.isLuminanceReduced) private var dimmed
 
@@ -103,8 +120,16 @@ struct WatchBossPage: View {
                 }
             }
             VStack(spacing: 0) {
-                HStack {
+                HStack(spacing: 4) {
                     Text((after == nil ? view.bossNames?.additionalProperties[bossType] : nil) ?? shown.lastBossName ?? String(localized: "Boss")).font(.footnote.weight(.heavy))
+                        .lineLimit(1)
+                    // its level against yours: green when you're level with it or past it, red below (docs/design/51 W3)
+                    if stage == .charge, let lv = view.prep?.level {
+                        Text(verbatim: "Lv \(lv)")
+                            .font(.caption2.weight(.heavy).monospacedDigit())
+                            .foregroundStyle((view.display.level?.value ?? 0) >= lv ? Color(red: 0.4, green: 0.9, blue: 0.6) : Color(red: 1, green: 0.48, blue: 0.42))
+                            .transition(.opacity)
+                    }
                     Spacer()
                 }
                 if stage == .charge, shown.weakness.blocks > 0 {
@@ -152,6 +177,7 @@ struct WatchBossPage: View {
             PetFigure(look: .wild(id: bossID, caught: true), size: 72)
                 .scaleEffect(x: -1)
                 .modifier(Recoil(trigger: reduceMotion ? 0 : bossHit))
+                .brightness(struck == true ? 0.85 : 0)
                 .overlay { HitSparks(trigger: bossHit).frame(width: 110, height: 110) }
                 .position(x: 128, y: 70)
             // The release: a ring of light flies off the pet, bigger than the pet.
@@ -173,6 +199,7 @@ struct WatchBossPage: View {
                 .position(x: 54, y: stage == .charge ? 82 : 118)
             PetFigure(look: pet, size: 68, action: petAction)
                 .modifier(Recoil(trigger: reduceMotion ? 0 : petHit))
+                .brightness(struck == false ? 0.85 : 0)
                 // Let go: a step back, then a lunge at the boss.
                 .keyframeAnimator(initialValue: 0.0, trigger: reduceMotion ? 0 : releases) { view, x in
                     view.offset(x: x)
@@ -188,6 +215,17 @@ struct WatchBossPage: View {
                 .animation(.snappy, value: charge)
                 .overlay { HitSparks(trigger: petHit, cool: true).frame(width: 100, height: 100) }
                 .position(x: 54, y: stage == .charge ? 82 : 118)
+            if !dimmed {
+                ForEach(effects) { f in
+                    if let to = f.to {
+                        FxFlight(sheet: f.sheet, height: f.height, from: f.from, to: to, arc: 18, duration: f.duration)
+                    } else {
+                        FxStrip(sheet: f.sheet, height: f.height).position(f.from)
+                    }
+                }
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+            }
             if let b = beats[safe: beat] {
                 Text(b.label)
                     .font(.system(size: b.crit ? 26 : 20, weight: .black, design: .rounded).monospacedDigit())
@@ -307,6 +345,7 @@ struct WatchBossPage: View {
         let crit: Bool
         let dodged: Bool
         let hp: [Double]
+        let skill: String
         var label: String { dodged ? String(localized: "闪开了") : "-\(damage)" }
     }
 
@@ -314,7 +353,7 @@ struct WatchBossPage: View {
     private var beats: [Moment] {
         guard let b = shown.battle else { return [] }
         let all = b.log.enumerated().map { i, e in
-            (i, Moment(pet: e.side.rawValue == "pet", damage: Int(e.damage.rounded()), crit: e.crit, dodged: e.dodged, hp: e.hp))
+            (i, Moment(pet: e.side.rawValue == "pet", damage: Int(e.damage.rounded()), crit: e.crit, dodged: e.dodged, hp: e.hp, skill: e.skill))
         }
         let best = all.filter { $0.1.pet }.max { $0.1.damage < $1.1.damage }?.0
         let worst = all.filter { !$0.1.pet }.max { $0.1.damage < $1.1.damage }?.0
@@ -354,6 +393,18 @@ struct WatchBossPage: View {
         try? await Task.sleep(for: .milliseconds(500))
         let maxHp = shown.battle?.maxHp ?? [1, 1]
         for (i, m) in beats.enumerated() {
+            effects.removeAll()
+            // the move's own effect: a shot flies first (or drops), and the hit waits for it
+            let move = MoveFx.of(m.skill)
+            let from = m.pet ? Self.petSpot : Self.bossSpot, at = m.pet ? Self.bossSpot : Self.petSpot
+            if let shot = move.shot, move.way == .shoot || move.way == .drop, !reduceMotion {
+                addEffect(.init(id: 0, sheet: shot, from: move.way == .drop ? CGPoint(x: at.x, y: -20) : from, to: at, height: 26))
+                try? await Task.sleep(for: .milliseconds(250))
+            }
+            if let bloom = move.hit, !m.dodged {
+                addEffect(.init(id: 0, sheet: bloom, from: at, height: move.big ? 72 : 58))
+            }
+            struck = m.dodged ? nil : m.pet
             withAnimation(.spring(duration: 0.35, bounce: 0.3)) { beat = i }
             if m.dodged {
                 WKInterfaceDevice.current().play(.click)
@@ -370,8 +421,11 @@ struct WatchBossPage: View {
             }
             petHP = max(0, (m.hp.first ?? 0) / max(1, maxHp.first ?? 1))
             bossHP = max(0, (m.hp.last ?? 0) / max(1, maxHp.last ?? 1))
-            try? await Task.sleep(for: .seconds(1.2))
+            try? await Task.sleep(for: .milliseconds(70))
+            struck = nil
+            try? await Task.sleep(for: .seconds(1.1))
         }
+        effects.removeAll()
         let won = shown.battle?.won ?? false
         withAnimation(.spring(duration: 0.5, bounce: 0.3)) { stage = .result }
         WKInterfaceDevice.current().play(won ? .success : .directionDown)
@@ -380,6 +434,11 @@ struct WatchBossPage: View {
         try? await Task.sleep(for: .milliseconds(280))
         cheer += 1
         withAnimation(.spring(duration: 0.6, bounce: won ? 0.3 : 0.05)) { settled = true }
+    }
+
+    private func addEffect(_ f: WatchFx) {
+        fxSerial += 1
+        effects.append(WatchFx(id: fxSerial, sheet: f.sheet, from: f.from, to: f.to, height: f.height, duration: f.duration))
     }
 
     private func windUpAndFight() async {

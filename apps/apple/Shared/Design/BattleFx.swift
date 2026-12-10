@@ -145,7 +145,7 @@ struct FxLayer: View {
 /// A shot: it travels from `from` to `to` on a shallow arc, turned along its way, quickening as it goes
 /// (it leaves the hand, then strikes), and is gone the moment it lands. With Reduce Motion it isn't drawn: the bloom
 /// on the target says enough.
-private struct FxFlight: View {
+struct FxFlight: View {
     let sheet: FxSheet
     let height: CGFloat
     let from: CGPoint
