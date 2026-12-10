@@ -124,7 +124,13 @@ enum WidgetPets {
 
 extension Glance {
     /// For the widget gallery before there's a pet.
-    static let preview = Glance(dayNumber: 12, short: String(localized: "今天想多走走"), progress: 0.62, starter: "water", stage: "juvenile", updatedAt: .now, weakEcho: "flying", weakBlocks: 6, weakBonus: 24)
+    static let preview: Glance = {
+        var g = Glance(dayNumber: 12, short: String(localized: "今天想多走走"), progress: 0.62, starter: "water", stage: "juvenile", updatedAt: .now, weakEcho: "flying", weakBlocks: 6, weakBonus: 24)
+        g.level = 9
+        g.levelInto = 40
+        g.levelNeed = 70
+        return g
+    }()
 }
 
 extension GlanceEntry {
@@ -148,7 +154,9 @@ struct AccessoryGlanceView: View {
                     .topper(g.topper, size: 40, drop: 0.3)
                 VStack(alignment: .leading, spacing: 1) {
                     HStack(spacing: 4) {
-                        Text("第 \(g.dayNumber) 天").font(.headline).widgetAccentable()
+                        // its level once it has one, else the day count
+                        Group { if let lv = g.level { Text(verbatim: "Lv \(lv)") } else { Text("第 \(g.dayNumber) 天") } }
+                            .font(.headline).widgetAccentable()
                         if entry.boss { Image(systemName: "bolt.shield.fill").font(.caption).widgetAccentable() }
                         if let sky = g.sky, let icon = ["clear": "sun.max.fill", "cloudy": "cloud.fill", "rain": "cloud.rain.fill", "snow": "cloud.snow.fill", "storm": "cloud.bolt.rain.fill"][sky] {
                             Image(systemName: icon).font(.caption)

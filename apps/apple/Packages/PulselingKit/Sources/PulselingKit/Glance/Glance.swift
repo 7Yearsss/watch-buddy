@@ -33,6 +33,10 @@ public struct Glance: Codable, Equatable, Sendable {
     public var stimDate: String?
     /// About how many days to the next stage (0 when ready); nil once adult.
     public var evolveIn: Int?
+    /// Its level (docs/design/49), and how far into it: growth so far of what this level takes (0 at the top).
+    public var level: Int?
+    public var levelInto: Int?
+    public var levelNeed: Int?
 
     public init(dayNumber: Int, short: String?, progress: Double = 0, starter: String = "water", stage: String = "baby", variant: String? = nil, updatedAt: Date = .now, bossDate: String? = nil, petName: String? = nil, topper: String? = nil, sky: String? = nil, weakEcho: String? = nil, weakBlocks: Int? = nil, weakBonus: Int? = nil) {
         self.sky = sky
@@ -70,6 +74,17 @@ public struct Glance: Codable, Equatable, Sendable {
             stimPerMinute = s.perMinute
         }
         evolveIn = d.evolution.eta?.days
+        if let l = d.level {
+            level = l.value
+            levelInto = l.into
+            levelNeed = l.need
+        }
+    }
+
+    /// How far into this level, 0–1 (full at the top).
+    public var levelProgress: Double {
+        guard let need = levelNeed, need > 0 else { return 1 }
+        return min(1, max(0, Double(levelInto ?? 0) / Double(need)))
     }
 
     /// Today's stimulus from today's health so far, in the unit the server picked.

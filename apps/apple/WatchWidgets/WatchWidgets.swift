@@ -8,6 +8,7 @@ struct PulselingWidgets: WidgetBundle {
         StimulusWidget()
         NextFormWidget()
         WeaknessWidget()
+        LevelWidget()
     }
 }
 
