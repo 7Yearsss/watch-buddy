@@ -745,6 +745,9 @@ struct BattleReplayView: View {
     @State private var struck: Bool? = nil
     /// How hard the last hit knocked each side back (a heavy one further).
     @State private var knock: CGFloat = 1
+    /// The entrance: the two slide in from either side onto their platforms, then the HP cards drop in.
+    @State private var entered = false
+    @State private var cardsIn = false
     @State private var player: Task<Void, Never>?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -788,8 +791,12 @@ struct BattleReplayView: View {
             ZStack {
                 // The boss, top right, facing the pet.
                 fighter(boss: true)
+                    .offset(x: entered || reduceMotion ? 0 : geo.size.width * 0.6)
+                    .opacity(entered ? 1 : 0)
                     .position(x: geo.size.width * 0.68, y: geo.size.height * 0.3)
                 hpCard(name: replay.opponentName, value: bossHP, lag: bossLag, max: replay.maxHp.last ?? 1, color: Paper.fire)
+                    .offset(y: cardsIn || reduceMotion ? 0 : -16)
+                    .opacity(cardsIn ? 1 : 0)
                     .position(x: geo.size.width * 0.3, y: geo.size.height * 0.15)
 
                 banner
@@ -797,8 +804,12 @@ struct BattleReplayView: View {
 
                 // The pet, bottom left.
                 fighter(boss: false)
+                    .offset(x: entered || reduceMotion ? 0 : -geo.size.width * 0.6)
+                    .opacity(entered ? 1 : 0)
                     .position(x: geo.size.width * 0.3, y: geo.size.height * 0.66)
                 hpCard(name: display.stageName, value: petHP, lag: petLag, max: replay.maxHp.first ?? 1, color: Paper.good)
+                    .offset(y: cardsIn || reduceMotion ? 0 : 16)
+                    .opacity(cardsIn ? 1 : 0)
                     .position(x: geo.size.width * 0.7, y: geo.size.height * 0.77)
                 weakTag
                     .position(x: geo.size.width * 0.7 + 66, y: geo.size.height * 0.77 + 48)
@@ -859,8 +870,8 @@ struct BattleReplayView: View {
         // The pet that lost slumps: greys out, sinks and leans, but stays (it's resting, not gone).
         let slump = !boss && petDown
         ZStack {
-            Ellipse().fill(.black.opacity(0.28)).frame(width: 150, height: 22).offset(y: 80).blur(radius: 2)
-                .opacity(boss && bossDown ? 0 : 1)
+            PixelPlatform(width: boss ? 176 : 166)
+                .offset(y: 82)
             if !(boss && bossDown) {
                 figure
                     // a dash closes in on the other; a shot leans back as it lets go
@@ -1019,6 +1030,8 @@ struct BattleReplayView: View {
 
     private func play() {
         if let startAt {
+            entered = true
+            cardsIn = true
             // A frozen beat for screenshots.
             let i = min(startAt, beats.count - 1)
             apply(upTo: i)
@@ -1027,7 +1040,12 @@ struct BattleReplayView: View {
             return
         }
         player = Task {
-            try? await Task.sleep(for: .milliseconds(500))
+            try? await Task.sleep(for: .milliseconds(120))
+            withAnimation(.spring(duration: 0.6, bounce: 0.18)) { entered = true }
+            Sound.reveal.play(volume: 0.35)
+            try? await Task.sleep(for: .milliseconds(450))
+            withAnimation(.smooth(duration: 0.3)) { cardsIn = true }
+            try? await Task.sleep(for: .milliseconds(550))
             for i in beats.indices {
                 if Task.isCancelled { return }
                 await step(i)
@@ -1169,6 +1187,8 @@ struct BattleReplayView: View {
     }
 
     private func skip() {
+        cardsIn = true
+        entered = true
         player?.cancel()
         fx = []
         finished()

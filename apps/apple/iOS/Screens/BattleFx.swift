@@ -237,3 +237,35 @@ enum FxSheets {
         return cut
     }
 }
+
+/// The ground a fighter stands on: a stepped pixel oval, darker below and lit along its top rim, in whatever colour the
+/// field is (it only darkens and lightens what's under it).
+struct PixelPlatform: View {
+    let width: CGFloat
+    /// One pixel of the oval, in points.
+    private let cell: CGFloat = 4
+
+    var body: some View {
+        let height = width * 0.24
+        Canvas { context, size in
+            let cols = Int(size.width / cell), rows = Int(size.height / cell)
+            let cx = CGFloat(cols) / 2, cy = CGFloat(rows) / 2
+            for r in 0..<rows {
+                let dy = (CGFloat(r) + 0.5 - cy) / cy
+                let half = cx * (1 - dy * dy).squareRoot()
+                let from = Int((cx - half).rounded()), to = Int((cx + half).rounded())
+                guard to > from else { continue }
+                let rect = CGRect(x: CGFloat(from) * cell, y: CGFloat(r) * cell, width: CGFloat(to - from) * cell, height: cell)
+                // the top two rows catch the light; the rest is the shade under the fighter
+                let lit = r < 2
+                context.fill(Path(rect), with: .color(lit ? .white.opacity(0.32) : .black.opacity(0.16 + 0.1 * Double(r) / Double(rows))))
+            }
+            // a darker rim along the bottom edge, one pixel thick
+            let edge = CGRect(x: cx * cell * 0.4, y: CGFloat(rows - 1) * cell, width: cx * cell * 1.2, height: cell)
+            context.fill(Path(edge), with: .color(.black.opacity(0.22)))
+        }
+        .frame(width: width, height: height)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
