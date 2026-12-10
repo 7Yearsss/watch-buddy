@@ -19,3 +19,4 @@
 | 15 | 12-10 10:05 | A3 收尾：它页 Lv + 本级进度条；早上故事升级时刻 | PetScreen、MorningStory | 本提交 | 只改 Swift，等 apple CI | — |
 | 16 | 12-10 10:30 | B2 Boss 的 Lv 显示 | server schema/view、openapi.json、Demo/*.json、JournalBattle、BattleScreen | 本提交 | pnpm test 472 绿；b61884f apple 绿 | P2 野怪 Lv 未显示 |
 | 17 | 12-10 10:45 | C1 光点：昨天最突出的回响在岛上宠物身边冒光点 | server schema/view、openapi.json、Demo/*.json、WorldEngine、Journal | 本提交 | pnpm test 472 绿 | — |
+| 18 | 12-10 11:05 | 停：清单 A2–C3 全部打勾；apple 7fab298 绿；触发 TestFlight；验收单重排 | docs/loop/* | 本提交 | TestFlight run 48461484337 | 见 STATE「第二阶段之后」 |
