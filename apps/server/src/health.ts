@@ -21,7 +21,7 @@ const TOPIC_WORDS: Record<Topic, RegExp> = {
   train: /运动|運動|训练|訓練|锻炼|鍛鍊|跑步|跑了|健身|力量|游泳|骑车|騎車|练了|練了|筋トレ|トレーニング|ランニング|운동|훈련|달리|헬스|\b(workouts?|exercis\w*|train\w*|run\w*|gym|lift\w*)\b/i,
   fitness: /有氧|心肺|VO2|VO₂|摄氧|攝氧|负荷|負荷|体能|體能|カーディオ|체력|부하|\b(vo2\w*|fitness|cardio|load)\b/i,
   // how to train: warming up, stretching, soreness, water, heat, how hard, heart-rate zones, keeping at it, balance
-  how: /热身|熱身|拉伸|伸展|酸痛|肌肉酸|喝水|补水|補水|太热|太熱|高温|高溫|中暑|强度|強度|多快|配速|心率区间|心率區間|最大心率|坚持|堅持|习惯|習慣|平衡|摔|怎么练|怎麼練|该怎么|ウォームアップ|ストレッチ|筋肉痛|水分|続け|워밍업|스트레칭|근육통|수분|꾸준|\b(warm[- ]?up|stretch\w*|sore\w*|hydrat\w*|water|heat|intensity|pace|zones?|max heart|habit|consisten\w*|balance)\b/i,
+  how: /热身|熱身|拉伸|伸展|酸痛|肌肉酸|喝水|补水|補水|太热|太熱|高温|高溫|中暑|强度|強度|多快|配速|心率区间|心率區間|最大心率|坚持|堅持|习惯|習慣|平衡|摔|怎么练|怎麼練|该怎么|怎么跑|怎麼跑|怎么开始|怎麼開始|怎么做|怎麼做|技巧|姿势|姿勢|跑法|どうやって|やり方|ウォームアップ|ストレッチ|筋肉痛|水分|続け|워밍업|스트레칭|근육통|수분|꾸준|\b(warm[- ]?up|stretch\w*|sore\w*|hydrat\w*|water|heat|intensity|pace|zones?|max heart|habit|consisten\w*|balance|technique|form)\b|\bhow (can|do|should|would) i\b|\bhow to\b/i,
   week: /这周|這週|这星期|這星期|本周|本週|达标|達標|今週|이번 ?주|\b(this week|weekly|goals?)\b/i,
 };
 

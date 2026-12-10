@@ -323,7 +323,7 @@ export const SPORT_FACTS: HealthFact[] = [
     detail: "美国身体活动指南'安全活动'一章：从低量开始，慢慢加，比一下子练很多更安全，也更容易坚持",
     not: "不给固定课表",
     source: PAG,
-    keys: ["新手", "刚开始跑", "跑不动", "零基础", "跑走", "怎么开始跑", "start running", "beginner runner", "couch to 5k", "走り始め", "달리기 시작"],
+    keys: ["新手", "刚开始跑", "跑不动", "零基础", "跑走", "怎么开始跑", "怎么跑", "户外跑", "start running", "beginner runner", "couch to 5k", "outdoor run", "how to run", "走り始め", "달리기 시작"],
   },
 
   // ---- Strength ----

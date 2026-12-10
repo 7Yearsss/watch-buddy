@@ -218,3 +218,12 @@ describe("a second look by the model", () => {
     expect(asked).toEqual(["我现在头晕眼前发黑", "我昨晚睡得怎么样"]);
   });
 });
+
+describe("how-to questions are answered with the how", () => {
+  it("names the how even with advice words or other languages, but not 'how did I sleep'", () => {
+    expect(topics("How can I do the outdoor run? Advice to help me do a better exercise")).toContain("how");
+    expect(topics("户外跑怎么跑比较好")).toContain("how");
+    expect(topics("How did I sleep?")).not.toContain("how");
+    expect(topics("我昨晚睡得如何")).not.toContain("how");
+  });
+});

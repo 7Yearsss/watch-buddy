@@ -69,7 +69,8 @@ export function withLore(health: HealthPack | null, asked: Topic[], lore: Health
   const known = health?.facts.知识;
   return {
     facts: {
-      ...(advice ? { 问的是: "给建议" } : !health || asked.includes("how") ? { 问的是: "怎么练" } : {}),
+      // "how do I…" is answered with the how, even when it also asks for advice
+      ...(asked.includes("how") || !health ? { 问的是: "怎么练" } : advice ? { 问的是: "给建议" } : {}),
       // the model reads `数据` and `知识` only: the zones go with the numbers
       数据: { ...((health?.facts.数据 as Facts | undefined) ?? {}), ...(zones ? { 按你的年龄算的心率区间: zones } : {}) },
       知识: [...(Array.isArray(known) ? known : []), ...lore.map(loreOf)],
