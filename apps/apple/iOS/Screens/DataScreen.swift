@@ -7,11 +7,14 @@ import SwiftUI
 struct DataScreen: View {
     @Bindable var model: AppModel
     let view: PetView
-    @State private var nights: [SleepChart.Night] = []
+    /// The tiles zoom into their pages.
+    @Namespace private var zoom
     /// Its one look at the week, when it has one.
     @State private var insight: String?
     /// The calendar's day being looked at (nil: the latest, yesterday).
     @State private var pickedDay: String?
+    /// Last week's report, opened again from here.
+    @State private var weekReport: WeekReport?
     /// In the journal the growth chart is on the pet's page.
     @Environment(\.inJournal) private var inJournal
 
@@ -47,6 +50,28 @@ struct DataScreen: View {
                     .surface()
                     .transition(.opacity.combined(with: .move(edge: .top)))
                 }
+                // Steps, workouts and sleep, one look for all three (docs/design/52 §3): a tile each, a page behind it.
+                if view.calendar.contains(where: { $0.quality >= 0 }) {
+                    VStack(alignment: .leading, spacing: 12) {
+                        SectionHeader(title: "身体")
+                        VStack(spacing: 0) {
+                            ForEach(Array(MetricKind.allCases.enumerated()), id: \.element) { i, kind in
+                                if i > 0 { Divider().overlay(Tone.muted.opacity(0.15)).padding(.vertical, 12) }
+                                let series = MetricSeries(kind, view: view)
+                                NavigationLink {
+                                    MetricDetail(series: series)
+                                        .environment(\.inJournal, inJournal)
+                                        .navigationTransition(.zoom(sourceID: kind, in: zoom))
+                                } label: {
+                                    MetricTile(series: series)
+                                }
+                                .buttonStyle(PressScale())
+                                .matchedTransitionSource(id: kind, in: zoom)
+                            }
+                        }
+                        .surface()
+                    }
+                }
                 if view.calendar.count >= 1 {
                     VStack(alignment: .leading, spacing: 12) {
                         SectionHeader(title: "每天的状态", trailing: String(localized: "\(QualityCalendar.weeks(view.calendar.map { ($0.date, $0.quality) })) 周"))
@@ -67,20 +92,25 @@ struct DataScreen: View {
                 }
                 // Only what there is a last week for: against nothing, "上周 0" and a green arrow said nothing.
                 let weeks = view.weeks.filter { $0.lastWeek > 0 }.map { WeekCompare.Row(metric: $0.metric.rawValue, now: $0.thisWeek, before: $0.lastWeek) }
-                if !weeks.isEmpty {
+                let lastWeek = WeekReport.last(view)
+                if !weeks.isEmpty || lastWeek != nil {
                     VStack(alignment: .leading, spacing: 12) {
                         SectionHeader(title: "这周和上周")
-                        WeekStats(rows: weeks)
-                        WeekCompare(rows: weeks).surface()
-                    }
-                }
-                let trend = view.calendar.suffix(28).compactMap { d in QualityCalendar.parse(d.date).map { TrendChart.Day(date: $0, steps: d.steps, move: d.move) } }
-                if trend.filter({ $0.steps != nil }).count >= 7 {
-                    VStack(alignment: .leading, spacing: 12) {
-                        SectionHeader(title: "最近四周")
-                        TrendChart(days: trend, usualSteps: view.usual?.steps, usualMove: view.usual.map { $0.cardioMinutes + $0.strengthMinutes }, workoutAt: view.beanRules.map { Double($0.workoutAt) },
-                                   stepsBand: JournalToday.band(view.fitness?.usualRange.steps), moveBand: JournalToday.band(view.fitness?.usualRange.moveMinutes))
+                        if !weeks.isEmpty { WeekStats(rows: weeks) }
+                        if let lastWeek {
+                            Button { weekReport = lastWeek } label: {
+                                HStack(spacing: 10) {
+                                    PixelIcon(name: MetricKind.steps.icon, size: 18)
+                                    Text("上周报告").font(.subheadline.weight(.bold)).foregroundStyle(Tone.ink)
+                                    Spacer()
+                                    Text(verbatim: lastWeek.steps.formatted()).font(.subheadline.weight(.semibold).monospacedDigit()).foregroundStyle(Tone.muted)
+                                    Image(systemName: "chevron.right").font(.caption.weight(.bold)).foregroundStyle(Tone.muted.opacity(0.6))
+                                }
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(PressScale())
                             .surface()
+                        }
                     }
                 }
                 if let f = view.fitness {
@@ -121,66 +151,18 @@ struct DataScreen: View {
                         .surface()
                 }
                 }
-                if !nights.isEmpty {
-                    VStack(alignment: .leading, spacing: 12) {
-                        SectionHeader(title: "睡眠", trailing: SleepChart.average(nights).map(SleepChart.duration))
-                        SleepChart(nights: nights, goodAt: view.beanRules.map { Double($0.goodNightAt) }, band: JournalToday.band(view.fitness?.usualRange.sleepMinutes))
-                            .frame(height: 180)
-                            .surface()
-                    }
-                    .transition(.opacity)
-                }
             }
             .padding(.horizontal, 16)
             .padding(.bottom, 32)
-            .animation(Motion.base, value: nights.isEmpty)
             .animation(Motion.base, value: insight)
         }
         .background(Tone.bg)
         .navigationTitle("数据")
-        .task { await loadSleep() }
         .task { insight = await model.insight() }
-    }
-
-    /// The last 14 nights straight from HealthKit (the server keeps no per-night history), read side by side. Stays
-    /// empty, and the section hidden, when Health is unavailable or none of the nights has any sleep.
-    private func loadSleep() async {
-        if model.demo {
-            nights = Self.demoNights(view.growth.map { (date: $0.date, gain: $0.gain, worn: $0.worn) })
-            return
-        }
-        guard HealthReader.isAvailable else { return }
-        let dates = (1...14).reversed().map { AppModel.dayString(Calendar.current.date(byAdding: .day, value: -$0, to: .now)!) }
-        let reader = HealthReader()
-        let read = await withTaskGroup(of: (String, DailyHealth?).self, returning: [String: DailyHealth].self) { group in
-            for date in dates {
-                group.addTask {
-                    let row = try? await reader.day(date)
-                    return (date, row)
-                }
-            }
-            var out: [String: DailyHealth] = [:]
-            for await pair in group {
-                if let d = pair.1 { out[pair.0] = d }
-            }
-            return out
-        }
-        let loaded = dates.map { SleepChart.Night(date: $0, minutes: read[$0]?.sleepMinutes, bedtime: read[$0]?.bedtimeMinutes) }
-        if loaded.contains(where: { $0.minutes != nil }) { nights = loaded }
-    }
-
-    /// Demo only: fourteen believable nights derived from the demo game's growth days, so screenshots show the chart.
-    static func demoNights(_ days: [(date: String, gain: Int, worn: Bool)]) -> [SleepChart.Night] {
-        days.suffix(14).enumerated().map { i, d in
-            let seed = abs(d.gain * 37 + i * 11)
-            return SleepChart.Night(
-                date: d.date,
-                minutes: d.worn ? 360 + Double(seed % 25) * 6 : nil,
-                bedtime: d.worn ? Double(-75 + seed % 100) : nil
-            )
+        .fullScreenCover(item: $weekReport) { r in
+            WeekReportView(report: r, look: .init(view.display)) { weekReport = nil }
         }
     }
-
 
     /// The first HealthKit fixture's expected row (Tests/PulselingKitTests/Fixtures/health-days.json).
     static let sample: DailyHealth = {
@@ -191,142 +173,6 @@ struct DataScreen: View {
         d.distanceKm = 7.46
         return d
     }()
-}
-
-/// The last 14 nights' sleep in hours, oldest first, against a dashed line at their average. A night without data
-/// is a faint stub; touching a bar shows that night's sleep and when it began. The bars spring up on appear.
-struct SleepChart: View {
-    struct Night: Hashable {
-        /// The day the night follows (DailyHealth's date).
-        let date: String
-        let minutes: Double?
-        /// First sleep relative to the midnight that ends `date`.
-        let bedtime: Double?
-    }
-
-    let nights: [Night]
-    /// The sleep a good night needs (the rule that earns its beans); nights that reached it are drawn full.
-    var goodAt: Double? = nil
-    /// Your usual nights (the middle half of the last 28, minutes), shaded behind the bars.
-    var band: ClosedRange<Double>? = nil
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var shown = false
-    @State private var selected: String?
-
-    /// Mean sleep in minutes over the nights that have any.
-    static func average(_ nights: [Night]) -> Double? {
-        let slept = nights.compactMap(\.minutes)
-        return slept.isEmpty ? nil : slept.reduce(0, +) / Double(slept.count)
-    }
-
-    static func duration(_ minutes: Double) -> String {
-        Duration.seconds(minutes * 60).formatted(.units(allowed: [.hours, .minutes], width: .abbreviated))
-    }
-
-    private static func key(_ night: Night) -> String { String(night.date.suffix(2)) }
-
-    /// No data: a faint stub. With the good-night line: good nights full, the rest faded. Without it: the latest full.
-    private func barStyle(_ night: Night, latest: String?) -> AnyShapeStyle {
-        guard let minutes = night.minutes else { return AnyShapeStyle(Palette.faint.opacity(0.35)) }
-        let full = goodAt.map { minutes >= $0 } ?? (night.date == latest)
-        return full ? AnyShapeStyle(Palette.accent.gradient) : AnyShapeStyle(Palette.accent.opacity(0.4).gradient)
-    }
-
-    var body: some View {
-        let average = Self.average(nights)
-        let top = max(10, (nights.compactMap(\.minutes).max() ?? 0) / 60 + 1)
-        let latest = nights.last?.date
-        Chart {
-            if let band {
-                // One full-width slice per night, so the band runs edge to edge on the day axis.
-                ForEach(nights, id: \.date) { night in
-                    RectangleMark(x: .value("日期", Self.key(night)), yStart: .value("平常", band.lowerBound / 60), yEnd: .value("平常", band.upperBound / 60), width: .ratio(1))
-                        .foregroundStyle(Palette.faint.opacity(shown ? 0.25 : 0))
-                        .annotation(position: .overlay, alignment: .topTrailing, spacing: 2) {
-                            if night.date == latest {
-                                Text("平常").font(.caption2.weight(.semibold)).foregroundStyle(Tone.muted).opacity(shown ? 1 : 0)
-                            }
-                        }
-                        .accessibilityHidden(true)
-                }
-            }
-            ForEach(nights, id: \.date) { night in
-                BarMark(
-                    x: .value("日期", Self.key(night)),
-                    y: .value("睡眠", shown ? (night.minutes.map { $0 / 60 } ?? 0.3) : 0)
-                )
-                .cornerRadius(0)
-                .foregroundStyle(barStyle(night, latest: latest))
-                .opacity(selected == nil || selected == Self.key(night) ? 1 : 0.4)
-                .accessibilityLabel(Text(QualityCalendar.parse(night.date) ?? .now, format: .dateTime.month(.wide).day()))
-                .accessibilityValue(Text(verbatim: night.minutes.map(Self.duration) ?? "–"))
-                if selected == Self.key(night) {
-                    RuleMark(x: .value("日期", Self.key(night)))
-                        .foregroundStyle(Palette.muted.opacity(0.3))
-                        .annotation(position: .top, overflowResolution: .init(x: .fit(to: .chart), y: .disabled)) {
-                            HStack(spacing: 6) {
-                                if let d = QualityCalendar.parse(night.date) {
-                                    Text(d, format: .dateTime.month(.defaultDigits).day())
-                                        .font(.caption2.weight(.semibold)).foregroundStyle(Tone.muted)
-                                }
-                                if let minutes = night.minutes {
-                                    Text(Self.duration(minutes))
-                                        .font(.caption.weight(.bold).monospacedDigit())
-                                }
-                                if let bedtime = night.bedtime {
-                                    Label {
-                                        Text(Calendar.current.startOfDay(for: .now).addingTimeInterval(bedtime * 60), format: .dateTime.hour().minute())
-                                    } icon: {
-                                        PixelIcon(name: "Moon", size: 12)
-                                    }
-                                    .labelStyle(.titleAndIcon)
-                                    .font(.caption2.weight(.semibold).monospacedDigit())
-                                    .foregroundStyle(Tone.muted)
-                                }
-                            }
-                            .padding(.horizontal, 8).padding(.vertical, 4)
-                            .pixelBox(fill: Paper.card, border: Paper.soft.opacity(0.6), notch: 2)
-                        }
-                }
-            }
-            if let goodAt {
-                RuleMark(y: .value("睡眠", goodAt / 60))
-                    .foregroundStyle(Palette.good.opacity(shown ? 0.8 : 0))
-                    .lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 4]))
-                    .annotation(position: .top, alignment: .trailing, spacing: 2) {
-                        Text("好觉").font(.caption2.weight(.semibold)).foregroundStyle(Palette.good).opacity(shown ? 1 : 0)
-                    }
-                    .accessibilityHidden(true)
-            } else if band == nil, let average {
-                RuleMark(y: .value("睡眠", average / 60))
-                    .foregroundStyle(Palette.muted.opacity(shown ? 0.5 : 0))
-                    .lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 4]))
-                    .annotation(position: .top, alignment: .trailing, spacing: 2) {
-                        Text("平均").font(.caption2.weight(.semibold)).foregroundStyle(Tone.muted).opacity(shown ? 1 : 0)
-                    }
-                    .accessibilityHidden(true)
-            }
-        }
-        .chartYScale(domain: 0...top)
-        .chartYAxis {
-            AxisMarks(position: .leading, values: .automatic(desiredCount: 3)) { v in
-                AxisGridLine().foregroundStyle(Palette.muted.opacity(0.15))
-                AxisValueLabel { if let n = v.as(Double.self) ?? v.as(Int.self).map(Double.init) { Text(verbatim: "\(Int(n))h") } }.font(.caption2)
-            }
-        }
-        .chartXSelection(value: $selected)
-        .chartXAxis {
-            AxisMarks { _ in AxisValueLabel().font(.caption2) }
-        }
-        .sensoryFeedback(.selection, trigger: selected)
-        .onAppear {
-            if reduceMotion {
-                shown = true
-            } else {
-                withAnimation(.spring(duration: 0.7, bounce: 0.25)) { shown = true }
-            }
-        }
-    }
 }
 
 /// Growth per day as rounded bars that rise in on appear; unworn days are a faint stub, never a gap.
@@ -636,6 +482,7 @@ struct QualityCalendar: View {
 /// The week at a glance: up to four numbers, this week's big, last week's under it, and the change.
 struct WeekStats: View {
     let rows: [WeekCompare.Row]
+    @Environment(\.inJournal) private var inJournal
 
     var body: some View {
         LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
@@ -649,6 +496,8 @@ struct WeekStats: View {
                     }
                     Text(verbatim: WeekCompare.value(r.metric, r.now))
                         .font(PixelFont.font(22).monospacedDigit()).lineLimit(1).minimumScaleFactor(0.6)
+                        .foregroundStyle(WeekCompare.kind(r.metric).map { AnyShapeStyle($0.tint(inJournal)) } ?? AnyShapeStyle(Tone.ink))
+                        .contentTransition(.numericText(value: r.now))
                     HStack(spacing: 4) {
                         Text("上周")
                         Text(verbatim: WeekCompare.value(r.metric, r.before)).monospacedDigit()
@@ -683,6 +532,11 @@ struct WeekCompare: View {
 
     let rows: [Row]
     @State private var shown = false
+
+    /// The measure's own colour where it has one (docs/design/52 §3: one colour per measure, everywhere).
+    static func kind(_ m: String) -> MetricKind? {
+        ["steps": .steps, "sleep": .sleep, "workouts": .move][m]
+    }
 
     static func icon(_ m: String) -> String {
         ["steps": "Boot", "sleep": "Moon", "workouts": "Workout", "stand": "Helmet"][m] ?? "OrbLight"
@@ -862,129 +716,6 @@ struct DayCard: View {
     }
 
     static func hm(_ m: Int) -> String { String(format: "%d:%02d", m / 60, m % 60) }
-}
-
-/// The last four weeks, a bar a day, of steps or workout minutes, against your usual day (a dashed line): enough
-/// to see a habit forming or slipping, which one week can't show.
-struct TrendChart: View {
-    struct Day: Hashable { let date: Date; let steps: Int?; let move: Int? }
-    let days: [Day]
-    let usualSteps: Double?
-    let usualMove: Double?
-    /// Workout minutes that earn the day's workout beans: a line on the workout chart.
-    var workoutAt: Double? = nil
-    /// Your usual range (the middle half of the last 28 days), shaded behind the bars in place of the usual line.
-    var stepsBand: ClosedRange<Double>? = nil
-    var moveBand: ClosedRange<Double>? = nil
-
-    private enum Metric: Hashable { case steps, move }
-    @State private var metric = Metric.steps
-    @State private var shown = false
-    @State private var selected: Date?
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    private func value(_ d: Day) -> Int? { metric == .steps ? d.steps : d.move }
-    private var usual: Double? { metric == .steps ? usualSteps : usualMove }
-    private var band: ClosedRange<Double>? { metric == .steps ? stepsBand : moveBand }
-    /// The best of the last seven days wears a crown (docs/design/39 §2.3).
-    private var crown: Date? {
-        days.suffix(7).filter { (value($0) ?? 0) > 0 }.max { (value($0) ?? 0) < (value($1) ?? 0) }?.date
-    }
-    private func text(_ n: Double) -> String {
-        metric == .steps ? n.formatted(.number.precision(.fractionLength(0))) : String(localized: "\(Int(n.rounded())) 分")
-    }
-
-    var body: some View {
-        let latest = days.last?.date
-        let pick = selected.flatMap { s in days.first { Calendar.current.isDate($0.date, inSameDayAs: s) } }
-        VStack(alignment: .leading, spacing: 12) {
-            Picker(selection: $metric.animation(Motion.base)) {
-                Text("步数").tag(Metric.steps)
-                Text("运动").tag(Metric.move)
-            } label: { EmptyView() }
-            .pickerStyle(.segmented)
-            Chart {
-                if let band, let first = days.first?.date, let last = days.last?.date {
-                    RectangleMark(xStart: .value("日期", first, unit: .day), xEnd: .value("日期", Calendar.current.date(byAdding: .day, value: 1, to: last) ?? last, unit: .day),
-                                  yStart: .value("平常", band.lowerBound), yEnd: .value("平常", band.upperBound))
-                        .foregroundStyle(Palette.faint.opacity(shown ? 0.25 : 0))
-                        .annotation(position: .overlay, alignment: .topTrailing, spacing: 2) {
-                            Text("平常").font(.caption2.weight(.semibold)).foregroundStyle(Tone.muted).opacity(shown ? 1 : 0)
-                        }
-                        .accessibilityHidden(true)
-                }
-                ForEach(days, id: \.date) { d in
-                    let v = value(d)
-                    BarMark(x: .value("日期", d.date, unit: .day), y: .value("数值", shown ? Double(v ?? 0) : 0))
-                        .cornerRadius(0)
-                        .foregroundStyle(
-                            v == nil ? AnyShapeStyle(Palette.faint.opacity(0.35))
-                            : d.date == latest ? AnyShapeStyle(Palette.accent.gradient)
-                            : AnyShapeStyle(Palette.accent.opacity(0.45).gradient)
-                        )
-                        .opacity(pick == nil || pick == d ? 1 : 0.4)
-                        .annotation(position: .top, spacing: 2) {
-                            if d.date == crown {
-                                Image(systemName: "crown.fill").font(.system(size: 10, weight: .bold))
-                                    .foregroundStyle(Color(red: 0.92, green: 0.68, blue: 0.12))
-                                    .opacity(shown ? 1 : 0)
-                            }
-                        }
-                        .accessibilityLabel(Text(d.date, format: .dateTime.month(.wide).day()))
-                        .accessibilityValue(Text(verbatim: v.map { text(Double($0)) } ?? "–"))
-                }
-                if band == nil, let usual, usual > 0 {
-                    RuleMark(y: .value("平常", usual))
-                        .foregroundStyle(Palette.muted.opacity(shown ? 0.6 : 0))
-                        .lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 4]))
-                        .annotation(position: .top, alignment: .trailing, spacing: 2) {
-                            Text("平常").font(.caption2.weight(.semibold)).foregroundStyle(Tone.muted).opacity(shown ? 1 : 0)
-                        }
-                        .accessibilityHidden(true)
-                }
-                if metric == .move, let workoutAt {
-                    RuleMark(y: .value("豆子", workoutAt))
-                        .foregroundStyle(Palette.good.opacity(shown ? 0.8 : 0))
-                        .lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 4]))
-                        .annotation(position: .top, alignment: .leading, spacing: 2) {
-                            BeanIcon(size: 12).opacity(shown ? 1 : 0)
-                        }
-                        .accessibilityHidden(true)
-                }
-                if let pick {
-                    RuleMark(x: .value("日期", pick.date, unit: .day))
-                        .foregroundStyle(Palette.muted.opacity(0.3))
-                        .annotation(position: .top, overflowResolution: .init(x: .fit(to: .chart), y: .disabled)) {
-                            HStack(spacing: 6) {
-                                Text(pick.date, format: .dateTime.month(.defaultDigits).day())
-                                    .font(.caption2.weight(.semibold)).foregroundStyle(Tone.muted)
-                                Text(verbatim: value(pick).map { text(Double($0)) } ?? "–")
-                                    .font(.caption.weight(.bold).monospacedDigit())
-                            }
-                            .padding(.horizontal, 8).padding(.vertical, 4)
-                            .pixelBox(fill: Paper.card, border: Paper.soft.opacity(0.6), notch: 2)
-                        }
-                }
-            }
-            .chartXSelection(value: $selected)
-            .chartXAxis {
-                AxisMarks(values: .stride(by: .weekOfYear)) { _ in
-                    AxisValueLabel(format: .dateTime.month(.defaultDigits).day()).font(.caption2)
-                }
-            }
-            .chartYAxis {
-                AxisMarks(position: .leading, values: .automatic(desiredCount: 3)) { _ in
-                    AxisGridLine().foregroundStyle(Palette.muted.opacity(0.15))
-                    AxisValueLabel().font(.caption2)
-                }
-            }
-            .frame(height: 170)
-            .sensoryFeedback(.selection, trigger: pick)
-        }
-        .onAppear {
-            if reduceMotion { shown = true } else { withAnimation(.spring(duration: 0.7, bounce: 0.25)) { shown = true } }
-        }
-    }
 }
 
 /// Yesterday's row exactly as it's uploaded, for checking the HealthKit read (Settings, 开发).

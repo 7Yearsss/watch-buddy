@@ -32,6 +32,9 @@ struct JournalToday: View {
     /// Milestones whose balloon has played (ids, comma separated), and the one on screen.
     @AppStorage("milestonesSeen") private var milestonesSeen = ""
     @State private var moment: Moment?
+    /// Last week's report (docs/design/52 §5.2): once per week, after the morning's draw and any milestone.
+    @AppStorage("weekReportSeen") private var weekReportSeen = ""
+    @State private var weekReport: WeekReport?
     /// Talking with it (docs/design/24): fixed replies for everyone, the model's with Plus and AI allowed.
     @State private var chatShown = false
     struct Moment: Identifiable { let id: String; let n: Int }
@@ -155,6 +158,20 @@ struct JournalToday: View {
             if target.hasPrefix("letter:") { openLetter = String(target.dropFirst("letter:".count)) }
         }
         .task { await model.loadMorningLine() }
+        // A new week opens on last week's report, once the morning's own moments have played.
+        .task(id: "\(showStory)|\(moment == nil)|\(view.today)") {
+            guard !showStory, moment == nil, weekReport == nil, model.fixedScreen == nil, !model.tour else { return }
+            if let card = view.card, storySeen != card.date { return }
+            guard pendingMilestone == nil, let report = WeekReport.last(view), weekReportSeen != report.id else { return }
+            try? await Task.sleep(for: .milliseconds(900))
+            guard !Task.isCancelled, !showStory, moment == nil else { return }
+            weekReportSeen = report.id
+            weekReport = report
+        }
+        .fullScreenCover(item: $weekReport) { r in
+            WeekReportView(report: r, look: .init(view.display)) { weekReport = nil }
+                .onAppear { Analytics.event("week_report") }
+        }
         // After the draw (or at once if it's been seen), the tally prints.
         .task(id: showStory) { await printTally() }
         .task {

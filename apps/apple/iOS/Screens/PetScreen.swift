@@ -727,7 +727,8 @@ struct PetScreen: View {
                 StatBars(
                     axes: d.stats.map { StatBars.Axis(id: $0.id, name: $0.name, value: $0.value) },
                     color: Palette.type(d.starter.rawValue),
-                    shown: statsShown
+                    shown: statsShown,
+                    radar: true
                 )
                 if view.condition > 1.001 {
                     HStack(spacing: 4) {

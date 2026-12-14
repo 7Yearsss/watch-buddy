@@ -11,6 +11,8 @@ struct StatBars: View {
     let color: Color
     /// False until the page has settled in; flipping it fills the bars.
     let shown: Bool
+    /// The pet's page shows the stats as one shape above the bars (docs/design/52 §4).
+    var radar = false
     /// The value at the end of the bar.
     static let top = 150.0
 
@@ -54,6 +56,10 @@ struct StatBars: View {
 
     var body: some View {
         VStack(spacing: 10) {
+            if radar, axes.count >= 3 {
+                StatRadar(axes: axes, color: color, shown: shown, base: axes.map { base[$0.id] ?? $0.value }, best: best)
+                    .padding(.bottom, 4)
+            }
             summary
             ForEach(Array(axes.enumerated()), id: \.element.id) { i, axis in
                 row(axis, index: i)
@@ -76,6 +82,12 @@ struct StatBars: View {
         let total = axes.reduce(0) { $0 + $1.value }
         let up = axes.reduce(0) { $0 + gain($1) }
         return HStack(alignment: .firstTextBaseline, spacing: 6) {
+            if !axes.isEmpty {
+                // the whole pet in one word, on the same ladder as each stat (its average stat)
+                Text(StatJudge.word(total / axes.count))
+                    .font(PixelFont.font(14)).foregroundStyle(color)
+                    .contentTransition(.opacity)
+            }
             Spacer()
             Text("合计 \(total)")
                 .font(PixelFont.font(16)).monospacedDigit().foregroundStyle(Paper.ink)
@@ -103,6 +115,7 @@ struct StatBars: View {
             }
             if open == axis.id {
                 HStack(spacing: 14) {
+                    Text(StatJudge.word(axis.value)).font(PixelFont.font(12)).foregroundStyle(color)
                     ForEach(Self.sources[axis.id] ?? [], id: \.self) { name in
                         PixelIcon(name: name, size: 22)
                     }
@@ -120,10 +133,11 @@ struct StatBars: View {
         .onTapGesture { open = open == axis.id ? nil : axis.id }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("\(axis.name) \(axis.value)"))
+        .accessibilityValue(Text(StatJudge.word(axis.value)))
     }
 
     /// The pixel icon of a stat.
-    private static func pixel(_ id: String) -> String {
+    static func pixel(_ id: String) -> String {
         let table: [String: String] = ["hp": "Heal", "recovery": "Potion", "attack": "AttackUpgrade", "speed": "Boot", "defense": "DefenseUpgrade"]
         return table[id] ?? "OrbLight"
     }
