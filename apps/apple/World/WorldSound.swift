@@ -71,13 +71,22 @@ final class WorldSound {
     private func setDucked(_ on: Bool) {
         guard on != ducked else { return }
         ducked = on
-        let scale: Float = on ? 0.25 : 1
-        if let track {
-            if !track.isPlaying { track.play() }
-            track.setVolume(Self.musicVolume * scale, fadeDuration: on ? 0.25 : 0.8)
+        // Off the main thread: this comes while the microphone switches the audio session, and a player call then
+        // waits on the audio daemon long enough to drop the talk button's frames.
+        let players = Players(track: track, rain: rainLoop)
+        let volume = Self.musicVolume * (on ? 0.25 : 1)
+        Self.mixer.async {
+            if let t = players.track {
+                if !t.isPlaying { t.play() }
+                t.setVolume(volume, fadeDuration: on ? 0.25 : 0.8)
+            }
+            if let r = players.rain, !r.isPlaying { r.play() }
         }
-        if let rainLoop, !rainLoop.isPlaying { rainLoop.play() }
     }
+
+    /// The loops, handed to `mixer` (only touched there while ducking).
+    private struct Players: @unchecked Sendable { let track: AVAudioPlayer?; let rain: AVAudioPlayer? }
+    nonisolated private static let mixer = DispatchQueue(label: "world.sound.mixer", qos: .userInitiated)
 
     private func resumeAfterInterruption() {
         #if !os(watchOS)

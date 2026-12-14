@@ -30,6 +30,12 @@ enum Babble {
         return Double(buffer.frameLength) / rate
     }
 
+    /// Stops whatever it is saying (its bubble was waved away).
+    static func hush() {
+        guard wired else { return }
+        node.stop()
+    }
+
     private static func wire() -> Bool {
         if !wired {
             try? AVAudioSession.sharedInstance().setCategory(.ambient, options: .mixWithOthers)

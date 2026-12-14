@@ -479,6 +479,8 @@ final class WorldEngine {
     /// The rest of a long answer, a bubble at a time after the one showing.
     private var speechQueue: [String] = []
     var onSpeak: ((String) -> Void)?
+    /// Its bubble was waved away: the voice stops too.
+    var onHush: (() -> Void)?
     /// A visitor's line: the words, where its head is (world points), and when it came and fades. `onVisitorSpeak`
     /// gets the words and the visitor's species, for its own voice.
     private(set) var visitorSpeech: (text: String, x: Double, y: Double, from: Double, until: Double)?
@@ -1146,12 +1148,25 @@ final class WorldEngine {
             let first = text.split(whereSeparator: { "。！？!?\n".contains($0) }).first.map(String.init) ?? text
             line = first.count <= 22 ? first : String(first.prefix(21)) + "…"
         }
-        // long enough to read: about a quarter second a character, at least three
-        speech = (line, t, t + max(3, aloud ? Self.readTime(line) : Murmurs.duration(line)))
+        // long enough to read once, then it goes (a tap on it sends it on sooner)
+        speech = (line, t, t + max(2.5, aloud ? Self.readTime(line) : Murmurs.duration(line)))
     }
 
-    /// Long enough to read a bubble: about a quarter second a character.
-    private static func readTime(_ line: String) -> Double { min(14, 1.5 + Double(line.count) * 0.22) }
+    /// Its bubble was tapped: on to the next bubble of a long answer, or away (the voice stops with the last one).
+    func skipSpeech() {
+        guard let s = speech, t < s.until - 0.35 else { return }
+        if speechQueue.isEmpty {
+            speech = (s.text, s.from, t + 0.35)
+            onHush?()
+        } else {
+            let next = speechQueue.removeFirst()
+            speech = (next, t, t + max(2.5, Self.readTime(next)))
+        }
+    }
+
+    /// Long enough to read a bubble once at a calm pace (about eight characters a second), and no longer: a bubble
+    /// that outstays its reading reads as stuck.
+    private static func readTime(_ line: String) -> Double { min(7, 1.4 + Double(line.count) * 0.12) }
 
     /// A long answer cut into bubbles of whole sentences, each at most `max` characters (a sentence longer than that
     /// is cut at a comma, or where it must).
@@ -1185,7 +1200,7 @@ final class WorldEngine {
     func ponder() {
         guard !pet.unborn else { return }
         speechQueue = []
-        speech = ("···", t, t + 20)
+        speech = ("···", t, t + 12)
     }
 
     /// The dots go if no answer came.
@@ -1212,18 +1227,22 @@ final class WorldEngine {
         return CGPoint(x: (pet.x - cam.x) * Self.scale, y: (top - cam.y) * Self.scale)
     }
 
-    /// Every minute or two, when it's up and about and nothing else is going on, it says something.
-    private func updateMurmur(_ dt: Double) {
+    /// Bubbles end on time whatever the pet is doing (out on a trip, asleep, not hatched): nothing else clears them.
+    private func updateSpeech() {
         if let s = speech, t >= s.until {
             // the next bubble of a long answer, straight after the last
             if speechQueue.isEmpty {
                 speech = nil
             } else {
                 let next = speechQueue.removeFirst()
-                speech = (next, t, t + max(3, Self.readTime(next)))
+                speech = (next, t, t + max(2.5, Self.readTime(next)))
             }
         }
         if let s = visitorSpeech, t >= s.until { visitorSpeech = nil }
+    }
+
+    /// Every minute or two, when it's up and about and nothing else is going on, it says something.
+    private func updateMurmur(_ dt: Double) {
         nextMurmur -= dt
         guard nextMurmur <= 0 else { return }
         nextMurmur = 75 + Double.random(in: 0..<75)
@@ -1783,6 +1802,7 @@ final class WorldEngine {
         timers.removeAll { $0.at <= t }
         for d in due { d.run() }
 
+        updateSpeech()
         updatePet(dt)
         updateGuide()
         updateAnimals(dt)

@@ -110,6 +110,7 @@ struct WorldView: View {
             engine?.quiet = host != nil
             let voice = Self.sheetBase(look)
             engine?.onSpeak = { text in Babble.speak(text, seed: voice) }
+            engine?.onHush = { Babble.hush() }
             engine?.onVisitorSpeak = { text, species in Babble.speak(text, seed: "wild-\(species)", volume: 0.4) }
             apply(things)
         }
@@ -373,7 +374,8 @@ private final class Tick: NSObject {
 }
 
 /// What it says to itself, as a small paper bubble over its head that follows it about: it pops in, stays while the
-/// words are read, and fades. (Nothing to tap; the world underneath still gets every touch.)
+/// words are read, and fades. A tap on its own bubble moves on (the next part of a long answer, or away); everywhere
+/// else the world underneath still gets every touch.
 private struct SpeechOverlay: View {
     let engine: WorldEngine
     /// Frames only while the world is in front (the bubble moves with the pet, so it is redrawn every frame).
@@ -384,19 +386,18 @@ private struct SpeechOverlay: View {
         GeometryReader { geo in
             TimelineView(.animation(paused: !running)) { _ in
                 if let s = engine.speech {
-                    bubble(s.text, anchor: engine.speechAnchor, from: s.from, until: s.until, in: geo.size)
+                    bubble(s.text, anchor: engine.speechAnchor, from: s.from, until: s.until, in: geo.size, tap: s.text == "···" ? nil : { engine.skipSpeech() })
                 }
                 if let s = engine.visitorSpeech, let anchor = engine.visitorSpeechAnchor {
                     bubble(s.text, anchor: anchor, from: s.from, until: s.until, in: geo.size)
                 }
             }
         }
-        .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
 
     @ViewBuilder
-    private func bubble(_ text: String, anchor: CGPoint, from: Double, until: Double, in size: CGSize) -> some View {
+    private func bubble(_ text: String, anchor: CGPoint, from: Double, until: Double, in size: CGSize, tap: (() -> Void)? = nil) -> some View {
         let age = engine.t - from
         let fade = max(0, min(1, (until - engine.t) / 0.35))
         let pop = reduceMotion ? 1 : 0.8 + 0.2 * min(1, max(0, age / 0.18))
@@ -417,7 +418,10 @@ private struct SpeechOverlay: View {
                 Triangle().fill(Paper.card).frame(width: 10, height: 6).offset(x: min(max(anchor.x - x, text.count > 12 ? -90 : -16), text.count > 12 ? 90 : 16), y: 5.5)
             }
             .fixedSize()
-            .scaleEffect(pop, anchor: .bottom)
+            .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .onTapGesture { tap?() }
+            .allowsHitTesting(tap != nil && fade > 0.99)
+            .scaleEffect(pop * (reduceMotion ? 1 : 0.94 + 0.06 * fade), anchor: .bottom)
             .opacity(min(fade, min(1, age / 0.12)))
             // Its bottom edge (and the tail) sits a little above the top of the head, whatever the height.
             .frame(width: size.width, height: 160, alignment: .bottom)

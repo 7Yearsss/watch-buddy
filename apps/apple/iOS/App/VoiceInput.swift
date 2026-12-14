@@ -24,8 +24,12 @@ final class VoiceInput {
 
     /// Both permissions already given: it can start the moment a finger is down, without a prompt.
     static var ready: Bool {
-        SFSpeechRecognizer.authorizationStatus() == .authorized && AVAudioApplication.shared.recordPermission == .granted
+        // asked on the press itself: once both are given (they stay given while the app runs) it's not asked again
+        if granted { return true }
+        granted = SFSpeechRecognizer.authorizationStatus() == .authorized && AVAudioApplication.shared.recordPermission == .granted
+        return granted
     }
+    private static var granted = false
 
     /// Starts listening (asking for the microphone and speech recognition the first time); false if it can't.
     func start() async -> Bool {
@@ -38,21 +42,21 @@ final class VoiceInput {
             onText: { [weak self] text in Task { @MainActor in self?.heard = text } },
             onLevel: { [weak self] v in Task { @MainActor in self?.level = v } }
         )
-        // Ducks the island's music now, so it's already quieter as the microphone opens.
-        NotificationCenter.default.post(name: WorldSound.duck, object: true)
         do {
             // the audio session and the engine take a moment to start: off the main thread, so the hold's panel
-            // pops at once instead of waiting for them
-            try await Self.onAudio { try s.start() }
+            // pops at once instead of waiting for them; the island's music goes quiet once the session has switched
+            // (touching its players mid-switch would wait on the audio daemon)
+            try await Self.onAudio {
+                try s.start()
+                NotificationCenter.default.post(name: WorldSound.duck, object: true)
+            }
         } catch {
-            NotificationCenter.default.post(name: WorldSound.duck, object: false)
             Self.shut(s)
             return false
         }
         guard wanted else {
             // let go while it was starting
             Self.shut(s)
-            NotificationCenter.default.post(name: WorldSound.duck, object: false)
             return false
         }
         session = s
@@ -67,7 +71,6 @@ final class VoiceInput {
         session = nil
         listening = false
         level = 0
-        NotificationCenter.default.post(name: WorldSound.duck, object: false)
     }
 
     /// The audio session and engine take tens of milliseconds to start or stop, enough to catch a frame: all of it on
@@ -86,6 +89,8 @@ final class VoiceInput {
         audio.async {
             s.stop()
             restoreAudio()
+            // the music comes back up once the session is the island's again
+            NotificationCenter.default.post(name: WorldSound.duck, object: false)
         }
     }
 

@@ -62,7 +62,7 @@ struct HoldToTalk: View {
     private static let learnAfter = 5
     /// One spring for every change of the button's state, so pressing, growing and letting go read as one motion,
     /// and a change half-way through carries on from where it is.
-    private static let spring = Animation.spring(response: 0.3, dampingFraction: 0.72)
+    static let spring = Animation.spring(response: 0.3, dampingFraction: 0.72)
 
     var body: some View {
         Color.clear
@@ -102,13 +102,8 @@ struct HoldToTalk: View {
         let still = reduceMotion
         let scale: CGFloat = still ? 1 : holding ? 1.16 : (down || downAt != nil) ? 0.9 : 1
         return ZStack {
-            // your voice, as a soft halo
-            Circle()
-                .fill(Palette.accent.opacity(0.2))
-                .scaleEffect(holding ? (still ? 1.2 : 1.12 + voice.level * 0.5) : 0.7)
-                .opacity(holding ? 1 : 0)
-                .animation(.easeOut(duration: 0.12), value: voice.level)
-                .animation(Self.spring, value: holding)
+            // your voice, as a soft halo (its own view: the level changes twenty times a second, and only it redraws)
+            Halo(voice: voice, holding: holding, still: still)
             // the hint's ring, filling a little now and then while it has never been held (nothing else is going on then)
             Circle()
                 .trim(from: 0, to: demo)
@@ -116,7 +111,7 @@ struct HoldToTalk: View {
                 .rotationEffect(.degrees(-90))
                 .frame(width: 60, height: 60)
                 .opacity(demo > 0 && downAt == nil ? 1 : 0)
-            PressLayer(scale: scale, charging: charge && !holding, chargeTime: chargeTime, ring: UIColor(Palette.accent), still: still) {
+            PressLayer(scale: scale, charging: charge && !holding, chargeTime: chargeTime, ring: UIColor(Palette.accent), still: still, key: [holding, still]) {
                 // both drawn from the start and crossed over, so nothing new is built the moment it starts listening
                 ZStack {
                     Image(systemName: "waveform")
@@ -347,28 +342,6 @@ struct HoldToTalk: View {
         .allowsHitTesting(false)
     }
 
-    /// What it has heard so far, on paper like the pet's own bubble; dots until the first word.
-    /// Once sent, the same card keeps the words and rises away with them.
-    private var heard: some View {
-        card(sent ?? (voice.heard.isEmpty ? "···" : voice.heard))
-            .opacity(sent != nil ? 1 : zone == .cancel ? 0.45 : 1 - 0.4 * near(.cancel))
-            .animation(Motion.fast, value: voice.heard)
-    }
-
-    private func card(_ text: String) -> some View {
-        Hug(maxWidth: 260) {
-            Text(text)
-                .font(.system(.subheadline, design: .rounded).weight(.semibold))
-                .foregroundStyle(Paper.ink)
-                .multilineTextAlignment(.center)
-                .lineLimit(4)
-                .contentTransition(.interpolate)
-        }
-            .padding(.horizontal, 14).padding(.vertical, 10)
-            .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Paper.card))
-            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(ChipPaper.rim, lineWidth: 1.5))
-    }
-
     /// The cross: grows as the finger comes up, fills when it is on it.
     private func corner(_ z: Zone, icon: String, name: LocalizedStringKey) -> some View {
         let on = zone == z
@@ -396,6 +369,56 @@ struct HoldToTalk: View {
         }
         .animation(Self.spring, value: on)
     }
+
+    /// What it has heard so far, on paper like the pet's own bubble; dots until the first word.
+    /// Once sent, the same card keeps the words and rises away with them.
+    private var heard: some View {
+        HeardCard(voice: voice, sent: sent)
+            .opacity(sent != nil ? 1 : zone == .cancel ? 0.45 : 1 - 0.4 * near(.cancel))
+    }
+}
+
+/// Your voice as a soft halo round the button while it listens. Reads the level itself, so the twenty-a-second
+/// changes redraw this circle and nothing else.
+private struct Halo: View {
+    let voice: VoiceInput
+    let holding: Bool
+    let still: Bool
+
+    var body: some View {
+        Circle()
+            .fill(Palette.accent.opacity(0.2))
+            .scaleEffect(holding ? (still ? 1.2 : 1.12 + voice.level * 0.5) : 0.7)
+            .opacity(holding ? 1 : 0)
+            .animation(.easeOut(duration: 0.12), value: voice.level)
+            .animation(HoldToTalk.spring, value: holding)
+    }
+}
+
+/// What it has heard so far, on paper like the pet's own bubble; dots until the first word. Reads the words itself,
+/// so each new word redraws only this card.
+private struct HeardCard: View {
+    let voice: VoiceInput
+    let sent: String?
+
+    var body: some View {
+        card(sent ?? (voice.heard.isEmpty ? "···" : voice.heard))
+            .animation(Motion.fast, value: voice.heard)
+    }
+
+    private func card(_ text: String) -> some View {
+        Hug(maxWidth: 260) {
+            Text(text)
+                .font(.system(.subheadline, design: .rounded).weight(.semibold))
+                .foregroundStyle(Paper.ink)
+                .multilineTextAlignment(.center)
+                .lineLimit(4)
+                .contentTransition(.interpolate)
+        }
+            .padding(.horizontal, 14).padding(.vertical, 10)
+            .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Paper.card))
+            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(ChipPaper.rim, lineWidth: 1.5))
+    }
 }
 
 /// The press, the swell and the ready ring of a button, animated by Core Animation (the render server), with SwiftUI
@@ -407,12 +430,18 @@ struct PressLayer<Content: View>: UIViewRepresentable {
     var chargeTime: Double
     var ring: UIColor
     var still: Bool
+    /// What the content depends on: it is handed over again only when this changes (handing it over makes the hosted
+    /// view rebuild, and the button is redrawn on every touch move and every word).
+    var key: AnyHashable
     @ViewBuilder var content: Content
 
-    func makeUIView(context: Context) -> Host { Host(AnyView(content)) }
+    func makeUIView(context: Context) -> Host { Host(AnyView(content), key: key) }
 
     func updateUIView(_ v: Host, context: Context) {
-        v.host.rootView = AnyView(content)
+        if v.key != key {
+            v.key = key
+            v.host.rootView = AnyView(content)
+        }
         v.ring.strokeColor = ring.resolvedColor(with: v.traitCollection).cgColor
         v.scale(to: scale, still: still)
         v.charge(charging, over: chargeTime)
@@ -426,8 +455,10 @@ struct PressLayer<Content: View>: UIViewRepresentable {
         private let face = UIView()
         private var scaled: CGFloat = 1
         private var charging = false
+        var key: AnyHashable
 
-        init(_ root: AnyView) {
+        init(_ root: AnyView, key: AnyHashable) {
+            self.key = key
             host = UIHostingController(rootView: root)
             super.init(frame: CGRect(x: 0, y: 0, width: 52, height: 52))
             host.sizingOptions = []
