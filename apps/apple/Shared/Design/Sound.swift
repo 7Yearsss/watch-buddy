@@ -41,7 +41,12 @@ private final class SoundBank {
         guard let p = players[sound] else { return }
         p.volume = volume
         p.currentTime = 0
-        p.play()
+        // a player that won't start (the microphone had the session in between) is made again once
+        if !p.play(), let url = Bundle.main.url(forResource: sound.rawValue, withExtension: "m4a"), let fresh = try? AVAudioPlayer(contentsOf: url) {
+            players[sound] = fresh
+            fresh.volume = volume
+            fresh.play()
+        }
     }
 }
 

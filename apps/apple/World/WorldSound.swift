@@ -63,8 +63,9 @@ final class WorldSound {
     private var interruption: NSObjectProtocol?
     private var ducking: NSObjectProtocol?
 
-    /// Posted with `true` while the microphone listens (VoiceInput), `false` after: the music and rain go quiet
-    /// underneath instead of stopping, and come back up.
+    /// Posted with `true` while the microphone listens (VoiceInput), `false` after: the music and rain fade right out
+    /// and come back up. Right out, not just down: listening switches the session to one the silent switch doesn't
+    /// mute, so on a silenced phone a quieter tune would suddenly be heard while everything else stays silent.
     nonisolated static let duck = Notification.Name("world.sound.duck")
     private var ducked = false
 
@@ -74,14 +75,20 @@ final class WorldSound {
         // Off the main thread: this comes while the microphone switches the audio session, and a player call then
         // waits on the audio daemon long enough to drop the talk button's frames.
         let players = Players(track: track, rain: rainLoop)
-        let volume = Self.musicVolume * (on ? 0.25 : 1)
+        let volume = on ? 0 : Self.musicVolume
         Self.mixer.async {
             if let t = players.track {
                 if !t.isPlaying { t.play() }
                 t.setVolume(volume, fadeDuration: on ? 0.25 : 0.8)
             }
-            if let r = players.rain, !r.isPlaying { r.play() }
+            if let r = players.rain {
+                if !r.isPlaying { r.play() }
+                // back up with the rain itself (rain() sets it every frame)
+                if on { r.setVolume(0, fadeDuration: 0.25) }
+            }
         }
+        // back from the microphone: the effects get fresh players, made in the island's own session again
+        if !on, enabled { OneShots.shared.renew(Self.common.map { "world-\($0)" }) }
     }
 
     /// The loops, handed to `mixer` (only touched there while ducking).
@@ -143,7 +150,7 @@ final class WorldSound {
             rainLoop?.volume = 0
             rainLoop?.play()
         }
-        rainLoop?.volume = Float(level * 0.35) * (ducked ? 0.25 : 1)
+        rainLoop?.volume = ducked ? 0 : Float(level * 0.35)
     }
 
     // MARK: music
@@ -178,7 +185,7 @@ final class WorldSound {
         p.numberOfLoops = -1
         p.volume = 0
         p.play()
-        p.setVolume(Self.musicVolume * (ducked ? 0.25 : 1), fadeDuration: 1.4)
+        p.setVolume(ducked ? 0 : Self.musicVolume, fadeDuration: 1.4)
         track = p
         lastTime = 0
         played = 0
@@ -226,6 +233,16 @@ private final class OneShots: @unchecked Sendable {
         }
     }
 
+    /// Drops every player and warms `files` again: after the microphone had the session, players made before it can
+    /// stay silent.
+    func renew(_ files: [String]) {
+        queue.async { [self] in
+            for p in pools.values.joined() where p.isPlaying { p.stop() }
+            pools = [:]
+        }
+        warm(files)
+    }
+
     func play(_ file: String, volume: Float, rate: Float) {
         queue.async { [self] in
             _ = Self.session
@@ -243,7 +260,13 @@ private final class OneShots: @unchecked Sendable {
             p.volume = volume
             p.rate = rate
             p.currentTime = 0
-            p.play()
+            // one that won't start (the session changed under it) is made again once
+            if !p.play(), let fresh = Self.make(file) {
+                pools[file] = (pools[file] ?? []).filter { $0 !== p } + [fresh]
+                fresh.volume = volume
+                fresh.rate = rate
+                fresh.play()
+            }
         }
     }
 

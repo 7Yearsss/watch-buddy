@@ -36,6 +36,14 @@ enum Babble {
         node.stop()
     }
 
+    /// After the microphone had the audio session: the engine is stopped, so the next line starts it afresh in the
+    /// island's session (one kept running through the switch can stay silent).
+    static func reset() {
+        guard wired else { return }
+        node.stop()
+        engine.stop()
+    }
+
     private static func wire() -> Bool {
         if !wired {
             try? AVAudioSession.sharedInstance().setCategory(.ambient, options: .mixWithOthers)

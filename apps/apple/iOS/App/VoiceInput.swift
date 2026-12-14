@@ -89,8 +89,9 @@ final class VoiceInput {
         audio.async {
             s.stop()
             restoreAudio()
-            // the music comes back up once the session is the island's again
+            // the music comes back up once the session is the island's again, and the pet's voice starts afresh in it
             NotificationCenter.default.post(name: WorldSound.duck, object: false)
+            Task { @MainActor in Babble.reset() }
         }
     }
 
@@ -107,9 +108,18 @@ final class VoiceInput {
     }
 
     /// Back to the island's own sound: quiet, mixing with whatever else plays (Babble, WorldSound).
+    /// The session can still be busy the moment the microphone lets go: tried again a little later, up to three times.
     nonisolated private static func restoreAudio() {
-        try? AVAudioSession.sharedInstance().setCategory(.ambient, options: .mixWithOthers)
-        try? AVAudioSession.sharedInstance().setActive(true)
+        let session = AVAudioSession.sharedInstance()
+        for attempt in 0..<3 {
+            do {
+                try session.setCategory(.ambient, options: .mixWithOthers)
+                try session.setActive(true)
+                return
+            } catch {
+                if attempt < 2 { Thread.sleep(forTimeInterval: 0.15) }
+            }
+        }
     }
 }
 
