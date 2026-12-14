@@ -172,6 +172,14 @@ export const WorldView = z
       .openapi({ description: "Landmarks (docs/design/39 §3): buy with the world action buy, item landmark-<id>; the body lights them" }),
     spots: z.array(z.object({ spot: z.string(), items: z.array(z.string()), open: z.boolean() })).optional().openapi({ description: "Newer servers only. The four places to set things out for visitors (fire, pond, garden, rock), what's there, and whether the world has grown to it" }),
     beans: z.number().int().optional().openapi({ description: "Heartbeat beans to spend in the shop" }),
+    forage: z
+      .object({
+        every: z.number().int().openapi({ description: "Steps per drop" }),
+        max: z.number().int().openapi({ description: "Drops a day at most" }),
+        finds: z.array(z.object({ item: z.string(), n: z.number().int() })).openapi({ description: "Today's drops picked up so far, in order; item \"bean\" is n beans" }),
+      })
+      .optional()
+      .openapi({ description: "Newer servers only. Walking drops (docs/design/53): one every `every` steps today, picked up with the world action forage" }),
     hearts: z.array(z.object({ species: z.string(), n: z.number().int() })).optional().openapi({ description: "Hearts from visits per species; three befriend it" }),
     visits: z
       .array(z.object({ species: z.string(), spot: z.string(), hour: z.number(), shiny: z.boolean(), date: z.string(), ate: z.string().nullable(), took: z.string().nullable().optional().openapi({ description: "The keepsake from its home it came for" }), beans: z.number().int(), item: z.string().nullable() }))
@@ -296,7 +304,7 @@ export const WorldView = z
 
 export const WorldActionBody = z
   .object({
-    action: z.enum(["dig", "place", "pickup", "plant", "harvest", "eat", "set", "unset", "buy", "furnish", "move", "stow", "pet", "bathe", "drink", "go", "recall", "claim", "travel", "mail", "home", "greet", "gather", "reel", "sell", "sow"]),
+    action: z.enum(["dig", "place", "pickup", "plant", "harvest", "eat", "set", "unset", "buy", "furnish", "move", "stow", "pet", "bathe", "drink", "go", "recall", "claim", "travel", "mail", "home", "greet", "gather", "reel", "sell", "sow", "forage"]),
     kind: z.enum(["work", "study"]).optional().openapi({ description: "Going out to work or to a class (go)" }),
     job: z.string().max(20).optional().openapi({ description: "The job or the class (go)" }),
     hours: z.number().int().optional().openapi({ description: "How long a job (go)" }),
@@ -310,7 +318,7 @@ export const WorldActionBody = z
     y: z.number().optional(),
     id: z.number().int().optional(),
     plot: z.number().int().optional(),
-    todaySteps: z.number().min(0).optional().openapi({ description: "Steps so far today (plant, harvest, go, recall, claim, travel, mail)" }),
+    todaySteps: z.number().min(0).optional().openapi({ description: "Steps so far today (plant, harvest, go, recall, claim, travel, mail, forage)" }),
   })
   .openapi("WorldActionBody");
 

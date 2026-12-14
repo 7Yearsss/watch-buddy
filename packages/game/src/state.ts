@@ -1375,6 +1375,14 @@ export interface WorldState {
   /** Last night's line at the pond (fishing.ts), and the fish caught so far, one of each, in the room's tank. */
   rod?: Rod | null;
   tank?: string[];
+  /** Walking drops (docs/design/53): what it has picked up on the way today, in order. */
+  foraged?: { date: string; finds: Find[] };
+}
+
+/** One walking drop: an item into the pocket, or beans (`item` "bean", `n` of them). */
+export interface Find {
+  item: string;
+  n: number;
 }
 
 /** What mounds turn up (seeds twice as often: they're what the garden needs). */
@@ -1411,6 +1419,30 @@ const WORLD_W = 260;
 const WORLD_H = 560;
 /** More than anyone walks in a day; today's count comes from the phone. */
 const TODAY_STEPS_MAX = 100_000;
+
+/**
+ * Walking drops (docs/design/53): every FORAGE_EVERY steps today it picks something up on the way, up to FORAGE_MAX a
+ * day. What each one is follows from the user, the day and its number (the same walk always finds the same things).
+ * Mostly the mounds' little finds; now and then a few beans, rarely honey or a handful of beans.
+ */
+export const FORAGE_EVERY = 1000;
+export const FORAGE_MAX = 10;
+const FORAGE_TABLE: [string, number, number][] = [
+  ["seed", 1, 24], ["berry", 1, 15], ["clover", 1, 12], ["shell", 1, 12], ["acorn", 1, 12], ["star", 1, 8],
+  ["bean", 2, 13], ["honey", 1, 3], ["bean", 5, 1],
+];
+const FORAGE_WEIGHT = FORAGE_TABLE.reduce((n, [, , w]) => n + w, 0);
+export function forageFind(s: GameState, i: number): Find {
+  let roll = hashStr(`${s.userId}:${s.today}:forage:${i}`) % FORAGE_WEIGHT;
+  for (const [item, n, w] of FORAGE_TABLE) {
+    if (roll < w) return { item, n };
+    roll -= w;
+  }
+  return { item: "seed", n: 1 };
+}
+export const foragedToday = (s: GameState): Find[] => (s.world.foraged?.date === s.today ? s.world.foraged.finds : []);
+/** How many drops today's steps have earned so far. */
+export const forageEarned = (todaySteps: number) => Math.min(FORAGE_MAX, Math.floor(Math.max(0, Math.min(TODAY_STEPS_MAX, todaySteps)) / FORAGE_EVERY));
 
 export const newWorld = (): WorldState => ({ pocket: {}, placed: [], plots: Array.from({ length: PLOTS }, () => null), dug: { date: "", spots: [] }, nextId: 1, spots: { pond: ["blanket"] }, beans: 0, hearts: {}, visits: { date: "", list: [] }, outing: null, back: null, courses: {} });
 
@@ -1626,7 +1658,8 @@ export type WorldAction =
   | { action: "gather"; land: string }
   | { action: "reel" }
   | { action: "sell" }
-  | { action: "sow"; item: string };
+  | { action: "sow"; item: string }
+  | { action: "forage"; todaySteps: number };
 
 /** One thing done in the world at `now` (ms). Throws WorldRefusal when it can't be (nothing there, pocket empty, not ripe…). */
 export function worldAct(prev: GameState, a: WorldAction, now = Date.now()): GameState {
@@ -1714,6 +1747,21 @@ export function worldAct(prev: GameState, a: WorldAction, now = Date.now()): Gam
     case "bathe":
       bumpNeeds(s, now, { clean: 100 });
       break;
+    case "forage": {
+      // Walking drops (docs/design/53): everything the steps since the last pick-up have earned, at once.
+      const had = foragedToday(s);
+      const earned = forageEarned(a.todaySteps);
+      if (earned <= had.length) throw new WorldRefusal("nothing_there");
+      const finds = [...had];
+      for (let i = had.length; i < earned; i++) {
+        const f = forageFind(s, i);
+        if (f.item === "bean") w.beans += f.n;
+        else for (let k = 0; k < f.n; k++) give(f.item);
+        finds.push(f);
+      }
+      w.foraged = { date: s.today, finds };
+      break;
+    }
     case "drink": {
       // A cup of water with it (docs/design/48, H): a little mood each, and the first few water the garden too (the
       // crops get on by WATER_STEPS of walking). Never more than CUPS_MAX a day: drinking more gives nothing more.

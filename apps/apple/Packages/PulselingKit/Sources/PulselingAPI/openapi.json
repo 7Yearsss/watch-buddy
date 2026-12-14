@@ -3165,6 +3165,44 @@
             "type": "integer",
             "description": "Heartbeat beans to spend in the shop"
           },
+          "forage": {
+            "type": "object",
+            "properties": {
+              "every": {
+                "type": "integer",
+                "description": "Steps per drop"
+              },
+              "max": {
+                "type": "integer",
+                "description": "Drops a day at most"
+              },
+              "finds": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "item": {
+                      "type": "string"
+                    },
+                    "n": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "item",
+                    "n"
+                  ]
+                },
+                "description": "Today's drops picked up so far, in order; item \"bean\" is n beans"
+              }
+            },
+            "required": [
+              "every",
+              "max",
+              "finds"
+            ],
+            "description": "Newer servers only. Walking drops (docs/design/53): one every `every` steps today, picked up with the world action forage"
+          },
           "hearts": {
             "type": "array",
             "items": {
@@ -4094,7 +4132,8 @@
               "gather",
               "reel",
               "sell",
-              "sow"
+              "sow",
+              "forage"
             ]
           },
           "kind": {
@@ -4164,7 +4203,7 @@
           "todaySteps": {
             "type": "number",
             "minimum": 0,
-            "description": "Steps so far today (plant, harvest, go, recall, claim, travel, mail)"
+            "description": "Steps so far today (plant, harvest, go, recall, claim, travel, mail, forage)"
           }
         },
         "required": [

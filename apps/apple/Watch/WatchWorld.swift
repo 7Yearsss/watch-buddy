@@ -90,6 +90,20 @@ struct WatchWorldPage: View {
                 .transition(.scale.combined(with: .opacity))
             }
         }
+        // walking drops (docs/design/53): the bag of what it picked up on the way
+        .overlay(alignment: .topTrailing) {
+            if model.dropsReady > 0, !dimmed, model.picked.isEmpty {
+                WalkBag(count: model.dropsReady, busy: model.foraging) { Task { await model.forage() } }
+                    .padding(.trailing, 4)
+                    .transition(.scale.combined(with: .opacity))
+            }
+        }
+        .overlay {
+            if !model.picked.isEmpty {
+                WalkReveal(finds: model.picked) { withAnimation(.smooth(duration: 0.25)) { model.picked = [] } }
+                    .transition(.opacity)
+            }
+        }
         .overlay(alignment: .top) {
             if let o = model.view?.world?.outing, !dimmed {
                 OutingTimer(kind: o.kind.rawValue, id: o.id, start: o.start, end: o.end)
@@ -113,6 +127,7 @@ struct WatchWorldPage: View {
         }
         .animation(.smooth(duration: 0.4), value: dimmed)
         .animation(.smooth(duration: 0.35), value: model.sitting)
+        .animation(.smooth(duration: 0.3), value: model.dropsReady > 0)
         .animation(.smooth(duration: 0.35), value: model.view?.world?.outing != nil)
         .sensoryFeedback(.impact(weight: .light), trigger: hopped)
         .onAppear(perform: setUp)
@@ -125,7 +140,14 @@ struct WatchWorldPage: View {
         .onChange(of: reduceMotion) { _, on in engine?.reduceMotion = on }
         .onChange(of: scenePhase) { _, p in if p != .active { engine?.pause() } }
         .onDisappear { engine?.pause() }
-        .task { await model.refreshSteps() }
+        // steps keep up while it's looked at, so the bag fills as you walk
+        .task(id: scenePhase) {
+            guard scenePhase == .active else { return }
+            while !Task.isCancelled {
+                await model.refreshSteps()
+                try? await Task.sleep(for: .seconds(30))
+            }
+        }
         .navigationTitle(model.glance.petName.map { Text(verbatim: $0) } ?? Text("第 \(model.glance.dayNumber) 天"))
         .containerBackground(Color(cgColor: WorldMap.Theme(season: WorldEngine.season(.now)).grass).gradient, for: .tabView)
     }

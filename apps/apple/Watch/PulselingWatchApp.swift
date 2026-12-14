@@ -46,6 +46,7 @@ final class WatchDelegate: NSObject, WKApplicationDelegate {
     func applicationDidFinishLaunching() {
         guard !UserDefaults.standard.bool(forKey: "demo") else { return }
         WorkoutWatcher.shared.startObserving()
+        StepWatcher.shared.startObserving()
     }
 }
 
@@ -68,6 +69,10 @@ final class WatchModel {
     var squad: SquadView?
     /// A call in flight (the fight button shows a spinner).
     var busy = false
+    /// What just came out of the walking bag (docs/design/53), while it's on show.
+    var picked: [WalkFind] = []
+    /// Taking the bag's contents right now.
+    var foraging = false
     /// Sat all this hour so far (after :40, 9:00–21:00): the pet stretches and asks you up.
     var sitting = false
     /// Steps since midnight, read on the watch (the wish's progress; never uploaded).
@@ -222,6 +227,27 @@ final class WatchModel {
         return out.spar
     }
 
+    /// Walking drops waiting (docs/design/53): what today's steps have earned past what's been picked up.
+    var dropsReady: Int {
+        guard let f = view?.world?.forage, let steps = stepsSoFar, f.every > 0 else { return 0 }
+        return max(0, min(f.max, Int(steps) / f.every) - f.finds.count)
+    }
+
+    /// Take everything in the bag; the finds come out on show.
+    func forage() async {
+        guard dropsReady > 0, !foraging, let steps = stepsSoFar else { return }
+        let before = view?.world?.forage?.finds.count ?? 0
+        foraging = true
+        defer { foraging = false }
+        guard let next = try? await service.world(.forage(todaySteps: steps)) else {
+            await fetchGame()
+            return
+        }
+        apply(next)
+        let finds = (next.world?.forage?.finds ?? []).enumerated().dropFirst(before).map { WalkFind(id: $0.offset, item: $0.element.item, n: $0.element.n) }
+        withAnimation(.smooth(duration: 0.25)) { picked = finds }
+    }
+
     /// Feed one snack from the wrist; the count drops at once.
     func feedSnack() async {
         guard let v = view, v.feedsLeft > 0 else { return }
@@ -345,6 +371,7 @@ final class WatchModel {
 
     private func apply(_ next: PetView) {
         view = next
+        WalkDrops.remember(next)
         glance = Glance(next)
         if let today { glance.setStimulus(today, date: today.date) }
         try? store.save(glance)

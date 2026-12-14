@@ -44,6 +44,8 @@ public enum WorldAction: Equatable, Sendable {
     case bathe
     /// A cup of water with it (docs/design/48, H).
     case drink
+    /// Walking drops (docs/design/53): pick up everything today's steps have earned so far.
+    case forage(todaySteps: Double)
     /// Out from the notice board to work or to a class, called back early, or home at its time.
     case goOut(kind: String, job: String, hours: Int, todaySteps: Double, lunch: String? = nil)
     case recall(todaySteps: Double)
@@ -67,6 +69,7 @@ public enum WorldAction: Equatable, Sendable {
         case .stroke: "pet"
         case .bathe: "bathe"
         case .drink: "drink"
+        case .forage: "forage"
         case .goOut: "go"
         case .recall: "recall"
         case .claim: "claim"
@@ -700,7 +703,7 @@ public struct PulselingService: Sendable {
         case .goOut(let kind, let job, let hours, let steps, let lunch):
             json["kind"] = kind; json["job"] = job; json["hours"] = hours; json["todaySteps"] = max(0, steps)
             if let lunch { json["lunch"] = lunch }
-        case .recall(let steps), .claim(let steps), .mail(let steps): json["todaySteps"] = max(0, steps)
+        case .recall(let steps), .claim(let steps), .mail(let steps), .forage(let steps): json["todaySteps"] = max(0, steps)
         case .travel(let dest, let steps): json["dest"] = dest; json["todaySteps"] = max(0, steps)
         case .home, .reel, .sell: break
         case .greet(let land, let species): json["dest"] = land; json["item"] = species
