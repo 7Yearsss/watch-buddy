@@ -50,11 +50,11 @@
 >
 > Account deletion: Settings › hold "Delete all data". Data export: Settings › Export my data. Privacy policy, terms and help are linked at the bottom of Settings.
 >
-> Plus (auto-renewable subscription) unlocks typed chat with the pet and extra items; restore purchases is on the subscription sheet.
+> Plus (auto-renewable subscription) unlocks: chat without the free daily limit, a weekly letter written by the pet, a monthly report and a year's story (Pet page), the month and three-month views and trends on the Data page (free shows the week), one streak-freeze card and one piece of furniture each month. Restore purchases is on the subscription sheet.
 
 ## 提交前还要做的
 
 - [ ] 联系邮箱：换掉帮助页里的 GitHub Issues（`apps/server/src/legal.ts` 的 `SUPPORT_CONTACT`）
 - [ ] 真机录一段 1 分钟的视频（孵化、小岛、手账、设置里的删除），审核问到时附上
-- [ ] Plus 的权益要和订阅页写的一致，没有“即将上线”的空权益（2.1 / 3.1.2）
+- [x] Plus 的权益要和订阅页写的一致，没有“即将上线”的空权益（2.1 / 3.1.2）：七条都在代码里接上了（2026-12-14 核对；“全部历史和趋势”= 数据页月和 3 个月视图及趋势），真机上还要逐条点一遍
 - [ ] 用 Xcode 当前要求的 SDK 打包（CI 已用最新 Xcode）

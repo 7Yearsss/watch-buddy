@@ -59,7 +59,7 @@ struct DataScreen: View {
                                 if i > 0 { Divider().overlay(Tone.muted.opacity(0.15)).padding(.vertical, 12) }
                                 let series = MetricSeries(kind, view: view)
                                 NavigationLink {
-                                    MetricDetail(series: series)
+                                    MetricDetail(series: series, model: model)
                                         .environment(\.inJournal, inJournal)
                                         .navigationTransition(.zoom(sourceID: kind, in: zoom))
                                 } label: {

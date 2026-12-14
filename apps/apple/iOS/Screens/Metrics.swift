@@ -371,6 +371,9 @@ struct MetricTile: View {
 /// before.
 struct MetricDetail: View {
     let series: MetricSeries
+    /// For the Plus line: free shows the week, Plus the month, three months and the trend (docs/design/06, "全部历史和
+    /// 趋势"). Without a model (previews) everything is open.
+    var model: AppModel? = nil
 
     enum Span: Int, CaseIterable, Identifiable {
         case week = 7, month = 28, quarter = 84
@@ -386,8 +389,13 @@ struct MetricDetail: View {
 
     @State private var span = Span.week
     @State private var selected: Date?
+    @State private var plusShown = false
     @Environment(\.inJournal) private var inJournal
     @Environment(\.colorScheme) private var colorScheme
+
+    private var open: Bool { model.map { $0.account?.plus == true || $0.demo } ?? true }
+    /// A span beyond the week, without Plus: drawn blurred under a Plus button.
+    private var locked: Bool { !open && span != .week }
 
     private var days: [MetricSeries.Day] { Array(series.days.suffix(span.rawValue)) }
     private var unit: Calendar.Component { span == .quarter ? .weekOfYear : .day }
@@ -424,7 +432,7 @@ struct MetricDetail: View {
                             if picked != nil { Text(span == .quarter ? LocalizedStringKey("周均") : "当天") } else { Text("日均") }
                         }
                         .font(.caption.weight(.bold)).foregroundStyle(Tone.muted)
-                        MetricNumber(kind: kind, value: picked == nil ? mean : picked?.value, size: 34)
+                        MetricNumber(kind: kind, value: locked ? nil : picked == nil ? mean : picked?.value, size: 34)
                         Group {
                             if let p = picked {
                                 Text(p.date, format: .dateTime.year().month(.defaultDigits).day())
@@ -438,10 +446,28 @@ struct MetricDetail: View {
                     MetricBars(kind: kind, bars: bars, band: series.band, goal: series.goal, unit: unit, selected: $selected)
                         .frame(height: 220)
                         .sensoryFeedback(.selection, trigger: picked)
+                        .blur(radius: locked ? 10 : 0)
+                        .allowsHitTesting(!locked)
+                        .overlay {
+                            if locked {
+                                Button { plusShown = true } label: {
+                                    Label("Plus", systemImage: "lock.fill")
+                                        .font(.subheadline.weight(.bold))
+                                        .padding(.horizontal, 16).padding(.vertical, 10)
+                                        .background(Capsule().fill(series.kind.tint(inJournal)))
+                                        .foregroundStyle(.white)
+                                }
+                                .buttonStyle(PressScale())
+                                .transition(.opacity.combined(with: .scale(scale: 0.9)))
+                            }
+                        }
                 }
                 .surface()
 
-                stats(mean: mean).surface()
+                stats(mean: mean)
+                    .blur(radius: locked ? 6 : 0)
+                    .accessibilityHidden(locked)
+                    .surface()
 
                 if let band = series.band {
                     HStack {
@@ -468,6 +494,7 @@ struct MetricDetail: View {
         .background(inJournal ? Paper.sheet : Palette.bg)
         .foregroundStyle(Tone.ink)
         .environment(\.colorScheme, inJournal ? .light : colorScheme)
+        .sheet(isPresented: $plusShown) { if let model { PlusSheet(model: model) } }
         .navigationTitle(Text(kind.name))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -491,7 +518,7 @@ struct MetricDetail: View {
             if let met {
                 cell(kind.goalName, String(localized: "\(met)/\(values.count) 天"))
             }
-            if let t = series.trend {
+            if open, let t = series.trend {
                 cell("近 4 周", "\(t >= 0 ? "↑" : "↓") \(Int((abs(t) * 100).rounded()))%")
             }
         }
