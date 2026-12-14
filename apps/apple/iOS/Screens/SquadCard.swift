@@ -21,23 +21,15 @@ struct SquadCard: View {
             SectionHeader(title: "小队")
             ForEach(squad.invites, id: \.squadId) { inv in
                 HStack(spacing: 12) {
-                    PetFigure(look: .pet(starter: inv.starter, stage: inv.stage, variant: inv.variant, shiny: false), size: 52)
+                    PetFigure(look: .pet(starter: inv.starter, stage: inv.stage, variant: inv.form ?? inv.variant, shiny: false), size: 52)
                         .conditionalEffect(.repeat(.jump(height: 10), every: 3.2), condition: !reduceMotion)
                         .frame(width: 60, height: 60)
                         .background(Palette.type(inv.starter).opacity(0.16), in: .circle)
                     Text(inv.fromName).font(.headline).lineLimit(1)
-                    Image(systemName: "person.2.fill").foregroundStyle(Tone.muted)
+                    PixelIcon(name: "Invite", size: 22)
                     Spacer(minLength: 4)
-                    Button { Task { await model.declineSquad(inv.squadId) } } label: {
-                        Image(systemName: "xmark").font(.headline).frame(width: 44, height: 44)
-                    }
-                    .buttonStyle(.plain).foregroundStyle(Tone.muted).background(Tone.chip, in: .circle)
-                    .accessibilityLabel(Text("不了"))
-                    Button { Task { await model.joinSquad(inv.squadId) } } label: {
-                        Image(systemName: "checkmark").font(.headline).frame(width: 44, height: 44)
-                    }
-                    .buttonStyle(.plain).foregroundStyle(.white).background(Palette.good.gradient, in: .circle)
-                    .accessibilityLabel(Text("加入"))
+                    inviteButton(squadID: inv.squadId, join: false)
+                    inviteButton(squadID: inv.squadId, join: true)
                 }
                 .disabled(model.busy == "squad-join" || model.busy == "squad-decline")
                 .surface(padding: 12)
@@ -53,6 +45,31 @@ struct SquadCard: View {
         .animation(Motion.slow, value: squad.squad?.members.count)
         .animation(Motion.slow, value: squad.invites.count)
         .sensoryFeedback(.success, trigger: squad.squad?.id) { old, new in old == nil && new != nil }
+    }
+
+    /// The decline (a cross) or join (a tick) button of an invite. Its own function so the body stays quick to type-check.
+    private func inviteButton(squadID: String, join: Bool) -> some View {
+        Button { Task { if join { await model.joinSquad(squadID) } else { await model.declineSquad(squadID) } } } label: {
+            PixelGlyph(kind: join ? .check : .cross, color: join ? Color.white : Palette.muted, size: 16).frame(width: 44, height: 44)
+        }
+        .buttonStyle(.plain)
+        .background { Circle().fill(join ? AnyShapeStyle(Palette.good.gradient) : AnyShapeStyle(Tone.chip)) }
+        .accessibilityLabel(join ? Text("加入") : Text("不了"))
+    }
+
+    /// The chest button once the boss is down: a gold coin until taken, then the charm.
+    private func claimButton(claimed: Bool) -> some View {
+        Button { Task { await model.claimSquad() } } label: {
+            PixelIcon(name: claimed ? "Amulet" : "Money", size: 30)
+                .frame(maxWidth: .infinity, minHeight: 52)
+        }
+        .mainButton()
+        .tint(Color(red: 0.96, green: 0.72, blue: 0.25))
+        .disabled(claimed || model.busy == "squad-claim")
+        .changeEffect(.spray(origin: .center) { PixelGlyph(kind: .star, color: ItemLook.gold, size: 16) }, value: claimed, isEnabled: claimed && !reduceMotion)
+        .sound(.chest, trigger: claimed)
+        .accessibilityLabel(claimed ? Text("已领取") : Text("领取"))
+        .transition(.scale(scale: 0.9).combined(with: .opacity))
     }
 
     private var boss: some View {
@@ -87,8 +104,8 @@ struct SquadCard: View {
             }
             .frame(height: 240)
 
-            let filled: [Slot] = s.members.map { Slot(id: $0.id, look: .pet(starter: $0.starter, stage: $0.stage, variant: $0.variant, shiny: false), topper: $0.topper, inToday: $0.inToday, me: $0.me, pending: false) }
-                + s.pending.map { Slot(id: $0.id, look: .pet(starter: $0.starter, stage: $0.stage, variant: $0.variant, shiny: false), inToday: false, me: false, pending: true) }
+            let filled: [Slot] = s.members.map { Slot(id: $0.id, look: .pet(starter: $0.starter, stage: $0.stage, variant: $0.form ?? $0.variant, shiny: false), topper: $0.topper, inToday: $0.inToday, me: $0.me, pending: false) }
+                + s.pending.map { Slot(id: $0.id, look: .pet(starter: $0.starter, stage: $0.stage, variant: $0.form ?? $0.variant, shiny: false), inToday: false, me: false, pending: true) }
             // The members already stand in the arena; here only the invited and the empty seats.
             if filled.count < 3 || !s.pending.isEmpty {
                 slots(filled, showMembers: false)
@@ -109,19 +126,7 @@ struct SquadCard: View {
             .accessibilityLabel(Text("\(s.mine.reduce(0, +))"))
 
             if s.cleared {
-                Button { Task { await model.claimSquad() } } label: {
-                    Image(systemName: s.claimed ? "flag.checkered" : "gift.fill")
-                        .font(.title2.weight(.bold))
-                        .frame(maxWidth: .infinity, minHeight: 52)
-                        .contentTransition(.symbolEffect(.replace))
-                }
-                .mainButton()
-                .tint(Color(red: 0.96, green: 0.72, blue: 0.25))
-                .disabled(s.claimed || model.busy == "squad-claim")
-                .changeEffect(.spray(origin: .center) { Image(systemName: "star.fill").foregroundStyle(.yellow) }, value: s.claimed, isEnabled: s.claimed && !reduceMotion)
-                .sound(.chest, trigger: s.claimed)
-                .accessibilityLabel(s.claimed ? Text("已领取") : Text("领取"))
-                .transition(.scale(scale: 0.9).combined(with: .opacity))
+                claimButton(claimed: s.claimed)
             }
         }
         .animation(Motion.pop, value: s.cleared)
@@ -144,7 +149,7 @@ struct SquadCard: View {
             ForEach(Array(s.members.enumerated()), id: \.element.id) { i, m in
                 let awake = m.inToday
                 VStack(spacing: -4) {
-                    PetFigure(look: .pet(starter: m.starter, stage: m.stage, variant: m.variant, shiny: false), size: 60, action: s.cleared ? .happy : awake ? .idle : .sleep)
+                    PetFigure(look: .pet(starter: m.starter, stage: m.stage, variant: m.form ?? m.variant, shiny: false), size: 60, action: s.cleared ? .happy : awake ? .idle : .sleep)
                         .topper(m.topper, size: 60)
                         .opacity(awake || s.cleared ? 1 : 0.7)
                         .phaseAnimator([0.0, -4.0]) { [reduceMotion] content, y in
@@ -215,7 +220,7 @@ struct SquadCard: View {
                     .overlay(Circle().stroke(m.inToday ? Palette.good : .clear, lineWidth: 3))
                     .overlay(alignment: .bottomTrailing) {
                         if m.me { Circle().fill(Palette.accent).frame(width: 12, height: 12).overlay(Circle().stroke(Tone.card, lineWidth: 2)) }
-                        if m.pending { Image(systemName: "hourglass").font(.caption.weight(.bold)).foregroundStyle(Tone.muted) }
+                        if m.pending { PixelGlyph(kind: .question, color: Palette.muted, size: 12) }
                     }
                     .transition(.movingParts.pop(Palette.good))
             }
@@ -225,7 +230,7 @@ struct SquadCard: View {
                         Button(f.name) { Task { await model.inviteToSquad(f.id) } }
                     }
                 } label: {
-                    Image(systemName: "plus").font(.title3.weight(.bold))
+                    PixelGlyph(kind: .plus, color: Palette.muted, size: 20)
                         .frame(width: 64, height: 64)
                         .foregroundStyle(Tone.muted)
                         .overlay(Circle().strokeBorder(style: StrokeStyle(lineWidth: 1.5, dash: [5, 4])).foregroundStyle(Palette.faint))

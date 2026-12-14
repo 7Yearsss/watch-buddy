@@ -34,6 +34,10 @@ packages:
     url: https://github.com/twostraws/Inferno
     # Pinned to a commit: the newest tag (1.1.0) predates the package manifest, so it can't be used as a package.
     revision: a40c7a0bdec03aae1bd0b96c41d6a75451bafd2c
+  # Product analytics (MIT): where people get stuck and where they leave (iOS/App/Analytics.swift, docs/design/22).
+  PostHog:
+    url: https://github.com/PostHog/posthog-ios
+    from: 4.2.9
 
 targets:
   Pulseling:
@@ -50,11 +54,13 @@ targets:
         type: folder
         optional: true
       - path: WidgetKitShared/BossActivity.swift
+      - path: WidgetKitShared/CompanionActivity.swift
     dependencies:
       - package: PulselingKit
       - package: Vortex
       - package: Pow
       - package: Inferno
+      - package: PostHog
       - target: PulselingWatch
       - target: PulselingPhoneWidgets
     info:
@@ -79,15 +85,18 @@ targets:
         CFBundleURLTypes:
           - CFBundleURLName: $(PRODUCT_BUNDLE_IDENTIFIER)
             CFBundleURLSchemes: [pulseling]
-        NSHealthShareUsageDescription: "Pulseling 只读取步数、睡眠、心率和运动记录，用来养你的宠物。不会写入，也不会上传原始记录。"
+        NSHealthShareUsageDescription: "Pulseling 读取步数、睡眠、心率、运动、日照、正念，以及你打开后才读的经期记录，用来养你的宠物。不会写入，原始记录不上传；经期只上传\"轻松日\"这一项。"
         NSHealthUpdateUsageDescription: "Pulseling 不会写入健康数据。"
         NSLocationWhenInUseUsageDescription: "只用来看你那里是晴天还是下雨，位置不会上传。"
+        NSMicrophoneUsageDescription: "按下话筒时听你说话，转成字放进对话框；声音不保存、不上传。"
+        NSSpeechRecognitionUsageDescription: "在手机上把你说的话转成字，放进和宠物的对话框；只在手机上识别，不上传。"
         NSLocationDefaultAccuracyReduced: true
         NSLocalNetworkUsageDescription: "在身边的朋友打开加好友页时，互相看见对方的宠物。"
         NSBonjourServices: [_pulseling-fr._tcp, _pulseling-fr._udp]
         # Only HTTPS through the system: exempt, so TestFlight doesn't ask the export-compliance question per build.
         ITSAppUsesNonExemptEncryption: false
         PulselingAppGroup: group.$(BUNDLE_PREFIX).shared
+        PostHogKey: $(POSTHOG_KEY)
     entitlements:
       path: iOS/Pulseling.entitlements
       properties:
@@ -131,9 +140,8 @@ targets:
         CFBundleDisplayName: Pulseling
         WKApplication: true
         WKCompanionAppBundleIdentifier: $(BUNDLE_PREFIX)
-        NSHealthShareUsageDescription: "手表只读取今天的步数、站立、静息心率和最新的运动记录：显示心愿进度，坐久了叫你起来，抱着它时按你的心跳跳动，运动完让宠物欢呼。"
-        # App Store upload validation requires this whenever HealthKit is entitled, even though nothing is written.
-        NSHealthUpdateUsageDescription: "Pulseling 不会写入健康数据。"
+        NSHealthShareUsageDescription: "手表只读取步数、站立、活动能量、爬楼、睡眠、心率和运动记录：把今天和昨晚跟你平常比一比，显示心愿进度，坐久了叫你起来，运动完让宠物欢呼。只在做完一分钟呼吸时写入一条正念记录，不会上传原始记录。"
+        NSHealthUpdateUsageDescription: "只在你在手表上做完一分钟呼吸时，写入一条正念记录。"
         ITSAppUsesNonExemptEncryption: false
         PulselingAppGroup: group.$(BUNDLE_PREFIX).shared
     entitlements:

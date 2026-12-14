@@ -30,5 +30,5 @@ GitHub → Actions → apple → Run workflow → 勾上 testflight → Run。�
 
 ## 真机上要先做的
 
-- **服务器重新部署**：送礼、喂零食、天气、头饰等新接口在线上还没有，见 `server-deploy-needed` 备忘里"一次部署全部"那三步。
+- **服务器跟上 App**：App 用到的新接口要先上线。在 `apps/server` 里 `pnpm deploy`（先迁移线上数据库再发布），活动配置有改动时再 `pnpm publish-config config/<文件>.json --remote`。需要先 `npx wrangler login`，或设置 `CLOUDFLARE_API_TOKEN`。
 - **真机才能测的**：健康数据、手表配对、手腕震动、通知和睡前提醒、附近加好友雷达、换新手机保留宠物（iCloud 钥匙串）、Siri、控制中心按钮、桌面小组件、灵动岛。

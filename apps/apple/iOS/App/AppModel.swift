@@ -25,42 +25,60 @@ final class AppModel {
             if view.usualBedtime != oldValue?.usualBedtime || view.petName != oldValue?.petName {
                 Task { await BedtimeNudge.update(view) }
             }
+            if view.display.evolution.eta?.days != oldValue?.display.evolution.eta?.days {
+                Task { await EvolutionNudge.update(view) }
+            }
             // Its rarity went up with this answer: play it (unless a bigger moment is already on screen).
             if let before = oldValue?.display.rarityStars, view.display.rarityStars > before, ceremony == nil {
                 ceremony = .rarity(look: .init(view.display), from: before, to: view.display.rarityStars)
             }
             DaySync.note(view)
             BossLive.update(view)
-            var glance = Glance(view)
-            // An event's festive topper reaches the watch and the widgets too, unless one is picked.
-            if glance.topper == nil { glance.topper = events.first { $0.isOn(Self.dayString(.now)) && $0.topper != nil }?.topper }
-            // The phone's own widgets read the same glance from the App Group.
-            try? GlanceStore(appGroup: AppInfo.appGroup).save(glance)
-            WidgetCenter.shared.reloadAllTimelines()
-            WatchLink.shared.share(token: service.token, glance: glance)
+            shareGlance(view)
         }
+    }
+    /// The glance for the widgets and the watch: the pet, plus today's stimulus as the phone reads it.
+    private func shareGlance(_ view: PetView) {
+        var glance = Glance(view)
+        // An event's festive topper reaches the watch and the widgets too, unless one is picked.
+        if glance.topper == nil { glance.topper = events.first { $0.isOn(Self.dayString(.now)) && $0.topper != nil }?.topper }
+        if todayRow != nil { glance.setStimulus(todayRow, date: Self.dayString(.now)) }
+        // The phone's own widgets read the same glance from the App Group.
+        try? GlanceStore(appGroup: AppInfo.appGroup).save(glance)
+        WidgetCenter.shared.reloadAllTimelines()
+        WatchLink.shared.share(token: service.token, glance: glance)
     }
     /// Where to go: the world, or a page of its journal (set it to open that page; it goes back to `.world`).
     var tab: Tab = .world
     var showSettings = false
+    /// Today's steps sheet, asked for in talk (docs/design/45): Today opens it when it shows.
+    var showSteps = false
     /// The boss fight, full screen (before, replay, result).
     var showBattle = false
     /// Friends, codes and spars (GET /v1/friends); loaded when the tab first shows.
     var friends: FriendsView?
     /// A spar playing full screen (just fought, or one picked from the list).
     var sparShown: SparSummary?
+    /// The place it's walking around in (docs/design/35), over everything else.
+    var landShown: LandVisit?
     /// The squad and this week's big boss (GET /v1/squad).
     var squad: SquadView?
+    /// This week's lighthouse (GET /v1/beacon), everyone's lights together.
+    var beacon: Beacon?
     /// Limited-time events from the remote config; the Today header shows the one running today.
     var events: [GameEvent] = []
     /// A friend code from an invite link (pulseling://f/CODE), waiting for the friends page to add it.
     var invite: String?
+    /// The add-a-friend sheet, opened from the friends page's corner or its empty state.
+    var addingFriend = UserDefaults.standard.string(forKey: "screen") == "friends-add"
     /// Free talk with the pet, answered on the device (docs/design/05).
     let talk = PetTalk()
 
     /// Invite links: pulseling://f/CODE or https://…/f/CODE; the boss Live Activity: pulseling://boss.
     /// Where a tapped notification leads; Today picks up the morning story and letters.
     var pendingOpen: String?
+    /// A friend whose island to go to (from their card on the Friends page): the book shuts, the iris takes you there.
+    var pendingVisit: String?
 
     func openNotification(_ target: String) {
         switch target {
@@ -99,6 +117,10 @@ final class AppModel {
     }
     /// Today so far, read on the phone (docs/design/11, "白天这层"); never uploaded.
     var stepsSoFar: Double?
+    /// Today so far as a row (the rules' own reading), for the week's guideline rings. Local only.
+    var todayRow: DailyHealth?
+    /// Workout minutes so far today (cardio, strength, high intensity), for the today page's tile.
+    var moveSoFar: Double?
     /// Today so far against your usual, one echo per type (-1…1), worked out on the phone by the engine itself
     /// (RulesEngine). Never uploaded.
     var echoesToday: [String: Double] = [:]
@@ -106,6 +128,13 @@ final class AppModel {
     /// phone; the server settles the same tomorrow morning).
     var visitorsToday: [RulesEngine.Visit] = []
     var beansToday = 0
+    /// The pet's own words for this morning (written once a day on the server, kept on the phone); nil when there are none.
+    var morningLine: String?
+    /// Plus: what the pet remembers being told (docs/design/24), and the turns left today, as last heard from the server.
+    var talkNotes: [TalkNote] = []
+    /// Its profile of the owner (docs/design/43 §4), if it has one.
+    var talkProfile: TalkProfile?
+    var talkLeft: Int?
     /// Finished days read from Health, kept: the days before today don't change.
     private var pastDays: [String: DailyHealth] = [:]
     /// Today's resting heart rate (Health), for the heartbeat you feel holding the pet.
@@ -169,13 +198,15 @@ final class AppModel {
             if let v = try await service.pet() {
                 view = v
                 phase = .ready
+                startedOffline = false
                 DaySync.shared.onUpdate = { [weak self] in self?.view = $0 }
                 // Yesterday's data goes up now if it hasn't yet; the morning card comes back with it.
                 if let synced = await DaySync.shared.run() { view = synced }
                 await refreshToday()
                 await loadSquad()
+                await loadBeacon()
                 await loadAccount()
-                Task { await Plus.watch(self) }
+                watchPlus()
                 if let e = try? await service.events() { events = e }
                 await DaySync.shared.requestNotifications()
             } else {
@@ -183,7 +214,8 @@ final class AppModel {
             }
         } catch {
             // Offline with a saved game: keep showing it, say so quietly. Only a first launch has nothing to show.
-            if phase == .ready { self.error = Self.describe(error) } else { phase = .failed(Self.describe(error)) }
+            if phase == .ready { self.error = Self.describe(error); startedOffline = true } else { phase = .failed(Self.describe(error)) }
+            Analytics.event("open_failed", ["offline_copy": phase == .ready])
         }
     }
 
@@ -222,7 +254,20 @@ final class AppModel {
                 if let day = try? await reader.day(Self.dayString(date)) { history.append(day) }
             }
         }
+        // After "delete everything" the token is gone: a new egg needs a new account first.
+        try await service.signUpIfNeeded()
         view = try await service.hatch(starter: starter, installDate: Self.dayString(.now), history: history)
+        // How many of the last 28 days Health gave (0: not allowed or no data), never what was in them.
+        Analytics.event("hatched", ["starter": starter.rawValue, "health_days": history.count])
+        // What a launch with a pet loads, without holding up the hatch: the account's id, friends, events, and the
+        // App Store's updates (a restore or an approved purchase in this first session has to land too).
+        Task {
+            await loadAccount()
+            watchPlus()
+            await loadSquad()
+            await loadBeacon()
+            if let e = try? await service.events() { events = e }
+        }
         DaySync.shared.onUpdate = { [weak self] in self?.view = $0 }
         // Notifications are asked for later, the first evening (the bell in the world's top bar), when tomorrow
         // morning's reveal is close enough to make sense of.
@@ -231,8 +276,11 @@ final class AppModel {
     /// Back to the app: send any finished day, and today's steps so far.
     func becameActive() async {
         guard !demo, phase == .ready else { return }
+        // Opened offline on the saved copy: the network may be back, so load the game the way a launch does.
+        if startedOffline { await start(); return }
         if let synced = await DaySync.shared.run() { view = synced }
         await refreshToday()
+        await loadBeacon()
     }
 
     // MARK: Actions (each replaces the whole view with the server's answer)
@@ -242,6 +290,147 @@ final class AppModel {
             if self.demo { return self.view! }
             return try await self.service.chat(reply)
         }
+    }
+
+    /// This morning's line from the pet: kept on the phone per date, so the server is asked once a morning.
+    func loadMorningLine() async {
+        guard !demo, let date = view?.card?.date else { return }
+        let d = UserDefaults.standard
+        if d.string(forKey: "line.morning.date") == date {
+            morningLine = d.string(forKey: "line.morning").flatMap { $0.isEmpty ? nil : $0 }
+            return
+        }
+        guard let text = try? await service.petLine("morning") else { return }  // offline: ask again next time
+        morningLine = text
+        d.set(date, forKey: "line.morning.date")
+        d.set(text ?? "", forKey: "line.morning")
+        let words: String? = text
+        if let words, !words.isEmpty { Diary.add(date: date, text: words) }
+    }
+
+    // MARK: Lines written ahead (docs/design/48 §6.2)
+
+    /// Today's lines for what may happen, by moment; each said once a day, when it happens.
+    private var momentLines: [String: String] = [:]
+    private var momentsDay = ""
+    private var visitorsPrimed = false
+    private var momentsSaid: Set<String> = []
+    /// What it says right now about what just happened; the island shows it over its head (`n` tells repeats apart).
+    struct Said: Equatable { let n: Int; let text: String }
+    var said: Said?
+
+    /// Fetches today's lines once a day (nothing without AI writing).
+    func loadMoments() async {
+        let day = Self.dayString(.now)
+        guard !demo, view?.aiOk == true, momentsDay != day else { return }
+        guard let lines = try? await service.moments() else { return }
+        momentLines = lines
+        momentsDay = day
+        momentsSaid = []
+    }
+
+    /// `moment` just happened: its line, if there's one today and it hasn't been said yet.
+    func moment(_ moment: String) {
+        guard momentsDay == Self.dayString(.now), !momentsSaid.contains(moment), let text = momentLines[moment] else { return }
+        momentsSaid.insert(moment)
+        said = Said(n: (said?.n ?? 0) + 1, text: text)
+    }
+
+    /// The pet's own words for a letter (`weekly`, by its date) or a postcard (by when it came home): kept on the phone
+    /// once the server has written them. Nil when there's none (no gateway, not Plus, offline).
+    func line(_ scene: String, key: String) async -> String? {
+        guard !demo else { return nil }
+        let d = UserDefaults.standard, stored = "line.\(scene).\(key)"
+        if let text = d.string(forKey: stored) { return text }
+        guard let text = try? await service.petLine(scene, key: key), !text.isEmpty else { return nil }
+        d.set(text, forKey: stored)
+        return text
+    }
+
+    /// Say something to the pet and hear the server's answer (free and Plus, docs/design/43); nil when AI writing is
+    /// off, offline, or it didn't catch that.
+    func talkRemote(_ text: String) async -> Talk? {
+        guard !demo, view?.aiOk == true, let r = try? await service.talk(text) else { return nil }
+        roomForTalk(left: r.left, limit: r.limit, max: r.max)
+        if let note = r.note { talkNotes.append(note) }
+        return r.reply == nil ? nil : r
+    }
+
+    /// Earlier days' talk, before `before` (YYYY-MM-DD); nil offline or in the demo.
+    func talkHistory(before: String) async -> TalkHistory? {
+        guard !demo, view?.aiOk == true else { return nil }
+        return try? await service.talkHistory(before: before)
+    }
+
+    func loadTalkNotes() async {
+        guard !demo, let r = try? await service.talkNotes() else { return }
+        took(r)
+    }
+
+    /// What it remembers, as the server has it now.
+    private func took(_ r: TalkNotes) {
+        talkNotes = r.notes
+        talkProfile = r.profile
+        roomForTalk(left: r.left, limit: r.limit, max: r.max)
+    }
+
+    /// "这句不对": marks its answer at once, then sends only that turn for review.
+    func flagTalk(_ id: UUID) {
+        guard let turn = talk.flag(id), !demo else { return }
+        Task { _ = try? await service.reportTalk(you: String(turn.you.prefix(500)), it: String(turn.it.prefix(600))) }
+    }
+
+    /// Tell it something to remember yourself.
+    func remember(_ text: String) async {
+        let words = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !demo, !words.isEmpty, let r = try? await service.addTalkNote(String(words.prefix(30))) else { return }
+        took(r)
+    }
+
+    /// Correct one thing it remembers.
+    func correct(_ note: TalkNote, to text: String) async {
+        let words = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !demo, !words.isEmpty, words != note.text, let r = try? await service.editTalkNote(note.id, text: String(words.prefix(30))) else { return }
+        took(r)
+    }
+
+    /// Write its profile of you yourself; empty clears it.
+    func writeProfile(_ text: String) async {
+        let words = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !demo, let r = try? await service.setTalkProfile(words.isEmpty ? nil : String(words.prefix(300))) else { return }
+        took(r)
+    }
+
+    /// Make it forget everything it remembers, and the conversation.
+    func forgetEverything() async {
+        talkNotes = []
+        talkProfile = nil
+        talk.clear()
+        guard !demo, let r = try? await service.forgetEverything() else { return }
+        took(r)
+    }
+
+    /// The day's turns and a turn's length, as the server counts them, for the talk box.
+    private func roomForTalk(left: Int, limit: Int, max: Int) {
+        talkLeft = left
+        talk.serverLeft = left
+        talk.limit = limit
+        talk.maxChars = max
+    }
+
+    /// Make it forget one thing (gone from the server too).
+    func forget(_ note: TalkNote) async {
+        talkNotes.removeAll { $0 == note }
+        guard !demo, let r = try? await service.forgetTalkNote(note.id) else { return }
+        took(r)
+    }
+
+    /// The pet's one look at this week against last (kept per Monday): nil until there are two weeks to set side by side.
+    func insight() async -> String? {
+        var cal = Calendar(identifier: .iso8601)
+        cal.timeZone = .current
+        guard let monday = cal.dateInterval(of: .weekOfYear, for: .now)?.start else { return nil }
+        return await line("insight", key: Self.dayString(monday))
     }
 
     func readLetter(_ date: String) async {
@@ -257,11 +446,11 @@ final class AppModel {
         }
     }
 
-    func evolve(_ variant: String) async {
+    func evolve(_ variant: String, form: String? = nil) async {
         let before = view?.display
-        await act("evolve-\(variant)") { try await self.service.evolve(variant) }
+        await act("evolve-\(variant)") { try await self.service.evolve(variant, form: form) }
         if error == nil, let before, let after = view?.display, after.stage != before.stage || after.adultVariant != before.adultVariant {
-            let title = [after.stageName, after.variantName].compactMap { $0?.localizedCapitalized }.joined(separator: " · ")
+            let title = [after.formName ?? after.stageName, after.variantName].compactMap { $0?.localizedCapitalized }.joined(separator: " · ")
             ceremony = .evolution(from: .init(before), to: .init(after), tint: after.types.last ?? after.starter.rawValue, title: title)
         }
     }
@@ -377,16 +566,35 @@ final class AppModel {
         }
     }
 
-    /// Today's gift to a friend; the button flips to a check at once and flips back if it didn't go through.
-    func sendGift(_ friendID: String) async {
+    /// Today's gift to a friend (or `item` from the pocket); the button flips to a check at once and flips back if it
+    /// didn't go through.
+    func sendGift(_ friendID: String, item: String? = nil) async {
         guard let i = friends?.friends.firstIndex(where: { $0.id == friendID }), friends?.friends[i].giftedToday == false else { return }
         friends?.friends[i].giftedToday = true
         if demo { return }
-        if let next = try? await service.sendGift(to: friendID) {
+        if let next = try? await service.sendGift(to: friendID, item: item) {
             friends = next
+            if item != nil, let v = try? await service.pet() { view = v }
         } else if let j = friends?.friends.firstIndex(where: { $0.id == friendID }) {
             friends?.friends[j].giftedToday = false
         }
+    }
+
+    /// A friend's own island as their world's things (nil in the demo or offline: the visit falls back to a stock island).
+    func visitIsland(_ friendID: String) async -> WorldThings? {
+        guard !demo, let i = try? await service.visitFriend(friendID) else { return nil }
+        return WorldThings(
+            digs: [],
+            placed: i.placed.map { .init(id: $0.id, item: $0.item, x: $0.x, y: $0.y) },
+            beds: i.plots.map { .init(crop: $0.crop, at: $0.at, seed: $0.seed ?? false) },
+            pocket: [:],
+            walked: i.walked,
+            growSteps: Double(i.growSteps),
+            grown: i.grown,
+            stageSteps: i.stageSteps,
+            lure: Dictionary((i.spots ?? []).map { ($0.spot, $0.items) }, uniquingKeysWith: { a, _ in a }),
+            lureOpen: Set((i.spots ?? []).filter(\.open).map(\.spot))
+        )
     }
 
     /// Unwrap a friend's gift; returns what was inside (nil if it didn't go through).
@@ -415,8 +623,27 @@ final class AppModel {
         await act("name") { try await self.service.setPetName(name) }
     }
 
+    /// Take one of a skill gift's two options.
+    func pickGift(_ skill: String) async {
+        if demo { return }
+        await act("gift-pick") { try await self.service.pickGift(skill) }
+    }
+
     /// Wear a badge as a title, or take it off (tap the worn one again).
     /// Put a topper on (or take it off: the worn one again).
+    /// Resting (ill / away) or back: the run and the boss wait while it lasts.
+    /// Whether a third-party AI may write the pet's words (asked once; a switch in Settings).
+    func setAi(_ on: Bool) async {
+        view?.aiOk = on
+        if demo { return }
+        await act("ai") { try await self.service.setAi(on) }
+    }
+
+    func setRest(_ why: String?) async {
+        if demo { return }
+        await act("rest") { try await self.service.setRest(why) }
+    }
+
     func setTopper(_ id: String?) async {
         view?.topper = id
         if demo { return }
@@ -445,6 +672,13 @@ final class AppModel {
     }
 
     // MARK: Squad
+
+    func loadBeacon() async {
+        if demo { beacon = beacon ?? (try? Self.decodeBeacon(#"{"week":"2026-12-07","lights":214,"target":260,"lit":false,"mine":3}"#)); return }
+        if let b = try? await service.beacon() { beacon = b }
+    }
+
+    private static func decodeBeacon(_ json: String) throws -> Beacon { try JSONDecoder().decode(Beacon.self, from: Data(json.utf8)) }
 
     func loadSquad() async {
         if demo {
@@ -481,14 +715,61 @@ final class AppModel {
     // MARK: The small world's things (docs/design/14)
 
     /// Set something out for visitors, take it back, or buy in the shop. Today's visitors are drawn again.
+    /// Whether today (as the phone reads it) lights a landmark: the same lines as the server's (game landmarks.ts).
+    func landmarkLit(_ id: String) -> Bool {
+        guard let d = todayRow else { return false }
+        switch id {
+        case "sunflower": return (d.daylightMinutes ?? 0) >= 30
+        case "lantern": return (d.mindfulMinutes ?? 0) >= 3 || d.moodLogged == true
+        case "vane": return (d.hrRecovery ?? 0) > 0
+        default: return false
+        }
+    }
+
+    /// Build a landmark (docs/design/39 §3), then ask for the one kind of health data that lights it, and read today again.
+    /// Easy days: ask for period data once, then read today again.
+    func enableCycle() async {
+        if !demo, HealthReader.isAvailable { try? await reader.requestAccess(.cycle) }
+        await refreshToday()
+    }
+
+    func build(_ landmark: String) async {
+        await lure(.buy(item: "landmark-\(landmark)"))
+        let extra: HealthReader.Extra? = switch landmark {
+        case "sunflower": .daylight
+        case "lantern": .mindful
+        case "vane": .recovery
+        default: nil
+        }
+        if let extra, !demo, HealthReader.isAvailable { try? await reader.requestAccess(extra) }
+        await refreshToday()
+    }
+
     func lure(_ action: WorldAction) async {
         if demo { return }
         do {
             view = try await service.world(action)
             refreshVisitors()
+            Analytics.event("lure", ["action": Analytics.kind(action)])
         } catch {
             self.error = Self.describe(error)
+            Analytics.event("lure_failed", ["action": Analytics.kind(action)])
             if let v = try? await service.pet() { view = v }
+        }
+    }
+
+    /// Something done in the room inside the tent: buy furniture, put it down, move it, put it away (docs/design/28).
+    /// True if it was done; if not, the room goes back to what the server has.
+    func room(_ action: WorldAction) async -> Bool {
+        if demo { return false }
+        do {
+            view = try await service.world(action)
+            Analytics.event("room", ["action": Analytics.kind(action)])
+            return true
+        } catch {
+            Analytics.event("room_failed", ["action": Analytics.kind(action)])
+            if let v = try? await service.pet() { view = v }
+            return false
         }
     }
 
@@ -509,9 +790,33 @@ final class AppModel {
         }
         do {
             view = try await service.world(action)
+            if case .harvest = deed { moment("harvest") }
+            Analytics.event("world", ["deed": Analytics.kind(action)])
         } catch {
+            Analytics.event("world_failed", ["deed": Analytics.kind(action)])
             if let v = try? await service.pet() { view = v }
         }
+    }
+
+    // MARK: A cup of water with it (docs/design/48, H)
+
+    /// It would like a drink with you: in the day, under the day's cups, an hour and a half since the last one.
+    func thirsty(at date: Date = .now) -> Bool {
+        guard !demo, let c = view?.world?.cups, c.n < c.max else { return false }
+        let hour = Calendar.current.component(.hour, from: date)
+        guard (9..<21).contains(hour) else { return false }
+        guard let at = c.at else { return true }
+        return date.timeIntervalSince1970 * 1000 - at > 90 * 60_000
+    }
+
+    /// Drinks with you: its line for it (written ahead, else a stock one) and the server's new state.
+    func drink() async {
+        let before = said?.n
+        moment("water")
+        if said?.n == before { said = Said(n: (said?.n ?? 0) + 1, text: Murmurs.drink()) }
+        JournalSound.world("boop", volume: 0.35)
+        if let v = try? await service.world(.drink) { view = v }
+        Analytics.event("drink")
     }
 
     // MARK: Out from the notice board (docs/design/19)
@@ -524,12 +829,93 @@ final class AppModel {
         defer { busy = nil }
         do {
             view = try await service.world(action)
+            // off it goes, or back it comes (a touch higher)
+            if case .recall = action { JournalSound.world("swoosh", volume: 0.35, rate: 1.15) } else { JournalSound.world("swoosh") }
             await noticeReturn()
+            if case .claim = action, let b = view?.world?.back {
+                moment(b.kind.rawValue == "work" ? "work" : b.grade?.rawValue == "A" ? "classA" : "")
+            }
+            Analytics.event("outing", ["action": Analytics.kind(action)])
+            return true
+        } catch {
+            self.error = Self.describe(error)
+            Analytics.event("outing_failed", ["action": Analytics.kind(action)])
+            if let v = try? await service.pet() { view = v }
+            return false
+        }
+    }
+
+    // MARK: Places (docs/design/35)
+
+    /// Said hello to a resident or picked up the keepsake. Refused (already today…): back to what the server has.
+    @discardableResult
+    func land(_ action: WorldAction) async -> Bool {
+        if demo { return false }
+        do {
+            view = try await service.world(action)
+            Analytics.event("land", ["action": Analytics.kind(action)])
+            return true
+        } catch {
+            Analytics.event("land_failed", ["action": Analytics.kind(action)])
+            if let v = try? await service.pet() { view = v }
+            return false
+        }
+    }
+
+    // MARK: The stall (docs/design/46)
+
+    /// Today's crop order handed over at the board's stall, for beans. Refused (not enough crops, already today):
+    /// back to what the server has.
+    @discardableResult
+    func sell() async -> Bool {
+        if demo { return false }
+        busy = "sell"
+        defer { busy = nil }
+        do {
+            view = try await service.world(.sell)
+            JournalSound.world("coin", volume: 0.4)
+            Analytics.event("stall")
+            return true
+        } catch {
+            self.error = Self.describe(error)
+            Analytics.event("stall_failed")
+            if let v = try? await service.pet() { view = v }
+            return false
+        }
+    }
+
+    // MARK: Trips (docs/design/25)
+
+    /// Sets out, or is called home. The server's answer is the new state of things.
+    @discardableResult
+    func travel(_ action: WorldAction) async -> Bool {
+        if demo { return false }
+        busy = "trip"
+        defer { busy = nil }
+        do {
+            view = try await service.world(action)
+            var rate: Float = 1
+            if case .home = action { rate = 1.15 }
+            JournalSound.world("swoosh", volume: 0.35, rate: rate)
+            Analytics.event("trip", ["action": Analytics.kind(action)])
             return true
         } catch {
             self.error = Self.describe(error)
             if let v = try? await service.pet() { view = v }
             return false
+        }
+    }
+
+    /// The road has reached a stop it hasn't written home from yet: the next card (one at a time, quietly).
+    func collectMail() async {
+        guard !demo, busy == nil else { return }
+        while let t = trip, tripStopsReached > t.got {
+            busy = "trip"
+            defer { busy = nil }
+            guard let v = try? await service.world(.mail(todaySteps: stepsSoFar ?? 0)) else { return }
+            view = v
+            moment("trip")
+            Analytics.event("trip", ["action": "mail"])
         }
     }
 
@@ -558,7 +944,10 @@ final class AppModel {
 
     func loadAccount() async {
         guard !demo else { return }
-        if let a = try? await service.account() { account = a }
+        if let a = try? await service.account() {
+            account = a
+            Analytics.identify(a.userId, plus: a.plus)
+        }
     }
 
     /// Sign in with Apple: links this save, or (on a new phone) brings back the one the Apple account already has.
@@ -585,6 +974,16 @@ final class AppModel {
         }
     }
 
+    /// Plus.watch listens for the life of the app: started once, whichever comes first (a launch with a pet, a hatch).
+    @ObservationIgnored private var watchingPlus = false
+    /// The launch showed the saved copy and couldn't reach the server: the next return to the app loads it properly.
+    @ObservationIgnored private var startedOffline = false
+    func watchPlus() {
+        guard !watchingPlus else { return }
+        watchingPlus = true
+        Task { await Plus.watch(self) }
+    }
+
     /// The App Store's current subscriptions, for the server to check; Plus on the pet follows what it finds.
     func syncPlus(_ transactions: [String]) async {
         guard !demo, service.hasAccount, !transactions.isEmpty || account?.plus == true else { return }
@@ -600,6 +999,7 @@ final class AppModel {
         if error == nil {
             if let url = Self.cacheURL { try? FileManager.default.removeItem(at: url) }
             view = nil
+            account = nil  // the next egg's purchases carry the new account's id, not this one's
             phase = .onboarding
             showSettings = false
         }
@@ -628,12 +1028,36 @@ final class AppModel {
         return (try? await reader.stepsByHourToday()) ?? []
     }
 
+    /// Your usual running step total at each hour's end (25th–75th percentile of the four weeks before); empty early on.
+    func usualStepsByHour() async -> [ClosedRange<Double>] {
+        if demo {
+            let lo: [Double] = [0, 0, 0, 0, 0, 0, 0, 150, 600, 1100, 1500, 1900, 2600, 3300, 3800, 4800, 5600, 6300, 6800, 7200, 7400, 7500, 7600, 7600]
+            return lo.map { $0...($0 * 1.25) }
+        }
+        return (try? await reader.usualStepsByHour()) ?? []
+    }
+
     /// Steps so far today, for the wish's progress. Local only.
     func refreshToday() async {
-        guard !demo, HealthReader.isAvailable, let input = try? await reader.dayInput(for: Self.dayString(.now)) else { return }
+        await loadMoments()
+        guard !demo, HealthReader.isAvailable else { return }
+        // New kinds of Health data (breathing, VO2max) need their own yes: asked once, only of players who share Health.
+        if view?.calendar.contains(where: { $0.steps != nil }) == true, await reader.needsAsking() {
+            try? await reader.requestAccess()
+        }
+        guard let input = try? await reader.dayInput(for: Self.dayString(.now)) else { return }
         stepsSoFar = input.steps
+        if let view { CompanionLive.sync(view, steps: input.steps, today: Self.dayString(.now)) }
         if let hr = input.restingHr { restingHr = hr }
-        await refreshEchoes(today: DayRules.day(input))
+        let day = DayRules.day(input)
+        let before = todayRow
+        todayRow = day
+        // The stimulus widget follows today's training without waiting for the server.
+        if let view, before?.trimp != day.trimp || before?.highIntensityMinutes != day.highIntensityMinutes || before?.highHrZoneMinutes != day.highHrZoneMinutes {
+            shareGlance(view)
+        }
+        moveSoFar = (day.cardioMinutes ?? 0) + (day.strengthMinutes ?? 0)
+        await refreshEchoes(today: day)
     }
 
     /// The four weeks before today (the engine's baseline window), then today's echoes from them.
@@ -651,8 +1075,18 @@ final class AppModel {
             }
         }
         echoesToday = RulesEngine.shared.todayEchoes(today, history: history)
-        beansToday = RulesEngine.shared.beans(today)
+        beansToday = RulesEngine.shared.beans(today, usualSleep: view?.usual?.sleepMinutes, rest: view?.fitness?.readiness?.rest == true)
         refreshVisitors()
+    }
+
+    /// Each open place's keepsake → its residents not yet befriended, or all once they are (the server's keepsakeGuests).
+    static func keepsakeGuests(_ w: WorldState) -> [String: [String]] {
+        var out: [String: [String]] = [:]
+        for l in w.lands ?? [] where l.open {
+            let left = l.residents.filter { !$0.captured }.map(\.species)
+            out[l.item] = left.isEmpty ? l.residents.map(\.species) : left
+        }
+        return out
     }
 
     /// Who has turned up by now (the draw is for the whole day; each comes at its hour).
@@ -660,20 +1094,32 @@ final class AppModel {
         // An older server sends none of this: no visitors then.
         guard let w = view?.world, let places = w.spots, let seed = w.seed else { visitorsToday = []; return }
         let spots = Dictionary(places.filter(\.open).map { ($0.spot, $0.items) }, uniquingKeysWith: { a, _ in a })
-        let input = RulesEngine.LureInput(userId: seed, date: Self.dayString(.now), spots: spots, echoes: echoesToday, weekly: w.weekly ?? 0, shinyOdds: w.shinyOdds ?? 64)
+        let input = RulesEngine.LureInput(userId: seed, date: Self.dayString(.now), spots: spots, echoes: echoesToday, weekly: w.weekly ?? 0, shinyOdds: w.shinyOdds ?? 64,
+                                             friends: (w.lands ?? []).flatMap { $0.residents.filter { $0.hearts >= 3 && $0.captured }.map(\.species) },
+                                             keepsakes: Self.keepsakeGuests(w))
         let now = Calendar.current.dateComponents([.hour, .minute], from: .now)
         let hour = Double(now.hour ?? 0) + Double(now.minute ?? 0) / 60
-        visitorsToday = RulesEngine.shared.visits(input).filter { $0.hour <= hour }
+        let came = RulesEngine.shared.visits(input).filter { $0.hour <= hour }
+        // someone new turned up while the app was open (not the ones already here when it opened)
+        if visitorsPrimed, came.count > visitorsToday.count { moment("visitor") }
+        visitorsPrimed = true
+        visitorsToday = came
     }
 
     private func act(_ id: String, _ work: @escaping () async throws -> PetView?) async {
         busy = id
         error = nil
         defer { busy = nil }
+        // `evolve-flying` → action "evolve", what "flying".
+        let parts = id.split(separator: "-", maxSplits: 1).map(String.init)
+        var props: [String: Any] = ["action": parts[0]]
+        if parts.count > 1 { props["what"] = parts[1] }
         do {
             if let next = try await work() { view = next }
+            Analytics.event("action", props)
         } catch {
             self.error = Self.describe(error)
+            Analytics.event("action_failed", props)
         }
     }
 
@@ -735,12 +1181,12 @@ enum BossLive {
         let running = Activity<BossActivityAttributes>.activities
         if view.bossPending != nil {
             guard running.isEmpty, let type = BattleScreen.pendingType(view) else { return }
-            let species = view.roster.first { $0.element == type }?.id ?? "pebble"
+            let species = "boss-\(type)"
             let d = view.display
             let attributes = BossActivityAttributes(
                 bossSpecies: species, bossType: type,
-                bossName: String(localized: "\(view.roster.first { $0.element == type }?.typeName ?? "")系 Boss"),
-                petStarter: d.starter.rawValue, petStage: d.stage.rawValue, petVariant: d.adultVariant
+                bossName: view.bossNames?.additionalProperties[type] ?? String(localized: "\(view.roster.first { $0.element == type }?.typeName ?? "")系 Boss"),
+                petStarter: d.starter.rawValue, petStage: d.stage.rawValue, petVariant: d.adultForm ?? d.adultVariant
             )
             _ = try? Activity.request(attributes: attributes, content: .init(state: .init(won: nil), staleDate: nil))
         } else if let battle = view.battle, running.contains(where: { $0.content.state.won == nil }) {

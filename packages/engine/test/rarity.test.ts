@@ -66,6 +66,8 @@ describe("earning rarity", () => {
       p = processDay(p, day, days.slice(0, i), { active: true }, cfg).pet;
       const status = evolutionStatus(p, days.slice(0, i + 1), day.date, cfg);
       if (status.auto) p = evolve(p, status, status.auto, day.date);
+      // The player picks the target path as soon as it is open (a juvenile never grows up on its own).
+      else if (status.ready && p.target && status.options.find((o) => o.variant === p.target)?.met) p = evolve(p, status, p.target, day.date);
       if (p.stage === "adult") break;
     }
     return p;

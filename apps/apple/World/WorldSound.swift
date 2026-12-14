@@ -19,7 +19,6 @@ final class WorldSound {
     ]
     private static let musicVolume: Float = 0.32
 
-    private var pools: [String: [AVAudioPlayer]] = [:]
     private var track: AVAudioPlayer?
     private var mood: Mood?
     private var position: [Mood: Int] = [:]
@@ -36,13 +35,71 @@ final class WorldSound {
         #endif
     }
 
+    /// The effects walking and the first touches use, made ready on a background queue as the world opens, so none of
+    /// them is built in the middle of a frame (a footstep every 0.27 s used to hitch the camera).
+    private static let common = [
+        "step-water", "step-cloth-0", "step-cloth-1",
+        "step-dirt-0", "step-dirt-1", "step-dirt-2", "step-dirt-3", "step-dirt-4",
+        "step-grass-0", "step-grass-1", "step-grass-2", "step-grass-3", "step-grass-4",
+        "hop", "pop", "tap", "rustle", "boop", "bird", "swoosh",
+    ]
+
+    init() {
+        if enabled { OneShots.shared.warm(Self.common.map { "world-\($0)" }) }
+        #if !os(watchOS)
+        // A call, Siri or another app's audio stops the players; once it's over, the loops carry on where they were.
+        interruption = NotificationCenter.default.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { [weak self] note in
+            let ended = (note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt).flatMap(AVAudioSession.InterruptionType.init) == .ended
+            guard ended else { return }
+            MainActor.assumeIsolated { self?.resumeAfterInterruption() }
+        }
+        ducking = NotificationCenter.default.addObserver(forName: Self.duck, object: nil, queue: .main) { [weak self] note in
+            let on = note.object as? Bool ?? false
+            MainActor.assumeIsolated { self?.setDucked(on) }
+        }
+        #endif
+    }
+
+    private var interruption: NSObjectProtocol?
+    private var ducking: NSObjectProtocol?
+
+    /// Posted with `true` while the microphone listens (VoiceInput), `false` after: the music and rain go quiet
+    /// underneath instead of stopping, and come back up.
+    nonisolated static let duck = Notification.Name("world.sound.duck")
+    private var ducked = false
+
+    private func setDucked(_ on: Bool) {
+        guard on != ducked else { return }
+        ducked = on
+        // Off the main thread: this comes while the microphone switches the audio session, and a player call then
+        // waits on the audio daemon long enough to drop the talk button's frames.
+        let players = Players(track: track, rain: rainLoop)
+        let volume = Self.musicVolume * (on ? 0.25 : 1)
+        Self.mixer.async {
+            if let t = players.track {
+                if !t.isPlaying { t.play() }
+                t.setVolume(volume, fadeDuration: on ? 0.25 : 0.8)
+            }
+            if let r = players.rain, !r.isPlaying { r.play() }
+        }
+    }
+
+    /// The loops, handed to `mixer` (only touched there while ducking).
+    private struct Players: @unchecked Sendable { let track: AVAudioPlayer?; let rain: AVAudioPlayer? }
+    nonisolated private static let mixer = DispatchQueue(label: "world.sound.mixer", qos: .userInitiated)
+
+    private func resumeAfterInterruption() {
+        #if !os(watchOS)
+        try? AVAudioSession.sharedInstance().setActive(true)
+        #endif
+        if let track, !track.isPlaying { track.play() }
+        if let rainLoop, !rainLoop.isPlaying { rainLoop.play() }
+    }
+
     private func prepare() {
         guard !ready else { return }
         ready = true
-        #if !os(watchOS)
-        try? AVAudioSession.sharedInstance().setCategory(.ambient, options: .mixWithOthers)
-        try? AVAudioSession.sharedInstance().setActive(true)
-        #endif
+        _ = OneShots.session
     }
 
     private func player(_ file: String) -> AVAudioPlayer? {
@@ -52,26 +109,11 @@ final class WorldSound {
         return p
     }
 
-    /// A one-shot effect; several of the same can overlap.
+    /// A one-shot effect; several of the same can overlap. Played off the main thread: starting a player is a call
+    /// to the audio daemon, and making one reads and decodes a file, neither of which may sit inside a frame.
     func play(_ name: String, volume: Float = 0.5, rate: Float = 1) {
         guard enabled else { return }
-        prepare()
-        let file = "world-\(name)"
-        var pool = pools[file] ?? []
-        let p: AVAudioPlayer
-        if let free = pool.first(where: { !$0.isPlaying }) {
-            p = free
-        } else if pool.count < 4, let made = player(file) {
-            p = made
-            pool.append(made)
-            pools[file] = pool
-        } else if let oldest = pool.first {
-            p = oldest
-        } else { return }
-        p.volume = volume
-        p.rate = rate * Float.random(in: 0.96...1.04)
-        p.currentTime = 0
-        p.play()
+        OneShots.shared.play("world-\(name)", volume: volume, rate: rate * Float.random(in: 0.96...1.04))
     }
 
     // MARK: the recurring ones
@@ -101,7 +143,7 @@ final class WorldSound {
             rainLoop?.volume = 0
             rainLoop?.play()
         }
-        rainLoop?.volume = Float(level * 0.35)
+        rainLoop?.volume = Float(level * 0.35) * (ducked ? 0.25 : 1)
     }
 
     // MARK: music
@@ -136,7 +178,7 @@ final class WorldSound {
         p.numberOfLoops = -1
         p.volume = 0
         p.play()
-        p.setVolume(Self.musicVolume, fadeDuration: 1.4)
+        p.setVolume(Self.musicVolume * (ducked ? 0.25 : 1), fadeDuration: 1.4)
         track = p
         lastTime = 0
         played = 0
@@ -156,5 +198,59 @@ final class WorldSound {
         mood = nil
         rainLoop?.stop()
         rainLoop = nil
+    }
+}
+
+/// The one-shot effects' players, made and started on their own queue (only that queue touches `pools`). One shared
+/// set for the whole app, so the world, a friend's island and the journal reuse the same ready players.
+private final class OneShots: @unchecked Sendable {
+    static let shared = OneShots()
+    private let queue = DispatchQueue(label: "world.sound.oneshots", qos: .userInitiated)
+    private var pools: [String: [AVAudioPlayer]] = [:]
+
+    /// The ambient session (the silent switch mutes it, your own music keeps playing), set up once.
+    static let session: Void = {
+        #if !os(watchOS)
+        try? AVAudioSession.sharedInstance().setCategory(.ambient, options: .mixWithOthers)
+        try? AVAudioSession.sharedInstance().setActive(true)
+        #endif
+    }()
+
+    /// Makes one ready player for each of `files` that has none yet.
+    func warm(_ files: [String]) {
+        queue.async { [self] in
+            _ = Self.session
+            for file in files where pools[file] == nil {
+                if let p = Self.make(file) { pools[file] = [p] }
+            }
+        }
+    }
+
+    func play(_ file: String, volume: Float, rate: Float) {
+        queue.async { [self] in
+            _ = Self.session
+            var pool = pools[file] ?? []
+            let p: AVAudioPlayer
+            if let free = pool.first(where: { !$0.isPlaying }) {
+                p = free
+            } else if pool.count < 4, let made = Self.make(file) {
+                p = made
+                pool.append(made)
+                pools[file] = pool
+            } else if let oldest = pool.first {
+                p = oldest
+            } else { return }
+            p.volume = volume
+            p.rate = rate
+            p.currentTime = 0
+            p.play()
+        }
+    }
+
+    private static func make(_ file: String) -> AVAudioPlayer? {
+        guard let url = Bundle.main.url(forResource: file, withExtension: "m4a"), let p = try? AVAudioPlayer(contentsOf: url) else { return nil }
+        p.enableRate = true
+        p.prepareToPlay()
+        return p
     }
 }

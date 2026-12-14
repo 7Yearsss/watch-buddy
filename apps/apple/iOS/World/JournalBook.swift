@@ -113,6 +113,14 @@ struct JournalBook: View {
     /// Pages are hosted by UIKit (the page curl), which doesn't pass SwiftUI's environment on: what they read goes by hand.
     @Environment(\.festiveTopper) private var festive
 
+    /// Turns made with a finger (or the corner) so far; the folded corner that says "this turns" goes once it's been learned.
+    @AppStorage("journal.handTurns") private var handTurns = 0
+    private static let handTurnsToLearn = 3
+    private var nextPage: JournalPage? {
+        guard let i = JournalPage.allCases.firstIndex(of: page), JournalPage.allCases.indices.contains(i + 1) else { return nil }
+        return JournalPage.allCases[i + 1]
+    }
+
     /// How much of the chosen bookmark shows past the page (the rest is tucked under the page's edge).
     static let tabReach: CGFloat = 32
     /// How far a bookmark tucks under the page.
@@ -124,15 +132,24 @@ struct JournalBook: View {
             ZStack(alignment: .topLeading) {
                 JournalLeather()
                 tabs(front: false, x: pageWidth)
-                PageCurl(pages: JournalPage.allCases, current: $page, instant: reduceMotion) { p in
+                PageCurl(pages: JournalPage.allCases, current: $page, instant: reduceMotion, onHandTurn: { handTurns += 1 }, onPastStart: close) { p in
                     sheet(p)
                 }
                 .frame(width: pageWidth, height: geo.size.height)
+                if let next = nextPage, handTurns < Self.handTurnsToLearn {
+                    DogEar(reduceMotion: reduceMotion) {
+                        handTurns += 1
+                        page = next
+                    }
+                    // The paper's inner corner: the page's frame is 20 points at the right and 22 at the bottom.
+                    .offset(x: pageWidth - JournalArt.pageInsets.trailing - DogEar.size, y: geo.size.height - JournalArt.pageInsets.bottom - DogEar.size - 4)
+                }
                 tabs(front: true, x: pageWidth)
             }
         }
         .ignoresSafeArea()
         .sensoryFeedback(.selection, trigger: page)
+        .onChange(of: page) { JournalSound.page() }
     }
 
     /// One page: the paper, and the page's screen inside its frame.
@@ -141,6 +158,8 @@ struct JournalBook: View {
             .clipped()
             .padding(JournalArt.page == nil ? EdgeInsets() : JournalArt.pageInsets)
             .background { PaperPage().ignoresSafeArea() }
+            // The way out, the same on every page: the strap hanging from the paper's top edge.
+            .overlay(alignment: .topLeading) { JournalCloseButton().padding(.leading, 14) }
             .environment(\.inJournal, true)
             .toggleStyle(SealToggleStyle())
             // It's paper in dark mode too: the pages read in their light inks.
@@ -153,7 +172,7 @@ struct JournalBook: View {
     /// rest tuck behind it. The back layer holds the buttons for all of them, so VoiceOver reads one list.
     private func tabs(front: Bool, x: CGFloat) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            ForEach(JournalPage.allCases) { p in
+            ForEach(JournalPage.marked) { p in
                 let on = p == page
                 if front {
                     tab(p, on: true).opacity(on ? 1 : 0)
@@ -213,6 +232,10 @@ struct PageCurl<Page: Hashable, Content: View>: UIViewControllerRepresentable {
     @Binding var current: Page
     /// Reduce motion: swap pages with a short cross-fade instead of the curl.
     let instant: Bool
+    /// A turn finished by a finger on the page.
+    var onHandTurn: () -> Void = {}
+    /// On the first page, a turn back (a drag to the right) has no page to go to: it closes the book instead.
+    var onPastStart: () -> Void = {}
     @ViewBuilder let content: (Page) -> Content
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
@@ -227,6 +250,9 @@ struct PageCurl<Page: Hashable, Content: View>: UIViewControllerRepresentable {
         pvc.setViewControllers([context.coordinator.host(current)], direction: .forward, animated: false)
         // A tap near an edge would turn the page under a finger that meant a button: only a drag turns.
         for g in pvc.gestureRecognizers where g is UITapGestureRecognizer { g.isEnabled = false }
+        let back = UIPanGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.pastStart(_:)))
+        back.delegate = context.coordinator
+        pvc.view.addGestureRecognizer(back)
         return pvc
     }
 
@@ -256,12 +282,34 @@ struct PageCurl<Page: Hashable, Content: View>: UIViewControllerRepresentable {
     }
 
     @MainActor
-    final class Coordinator: NSObject, UIPageViewControllerDataSource, UIPageViewControllerDelegate {
+    final class Coordinator: NSObject, UIPageViewControllerDataSource, UIPageViewControllerDelegate, UIGestureRecognizerDelegate {
         var parent: PageCurl
         var hosts: [Page: UIHostingController<AnyView>] = [:]
         var turning = false
 
         init(_ parent: PageCurl) { self.parent = parent }
+
+        /// Only on the first page, only a mostly sideways drag to the right.
+        func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
+            guard let pan = g as? UIPanGestureRecognizer, parent.current == parent.pages.first, !turning else { return false }
+            let v = pan.velocity(in: pan.view)
+            guard v.x > 0 && v.x > abs(v.y) * 1.5 else { return false }
+            // Not on something that scrolls sideways itself (a row of cards): that drag is its own.
+            var hit = pan.view?.hitTest(pan.location(in: pan.view), with: nil)
+            while let h = hit {
+                if let sv = h as? UIScrollView, sv.contentSize.width > sv.bounds.width + 1 { return false }
+                hit = h.superview
+            }
+            return true
+        }
+
+        func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
+
+        @objc func pastStart(_ pan: UIPanGestureRecognizer) {
+            guard pan.state == .ended else { return }
+            let t = pan.translation(in: pan.view), v = pan.velocity(in: pan.view)
+            if t.x > 70 || v.x > 600 { parent.onPastStart() }
+        }
 
         func host(_ page: Page) -> UIHostingController<AnyView> {
             if let h = hosts[page] { return h }
@@ -296,7 +344,10 @@ struct PageCurl<Page: Hashable, Content: View>: UIViewControllerRepresentable {
         func pageViewController(_ pvc: UIPageViewController, didFinishAnimating finished: Bool,
                                 previousViewControllers: [UIViewController], transitionCompleted completed: Bool) {
             turning = false
-            if completed, let p = page(of: pvc.viewControllers?.first), p != parent.current { parent.current = p }
+            if completed, let p = page(of: pvc.viewControllers?.first), p != parent.current {
+                parent.current = p
+                parent.onHandTurn()
+            }
         }
     }
 }
@@ -386,5 +437,67 @@ private struct Spreading: View {
             .frame(width: r.width * 2 / k, height: r.height * 2 / k)
             .scaleEffect(k / 2, anchor: .topLeading)
             .offset(x: r.minX, y: r.minY)
+    }
+}
+
+/// A folded corner at the foot of the page: it lifts a little now and then, saying "this turns". A tap on it turns the
+/// page; it goes away once a few pages have been turned by hand. Drawn as paper over the leather the fold uncovers.
+private struct DogEar: View {
+    static let size: CGFloat = 30
+    let reduceMotion: Bool
+    let turn: () -> Void
+    @State private var lifted = false
+
+    var body: some View {
+        Button(action: turn) {
+            let s = Self.size * (lifted ? 1.18 : 1)
+            ZStack(alignment: .bottomTrailing) {
+                // what the fold uncovers
+                Corner(inset: s).fill(Color(red: 0.34, green: 0.21, blue: 0.12))
+                // the flap: the paper folded over, with its own small shadow
+                Flap(inset: s).fill(Paper.card)
+                    .shadow(color: .black.opacity(0.28), radius: 1.5, x: -1, y: -1)
+                Flap(inset: s).stroke(Paper.soft.opacity(0.55), lineWidth: 0.8)
+            }
+            .frame(width: Self.size, height: Self.size, alignment: .bottomTrailing)
+            .contentShape(Rectangle().inset(by: -10))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text("翻页"))
+        .task {
+            guard !reduceMotion else { return }
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(2.2))
+                withAnimation(.spring(duration: 0.5, bounce: 0.35)) { lifted = true }
+                try? await Task.sleep(for: .milliseconds(650))
+                withAnimation(.spring(duration: 0.6, bounce: 0.2)) { lifted = false }
+            }
+        }
+    }
+
+    /// The cut-off corner: the right triangle at the bottom right.
+    private struct Corner: Shape {
+        let inset: CGFloat
+        func path(in r: CGRect) -> Path {
+            var p = Path()
+            p.move(to: CGPoint(x: r.maxX - inset, y: r.maxY))
+            p.addLine(to: CGPoint(x: r.maxX, y: r.maxY - inset))
+            p.addLine(to: CGPoint(x: r.maxX, y: r.maxY))
+            p.closeSubpath()
+            return p
+        }
+    }
+
+    /// The folded flap: the mirror of the cut corner across the fold line.
+    private struct Flap: Shape {
+        let inset: CGFloat
+        func path(in r: CGRect) -> Path {
+            var p = Path()
+            p.move(to: CGPoint(x: r.maxX - inset, y: r.maxY))
+            p.addLine(to: CGPoint(x: r.maxX, y: r.maxY - inset))
+            p.addLine(to: CGPoint(x: r.maxX - inset, y: r.maxY - inset))
+            p.closeSubpath()
+            return p
+        }
     }
 }

@@ -41,4 +41,48 @@ describe("heartbeat beans", () => {
     expect(dayBeans({ steps: 8400 })).toBe(8);
     expect(dayBeans({ steps: 40000, sleepMinutes: 450, cardioMinutes: 25 })).toBe(25);
   });
+
+  it("a befriended resident drops in some days, without changing the rest of the draw", () => {
+    const days = Array.from({ length: 60 }, (_, i) => `2026-10-${String((i % 28) + 1).padStart(2, "0")}-${i}`);
+    let came = 0;
+    for (const date of days) {
+      const input = { userId: "u1", date, spots: { pond: ["fish"] }, echoes: {}, weekly: 0.5 };
+      const without = dayVisits(input);
+      const withF = dayVisits({ ...input, friends: ["capybara"] });
+      const f = withF.filter((v) => v.species === "capybara");
+      expect(withF.filter((v) => v.species !== "capybara")).toEqual(without);
+      if (f.length) came++;
+      expect(dayVisits({ ...input, spots: {}, friends: [] })).toEqual([]);
+    }
+    expect(came).toBeGreaterThan(8);
+    expect(came).toBeLessThan(40);
+  });
+
+  it("someone from a place comes for its keepsake and takes it, without changing the rest of the draw", () => {
+    let came = 0;
+    for (let i = 0; i < 40; i++) {
+      const input = { ...base, date: `2026-11-${i}`, spots: { pond: ["fish", "shell"] } };
+      const without = dayVisits(input);
+      const withK = dayVisits({ ...input, keepsakes: { shell: ["dolphin", "wavedolphin"] } });
+      const k = withK.filter((v) => v.took);
+      expect(withK.filter((v) => !v.took)).toEqual(without);
+      for (const v of k) {
+        expect(v.took).toBe("shell");
+        expect(["dolphin", "wavedolphin"]).toContain(v.species);
+      }
+      expect(k.length).toBeLessThanOrEqual(1);
+      came += k.length;
+      // Nobody from the seaside yet: the shell just sits there.
+      expect(dayVisits({ ...input, keepsakes: {} }).some((v) => v.took)).toBe(false);
+    }
+    expect(came).toBeGreaterThan(12);
+    expect(came).toBeLessThan(36);
+  });
+
+  it("an eaten acorn isn't also taken home", () => {
+    for (let i = 0; i < 40; i++) {
+      const v = dayVisits({ ...base, date: `2026-11-${i}`, spots: { rock: ["acorn"] }, keepsakes: { acorn: ["squirrel"] } });
+      expect(v.filter((x) => x.ate === "acorn" || x.took === "acorn").length).toBeLessThanOrEqual(1);
+    }
+  });
 });

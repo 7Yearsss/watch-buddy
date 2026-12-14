@@ -23,7 +23,7 @@ export const SKILL_NAME: Record<string, string> = Object.fromEntries(Object.entr
 /** Name messages: stored in saves instead of finished names, so they read right in every language. */
 export const typeMsg = (type: string): Msg => msg(`type.${type}`);
 export const speciesMsg = (id: string): Msg =>
-  id.startsWith("boss-") ? msg("species.boss", { type: typeMsg(id.slice(5)) }) : zh[`species.${id}`] ? msg(`species.${id}`) : msg("$raw", { zh: id });
+  id.startsWith("boss-") ? (zh[`boss.${id.slice(5)}`] ? msg(`boss.${id.slice(5)}`) : msg("species.boss", { type: typeMsg(id.slice(5)) })) : zh[`species.${id}`] ? msg(`species.${id}`) : msg("$raw", { zh: id });
 export const skillMsg = (id: SkillId | string): Msg => (zh[`skill.${id}`] ? msg(`skill.${id}`) : msg("$raw", { zh: id }));
 
 export const speciesName = (id: string, locale: Locale = "zh") => t(speciesMsg(id), locale);

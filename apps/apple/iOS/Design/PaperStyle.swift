@@ -60,6 +60,7 @@ struct LeatherButtonStyle: ButtonStyle {
             }
             .contentShape(.rect)
             .sensoryFeedback(.impact(weight: .light), trigger: down) { _, now in now }
+            .onChange(of: down) { _, now in if now { JournalSound.press() } }
     }
 }
 
@@ -84,6 +85,7 @@ struct PaperButtonStyle: ButtonStyle {
             .scaleEffect(down ? 0.97 : 1)
             .animation(down ? Motion.press : Motion.pop, value: down)
             .contentShape(.rect)
+            .onChange(of: down) { _, now in if now { JournalSound.paper() } }
     }
 }
 
@@ -114,7 +116,7 @@ extension View {
 
 // MARK: Switches
 
-/// A switch in the journal: a paper box that the wax seal is stamped into when it's on.
+/// A switch in the journal: a pixel slide switch, named 开 or 关.
 struct SealToggleStyle: ToggleStyle {
     func makeBody(configuration: Configuration) -> some View {
         SealToggle(configuration: configuration)
@@ -138,35 +140,31 @@ private struct SealToggle: View {
         .buttonStyle(.plain)
         .opacity(enabled ? 1 : 0.5)
         .sensoryFeedback(trigger: configuration.isOn) { _, on in on ? .impact(weight: .medium) : .impact(weight: .light) }
+        .onChange(of: configuration.isOn) { _, on in if on { JournalSound.stamp() } else { JournalSound.lift() } }
         .accessibilityRepresentation {
             Toggle(isOn: configuration.$isOn) { configuration.label }
         }
     }
 
+    /// A pixel slide switch: green with the knob at the right and 开 when on, pale with the knob at the left and 关 when off.
     private var box: some View {
-        ZStack {
-            if let slot = JournalArt.slot {
-                Image(uiImage: slot).interpolation(.none).resizable()
-            } else {
-                RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Paper.well.opacity(0.5))
-            }
-            if configuration.isOn {
-                Group {
-                    if let seal = JournalArt.seal {
-                        Image(uiImage: seal).interpolation(.none).resizable()
-                    } else {
-                        Circle().fill(Color(red: 0.70, green: 0.15, blue: 0.15))
-                    }
-                }
-                .frame(width: 24, height: 24)
-                // Stamped: it comes down from above the box and lands with a little give; lifting it is quicker.
-                .transition(reduceMotion ? .opacity : .asymmetric(
-                    insertion: .scale(scale: 1.7).combined(with: .opacity),
-                    removal: .scale(scale: 0.7).combined(with: .opacity)))
-            }
+        let on = configuration.isOn
+        return ZStack(alignment: on ? .trailing : .leading) {
+            Color.clear
+            (on ? Text("开") : Text("关"))
+                .font(PixelFont.font(11))
+                .foregroundStyle(on ? Color.white : Paper.soft)
+                .frame(maxWidth: .infinity, alignment: on ? .leading : .trailing)
+                .padding(.horizontal, 8)
+                .contentTransition(.opacity)
+            Color.clear
+                .frame(width: 20, height: 20)
+                .pixelBox(fill: Paper.card, border: Paper.ink, notch: 4)
+                .padding(4)
         }
-        .frame(width: 36, height: 36)
-        .animation(reduceMotion ? .easeOut(duration: 0.15) : .spring(duration: 0.3, bounce: 0.35), value: configuration.isOn)
+        .frame(width: 58, height: 28)
+        .pixelBox(fill: on ? Paper.good : Paper.well.opacity(0.55), border: Paper.ink, notch: 4)
+        .animation(reduceMotion ? .easeOut(duration: 0.15) : .spring(duration: 0.28, bounce: 0.2), value: on)
     }
 }
 
@@ -227,5 +225,43 @@ struct LedgerRow: View {
             }
             .font(.subheadline)
         }
+    }
+}
+
+/// Asking for a name on the paper, in place of the system's alert: a field in a well, and the two buttons.
+struct PaperNameSheet: View {
+    @Binding var name: String
+    let placeholder: String
+    let save: (String) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        VStack(spacing: 16) {
+            Text("名字").font(PixelFont.font(20)).foregroundStyle(Paper.ink)
+            TextField("", text: $name, prompt: Text(placeholder))
+                .focused($focused)
+                .submitLabel(.done)
+                .onSubmit(done)
+                .foregroundStyle(Paper.ink)
+                .padding(.horizontal, 14).frame(height: 44)
+                .background(Paper.well.opacity(0.35), in: .rect(cornerRadius: 10, style: .continuous))
+                .onChange(of: name) { _, new in if new.count > 20 { name = String(new.prefix(20)) } }
+            HStack(spacing: 12) {
+                Button("取消") { dismiss() }.otherButtonSmall()
+                Button("好", action: done).mainButtonSmall()
+            }
+        }
+        .padding(24)
+        .presentationDetents([.height(220)])
+        .presentationBackground(Paper.card)
+        .environment(\.colorScheme, .light)
+        .environment(\.inJournal, true)
+        .task { focused = true }
+    }
+
+    private func done() {
+        save(name.trimmingCharacters(in: .whitespacesAndNewlines))
+        dismiss()
     }
 }

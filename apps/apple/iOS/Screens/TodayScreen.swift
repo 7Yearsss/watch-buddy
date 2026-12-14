@@ -11,6 +11,9 @@ struct TodayScreen: View {
     let view: PetView
     @State private var openLetter: String?
     @State private var showStory = false
+    /// The growth gifts being opened (docs/design/33), and the morning they were last opened on.
+    @State private var openingGifts: [GiftLook] = []
+    @AppStorage("giftsOpenedFor") private var giftsOpenedFor = ""
     @State private var showChat = false
     @State private var showMail = false
     @State private var welcomeBack = false
@@ -120,7 +123,7 @@ struct TodayScreen: View {
                     .frame(height: hill)
                     .accessibilityHidden(true)
 
-                // Fruit from the watch game: drag one onto the pet to feed it.
+                // Fruit shaken down by walking: drag one onto the pet to feed it.
                 if view.snacks > 0 {
                     SnackBasket(count: view.snacks, canEat: view.feedsLeft > 0, target: petFrame, full: { shakeNo += 1 }) {
                         ate += 1
@@ -188,7 +191,7 @@ struct TodayScreen: View {
                             if view.sky?.rawValue == "snow", !snowOff, !hiding {
                                 let size = min(240, geo.size.width * 0.6)
                                 Topper(id: "snowcap", size: size)
-                                    .offset(y: size * ((view.topper ?? (milestone ? "party" : nil)) == nil ? (sleeping ? 0.42 : 0.18) : (sleeping ? 0.3 : 0.06)))
+                                    .offset(y: size * (!Topper.worn || (view.topper ?? (milestone ? "party" : nil)) == nil ? (sleeping ? 0.42 : 0.18) : (sleeping ? 0.3 : 0.06)))
                                     .transition(.asymmetric(insertion: .scale(scale: 0.2, anchor: .bottom).combined(with: .opacity), removal: .offset(y: 60).combined(with: .opacity)))
                             }
                         }
@@ -223,7 +226,7 @@ struct TodayScreen: View {
                         // The second companion, a step behind and smaller, to its side.
                         .overlay(alignment: .bottomLeading) {
                             if let p = view.partner {
-                                LivePet(look: .pet(starter: p.starter, stage: p.stage, variant: p.variant, shiny: p.shiny), size: min(240, geo.size.width * 0.6) * 0.45, mood: lightsOff ? .sleep : .idle)
+                                LivePet(look: .pet(starter: p.starter, stage: p.stage, variant: p.form ?? p.variant, shiny: p.shiny), size: min(240, geo.size.width * 0.6) * 0.45, mood: lightsOff ? .sleep : .idle)
                                     .scaleEffect(x: -1)
                                     .offset(x: -min(240, geo.size.width * 0.6) * 0.32, y: -8)
                                     .transition(.scale(scale: 0.3, anchor: .bottom).combined(with: .opacity))
@@ -285,21 +288,20 @@ struct TodayScreen: View {
         .toolbar(.hidden, for: .navigationBar)
         .sheet(item: $openLetter) { date in
             if let letter = view.letters.first(where: { $0.date == date }) {
-                LetterSheet(date: letter.date, text: letter.text, look: .init(view.display))
+                LetterSheet(date: letter.date, text: letter.text, look: .init(view.display), plus: model.account?.plus == true,
+                            words: model.account?.plus == true ? { await model.line("weekly", key: letter.date) } : nil)
                     .task { await model.readLetter(date) }
             }
         }
         .sheet(isPresented: $showChat) {
-            ScrollView { ChatSection(model: model, view: view).padding(16) }
-                .presentationDetents([.medium, .large])
-                .presentationBackground(.regularMaterial)
+            TalkSheet(model: model, view: view)
         }
         .sheet(isPresented: $showMail) {
             NavigationStack {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 28) {
                         if !view.letters.isEmpty {
-                            LettersSection(letters: view.letters.map { .init(date: $0.date, read: $0.read) }) { date in
+                            LettersSection(letters: view.letters.map { .init(date: $0.date, read: $0.read) }, plus: model.account?.plus == true) { date in
                                 showMail = false
                                 openLetter = date
                             }
@@ -318,6 +320,11 @@ struct TodayScreen: View {
                 MorningStory(card: card, display: view.display, startPage: model.storyPage, autoplay: model.fixedScreen == nil) { showStory = false }
             }
         }
+        // A growth step's gift opens after the morning story, once for each morning.
+        .fullScreenCover(isPresented: Binding(get: { !openingGifts.isEmpty }, set: { if !$0 { openingGifts = [] } })) {
+            GiftSheet(gifts: openingGifts, display: view.display, pick: { skill in Task { await model.pickGift(skill) } }) { openingGifts = [] }
+        }
+        .task(id: "\(view.today)-\(view.steps.gifts.count)-\(showStory)") { openGifts() }
         // A milestone day: confetti, once.
         .overlay {
             if milestone && celebrated != view.dayNumber {
@@ -574,7 +581,6 @@ struct TodayScreen: View {
     /// The day count and settings. Evolution progress lives on the pet page, where you act on it.
     private var hud: some View {
         HStack {
-            if inJournal { JournalCloseButton() }
             // Name and day; when it doesn't fit (big text, long names) the name goes first, then the words.
             ViewThatFits(in: .horizontal) {
                 if let name = view.petName { Text("\(name) · ") + Text("第 \(view.dayNumber) 天") }
@@ -716,6 +722,8 @@ struct LettersSection: View {
     }
 
     let letters: [Row]
+    /// Plus letters are sealed in wax; the plain ones are just folded.
+    var plus = false
     let open: (String) -> Void
 
     var body: some View {
@@ -726,7 +734,7 @@ struct LettersSection: View {
                     ForEach(letters.prefix(6), id: \.date) { letter in
                         Button { open(letter.date) } label: {
                             VStack(alignment: .leading, spacing: 10) {
-                                EnvelopeArt(width: 100, flap: letter.read ? 1 : 0, flapBehind: letter.read, sealed: !letter.read, rise: letter.read ? 0.3 : 0)
+                                EnvelopeArt(width: 100, flap: letter.read ? 1 : 0, flapBehind: letter.read, sealed: plus && !letter.read, rise: letter.read ? 0.3 : 0)
                                     .animation(Motion.slow, value: letter.read)
                                 Text("\(Self.monthDay(letter.date)) 的周信").font(.subheadline.weight(.semibold))
                             }
@@ -756,6 +764,10 @@ struct LetterSheet: View {
     let text: String
     /// Who signs it (its sprite at the bottom).
     var look: PetFigure.Look?
+    /// Plus: sealed in wax, and written fresh by the pet (`words` is asked for as it opens; the template `text` stands in).
+    var plus = false
+    var words: (() async -> String?)?
+    @State private var aiText: String?
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Namespace private var paperSpace
@@ -777,7 +789,7 @@ struct LetterSheet: View {
                             .matchedGeometryEffect(id: "paper", in: paperSpace)
                             .transition(.opacity)
                     } else {
-                        EnvelopeArt(width: 240, flap: flapOpen ? 1 : 0, flapBehind: flapBehind, sealed: !sealBroken,
+                        EnvelopeArt(width: 240, flap: flapOpen ? 1 : 0, flapBehind: flapBehind, sealed: plus && !sealBroken,
                                     rise: paperOut ? 1 : 0, space: paperSpace)
                             .padding(.top, 24)
                             .frame(maxWidth: .infinity)
@@ -799,13 +811,23 @@ struct LetterSheet: View {
         .sensoryFeedback(.impact(weight: .light), trigger: sealBroken)
         .sensoryFeedback(.impact(weight: .light, intensity: 0.5), trigger: unfolded)
         .sensoryFeedback(.impact(weight: .medium, intensity: 0.6), trigger: signed)
-        .sound(.soft, trigger: sealBroken, volume: 0.4)
+        // The seal stamped open (a plain letter just gives), then the paper unfolding. Reduce Motion: it's simply there.
+        .onChange(of: sealBroken) { _, on in
+            guard on, !reduceMotion else { return }
+            plus ? JournalSound.stamp() : JournalSound.page()
+        }
+        .onChange(of: unfolded) { _, on in
+            guard on, !reduceMotion else { return }
+            JournalSound.page()
+        }
         .task { await play() }
     }
 
+    private var bodyText: String { aiText ?? text }
+
     private var letter: some View {
         VStack(alignment: .leading, spacing: 20) {
-            Text(text)
+            Text(bodyText)
                 .font(.system(.body, design: .serif))
                 .lineSpacing(8)
                 .foregroundStyle(Tone.ink)
@@ -840,7 +862,10 @@ struct LetterSheet: View {
 
     /// The opening, beat by beat. Reduce Motion: the letter is just there.
     private func play() async {
+        // Its own words are already on the way while the envelope opens (kept on the phone after the first time).
+        let fresh = Task { await words?() }
         guard !reduceMotion else {
+            if let t = await fresh.value { aiText = t }
             // Set as the sheet comes up, without the morph: the letter is simply there.
             written = 1
             sealBroken = true
@@ -858,7 +883,8 @@ struct LetterSheet: View {
         guard await beat(0.55) else { return }
         withAnimation(.spring(duration: 0.6, bounce: 0.12)) { unfolded = true }
         guard await beat(0.45) else { return }
-        let time = min(5, max(1.2, Double(text.count) * 0.03))
+        if let t = await fresh.value, !skipped { aiText = t }
+        let time = min(5, max(1.2, Double(bodyText.count) * 0.03))
         withAnimation(.linear(duration: time)) { written = 1 }
         guard await beat(time) else { return }
         withAnimation(Motion.pop) { signed = true }
@@ -1089,6 +1115,27 @@ struct WriteOut: TextRenderer {
 
 /// Three lines a day. Tap a reply and the chip flies up into your bubble; the pet, a little sprite beside its own
 /// bubbles, types (its face and three dots), then its line writes itself out and it reacts to what you said.
+/// The talk as a sheet: open all the way, the box right there to type in; down to half to watch the island.
+struct TalkSheet: View {
+    @Bindable var model: AppModel
+    let view: PetView
+    @State private var detent: PresentationDetent = .large
+
+    var body: some View {
+        ChatSection(model: model, view: view)
+            .presentationDetents([.medium, .large], selection: $detent)
+            // The island stays up there and alive: its answer floats over its head too.
+            .presentationBackgroundInteraction(.enabled(upThrough: .medium))
+            // the journal's paper, light whatever the phone's setting, like every other sheet of the island
+            .environment(\.colorScheme, .light)
+            .environment(\.inJournal, true)
+            .presentationBackground(Paper.card)
+            .presentationCornerRadius(28)
+            .presentationDragIndicator(.visible)
+            .preferredColorScheme(.light)
+    }
+}
+
 struct ChatSection: View {
     @Bindable var model: AppModel
     let view: PetView
@@ -1110,6 +1157,13 @@ struct ChatSection: View {
     @State private var landed = 0
     @State private var hearts = 0
     @State private var yawns = 0
+    @State private var plusShown = false
+    /// The talking days before today, oldest first, and whether there are earlier ones still (docs/design/43 §4).
+    @State private var earlier: [TalkHistory.Day] = []
+    @State private var earlierMore = false
+    @State private var loadingEarlier = false
+    /// Saying it instead of typing (on the phone's own recogniser).
+    @State private var voice = VoiceInput()
     @Namespace private var space
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -1122,98 +1176,225 @@ struct ChatSection: View {
         let id: String
         let mine: Bool
         let text: String
+        var promise: String? = nil
+        var basis: [TalkBasis]? = nil
+        /// One of its free-talk answers (it can be flagged), and whether it was.
+        var talk: UUID? = nil
+        var flagged = false
     }
+    /// The answer the one-time "not a doctor" slip sits under: the first with numbers (docs/design/44 §4).
+    @AppStorage("talk.notDoctor") private var notDoctor = ""
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                SectionHeader(title: "跟它说句话")
-                // What's left today, as dots.
-                HStack(spacing: 4) {
-                    ForEach(0..<3, id: \.self) { i in
-                        Circle().fill(i < view.chatsLeft ? Palette.accent : Palette.faint.opacity(0.4)).frame(width: 7, height: 7)
-                            .scaleEffect(i < view.chatsLeft ? 1 : 0.8)
-                    }
-                }
-                .animation(Motion.pop, value: view.chatsLeft)
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(Text("今天还能说 \(view.chatsLeft) 句"))
-            }
-            VStack(alignment: .leading, spacing: 8) {
-                let lines = said
-                let typingNow = petTyping || model.talk.thinking
-                let face: String? = typingNow ? nil : lines.last(where: { !$0.mine })?.id
-                // Nothing from it yet: it waits for you, a little bored.
-                if !typingNow && !lines.contains(where: { !$0.mine }) {
-                    petRow(face: true) { EmptyView() }
-                        .transition(.opacity)
-                }
-                ForEach(lines) { line in
-                    if line.mine {
-                        mineRow(bubble(line.text, mine: true))
-                            .transition(arrives(.bottomTrailing))
-                    } else {
-                        petRow(face: face == line.id) { PetBubble(text: line.text, write: writing == line.id) }
-                            .transition(arrives(.bottomLeading))
-                    }
-                }
-                if let pending {
-                    mineRow(bubble(pending.label, mine: true).matchedGeometryEffect(id: pending.id, in: space))
-                        .transition(.asymmetric(insertion: .identity, removal: .opacity))
-                }
-                if typingNow {
-                    petRow(face: true) { TypingDots() }
-                        .transition(arrives(.bottomLeading))
-                }
-            }
-            .animation(Motion.pop, value: model.talk.lines.count)
-            .animation(Motion.base, value: model.talk.thinking)
-            .surface()
-            // Free talk on the device's own model, when this phone has it.
-            if model.talk.available && model.talk.left > 0 {
-                HStack(spacing: 8) {
-                    TextField("", text: $typed, prompt: Text(Image(systemName: "bubble.left")))
-                        .focused($typing)
-                        .submitLabel(.send)
-                        .onSubmit(send)
-                        .padding(.horizontal, 14).frame(height: 40)
-                        .background(Tone.chip, in: .capsule)
-                    Button(action: send) {
-                        Image(systemName: "arrow.up").font(.headline.weight(.bold)).frame(width: 40, height: 40)
-                    }
-                    .buttonStyle(.plain)
-                    .foregroundStyle(.white)
-                    .background(typed.isEmpty ? Palette.faint : Palette.accent, in: .circle)
-                    .disabled(typed.isEmpty || model.talk.thinking)
-                    .accessibilityLabel(Text("发送"))
-                }
-            }
-            if view.chatsLeft > 0 {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
-                        ForEach(view.replies, id: \.id) { reply in
-                            let away = pending?.id == reply.id
-                            Button { say(reply.id, reply.label) } label: {
-                                Text(reply.label).font(.subheadline.weight(.medium))
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack {
+                        SectionHeader(title: "跟它说句话")
+                        // What's left today, as dots.
+                        HStack(spacing: 4) {
+                            ForEach(0..<3, id: \.self) { i in
+                                Circle().fill(i < view.chatsLeft ? Palette.accent : Paper.soft.opacity(0.4)).frame(width: 7, height: 7)
+                                    .scaleEffect(i < view.chatsLeft ? 1 : 0.8)
                             }
-                            .otherButtonSmall()
-                            // Where the chip takes off from (and lands back on, if it couldn't be sent).
-                            .background {
-                                if !away { Capsule().fill(.clear).matchedGeometryEffect(id: reply.id, in: space) }
+                        }
+                        .animation(Motion.pop, value: view.chatsLeft)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(Text("今天还能说 \(view.chatsLeft) 句"))
+                    }
+                    if !earlier.isEmpty { earlierDays(proxy) }
+                    VStack(alignment: .leading, spacing: 8) {
+                        let lines = said
+                        let typingNow = petTyping || model.talk.thinking
+                        let face: String? = typingNow ? nil : lines.last(where: { !$0.mine })?.id
+                        // Nothing from it yet: it waits for you, a little bored.
+                        if !typingNow && !lines.contains(where: { !$0.mine }) {
+                            petRow(face: true) { EmptyView() }
+                                .transition(.opacity)
+                        }
+                        ForEach(lines) { line in
+                            if line.mine {
+                                mineRow(bubble(line.text, mine: true))
+                                    .transition(arrives(.bottomTrailing))
+                            } else {
+                                petRow(face: face == line.id) {
+                                    VStack(alignment: .leading, spacing: 6) {
+                                        PetBubble(text: line.text, write: writing == line.id, voice: WorldEngine.sheetBase(PetFigure.Look(view.display)))
+                                            .contextMenu {
+                                                if let id = line.talk, !line.flagged {
+                                                    Button("这句不对", systemImage: "flag") {
+                                                        withAnimation(reduceMotion ? nil : Motion.base) { model.flagTalk(id) }
+                                                    }
+                                                }
+                                            }
+                                        if line.flagged {
+                                            Label("已标记", systemImage: "flag.fill")
+                                                .font(.caption2)
+                                                .foregroundStyle(Paper.soft)
+                                                .transition(.opacity)
+                                        }
+                                        if let promise = line.promise { PromiseSlip(text: promise) }
+                                        if let basis = line.basis {
+                                            BasisChips(basis: basis)
+                                                .onAppear { if notDoctor.isEmpty { notDoctor = line.id } }
+                                            if notDoctor == line.id {
+                                                Text("我会看你的手表数据说说话，但我不是医生。")
+                                                    .font(.caption2).foregroundStyle(Paper.soft)
+                                            }
+                                        }
+                                    }
+                                }
+                                .transition(arrives(.bottomLeading))
                             }
-                            .opacity(away ? 0 : 1)
-                            .scaleEffect(away ? 0.9 : 1)
-                            .disabled(model.busy != nil || pending != nil || petTyping)
+                        }
+                        if let pending {
+                            mineRow(bubble(pending.label, mine: true).matchedGeometryEffect(id: pending.id, in: space))
+                                .transition(.asymmetric(insertion: .identity, removal: .opacity))
+                        }
+                        if typingNow {
+                            petRow(face: true) { TypingDots() }
+                                .transition(arrives(.bottomLeading))
                         }
                     }
+                    .animation(Motion.pop, value: model.talk.lines.count)
+                    .animation(Motion.base, value: model.talk.thinking)
+                    .surface()
                 }
-                .scrollClipDisabled()
-                .transition(.opacity)
+                .padding(16)
+                Color.clear.frame(height: 1).id(Self.end)
+            }
+            // the last week of talk comes in above today's, the view staying where it is (at the latest line)
+            .task { await loadEarlier(nil) }
+            // It opens at the latest line, and stays there as lines come and the keyboard rises.
+            .defaultScrollAnchor(.bottom, for: .initialOffset)
+            .defaultScrollAnchor(.bottom, for: .sizeChanges)
+            .scrollDismissesKeyboard(.interactively)
+            // The box and the quick replies sit on the sheet's bottom edge, so the keyboard lifts them with it.
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                VStack(alignment: .leading, spacing: 10) {
+                    // Free talk on the device's own model, when this phone has it.
+                    if model.talk.available && model.talk.left > 0 {
+                        HStack(spacing: 8) {
+                            TextField("", text: $typed, prompt: Text(Image(systemName: "bubble.left")))
+                                .focused($typing)
+                                .submitLabel(.send)
+                                .onSubmit(send)
+                                // A turn is at most so many characters (free 60, Plus 500): the count shows near the end.
+                                .onChange(of: typed) { _, t in if t.count > model.talk.maxChars { typed = String(t.prefix(model.talk.maxChars)) } }
+                                .padding(.leading, 14)
+                                .padding(.trailing, typed.count >= model.talk.maxChars - 10 ? 52 : 14)
+                                .frame(height: 40)
+                                .background(Tone.chip, in: .capsule)
+                                .overlay(alignment: .trailing) {
+                                    if typed.count >= model.talk.maxChars - 10 {
+                                        Text(verbatim: "\(typed.count)/\(model.talk.maxChars)")
+                                            .font(.caption2.weight(.semibold).monospacedDigit())
+                                            .foregroundStyle(typed.count >= model.talk.maxChars ? AnyShapeStyle(Palette.bad) : AnyShapeStyle(Tone.muted))
+                                            .contentTransition(.numericText())
+                                            .padding(.trailing, 12)
+                                            .transition(.opacity)
+                                    }
+                                }
+                                .animation(Motion.fast, value: typed.count >= model.talk.maxChars - 10)
+                                // what it hears goes into the box as it comes, to be fixed before sending
+                                .onChange(of: voice.heard) { _, t in if voice.listening { typed = String(t.prefix(model.talk.maxChars)) } }
+                            if VoiceInput.available {
+                                Button {
+                                    if voice.listening {
+                                        voice.stop()
+                                    } else {
+                                        typing = false
+                                        Task { _ = await voice.start() }
+                                    }
+                                } label: {
+                                    Image(systemName: voice.listening ? "waveform" : "mic.fill")
+                                        .font(.headline)
+                                        .symbolEffect(.variableColor.iterative, isActive: voice.listening && !reduceMotion)
+                                        .contentTransition(.symbolEffect(.replace))
+                                        .frame(width: 40, height: 40)
+                                }
+                                .buttonStyle(PressScale())
+                                .foregroundStyle(voice.listening ? .white : Palette.accent)
+                                .background(voice.listening ? AnyShapeStyle(Palette.bad) : AnyShapeStyle(Tone.chip), in: .circle)
+                                .animation(Motion.fast, value: voice.listening)
+                                .sensoryFeedback(.impact(weight: .light), trigger: voice.listening)
+                                .accessibilityLabel(Text(voice.listening ? "停" : "说"))
+                            }
+                            Button(action: send) {
+                                Image(systemName: "arrow.up").font(.headline.weight(.bold)).frame(width: 40, height: 40)
+                            }
+                            .buttonStyle(.plain)
+                            .foregroundStyle(.white)
+                            .background(typed.isEmpty ? Paper.soft : Palette.accent, in: .circle)
+                            .disabled(typed.isEmpty || model.talk.thinking)
+                            .accessibilityLabel(Text("发送"))
+                        }
+                    } else if model.talk.available, model.account?.plus != true {
+                        // Today's turns are used: tomorrow brings more, Plus talks on.
+                        Button { plusShown = true } label: {
+                            HStack(spacing: 6) {
+                                Text("明天还能说 \(model.talk.limit) 句")
+                                Text(verbatim: "·").foregroundStyle(Tone.muted)
+                                Text("Plus 不限").foregroundStyle(Palette.accent)
+                            }
+                            .font(.subheadline.weight(.semibold))
+                            .frame(maxWidth: .infinity).frame(height: 40)
+                            .background(Tone.chip, in: .capsule)
+                        }
+                        .buttonStyle(PressScale())
+                        .transition(.opacity)
+                    }
+                    if view.chatsLeft > 0 {
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 8) {
+                                ForEach(view.replies, id: \.id) { reply in
+                                    let away = pending?.id == reply.id
+                                    Button { say(reply.id, reply.label) } label: {
+                                        Text(reply.label).font(.subheadline.weight(.medium))
+                                    }
+                                    .otherButtonSmall()
+                                    // Where the chip takes off from (and lands back on, if it couldn't be sent).
+                                    .background {
+                                        if !away { Capsule().fill(.clear).matchedGeometryEffect(id: reply.id, in: space) }
+                                    }
+                                    .opacity(away ? 0 : 1)
+                                    .scaleEffect(away ? 0.9 : 1)
+                                    .disabled(model.busy != nil || pending != nil || petTyping)
+                                }
+                            }
+                        }
+                        .scrollClipDisabled()
+                        .transition(.opacity)
+                    }
+                }
+                .padding(.horizontal, 16)
+                .padding(.top, 10)
+                .padding(.bottom, 8)
+                // the same paper as the page, a thin rule above: the box sits on it, not on a grey slab
+                .background(Paper.card)
+                .overlay(alignment: .top) { Rectangle().fill(ChipPaper.rim.opacity(0.5)).frame(height: 1) }
+            }
+            // Whatever arrives (your line, its dots, its answer), the end stays in sight.
+            .onChange(of: endKey) {
+                withAnimation(reduceMotion ? nil : Motion.base) { proxy.scrollTo(Self.end, anchor: .bottom) }
+            }
+            .onChange(of: typing) { _, on in
+                guard on else { return }
+                Task {
+                    try? await Task.sleep(for: .milliseconds(350))
+                    withAnimation(reduceMotion ? nil : Motion.base) { proxy.scrollTo(Self.end, anchor: .bottom) }
+                }
             }
         }
         .animation(Motion.base, value: view.chatsLeft)
         .sensoryFeedback(.impact(weight: .light), trigger: sent)
         .sensoryFeedback(.impact(weight: .light, intensity: 0.6), trigger: landed)
+        .task(id: view.aiOk) {
+            model.talk.remote = view.aiOk == true
+            await model.loadTalkNotes()
+        }
+        .onDisappear { voice.stop() }
+        .sheet(isPresented: $plusShown) { PlusSheet(model: model) }
         .task(id: view.chat.count) { await catchUp() }
         .task(id: landed) {
             // The reaction lasts a moment, then it settles.
@@ -1235,20 +1416,89 @@ struct ChatSection: View {
 }
 
 extension ChatSection {
+    private static let end = "end"
+
+    /// Changes whenever something new shows at the bottom.
+    private var endKey: String {
+        "\(said.count)|\(petTyping || model.talk.thinking)|\(pending?.id ?? "")|\(writing ?? "")"
+    }
+
     /// Today's lines (as far as they've been played in), then the free talk.
     private var said: [Said] {
         let chat = view.chat.prefix(shown ?? view.chat.count).enumerated().map { i, line in
             Said(id: "c\(i)", mine: line.from == .me, text: line.text)
         }
-        return chat + model.talk.lines.map { Said(id: $0.id.uuidString, mine: $0.mine, text: $0.text) }
+        return chat + model.talk.lines.map { Said(id: $0.id.uuidString, mine: $0.mine, text: $0.text, promise: $0.promise, basis: $0.basis, talk: $0.id, flagged: $0.flagged == true) }
+    }
+
+    // MARK: Earlier days
+
+    /// Earlier days, each under its date, quieter than today's; "更早" at the top brings the week before.
+    private func earlierDays(_ proxy: ScrollViewProxy) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if earlierMore {
+                Button {
+                    let first = earlier.first?.day
+                    Task {
+                        await loadEarlier(first)
+                        // stay at the day you were reading, the older ones now above it
+                        if let first { proxy.scrollTo("day-\(first)", anchor: .top) }
+                    }
+                } label: {
+                    HStack(spacing: 6) {
+                        if loadingEarlier { ProgressView().controlSize(.mini) } else { Image(systemName: "chevron.up") }
+                        Text("更早")
+                    }
+                    .font(.footnote.weight(.semibold))
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 6)
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(Paper.soft)
+                .disabled(loadingEarlier)
+            }
+            ForEach(earlier, id: \.day) { d in
+                DayMark(text: Self.dayName(d.day)).id("day-\(d.day)")
+                ForEach(Array(d.turns.enumerated()), id: \.offset) { _, t in
+                    mineRow(bubble(t.you, mine: true))
+                    petRow(face: false) { bubble(t.it, mine: false) }
+                }
+            }
+            DayMark(text: String(localized: "今天"))
+        }
+        .padding(.horizontal, 4)
+        .transition(.opacity)
+    }
+
+    private func loadEarlier(_ before: String?) async {
+        guard !loadingEarlier else { return }
+        loadingEarlier = true
+        defer { loadingEarlier = false }
+        let f = DateFormatter()
+        f.dateFormat = "yyyy-MM-dd"
+        guard let r = await model.talkHistory(before: before ?? f.string(from: .now)) else { return }
+        withAnimation(reduceMotion ? nil : Motion.base) {
+            earlier = r.days + earlier
+            earlierMore = r.more
+        }
+    }
+
+    /// "昨天", "12月7日 周一": the day in the app's language.
+    private static func dayName(_ day: String) -> String {
+        let f = DateFormatter()
+        f.dateFormat = "yyyy-MM-dd"
+        guard let d = f.date(from: day) else { return day }
+        if Calendar.current.isDateInYesterday(d) { return String(localized: "昨天") }
+        let sameYear = Calendar.current.isDate(d, equalTo: .now, toGranularity: .year)
+        return d.formatted(sameYear ? .dateTime.month().day().weekday(.abbreviated) : .dateTime.year().month().day())
     }
 
     private func bubble(_ text: String, mine: Bool) -> some View {
         Text(text)
             .padding(.horizontal, 14)
             .padding(.vertical, 9)
-            .background(mine ? Palette.accent : Palette.chip, in: .rect(cornerRadius: 18, style: .continuous))
-            .foregroundStyle(mine ? .white : Palette.ink)
+            .background(mine ? Palette.accent : Paper.well.opacity(0.35), in: .rect(cornerRadius: 18, style: .continuous))
+            .foregroundStyle(mine ? .white : Paper.ink)
     }
 
     private func mineRow(_ bubble: some View) -> some View {
@@ -1366,20 +1616,90 @@ extension ChatSection {
     }
 
     private func send() {
+        voice.stop()
         let words = typed
         typed = ""
-        Task { await model.talk.say(words, view: view) }
+        Task {
+            await model.talk.say(words, view: view, remote: view.aiOk == true ? { await model.talkRemote($0) } : nil)
+        }
+    }
+}
+
+/// Where the numbers in its answer came from (docs/design/43 §5): one chip per number, with its time; tap one for your
+/// usual range, tap again to fold it.
+private struct BasisChips: View {
+    let basis: [TalkBasis]
+    @State private var unfolded: TalkBasis?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            ScrollView(.horizontal) {
+                HStack(spacing: 6) {
+                    ForEach(basis, id: \.self) { b in
+                        Button {
+                            withAnimation(reduceMotion ? nil : Motion.base) { unfolded = unfolded == b ? nil : b }
+                        } label: {
+                            Text(verbatim: b.label)
+                                .font(.caption.weight(.semibold).monospacedDigit())
+                                .padding(.horizontal, 10).padding(.vertical, 5)
+                                .background(Palette.accent.opacity(unfolded == b ? 0.22 : 0.1), in: .capsule)
+                                .foregroundStyle(Palette.accent)
+                        }
+                        .buttonStyle(PressScale())
+                        .disabled(b.detail == nil)
+                        .accessibilityValue(Text(verbatim: b.detail ?? ""))
+                    }
+                }
+            }
+            .scrollIndicators(.hidden)
+            .scrollClipDisabled()
+            if let detail = unfolded?.detail {
+                Text(verbatim: detail)
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(Paper.soft)
+                    .transition(.opacity.combined(with: .move(edge: .top)))
+                    .id(detail)
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(Text("依据"))
     }
 }
 
 /// Its line, written out the moment it arrives (already-said lines just show).
+/// What it promised for tomorrow, as a small slip under its words: a tick and the promise.
+private struct PromiseSlip: View {
+    let text: String
+    @State private var on = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        HStack(spacing: 5) {
+            Image(systemName: "checkmark.seal.fill").font(.caption)
+            Text(text).font(.caption.weight(.semibold))
+        }
+        .foregroundStyle(Palette.accent)
+        .padding(.horizontal, 10).padding(.vertical, 5)
+        .background(Palette.accent.opacity(0.12), in: .capsule)
+        .scaleEffect(on || reduceMotion ? 1 : 0.85, anchor: .leading)
+        .opacity(on || reduceMotion ? 1 : 0)
+        .onAppear { withAnimation(Motion.pop.delay(0.5)) { on = true } }
+        .sensoryFeedback(.success, trigger: on) { _, now in now }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(Text("约定：明天 \(text)"))
+    }
+}
+
 private struct PetBubble: View {
     let text: String
+    let voice: String
     @State private var progress: Double
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    init(text: String, write: Bool) {
+    init(text: String, write: Bool, voice: String) {
         self.text = text
+        self.voice = voice
         _progress = State(initialValue: write ? 0 : 1)
     }
 
@@ -1392,6 +1712,8 @@ private struct PetBubble: View {
             .foregroundStyle(Tone.ink)
             .onAppear {
                 guard progress < 1 else { return }
+                // Written out as it arrives, it is also said, in its own voice.
+                Babble.speak(text, seed: voice, volume: 0.4)
                 if reduceMotion {
                     progress = 1
                 } else {
@@ -1565,7 +1887,7 @@ enum SkyLook {
     }
 }
 
-/// The fruit saved from the watch game, in a little pile with its count. Pick one up and drop it on the pet: it shrinks
+/// The fruit shaken down by walking, in a little pile with its count. Pick one up and drop it on the pet: it shrinks
 /// into its mouth. Too full for today, the pile is dimmed and won't come off.
 struct SnackBasket: View {
     let count: Int
@@ -1794,12 +2116,12 @@ struct StepChart: View {
         VStack(alignment: .leading, spacing: 10) {
             Chart {
                 ForEach(Array(hours.enumerated()), id: \.offset) { h, steps in
-                    BarMark(x: .value("h", h), y: .value("steps", shown ? steps : 0), width: .ratio(0.7))
+                    BarMark(xStart: .value("from", Double(h) - 0.36), xEnd: .value("to", Double(h) + 0.36), y: .value("steps", shown ? steps : 0))
                         .foregroundStyle(Palette.accent.gradient)
                         .cornerRadius(3)
                 }
             }
-            .chartXScale(domain: 0...23)
+            .chartXScale(domain: -0.5...23.5)
             .chartXAxis {
                 AxisMarks(values: [0, 6, 12, 18]) { v in
                     AxisValueLabel { Text(verbatim: "\(v.as(Int.self) ?? 0)") }
@@ -2020,5 +2342,39 @@ private struct MeteorStreak: View {
             .opacity(gone ? 0 : 1)
             .allowsHitTesting(false)
             .onAppear { withAnimation(reduceMotion ? .easeOut(duration: 0.4) : .easeIn(duration: 0.9)) { gone = true } }
+    }
+}
+
+extension TodayScreen {
+    /// This morning's gifts, once, and not on top of the morning story.
+    fileprivate func openGifts() {
+        // A choice left open (the app closed on it) comes back on its own until it's made or the next morning takes it.
+        let waiting = view.steps.gifts.contains { ($0.options?.count ?? 0) > 1 }
+        guard !showStory, openingGifts.isEmpty, !view.steps.gifts.isEmpty, giftsOpenedFor != view.today || waiting, model.fixedScreen == nil else { return }
+        let again = giftsOpenedFor == view.today
+        giftsOpenedFor = view.today
+        openingGifts = view.steps.gifts.enumerated().compactMap { i, g in
+            let options = (g.options ?? []).map {
+                GiftOption(skill: $0.skill, name: $0.skillName, echo: $0.echo, learn: $0.learn, stars: Int($0.stars))
+            }
+            if again && options.count < 2 { return nil }
+            return GiftLook(date: g.date, index: i, kind: g.kind.rawValue, echo: g.echo, skill: g.skill, skillName: g.skillName, stars: g.stars,
+                            learned: g.learned, item: g.item, itemName: g.itemName, beans: g.beans, options: options)
+        }
+    }
+}
+
+/// A day's mark in the talk: its date between two hairlines.
+private struct DayMark: View {
+    let text: String
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Rectangle().fill(Palette.line).frame(height: 1)
+            Text(verbatim: text).font(.caption2.weight(.semibold)).foregroundStyle(Palette.faint).fixedSize()
+            Rectangle().fill(Palette.line).frame(height: 1)
+        }
+        .padding(.vertical, 6)
+        .accessibilityAddTraits(.isHeader)
     }
 }

@@ -164,3 +164,25 @@ for (const p of PRODUCTS) {
   const now = (await get(`/v1/subscriptions/${sub.id}`)).data;
   console.log(`  state: ${now.attributes.state}`);
 }
+
+// App Store Server Notifications V2 (docs/design/21): renewals, expiries and refunds reach the server without the app.
+// Same URL for production and the sandbox (TestFlight); the server tells them apart by the signed payload.
+const NOTICES = process.env.NOTICE_URL ?? "https://api.pulseling.workers.dev/v1/apple/notifications";
+const a = app.attributes;
+if (a.subscriptionStatusUrl === NOTICES && a.subscriptionStatusUrlForSandbox === NOTICES && a.subscriptionStatusUrlVersion === "V2" && a.subscriptionStatusUrlVersionForSandbox === "V2") {
+  console.log("= server notifications");
+} else {
+  try {
+    await call("PATCH", `/v1/apps/${app.id}`, {
+      data: {
+        type: "apps",
+        id: app.id,
+        attributes: { subscriptionStatusUrl: NOTICES, subscriptionStatusUrlVersion: "V2", subscriptionStatusUrlForSandbox: NOTICES, subscriptionStatusUrlVersionForSandbox: "V2" },
+      },
+    });
+    console.log(`+ server notifications → ${NOTICES}`);
+  } catch (e) {
+    // Not fatal: the app still syncs on launch. Set it by hand under App Information → App Store Server Notifications.
+    console.log(`::warning::Couldn't set the server notification URL (${e.message}); set it by hand to ${NOTICES} (V2, production and sandbox)`);
+  }
+}

@@ -1,4 +1,4 @@
-import { addDays, petTypes, weekStart, SPARS_PER_DAY, SPAR_GRUDGE_MAX, type BattleResult, type SparTactic } from "@pulseling/engine";
+import { addDays, adultForm, petTypes, weekStart, SPARS_PER_DAY, SPAR_GRUDGE_MAX, type BattleResult, type SparTactic } from "@pulseling/engine";
 import { dayNumber, LOCALES, msg, skillMsg, t, type GameState, type Locale } from "@pulseling/game";
 import type { SparRow, Store } from "./store";
 
@@ -160,6 +160,7 @@ export async function friendsView(store: Store, userId: string, me: GameState, l
       starter: s.pet.starter as string,
       stage: s.pet.stage as string,
       variant: s.pet.adultVariant ?? null,
+      form: adultForm(s.pet),
       types: petTypes(s.pet) as string[],
       dayNumber: dayNumber(s),
       ...record(between, userId),

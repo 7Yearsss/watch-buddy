@@ -25,6 +25,7 @@ struct DexScreen: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
+                PageSceneSlot(h: 16, top: 16, gap: 16)
                 switcher
                 if page == 0 { monsters.transition(.opacity) } else { CollectionBook(view: view).transition(.opacity) }
             }
@@ -33,34 +34,31 @@ struct DexScreen: View {
         }
         .background(Tone.bg)
         .navigationTitle("图鉴")
-        .toolbar {
-            ToolbarItem(placement: .topBarLeading) {
-                ShareCardButton(view: view, kind: .dex(caught: view.roster.filter(\.captured).count, of: view.roster.count))
-            }
-        }
         .onAppear { withAnimation(.smooth(duration: 0.9).delay(0.1)) { filled = true } }
     }
 
-    /// Monsters / collection: two icons in one glass control.
+    /// Monsters / collection: two pixel icons in one paper strip; the lit one sits in a raised box.
     private var switcher: some View {
-        HStack(spacing: 0) {
-            ForEach([(0, "pawprint.fill"), (1, "sparkles")], id: \.0) { i, symbol in
+        HStack(spacing: 6) {
+            ForEach([(0, "journal-tab-pet"), (1, "pi-Bag")], id: \.0) { i, icon in
                 Button { page = i } label: {
-                    Image(systemName: symbol)
-                        .font(.headline)
-                        .frame(maxWidth: .infinity, minHeight: 36)
-                        .foregroundStyle(page == i ? Palette.ink : Palette.muted)
+                    PixelIcon(name: icon, size: 28, prefix: "")
+                        .opacity(page == i ? 1 : 0.55)
+                        .frame(maxWidth: .infinity, minHeight: 44)
                         .background {
-                            if page == i { Capsule().fill(Tone.card).matchedGeometryEffect(id: "on", in: tabs) }
+                            if page == i {
+                                NotchRect(notch: 4).fill(Paper.card).overlay { NotchRect(notch: 4).stroke(Paper.ink, lineWidth: 2) }
+                                    .matchedGeometryEffect(id: "on", in: tabs)
+                            }
                         }
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(PressScale())
                 .accessibilityLabel(i == 0 ? Text("野怪") : Text("收藏"))
                 .accessibilityAddTraits(page == i ? .isSelected : [])
             }
         }
         .padding(4)
-        .background(Tone.chip, in: .capsule)
+        .background(NotchRect(notch: 4).fill(Paper.well.opacity(0.4)))
         .animation(Motion.pop, value: page)
         .sensoryFeedback(.selection, trigger: page)
     }
@@ -72,24 +70,26 @@ struct DexScreen: View {
         let active: String? = only.flatMap { t in types.contains(t) ? t : nil }
         let shown = active.map { t in view.roster.filter { $0.element == t } } ?? view.roster
         VStack(alignment: .leading, spacing: 16) {
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text("\(filled ? captured : 0)").font(.system(size: 44, weight: .heavy, design: .rounded).monospacedDigit())
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text("\(filled ? captured : 0)").font(PixelFont.font(32)).foregroundStyle(Paper.ink)
                         .contentTransition(.numericText(value: Double(filled ? captured : 0)))
                         // Read as one: "12 / 30 caught" (the real count, not the one still counting up).
                         .accessibilityLabel(Text(verbatim: "\(captured) ") + Text("/ \(view.roster.count) 已收服"))
-                        .changeEffect(.rise(origin: .top) { Image(systemName: "sparkle").foregroundStyle(Palette.good) }, value: filled)
-                    Text("/ \(view.roster.count) 已收服").font(.headline).foregroundStyle(Tone.muted)
+                    Text("/ \(view.roster.count) 已收服").font(PixelFont.font(16)).foregroundStyle(Paper.soft)
                         .accessibilityHidden(true)
                     Spacer()
                     let shinies = view.roster.filter(\.shiny).count
                     if shinies > 0 {
-                        Label(String(shinies), systemImage: "sparkles")
-                            .font(.headline.monospacedDigit())
-                            .foregroundStyle(.yellow)
-                            .symbolEffect(.pulse, options: .repeating)
+                        HStack(spacing: 4) {
+                            PixelGlyph(kind: .star, color: ItemLook.gold, size: 16)
+                            Text(verbatim: "\(shinies)").font(PixelFont.font(16)).foregroundStyle(Paper.ink)
+                        }
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(Text("闪光"))
+                        .accessibilityValue(Text(verbatim: "\(shinies)"))
                     }
                 }
-                ProgressBar(value: filled ? Double(captured) / Double(max(1, view.roster.count)) : 0, color: Palette.good, height: 10)
+                PixelBar(value: filled ? Double(captured) / Double(max(1, view.roster.count)) : 0, segments: 24, height: 12)
                     .accessibilityHidden(true)
                 if types.count > 1 {
                     typeChips(types, active: active)
@@ -97,7 +97,9 @@ struct DexScreen: View {
                 LazyVGrid(columns: columns, spacing: 12) {
                     ForEach(shown, id: \.id) { sp in
                         NavigationLink {
-                            DexDetail(id: sp.id, name: sp.name, element: sp.element, typeName: sp.typeName, stars: sp.rarityStars, seen: sp.seen, caught: sp.captured, shiny: sp.shiny, seenOn: sp.seenOn, caughtOn: sp.caughtOn)
+                            DexDetail(id: sp.id, name: sp.name, element: sp.element, typeName: sp.typeName, stars: sp.rarityStars, seen: sp.seen, caught: sp.captured, shiny: sp.shiny, seenOn: sp.seenOn, caughtOn: sp.caughtOn,
+                                      how: (sp.how ?? nil)?.rawValue, hearts: sp.hearts ?? 0,
+                                      bio: sp.bio, likeItems: sp.likes?.items ?? [], likeSpot: sp.likes?.spot, likeWhen: sp.likes?.when, land: sp.land ?? nil)
                                 .navigationTransition(.zoom(sourceID: sp.id, in: zoom))
                         } label: {
                             tile(sp.id, name: sp.name, element: sp.element, stars: sp.rarityStars, seen: sp.seen, caught: sp.captured, shiny: sp.shiny)
@@ -133,23 +135,13 @@ struct DexScreen: View {
         return Button {
             withAnimation(reduceMotion ? nil : Motion.pop) { only = on ? nil : t }
         } label: {
-            ZStack {
-                if t == nil {
-                    Circle().fill(Tone.chip)
-                    Image(systemName: "square.grid.2x2.fill")
-                        .font(.caption.weight(.bold))
-                        .foregroundStyle(on ? Palette.ink : Palette.muted)
-                } else {
-                    Circle().fill(color.gradient)
-                }
-            }
-            .frame(width: 28, height: 28)
-            .padding(4)
-            .overlay { Circle().strokeBorder(color, lineWidth: 2).opacity(on ? 1 : 0) }
-            .scaleEffect(on ? 1 : 0.86)
-            .opacity(on || active == nil ? 1 : 0.45)
-            .frame(width: 44, height: 44)
-            .contentShape(.circle)
+            PixelIcon(name: t.map { ItemLook.kindIcon($0) } ?? "Interact", size: 22)
+                .frame(width: 34, height: 34)
+                .pixelBox(fill: t == nil ? Paper.card : color.opacity(0.3), border: on ? Paper.ink : Paper.soft.opacity(0.35))
+                .scaleEffect(on ? 1 : 0.9)
+                .opacity(on || active == nil ? 1 : 0.5)
+                .frame(width: 44, height: 44)
+                .contentShape(.rect)
         }
         .buttonStyle(PressScale())
         .accessibilityLabel(name.map { Text($0) } ?? Text("全部显示"))
@@ -162,23 +154,24 @@ struct DexScreen: View {
                 PetFigure(look: .wild(id: id, caught: caught), size: 68)
                     .shimmer((caught && stars >= 3) || shiny)
                     .overlay(alignment: .topTrailing) {
-                        if shiny {
-                            Image(systemName: "sparkle").font(.caption.weight(.bold)).foregroundStyle(.yellow)
-                                .symbolEffect(.pulse, options: .repeating)
-                        }
+                        if shiny { PixelGlyph(kind: .star, color: ItemLook.gold, size: 14) }
                     }
             } else {
-                Image(systemName: "questionmark").font(.title2.weight(.semibold)).foregroundStyle(Palette.faint).frame(width: 68, height: 68)
+                // never met: a fainter shadow, so you can see what's out there
+                PetFigure(look: .wild(id: id, caught: false), size: 68).opacity(0.5)
             }
             Text(caught ? (name ?? "") : "？？？")
                 .font(.caption.weight(.semibold))
-                .foregroundStyle(caught ? Palette.ink : Palette.muted)
+                .foregroundStyle(caught ? Paper.ink : Paper.soft)
                 .lineLimit(1)
-            Text(String(repeating: "★", count: stars)).font(.caption2).foregroundStyle(.yellow)
+            HStack(spacing: 2) {
+                ForEach(0..<max(stars, 0), id: \.self) { _ in PixelGlyph(kind: .star, color: ItemLook.gold, size: 9) }
+            }
+            .frame(height: 9)
         }
         .padding(.vertical, 12)
         .frame(maxWidth: .infinity)
-        .background(caught ? Palette.type(element).opacity(0.13) : Palette.card, in: .rect(cornerRadius: 20, style: .continuous))
+        .pixelBox(fill: caught ? Palette.type(element).opacity(0.22) : Paper.well.opacity(0.22), border: caught ? Paper.ink : Paper.soft.opacity(0.35), notch: 6)
         // Caught: its name; seen: met; never seen: question marks. Then its stars (and shiny).
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(caught ? Text(name ?? "") : seen ? Text("遇见") : Text(verbatim: "？？？"))
@@ -202,8 +195,21 @@ struct DexDetail: View {
     var shiny = false
     var seenOn: String?
     var caughtOn: String?
+    /// How it joined: beat / visit / greet / egg.
+    var how: String?
+    /// Hearts with it; three befriend it.
+    var hearts = 0
+    /// A line about it, once caught.
+    var bio: String?
+    /// What brings it to the island (docs/design/18): things, a place, a time of day. Shown as pictures while it's uncaught.
+    var likeItems: [String] = []
+    var likeSpot: String?
+    var likeWhen: String?
+    /// The place it lives in (docs/design/35): met there by boat, not lured home.
+    var land: String?
 
     private let size: CGFloat = 190
+    @Environment(\.dismiss) private var dismiss
 
     /// Idle: a slow breath (and the halo and the question mark sway with it).
     @State private var breathe = false
@@ -227,9 +233,37 @@ struct DexDetail: View {
 
     /// What brings this type out more, as one picture (the dex never explains it in words).
     private var lure: String {
-        ["grass": "figure.walk", "water": "bed.double.fill", "shadow": "moon.zzz.fill", "fire": "flame.fill",
-         "fighting": "dumbbell.fill", "flying": "figure.run", "electric": "bolt.heart.fill", "ground": "figure.stairs", "dragon": "sparkles"][element] ?? "sparkles"
+        let table: [String: String] = ["grass": "Boot", "water": "Potion", "shadow": "Moon", "fire": "Fireball", "fighting": "AttackUpgrade",
+                                       "flying": "BookWind", "electric": "Heal", "ground": "DefenseUpgrade", "dragon": "OrbLight"]
+        return table[element] ?? "OrbLight"
     }
+
+    private var likes: some View {
+        HStack(spacing: 8) {
+            ForEach(likeItems, id: \.self) { item in
+                if let ui = UIImage(named: "world-i-\(item)") {
+                    Image(uiImage: ui).interpolation(.none).resizable().scaledToFit()
+                        .frame(width: 30, height: 30)
+                        .frame(width: 52, height: 52)
+                        .pixelBox(fill: tint.opacity(0.22), notch: 4)
+                        .transition(.scale(scale: 0.6).combined(with: .opacity))
+                }
+            }
+            if let spot = likeSpot, let symbol = Self.spotSymbols[spot] { likeChip(symbol) }
+            if let when = likeWhen, let symbol = Self.whenSymbols[when] { likeChip(symbol) }
+        }
+        .accessibilityHidden(true)
+    }
+
+    private func likeChip(_ icon: String) -> some View {
+        PixelIcon(name: icon, size: 30)
+            .frame(width: 52, height: 52)
+            .pixelBox(fill: tint.opacity(0.22), notch: 4)
+    }
+
+    private static let spotSymbols = ["fire": "Fireball", "pond": "Water", "garden": "Plant", "rock": "Mine"]
+    /// "any" has no picture: it comes whenever.
+    private static let whenSymbols = ["morning": "Mist", "day": "Sun", "evening": "OrbFire", "night": "Moon"]
 
     private func short(_ d: String) -> String { d.dropFirst(5).replacingOccurrences(of: "-", with: "/") }
 
@@ -237,27 +271,63 @@ struct DexDetail: View {
         ScrollView {
             VStack(spacing: 16) {
                 hero
-                Text(caught ? (name ?? "") : "？？？").font(.largeTitle.weight(.bold))
+                Text(caught ? (name ?? "") : "？？？").font(PixelFont.font(32)).foregroundStyle(Paper.ink)
                 HStack(spacing: 10) {
-                    Pill(text: typeName, color: tint)
+                    HStack(spacing: 6) {
+                        PixelIcon(name: ItemLook.kindIcon(element), size: 20)
+                        Text(verbatim: typeName).font(PixelFont.font(16)).foregroundStyle(Paper.ink)
+                    }
+                    .padding(.horizontal, 10).frame(height: 32)
+                    .pixelBox(fill: tint.opacity(0.25), notch: 4)
+                    if let land {
+                        HStack(spacing: 6) {
+                            Image(systemName: Trips.symbol(land)).font(.subheadline)
+                            Text(Trips.name(land)).font(PixelFont.font(16))
+                        }
+                        .foregroundStyle(Paper.ink)
+                        .padding(.horizontal, 10).frame(height: 32)
+                        .pixelBox(fill: Paper.well.opacity(0.4), notch: 4)
+                    }
                     rarity
+                }
+                if caught, let bio, !bio.isEmpty {
+                    Text(bio)
+                        .font(.system(.callout, design: .serif))
+                        .foregroundStyle(Paper.soft)
+                        .multilineTextAlignment(.center)
+                        .lineSpacing(4)
+                        .padding(.horizontal, 32)
+                        .transition(.opacity)
                 }
                 journey
                     .padding(.top, 4)
-                // Not caught yet: what to do more of to meet it, as its type's colour around an activity.
-                if !caught {
-                    Image(systemName: lure)
-                        .font(.title2.weight(.semibold))
-                        .foregroundStyle(.white)
+                if !caught, hearts > 0 { heartRow }
+                // Not caught yet: what to set out, where, and when, as pictures; then what to do more of to meet it.
+                if !caught, !likeItems.isEmpty { likes }
+                if !caught, land == nil {   // a resident is met by boat, not lured
+                    PixelIcon(name: lure, size: 36)
                         .frame(width: 64, height: 64)
-                        .background(tint.gradient, in: .circle)
-                        .symbolEffect(.pulse, options: .repeating)
+                        .pixelBox(fill: tint.opacity(0.3), notch: 6)
                 }
             }
             .padding(.bottom, 32)
         }
-        .background(Tone.bg)
+        // pushed out of the book's pages it would fall back to the plain white: the journal's paper instead, light
+        .background(Paper.sheet)
+        .environment(\.inJournal, true)
+        .environment(\.colorScheme, .light)
         .ignoresSafeArea(.container, edges: .top)
+        // The system's back button would be glass over the sky: a paper one, beside the book's strap.
+        .navigationBarBackButtonHidden()
+        .toolbar(.hidden, for: .navigationBar)
+        .overlay(alignment: .topLeading) {
+            Button { dismiss() } label: { Image(systemName: "chevron.left").font(.body.weight(.bold)).frame(width: 40, height: 40) }
+                .buttonStyle(PressScale())
+                .glassCircle()
+                .accessibilityLabel(Text("返回"))
+                .padding(.leading, JournalCloseButton.width + 22)
+                .padding(.top, 14)
+        }
         .task { await reveal() }
         .onDisappear { hopTask?.cancel() }
     }
@@ -275,7 +345,7 @@ struct DexDetail: View {
                 .padding(.bottom, 20)
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
-            Hill().fill(Tone.bg).frame(height: 70).accessibilityHidden(true)
+            Hill().fill(Paper.sheet).frame(height: 70).accessibilityHidden(true)
             monster.padding(.bottom, 30)
         }
         .frame(height: 360)
@@ -289,15 +359,13 @@ struct DexDetail: View {
             .shimmer(showShiny)
             .overlay(alignment: .topTrailing) {
                 if showShiny {
-                    Image(systemName: "sparkle").font(.title2.weight(.bold)).foregroundStyle(.yellow)
-                        .symbolEffect(.pulse, options: .repeating)
+                    PixelGlyph(kind: .star, color: ItemLook.gold, size: 28)
                         .transition(.scale.combined(with: .opacity))
                 }
             }
             .overlay(alignment: .bottomLeading) {
                 if showShiny {
-                    Image(systemName: "sparkle").font(.headline.weight(.bold)).foregroundStyle(.yellow)
-                        .symbolEffect(.pulse, options: .repeating)
+                    PixelGlyph(kind: .star, color: ItemLook.gold, size: 18)
                         .padding(.bottom, size * 0.2)
                         .transition(.scale.combined(with: .opacity))
                 }
@@ -317,15 +385,15 @@ struct DexDetail: View {
                     .scaleEffect(1 + lift / 160)
                     .offset(y: -size * 0.04)
             }
-            .changeEffect(.spray(origin: .top) { Image(systemName: "music.note").font(.title3.weight(.bold)).foregroundStyle(tint) }, value: hops, isEnabled: !reduceMotion)
-            .changeEffect(.spray(origin: .center) { Image(systemName: "sparkle").foregroundStyle(.yellow) }, value: shinyOn, isEnabled: shinyOn && !reduceMotion)
+            .changeEffect(.spray(origin: .top) { PixelIcon(name: "Sing", size: 22) }, value: hops, isEnabled: !reduceMotion)
+            .changeEffect(.spray(origin: .center) { PixelGlyph(kind: .star, color: ItemLook.gold, size: 14) }, value: shinyOn, isEnabled: shinyOn && !reduceMotion)
             .changeEffect(.shake(rate: .fast), value: pokes, isEnabled: !reduceMotion)
             .contentShape(.rect)
             .onTapGesture { poke() }
             .sensoryFeedback(.impact(weight: .light), trigger: hops)
             .sensoryFeedback(.impact(weight: .medium, intensity: 0.6), trigger: lands)
             .sensoryFeedback(.impact(flexibility: .soft, intensity: 0.5), trigger: pokes)
-            .sound(.tap, trigger: hops, volume: 0.4)
+            .sound(.pat, trigger: hops, volume: 0.5)
             .accessibilityElement()
             .accessibilityLabel(Text("摸摸它"))
             .accessibilityAddTraits(.isButton)
@@ -334,12 +402,9 @@ struct DexDetail: View {
 
     /// Not caught yet: a big question mark over its shadow, swaying; it jumps when the shadow is poked.
     private var mystery: some View {
-        Image(systemName: "questionmark")
-            .font(.system(size: size * 0.3, weight: .heavy, design: .rounded))
-            .foregroundStyle(.white)
+        PixelGlyph(kind: .question, color: .white, size: size * 0.3)
             .shadow(color: tint.opacity(0.8), radius: 8)
             .rotationEffect(.degrees(reduceMotion ? 0 : (breathe ? 9 : -9)), anchor: .bottom)
-            .symbolEffect(.bounce, value: pokes)
             .offset(y: -size * 0.08)
             .accessibilityHidden(true)
     }
@@ -348,12 +413,9 @@ struct DexDetail: View {
         Button {
             withAnimation(reduceMotion ? nil : Motion.pop) { shinyOn.toggle() }
         } label: {
-            Image(systemName: "sparkles")
-                .font(.title3.weight(.semibold))
-                .foregroundStyle(shinyOn ? AnyShapeStyle(Color.yellow) : AnyShapeStyle(Palette.muted))
-                .symbolEffect(.bounce, value: shinyOn)
+            PixelGlyph(kind: .star, color: shinyOn ? ItemLook.gold : Paper.soft.opacity(0.5), size: 22)
                 .frame(width: 48, height: 48)
-                .glassCircle()
+                .pixelBox(fill: Paper.card, notch: 6)
         }
         .buttonStyle(PressScale())
         .sensoryFeedback(.selection, trigger: shinyOn)
@@ -368,13 +430,10 @@ struct DexDetail: View {
         HStack(spacing: 3) {
             ForEach(0..<max(stars, 0), id: \.self) { i in
                 let on = i < litStars
-                Image(systemName: on ? "star.fill" : "star")
-                    .foregroundStyle(on ? AnyShapeStyle(Color.yellow) : AnyShapeStyle(Palette.faint))
-                    .contentTransition(.symbolEffect(.replace))
-                    .symbolEffect(.bounce, value: on)
+                PixelGlyph(kind: .star, color: on ? ItemLook.gold : Paper.soft.opacity(0.5), filled: on, size: 18)
+                    .scaleEffect(on ? 1 : 0.85)
             }
         }
-        .font(.headline)
         .sensoryFeedback(.impact(weight: .light, intensity: 0.5), trigger: litStars)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("稀有度"))
@@ -388,16 +447,14 @@ struct DexDetail: View {
     private var journey: some View {
         HStack(alignment: .top, spacing: 6) {
             node(date: seenOn, shown: step >= 1, label: Text("遇见")) {
-                Image(systemName: "eye.fill")
-                    .font(.system(size: 17, weight: .bold))
-                    .foregroundStyle(.white)
+                PixelIcon(name: "Vision", size: 28)
             }
             TrailLine()
                 .stroke(caught ? tint : Palette.faint, style: StrokeStyle(lineWidth: 3, lineCap: .round, dash: caught ? [] : [1, 7]))
                 .frame(width: 84, height: 48)
                 .scaleEffect(x: step >= 2 ? 1 : 0.001, y: 1, anchor: .leading)
                 .accessibilityHidden(true)
-            node(date: caughtOn, shown: step >= 2, filled: caught, label: Text("已收服")) {
+            node(date: caughtOn, shown: step >= 2, filled: caught, label: Text("已收服"), caption: Self.howName(how)) {
                 CaptureBall(color: tint)
                     .saturation(caught ? 1 : 0)
                     .opacity(caught ? 1 : 0.35)
@@ -406,21 +463,45 @@ struct DexDetail: View {
         .sensoryFeedback(.success, trigger: caught && step == 2)
     }
 
-    private func node<Icon: View>(date: String?, shown: Bool, filled: Bool = true, label: Text, @ViewBuilder icon: () -> Icon) -> some View {
+    /// One word for how it joined, under the day it did.
+    static func howName(_ how: String?) -> LocalizedStringKey? {
+        switch how {
+        case "beat": "打赢"
+        case "visit": "来访"
+        case "greet": "打招呼"
+        case "egg": "孵化"
+        default: nil
+        }
+    }
+
+    /// Not yet befriended: how many of the three hearts it already gave.
+    private var heartRow: some View {
+        HStack(spacing: 4) {
+            ForEach(0..<3, id: \.self) { k in
+                PixelGlyph(kind: .heart, color: Color(red: 0.86, green: 0.3, blue: 0.35), filled: k < hearts, size: 14)
+            }
+            Text("好感")
+                .font(.system(size: 11, weight: .semibold)).foregroundStyle(Paper.soft)
+        }
+        .opacity(step >= 2 ? 1 : 0)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("好感"))
+        .accessibilityValue(Text(verbatim: "\(min(hearts, 3))/3"))
+    }
+
+    private func node<Icon: View>(date: String?, shown: Bool, filled: Bool = true, label: Text, caption: LocalizedStringKey? = nil, @ViewBuilder icon: () -> Icon) -> some View {
         VStack(spacing: 6) {
             icon()
                 .frame(width: 48, height: 48)
-                .background {
-                    if filled {
-                        Circle().fill(tint.gradient)
-                    } else {
-                        Circle().strokeBorder(style: StrokeStyle(lineWidth: 1.5, dash: [4, 4])).foregroundStyle(Palette.faint)
-                    }
-                }
+                .pixelBox(fill: filled ? tint.opacity(0.3) : Paper.well.opacity(0.25), border: filled ? Paper.ink : Paper.soft.opacity(0.35), notch: 6)
             Text(verbatim: date.map(short) ?? "--/--")
-                .font(.caption.weight(.semibold).monospacedDigit())
-                .foregroundStyle(Tone.muted)
+                .font(PixelFont.font(12)).monospacedDigit()
+                .foregroundStyle(Paper.soft)
                 .opacity(date == nil ? 0 : 1)
+            if let caption {
+                Text(caption)
+                    .font(.system(size: 11, weight: .semibold)).foregroundStyle(tint)
+            }
         }
         .scaleEffect(shown ? 1 : 0.5)
         .opacity(shown ? 1 : 0)
@@ -519,14 +600,16 @@ struct PressScale: ButtonStyle {
     }
 }
 
-/// The collection book: everything it can find, by type; found ones in colour with a count, the rest an outline.
+/// The collection book: a counter with a bar of blocks, the three places on the hill, then everything it can find by
+/// kind, each in a pixel box: found ones in colour (a count, gold while out on the hill), the rest a grey "?".
 struct CollectionBook: View {
     let view: PetView
     @State private var shown = false
     @AppStorage(Decor.key) private var decor = ""
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private struct Item { let id: String; let name: String; let count: Int }
-    private struct Group { let type: String; let items: [Item] }
+    private struct Group { let kind: String; let items: [Item] }
 
     private var groups: [Group] {
         var order: [String] = []
@@ -535,30 +618,84 @@ struct CollectionBook: View {
             if by[item.kind] == nil { order.append(item.kind) }
             by[item.kind, default: []].append(Item(id: item.id, name: item.name, count: item.count))
         }
-        return order.map { Group(type: $0, items: by[$0] ?? []) }
+        return order.map { Group(kind: $0, items: by[$0] ?? []) }
+    }
+
+    /// A kind's name: the element's own name, or one of the few fixed kinds; the places go by their picture.
+    private func title(_ kind: String) -> Text? {
+        switch kind {
+        case "treasure": return Text("宝物")
+        case "challenge": return Text("挑战")
+        case "friends": return Text("朋友")
+        default:
+            guard let sp = view.roster.first(where: { $0.element == kind }) else { return nil }
+            return Text(verbatim: sp.typeName)
+        }
     }
 
     var body: some View {
         let found = view.itemBook.filter { $0.count > 0 }.count
+        let total = max(1, view.itemBook.count)
         VStack(alignment: .leading, spacing: 18) {
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text("\(shown ? found : 0)").font(.system(size: 44, weight: .heavy, design: .rounded).monospacedDigit())
-                    .contentTransition(.numericText(value: Double(shown ? found : 0)))
-                Text("/ \(view.itemBook.count)").font(.headline).foregroundStyle(Tone.muted)
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text("\(shown ? found : 0)").font(PixelFont.font(32)).foregroundStyle(Paper.ink)
+                        .contentTransition(.numericText(value: Double(shown ? found : 0)))
+                    Text(verbatim: "/ \(view.itemBook.count)").font(PixelFont.font(16)).foregroundStyle(Paper.soft)
+                }
+                PixelBar(value: shown ? Double(found) / Double(total) : 0, segments: 24, height: 12)
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text(verbatim: "\(found) / \(view.itemBook.count)"))
-            ForEach(groups, id: \.type) { group in
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 76), spacing: 10)], spacing: 12) {
-                    ForEach(group.items, id: \.id) { item in
-                        ItemTile(id: item.id, name: item.name, type: group.type, count: item.count, placed: Decor.ids(decor).contains(item.id)) {
-                            decor = Decor.toggled(decor, item.id)
+            hill
+            ForEach(groups, id: \.kind) { group in
+                VStack(alignment: .leading, spacing: 10) {
+                    PixelHead(icon: ItemLook.kindIcon(group.kind), title: title(group.kind), right: "\(group.items.filter { $0.count > 0 }.count)/\(group.items.count)")
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 76), spacing: 10)], spacing: 12) {
+                        ForEach(group.items, id: \.id) { item in
+                            ItemTile(id: item.id, name: item.name, type: group.kind, count: item.count, placed: Decor.ids(decor).contains(item.id)) {
+                                decor = Decor.toggled(decor, item.id)
+                            }
                         }
                     }
                 }
             }
         }
-        .onAppear { withAnimation(.smooth(duration: 0.9).delay(0.1)) { shown = true } }
+        .onAppear { withAnimation(reduceMotion ? nil : .smooth(duration: 0.9).delay(0.1)) { shown = true } }
+    }
+
+    /// The hill on 今天: three slots, each showing what is set out there (tap it to take it back in).
+    private var hill: some View {
+        let placed = Decor.ids(decor)
+        let byID = Dictionary(view.itemBook.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        return VStack(alignment: .leading, spacing: 10) {
+            PixelHead(icon: "Plant", title: Text("小山坡"), right: "\(placed.count)/\(Decor.max)")
+            HStack(spacing: 10) {
+                ForEach(0..<Decor.max, id: \.self) { i in
+                    let id: String? = i < placed.count ? placed[i] : nil
+                    let kind = id.flatMap { byID[$0]?.kind } ?? ""
+                    Button {
+                        if let id { decor = Decor.toggled(decor, id) }
+                    } label: {
+                        ZStack {
+                            if let id {
+                                PixelIcon(name: ItemLook.pixel(id, kind: kind), size: 36).transition(.scale(scale: 0.6).combined(with: .opacity))
+                            } else {
+                                PixelGlyph(kind: .plus, color: Paper.soft.opacity(0.5), size: 15)
+                            }
+                        }
+                        .frame(width: 58, height: 58)
+                        .pixelBox(fill: id == nil ? Paper.well.opacity(0.25) : ItemLook.tint(kind).opacity(0.28), border: id == nil ? Paper.soft.opacity(0.35) : ItemLook.gold)
+                    }
+                    .buttonStyle(PressScale())
+                    .disabled(id == nil)
+                    .accessibilityLabel(id.flatMap { byID[$0]?.name }.map { Text($0) } ?? Text(verbatim: ""))
+                }
+                Spacer(minLength: 0)
+            }
+            .animation(reduceMotion ? nil : Motion.pop, value: decor)
+            .sensoryFeedback(.selection, trigger: decor)
+        }
     }
 }
 
@@ -577,32 +714,30 @@ private struct ItemTile: View {
     var body: some View {
         VStack(spacing: 6) {
             ZStack(alignment: .topTrailing) {
-                Image(systemName: ItemLook.symbol(id))
-                    .font(.system(size: 26, weight: .semibold))
-                    .foregroundStyle(count > 0 ? AnyShapeStyle(.white) : AnyShapeStyle(Palette.faint))
-                    .frame(width: 64, height: 64)
-                    .background {
-                        if count > 0 {
-                            Circle().fill(tint.gradient)
-                        } else {
-                            Circle().strokeBorder(style: StrokeStyle(lineWidth: 1.5, dash: [4, 4])).foregroundStyle(Palette.faint)
-                        }
+                ZStack {
+                    if count > 0 {
+                        PixelIcon(name: ItemLook.pixel(id, kind: type), size: 38)
+                    } else {
+                        PixelGlyph(kind: .question, color: Paper.soft.opacity(0.55), size: 18)
                     }
-                    .shimmer(count > 0 && type == "treasure")
+                }
+                .frame(width: 64, height: 64)
+                .pixelBox(fill: count > 0 ? tint.opacity(0.28) : Paper.well.opacity(0.25), border: placed ? ItemLook.gold : count > 0 ? Paper.ink : Paper.soft.opacity(0.35))
+                .shimmer(count > 0 && type == "treasure")
                 if placed {
-                    Image(systemName: "house.fill").font(.caption2.weight(.bold))
-                        .padding(4).background(Palette.accent, in: .circle).foregroundStyle(.white)
-                        .offset(x: 4, y: -4)
+                    PixelGlyph(kind: .check, color: .white, size: 11)
+                        .frame(width: 18, height: 18)
+                        .pixelBox(fill: ItemLook.gold, border: Paper.ink, notch: 2)
+                        .offset(x: 5, y: -5)
                         .transition(.scale.combined(with: .opacity))
                 } else if count > 1 {
-                    Text("\(count)").font(.caption2.weight(.heavy).monospacedDigit())
-                        .padding(.horizontal, 6).padding(.vertical, 2)
-                        .background(Tone.ink, in: .capsule)
-                        .foregroundStyle(Tone.bg)
-                        .offset(x: 4, y: -4)
+                    Text(verbatim: "×\(count)").font(PixelFont.font(12)).foregroundStyle(Paper.card)
+                        .padding(.horizontal, 4).frame(height: 18)
+                        .pixelBox(fill: Paper.ink, border: Paper.ink, notch: 2)
+                        .offset(x: 5, y: -5)
                 }
             }
-            Text(count > 0 ? name : "？？？").font(.caption2.weight(.semibold)).foregroundStyle(count > 0 ? Palette.ink : Palette.muted).lineLimit(1)
+            Text(count > 0 ? name : "？？？").font(.caption2.weight(.semibold)).foregroundStyle(count > 0 ? Paper.ink : Paper.soft).lineLimit(1)
         }
         .frame(width: 76)
         .contentShape(.rect)
@@ -616,8 +751,10 @@ private struct ItemTile: View {
     }
 }
 
-/// One SF Symbol per collectible.
+/// A pixel icon per collectible (the Ninja Adventure set, see PixelIcon).
 enum ItemLook {
+    static let gold = Color(red: 0.85, green: 0.62, blue: 0.10)
+
     static func tint(_ kind: String) -> Color {
         if kind == "treasure" { return Color(red: 0.95, green: 0.72, blue: 0.2) }
         if kind == "challenge" { return Color(red: 0.86, green: 0.36, blue: 0.62) }
@@ -626,6 +763,18 @@ enum ItemLook {
         return Palette.type(kind)
     }
 
+    /// The icon of a kind: its element's book or orb, or the treasure, the challenge, the friends, the place.
+    static func kindIcon(_ kind: String) -> String {
+        let table: [String: String] = [
+            "grass": "OrbPlant", "water": "OrbWater", "fire": "OrbFire", "electric": "BookThunder", "ground": "BookRock",
+            "flying": "BookWind", "shadow": "OrbDarkness", "fighting": "Punch", "dragon": "OrbLight",
+            "treasure": "Money", "challenge": "Ring", "friends": "Talk",
+            "wind-hill": "Mist", "rock-camp": "Mine", "thunder-peak": "Explosion",
+        ]
+        return table[kind] ?? "Scroll"
+    }
+
+    /// The SF Symbol of a collectible, for the few places outside the journal that still show one.
     static func symbol(_ id: String) -> String {
         [
             "squad-banner": "flag.fill", "friend-band": "heart.circle.fill",
@@ -644,6 +793,35 @@ enum ItemLook {
             "sun-dial": "sun.max.fill", "medal": "medal.fill", "pillow-star": "star.fill",
             "map-piece": "map.fill", "golden-acorn": "crown.fill", "rainbow-shell": "rainbow", "star-sand": "sparkles", "glowing-stone": "diamond.fill",
         ][id] ?? "questionmark"
+    }
+
+    static func pixel(_ id: String, kind: String) -> String {
+        let table: [String: String] = [
+            "squad-banner": "Armor", "friend-band": "Ring",
+            "clover": "LuckUpgrade", "acorn": "Harvest", "bud": "Plant",
+            "shell": "OrbWater", "dewdrop": "Water", "blue-pebble": "Rain",
+            "moonstone": "Moon", "night-jasmine": "OrbDarkness", "star-shard": "Vision",
+            "flint": "Fireball", "warm-ember": "OrbFire", "maple-leaf": "Cut",
+            "wristband": "Repair", "tiny-dumbbell": "AttackUpgrade", "glove-buckle": "Punch",
+            "white-feather": "Mist", "dandelion": "Sun", "pinwheel": "BookWind",
+            "battery-stone": "BookThunder", "copper-wire": "Shuriken", "storm-cloud": "Explosion",
+            "fossil": "RockSpike", "pottery-shard": "Dish", "gold-sand": "Mine",
+            "hill-flower": "OrbPlant", "kite-string": "Arrow", "cloud-wisp": "Snow",
+            "campfire-stone": "BookFire", "climbing-rope": "Hook", "crystal-chunk": "BookIce",
+            "static-fluff": "Counter", "thunder-bead": "Upgrade", "lightning-feather": "Kunai",
+            "trail-badge": "Boot", "summit-flag": "DefenseUpgrade", "night-cap": "BookDarkness",
+            "sun-dial": "BookLight", "medal": "Amulet", "pillow-star": "Sing",
+            "tea-leaf": "i-TeaLeaf", "herb": "i-Grass", "sprout": "i-Plant", "twig": "i-Branch", "hazelnut": "i-Nut",
+            "little-fish": "i-Fish", "shrimp": "i-Shrimp", "octopus": "i-Octopus", "calamari": "i-Calamari", "spring-water": "i-Water",
+            "crescent": "i-Moon", "amethyst": "i-GemPurple", "dusk-berry": "i-Nut2", "night-eye": "i-Vision", "dream-letter": "i-Letter3",
+            "ruby": "i-GemRed", "skewer": "i-Yakitori", "roast-meat": "i-Meat", "egg-pan": "i-Cook", "hot-noodle": "i-Noodle",
+            "iron-bar": "i-BarIron", "copper-bar": "i-BarCopper", "silver-cup": "i-SilverCup", "gold-bar": "i-BarGold", "power-steak": "i-Beaf",
+            "little-tune": "i-Note", "sunbeam": "i-Sun", "faraway-letter": "i-Letter", "wind-feather": "i-Feather", "fortune-cookie": "i-FortuneCookie",
+            "topaz": "i-GemYellow", "mithril": "i-BarMithril", "silver-bar": "i-BarSilver", "spark-coin": "i-Coin2", "tangerine": "i-Seed1",
+            "rock": "i-Rock", "log": "i-Log", "emerald": "i-GemGreen", "clay-pot": "i-Pot", "gold-nugget": "i-Money",
+            "map-piece": "Scroll", "golden-acorn": "Money", "rainbow-shell": "Potion", "star-sand": "Alchemy", "glowing-stone": "OrbLight",
+        ]
+        return table[id] ?? kindIcon(kind)
     }
 }
 

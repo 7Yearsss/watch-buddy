@@ -3,6 +3,8 @@
 #   CLOUDFLARE_API_TOKEN   a token with Workers Scripts:Edit and D1:Edit on the account (My Profile → API Tokens)
 #   CLOUDFLARE_ACCOUNT_ID  the account that owns the "api" Worker and the "pulseling" database
 #   BUNDLE_PREFIX          the phone app's bundle id (shared with apple.yml): Sign in with Apple and purchases must be for it
+#   AI_URL / AI_KEY / AI_MODEL (optional)  the model gateway for the pet's words (docs/design/23): an OpenAI-compatible
+#                          chat-completions URL, its key, and the model name. Without all three the pet just shows what it already shows.
 name: server
 
 on:
@@ -14,13 +16,119 @@ on:
         description: "Deploy to production after the tests pass"
         type: boolean
         default: true
+      stats:
+        description: "Only print how talk goes (the anonymous counts, docs/design/44 §3.4), no tests or deploy"
+        type: boolean
+        default: false
+      eval:
+        description: "Only run the talk exam (apps/server/eval) against the real model, no tests or deploy"
+        type: boolean
+        default: false
+      eval_models:
+        description: "Models for the exam, comma-separated (empty: AI_MODEL)"
+        type: string
+        default: ""
+      eval_only:
+        description: "Only these exam files (e.g. coach), empty: all"
+        type: string
+        default: ""
 
 concurrency:
   group: server-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
+  stats:
+    if: github.event_name == 'workflow_dispatch' && inputs.stats
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: apps/server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Talk counts
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx -y wrangler@4 d1 execute pulseling --remote --command "SELECT month, kind, n FROM talk_events ORDER BY month DESC, n DESC"
+      - name: Growth
+        # how each pet is growing (no ids beyond four characters): stage, points, its days, and the last days uploaded
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          npx -y wrangler@4 d1 execute pulseling --remote --json --command "SELECT substr(user_id,1,4) AS u, json_extract(state,'$.pet.stage') AS stage, round(json_extract(state,'$.pet.progress')) AS points, json_extract(state,'$.pet.stageStartedOn') AS since, json_extract(state,'$.today') AS today, json_array_length(state,'$.results') AS results, json_extract(state,'$.pet.activeDays') AS active, updated_at FROM games ORDER BY updated_at DESC LIMIT 5" | jq -c '.[0].results[]'
+          npx -y wrangler@4 d1 execute pulseling --remote --json --command "SELECT substr(user_id,1,4) AS u, date, filled, json_extract(input,'$.worn') AS worn, json_extract(input,'$.steps') AS steps, round(json_extract(response,'$.gain')) AS gain, created_at FROM days ORDER BY created_at DESC LIMIT 15" | jq -c '.[0].results[]'
+
+      - name: Gateway check
+        # one tiny request with no user data: the status, how long it took, and the start of what came back
+        env:
+          AI_URL: ${{ secrets.AI_URL }}
+          AI_KEY: ${{ secrets.AI_KEY }}
+          AI_MODEL: ${{ secrets.AI_MODEL }}
+        run: |
+          test -n "$AI_URL" || { echo "no AI_URL secret"; exit 0; }
+          ask() { # model, reasoning effort ("" = leave out)
+            body=$(jq -n --arg m "$1" '{model:$m, max_tokens:500, temperature:0.9, messages:[{role:"system",content:"只输出一个 JSON：{\"reply\":\"……\"}"},{role:"user",content:"主人说：\"你叫什么名字\""}]}')
+            test -n "$2" && body=$(jq --arg e "$2" '. + {reasoning_effort:$e}' <<<"$body")
+            start=$(date +%s%N)
+            code=$(curl -s -o out.json -w '%{http_code}' -m 20 "$AI_URL" -H "content-type: application/json" -H "authorization: Bearer $AI_KEY" -d "$body")
+            echo "== $1 effort=${2:-unset}: status $code in $(( ($(date +%s%N) - start) / 1000000 )) ms"
+            jq -c '{content: .choices[0].message.content, finish: .choices[0].finish_reason, usage, error: .error.message}' out.json 2>/dev/null || head -c 300 out.json; echo
+          }
+          # every model the gateway offers this key (OpenAI-compatible /models)
+          curl -s -m 20 "${AI_URL%/chat/completions}/models" -H "authorization: Bearer $AI_KEY" | jq -r '.data[]?.id' | sed 's/^/model: /'
+          case "$AI_MODEL" in *gemini*lite*) eff=minimal;; *gemini*) eff=none;; *gpt-oss*) eff=low;; *) eff=;; esac
+          ask "$AI_MODEL" "$eff"
+          # on Groq, also the neighbours, so a switch is a measured one
+          case "$AI_URL" in *groq*)
+            for m in openai/gpt-oss-20b openai/gpt-oss-120b llama-3.1-8b-instant; do ask "$m" "$(case $m in *gpt-oss*) echo low;; esac)"; done;;
+          esac
+      - name: Fallback check
+        # the same tiny request to Workers AI's candidates for the fallback (src/ai.ts FALLBACK_MODEL)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          body='{"max_tokens":500,"temperature":0.9,"messages":[{"role":"system","content":"你是一只小精灵，只输出一个 JSON：{\"reply\":\"……\"}，一句中文，三十字以内"},{"role":"user","content":"主人说：\"你叫什么名字\""}]}'
+          for m in @cf/meta/llama-4-scout-17b-16e-instruct @cf/mistralai/mistral-small-3.1-24b-instruct @cf/meta/llama-3.3-70b-instruct-fp8-fast; do
+            start=$(date +%s%N)
+            code=$(curl -s -o out.json -w '%{http_code}' -m 20 "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/ai/run/$m" -H "authorization: Bearer $CLOUDFLARE_API_TOKEN" -d "$body")
+            echo "== $m: status $code in $(( ($(date +%s%N) - start) / 1000000 )) ms"
+            jq -c '{response: (.result.response // .result.choices[0].message.content), usage: .result.usage, errors}' out.json 2>/dev/null || head -c 300 out.json; echo
+          done
+
+  eval:
+    if: github.event_name == 'workflow_dispatch' && inputs.eval
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.9.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Talk exam
+        env:
+          AI_URL: ${{ secrets.AI_URL }}
+          AI_KEY: ${{ secrets.AI_KEY }}
+          AI_MODEL: ${{ secrets.AI_MODEL }}
+          EVAL_MODELS: ${{ inputs.eval_models }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          EVAL_ONLY: ${{ inputs.eval_only }}
+        run: npx vitest run --config apps/server/eval/vitest.config.ts $EVAL_ONLY
+
   test:
+    if: "!(github.event_name == 'workflow_dispatch' && (inputs.stats || inputs.eval))"
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -42,7 +150,27 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           BUNDLE_PREFIX: ${{ secrets.BUNDLE_PREFIX }}
+          AI_URL: ${{ secrets.AI_URL }}
+          AI_KEY: ${{ secrets.AI_KEY }}
+          AI_MODEL: ${{ secrets.AI_MODEL }}
         run: |
           test -n "$CLOUDFLARE_API_TOKEN" || { echo "::error::CLOUDFLARE_API_TOKEN secret is missing"; exit 1; }
           npx wrangler d1 migrations apply pulseling --remote
-          npx wrangler deploy --var "APPLE_BUNDLE_IDS:$BUNDLE_PREFIX"
+          vars=(--var "APPLE_BUNDLE_IDS:$BUNDLE_PREFIX")
+          if [ -n "$AI_URL" ] && [ -n "$AI_KEY" ] && [ -n "$AI_MODEL" ]; then
+            vars+=(--var "AI_URL:$AI_URL" --var "AI_MODEL:$AI_MODEL")
+          fi
+          # recall by meaning (src/recall.ts): make the index once (bge-m3 is 1024-wide, cosine); a token without
+          # Vectorize rights can't, and then the Worker goes out without the two bindings and recalls by words alone
+          cfg=()
+          npx wrangler vectorize get talk-turns >/dev/null 2>&1 || npx wrangler vectorize create talk-turns --dimensions=1024 --metric=cosine || true
+          if ! npx wrangler vectorize get talk-turns >/dev/null 2>&1; then
+            echo "::warning::No Vectorize index 'talk-turns' (the API token needs Vectorize Edit): deploying without recall by meaning"
+            node scripts/without-recall.mjs > wrangler.norecall.json
+            cfg=(--config wrangler.norecall.json)
+          fi
+          npx wrangler deploy "${cfg[@]}" "${vars[@]}"
+          # the key is a secret, not a var; set after deploy so the Worker exists the first time
+          if [ -n "$AI_URL" ] && [ -n "$AI_KEY" ] && [ -n "$AI_MODEL" ]; then
+            printf '%s' "$AI_KEY" | npx wrangler secret put AI_KEY "${cfg[@]}"
+          fi

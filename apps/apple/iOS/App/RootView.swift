@@ -1,3 +1,4 @@
+import Combine
 import PulselingKit
 import SwiftUI
 
@@ -35,7 +36,7 @@ struct RootView: View {
                 } description: {
                     Text(message)
                 } actions: {
-                    Button("再试一次") { Task { await model.start() } }.primaryButton()
+                    Button("再试一次") { retry() }.primaryButton()
                 }
                 .background(Palette.bg)
             }
@@ -44,8 +45,20 @@ struct RootView: View {
         .animation(Motion.base, value: model.phase)
         .task { await model.start() }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { Task { await model.refreshToday() } }
+            // Back from turning the network on: a launch that failed tries again by itself. (Today's numbers are
+            // refreshed by the app's becameActive, once.)
+            if phase == .active, case .failed = model.phase { retry() }
         }
+        // Midnight with the app open: yesterday goes up and today starts, as if it had just been opened.
+        .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: RunLoop.main)) { _ in
+            Task { await model.becameActive() }
+        }
+    }
+
+    /// The tap answers at once: the spinner comes back while it tries, and the message returns if it fails again.
+    private func retry() {
+        model.phase = .loading
+        Task { await model.start() }
     }
 }
 

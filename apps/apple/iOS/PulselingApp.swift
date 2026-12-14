@@ -42,6 +42,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     nonisolated static let goodnightAction = "goodnight"
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+        Analytics.start()
         let center = UNUserNotificationCenter.current()
         center.delegate = self
         center.setNotificationCategories([

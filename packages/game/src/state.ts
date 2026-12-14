@@ -3,6 +3,8 @@ import {
   adultOptions,
   bossMatchup,
   bossTypeForWeek,
+  levelOf,
+  TYPICAL_DAY_GROWTH,
   conditionMultiplier,
   daysBetween,
   effectiveness,
@@ -36,10 +38,33 @@ import {
   rollEncounter,
   runDailyTrial,
   runWeeklyBoss,
+  prepCharges,
+  usualSleep,
+  goodNight,
+  readiness,
+  REST_BELOW,
+  VO2_STEP,
+  VO2_BEANS,
+  guideOf,
+  guideMet,
+  GUIDE_BEANS,
+  isSunday,
+  chargeOf,
+  DUPLICATE_BEANS,
+  echoRanking,
+  giftKind,
+  giftSkills,
+  STAR_MAX,
+  stepsOf,
+  type GiftKind,
+  pickWeakness,
+  weaknessFill,
+  weekStart,
   validateLoadout,
   weeklyEnergy,
   weeklyEnergyFraction,
   WILD_ROSTER,
+  wildSpecies,
   type AdultVariant,
   type BattleResult,
   type DailyHealth,
@@ -59,12 +84,22 @@ import { activeConfig, eventsOn, flag } from "./config";
 import { speciesMsg, typeMsg } from "./text";
 import { itemIdFromName, itemMsg, ITEMS, pickSurprise, TREASURE_ITEMS, type IdleMove, type Surprise } from "./surprise";
 import { expeditionFor, PLACE_ITEMS, type Expedition } from "./expedition";
+import { collectMail, endTrip, startTrip, type Dest, type Mail, type Trip } from "./trip";
+import { nightCatch, reel as reelIn, type Rod } from "./fishing";
+import { gatheredToday, greetedToday, keepsakeGuests, LAND_RESIDENTS, landItem, landOpen, residentFriends } from "./lands";
 import { bump as bumpNeeds, CATCH_MOOD, comeHome, FOOD_FULL, goOut, OutingRefusal, stroke, type Needs, type Outing, type Return } from "./outing";
 import { CHALLENGE_GROWTH, CHALLENGE_ITEMS, stepChallenge, type Challenge } from "./challenge";
 import { badges } from "./badges";
+import { landmarkOf, LANDMARKS, LANDMARK_BEANS, lit as landmarkLit, vaneGain, VANE_BEANS } from "./landmarks";
+import { checkMilestones, FREEZE_MAX, FREEZE_PRICE, seedMilestones, type Milestone } from "./streak";
+import { restDay, restingOn, restTouches, type Rest } from "./rest";
+import { beaconDay, snowDay } from "./season";
+import { plusMonth } from "./plus";
+import { fits, furnitureOf, FURNITURE_EACH_MAX, roomCare, roomSlots, STARTER_ROOM } from "./room";
 import { firstWish, pickWish, wishKept, wishResultLine, wishReward, WISH_GROWTH, type Wish } from "./wish";
 import { CAPSULE_DAYS, capsuleLetter, CHATS_PER_DAY, mondayLetter, promiseKept, promiseLine, replyLabel, replyLine, weeklyLetter, type PromiseKind, type ReplyId } from "./talk";
 import { asMsg, asMsgOrNull, lines, msg, raw, type Msg } from "./i18n";
+import { markPower, powerMark, type PowerMark } from "./power";
 
 
 export interface BattleReport {
@@ -100,14 +135,41 @@ export interface MorningReport {
   boosts: Msg[];
 }
 
+/** One gift from a growth step (docs/design/33): what it was, and the habit it followed. */
+export interface GiftReport {
+  date: string;
+  kind: GiftKind;
+  /** The habit that ran highest in the days before it. */
+  echo: EchoType;
+  /** skill: the skill, its stars after this gift, and whether it was new. */
+  skill?: SkillId;
+  stars?: number;
+  learned?: boolean;
+  /** item: the item, and the beans it became when the book already had it. */
+  item?: string;
+  beans?: number;
+  /** skill gift still to choose: the options (one is taken when the next morning comes and none was chosen). Gone once chosen. */
+  options?: { skill: SkillId; echo: EchoType; learn: boolean }[];
+}
+
+/** This week's weakness (docs/design/31): the habit that makes the boss easier, and how full its gauge is. */
+export interface WeaknessReport {
+  echo: EchoType;
+  /** 0–1 */
+  fill: number;
+}
+
 export interface BossReport extends BattleReport {
   matchup: Matchup;
+  weakness?: WeaknessReport;
 }
 
 export interface DexEntry {
   seen: string;
   captured?: string;
   shiny?: boolean;
+  /** How it joined: beaten in the morning trial, a visitor at home, greeted out in a place, or hatched from a trip egg. */
+  how?: "beat" | "visit" | "greet" | "egg";
 }
 
 export interface GameState {
@@ -163,7 +225,7 @@ export interface GameState {
   /** The little pixel thing it wears on its head (null: nothing). */
   topper: string | null;
   /** Each form it has had and the day it got there, oldest first (the pet page's album). */
-  album: { stage: string; variant: string | null; date: string }[];
+  album: { stage: string; variant: string | null; form?: string | null; date: string }[];
   /** Fruit saved from the watch game, to feed on the phone; and today's feeds. */
   snacks: number;
   fed: { date: string; n: number };
@@ -172,6 +234,34 @@ export interface GameState {
   cheers: number;
   /** Friends who waved at this pet (newest first, one per friend per day): their pets come to the hill, waving. */
   waves: { from: string; date: string }[];
+  /** Weeks (their Mondays) already checked against the guidelines, newest first. */
+  guideWeeks?: string[];
+  /** Weeks (Mondays) kept: all four rings closed, or saved by a freeze; newest first (docs/design/39 §2.1). */
+  guideKept?: string[];
+  /** How many weeks ever closed all four rings. */
+  guideMet?: number;
+  /** Freezes held (bought in the shop): one keeps a missed week from breaking the run. */
+  freezes?: number;
+  /** Milestones reached, oldest first: each gets a balloon on its morning (§2.2). */
+  milestones?: Milestone[];
+  /** Resting (ill or away, §5.1): the run and the boss wait; null or absent when not. */
+  rest?: Rest | null;
+  /** Rests that ended, newest first: their weeks stay skipped by the run. */
+  restSpans?: { from: string; to: string }[];
+  /** The day it last came back from a rest (the welcome). */
+  restBack?: string;
+  /** The month Plus last gave its gift (docs/design/40 §3). */
+  plusMonth?: string;
+  /** Whether the player allowed the pet's words to be written by a third-party AI (App Review 5.1.2(i)): absent = not asked yet. */
+  aiOk?: boolean;
+  /** This winter's snowballs (docs/design/39 §6.1). */
+  snow?: { winter: string; balls: number };
+  /** The week this player last added lights to the shared lighthouse, and how many (§6.3). */
+  beacon?: { week: string; mine: number };
+  /** Best cardio fitness (VO2max) seen so far; beating it by VO2_STEP earns VO2_BEANS. */
+  vo2Best?: number;
+  /** Friends who came to look round the island (newest first; one a day each). */
+  callers?: { from: string; date: string }[];
   /** "friendId:date" for each wave this player sent, so it's once per friend per day. */
   waved: string[];
   /** "friendId:monday" for each week's walk-together ring this player has taken the reward from. */
@@ -181,12 +271,17 @@ export interface GameState {
   /** The day of the last fruit-catching game (once a day, on the watch) and the most ever caught. */
   played: string | null;
   bestCatch: number;
+  /** Fruit fed to the pet, ever (the Fruit Lover badge). */
+  fruitEaten?: number;
   /** The standing tactic friends meet when they spar with this pet (set on the phone; stays until changed). */
   defence: SparTactic;
   /** What its owner calls it; friends see this. Null until named (then the stage name stands in). */
   petName: string | null;
   /** The weekly boss waits all day for a tap on the watch; unfought by night, it resolves on its own (no charge). */
   bossPending: { date: string; type: EchoType } | null;
+  /** Growth steps (docs/design/33): steps already opened, whether the last gift was an item (the next is then never one), and this morning's gifts. */
+  steps: { done: number; pity: boolean };
+  gifts: GiftReport[];
   /** Daily wishes, newest first. */
   wishes: Wish[];
   /** Effects queued for one specific morning's encounter roll. */
@@ -197,6 +292,8 @@ export interface GameState {
   configLog: { from: string; version: string }[];
   /** The small world's things (docs/design/14): the pocket, what's put down, the garden, today's dug mounds. */
   world: WorldState;
+  /** Where this week's 战力 count started (power.ts). */
+  powerMark?: PowerMark;
 }
 
 export type DayInput = Omit<DailyHealth, "date">;
@@ -260,6 +357,8 @@ export function createGame(input: { userId: string; starter: Starter; installDat
     album: [{ stage: "baby", variant: null, date: installDate }],
     topper: null,
     bossPending: null,
+    steps: { done: 0, pity: false },
+    gifts: [],
     wishes: [firstWish(installDate)],
     tomorrow: null,
     treasures: [],
@@ -285,13 +384,27 @@ export function currentLoadout(s: GameState): SkillId[] {
 export const condition = (s: GameState) => conditionMultiplier(s.qualities.slice(-3), E());
 
 function bump(s: GameState, before: PetState) {
-  if (s.pet.stage !== before.stage) s.album = [...(s.album ?? []), { stage: s.pet.stage, variant: s.pet.adultVariant ?? null, date: s.today }];
+  if (s.pet.stage !== before.stage) s.album = [...(s.album ?? []), { stage: s.pet.stage, variant: s.pet.adultVariant ?? null, form: s.pet.adultForm ?? null, date: s.today }];
   if (s.pet.stage !== before.stage)
     s.feed.unshift({ date: s.today, text: s.pet.stage === "juvenile" ? msg("feed.evolve.juvenile") : msg("feed.evolve.adult", { variant: msg(`variant.${s.pet.adultVariant ?? "pure"}`) }), kind: "evolve" });
   if (s.pet.rarity !== before.rarity) s.feed.unshift({ date: s.today, text: msg("feed.rarity", { rarity: msg(`rarity.${s.pet.rarity}`) }), kind: "rarity" });
 }
 
 /** Live one day with the given data, then run the next morning: encounter, daily trial and (on boss days) the weekly boss. */
+/** Foes stand at the pet's level of a week ago (docs/design/49 §B): a week of living well shows as easier fights. */
+export function foeLevel(s: GameState): number {
+  const week = s.results.slice(-7).reduce((n, r) => n + r.gain, 0);
+  return levelOf(s.pet.totalGrowth - week);
+}
+
+/**
+ * The weekly boss stands where an ordinary player would be this many days after hatching (docs/design/49 §C3): above
+ * that it's easier, below it harder. Losing costs nothing.
+ */
+export function bossLevel(s: GameState, date: string): number {
+  return levelOf(TYPICAL_DAY_GROWTH * Math.max(0, daysBetween(s.installDate, date)));
+}
+
 export function liveDay(prev: GameState, input: DayInput): GameState {
   const s: GameState = structuredClone(prev);
   const date = s.today;
@@ -299,6 +412,7 @@ export function liveDay(prev: GameState, input: DayInput): GameState {
   const version = activeConfig().version;
   if (s.configLog.at(-1)?.version !== version) s.configLog.push({ from: date, version });
   const before = s.pet;
+  markPower(s);
 
   if (s.bossPending) resolveBoss(s, 0);
   const settled = processDay(s.pet, day, s.history, { active: true }, E());
@@ -307,11 +421,12 @@ export function liveDay(prev: GameState, input: DayInput): GameState {
   const step = stepChallenge(s.challenge, day, s.history);
   s.challenge = step.challenge;
   s.history.push(day);
+  shakeFruit(s, day, addDays(date, 1));
   s.pendingLine = null;
   s.pendingShort = null;
   for (const p of s.promises) {
     if (p.due !== date || p.kept !== undefined) continue;
-    p.kept = promiseKept(p.kind, day);
+    p.kept = promiseKept(p.kind, day, usualSleep(s.history, date));
     s.pendingLine = promiseLine(s.pet.personality, p.kind, p.kept);
     s.pendingShort = msg(p.kept ? "promise.kept.short" : "promise.missed.short");
     if (p.kept) {
@@ -382,7 +497,7 @@ export function liveDay(prev: GameState, input: DayInput): GameState {
   s.daysSinceEncounter = encounter ? 0 : s.daysSinceEncounter + 1;
   s.lastEchoes = settled.result.echoes;
 
-  const trial = runDailyTrial(s.pet, { userId: s.userId, date: morning, wild: encounter?.species ?? null, recentQualities: s.qualities.slice(-3), loadout: currentLoadout(s), tactic: s.tactic }, E());
+  const trial = runDailyTrial(s.pet, { userId: s.userId, date: morning, wild: encounter?.species ?? null, foeLevel: foeLevel(s), recentQualities: s.qualities.slice(-3), loadout: currentLoadout(s), tactic: s.tactic, prep: bossPrep(s, morning) }, E());
   let newSpecies = false;
   let newSkill: SkillId | undefined;
   if (encounter) {
@@ -391,6 +506,7 @@ export function liveDay(prev: GameState, input: DayInput): GameState {
     if (trial.captured) {
       if (!entry.captured) {
         entry.captured = morning;
+        entry.how = "beat";
         newSpecies = true;
         if (!s.learned.includes(encounter.species.teaches)) {
           s.learned.push(encounter.species.teaches);
@@ -402,8 +518,24 @@ export function liveDay(prev: GameState, input: DayInput): GameState {
     }
   }
   // The day's visitors to what was set out, and the beans the day earned (docs/design/18).
-  settleVisits(s, dayVisits({ userId: s.userId, date, spots: s.world.spots, echoes: settled.result.echoes, weekly: weeklyEnergyFraction(weeklyEnergy(s.results, date), E()), shinyOdds: rollCfg.encounter.shinyOdds }), date, morning);
-  s.world.beans += dayBeans(day);
+  settleVisits(s, dayVisits({ userId: s.userId, date, spots: s.world.spots, echoes: settled.result.echoes, weekly: weeklyEnergyFraction(weeklyEnergy(s.results, date), E()), shinyOdds: rollCfg.encounter.shinyOdds, friends: residentFriends(s), keepsakes: keepsakeGuests(s) }), date, morning);
+  // A low-readiness morning (engine fitness.ts): resting that day earns the workout beans too.
+  const ready = readiness(s.history.filter((d) => d.date < date));
+  s.world.beans += dayBeans(day, usualSleep(s.history, date), !!ready && ready.score < REST_BELOW);
+  restDay(s);
+  closeGuideWeeks(s, date);
+  vo2Record(s, day.vo2Max);
+  landmarkDay(s, day);
+  gardenDay(s, day, date, morning);
+  if (day.worn) {
+    snowDay(s, day, date, usualSleep(s.history, date));
+    beaconDay(s, day, date, usualSleep(s.history, date));
+  }
+  plusMonth(s, worldStage(s), roomOf(s.world));
+  checkMilestones(s);
+  // Last night's rod: one left unreeled is brought in now, and tonight's goes down.
+  if (s.world.rod && !s.world.rod.reeled) reelIn(s);
+  s.world.rod = { date: morning, ...nightCatch(s.userId, morning, day, s.history.filter((d) => d.date < date)) };
 
   let surprise: Surprise | undefined;
   if (!encounter) {
@@ -514,16 +646,92 @@ export function liveDay(prev: GameState, input: DayInput): GameState {
     },
   };
 
-  if (isBossDay(morning, s.pet.hatchedOn)) {
+  if (isBossDay(morning, s.pet.hatchedOn) && !restingOn(s, morning)) {
     const type = bossTypeForWeek(s.userId, morning);
     s.bossPending = { date: morning, type };
     s.feed.unshift({ date: morning, text: msg("feed.boss.arrived", { type: typeMsg(type) }), kind: "boss" });
   }
 
+  settleSteps(s, morning);
   return s;
 }
 
-const PLACE_ITEMS_FLAT = new Set(Object.values(PLACE_ITEMS).flat());
+/**
+ * Every 30 growth is a step and each step opens a gift (docs/design/33): a skill (new, or one more star) or an item
+ * for the book. What it is follows the last seven days; only the kind is
+ * luck. After an item the next one is never an item. Idempotent: it only opens steps not opened yet.
+ */
+function settleSteps(s: GameState, date: string) {
+  // A skill gift nobody chose from yesterday takes its first option.
+  for (const g of s.gifts) if (g.options) applySkill(s, g, g.options[0]!);
+  s.gifts = [];
+  const due = Math.min(3, stepsOf(s.pet.totalGrowth) - s.steps.done);
+  s.steps.done = stepsOf(s.pet.totalGrowth);
+  const days = s.results.slice(-7).map((r) => r.echoes);
+  const ranking = echoRanking(days);
+  for (let i = 0; i < due; i++) {
+    const roll = (hashStr(`${s.userId}:${date}:step:${s.steps.done - due + i}`) % 10000) / 10000;
+    let kind = giftKind(roll, s.steps.pity);
+    const echo = ranking[0]!;
+    const gift: GiftReport = { date, kind, echo };
+    if (kind === "skill") {
+      const options = giftSkills(ranking, knownSkills(s.pet, s.learned), s.pet.skillStars ?? {});
+      if (!options.length) {
+        kind = "item";
+        gift.kind = "item";
+      } else if (options.length > 1 && !s.gifts.some((g) => g.options)) {
+        // One choice a morning; a second skill gift the same morning takes its first option.
+        gift.options = options;
+        gift.echo = options[0]!.echo;
+      } else {
+        applySkill(s, gift, options[0]!);
+      }
+    }
+    if (kind === "item") {
+      const pool = ITEMS[echo];
+      const fresh = pool.filter((id) => !s.collection[id]);
+      if (fresh.length) {
+        gift.item = fresh[hashStr(`${s.userId}:${date}:item:${i}`) % fresh.length]!;
+      } else {
+        gift.item = pool[hashStr(`${s.userId}:${date}:item:${i}`) % pool.length]!;
+        gift.beans = DUPLICATE_BEANS;
+        s.world.beans += DUPLICATE_BEANS;
+      }
+      s.collection[gift.item] = (s.collection[gift.item] ?? 0) + 1;
+    }
+    s.steps.pity = kind === "item";
+    s.gifts.push(gift);
+  }
+}
+
+/** A skill gift lands: the skill is learned, or gains a star when it is known by now. */
+function applySkill(s: GameState, gift: GiftReport, pick: { skill: SkillId; echo: EchoType }) {
+  delete gift.options;
+  gift.skill = pick.skill;
+  gift.echo = pick.echo;
+  if (!knownSkills(s.pet, s.learned).includes(pick.skill)) {
+    s.learned.push(pick.skill);
+    gift.learned = true;
+    gift.stars = 0;
+  } else {
+    const stars = Math.min(STAR_MAX, (s.pet.skillStars?.[pick.skill] ?? 0) + 1);
+    s.pet = { ...s.pet, skillStars: { ...s.pet.skillStars, [pick.skill]: stars } };
+    gift.learned = false;
+    gift.stars = stars;
+  }
+}
+
+/** Choose one of this morning's skill gift options. Anything else (no such option, already chosen) changes nothing. */
+export function pickGift(prev: GameState, skill: string): GameState {
+  const i = prev.gifts.findIndex((g) => g.options?.some((o) => o.skill === skill));
+  if (i < 0) return prev;
+  const s: GameState = structuredClone(prev);
+  const gift = s.gifts[i]!;
+  applySkill(s, gift, gift.options!.find((o) => o.skill === skill)!);
+  return s;
+}
+
+const PLACE_ITEMS_FLAT =new Set(Object.values(PLACE_ITEMS).flat());
 const placeOf = (item: string) => (Object.entries(PLACE_ITEMS) as [string, string[]][]).find(([, items]) => items.includes(item))?.[0];
 
 const WAKE_GIFT = 15;
@@ -610,11 +818,11 @@ export function setTarget(prev: GameState, target: AdultVariant | undefined): Ga
   return { ...prev, pet: { ...prev.pet, target } };
 }
 
-export function chooseEvolution(prev: GameState, variant: AdultVariant): GameState {
+export function chooseEvolution(prev: GameState, variant: AdultVariant, form?: string): GameState {
   const s = structuredClone(prev);
   const before = s.pet;
   const date = addDays(s.today, -1);
-  s.pet = evolve(s.pet, evolutionStatus(s.pet, s.history, date, E()), variant, date);
+  s.pet = evolve(s.pet, evolutionStatus(s.pet, s.history, date, E()), variant, date, form);
   bump(s, before);
   return s;
 }
@@ -625,6 +833,23 @@ export function setLoadout(prev: GameState, loadout: SkillId[], tactic: Tactic):
 
 export function nextBossType(s: GameState): EchoType {
   return bossTypeForWeek(s.userId, s.today);
+}
+
+/**
+ * The weakness for the boss of `type` on `date`: picked from the week before this one (so it stays fixed all week),
+ * filled by the seven days up to yesterday. Derived from the settled results, so nothing needs storing.
+ */
+export function weaknessOn(s: GameState, type: EchoType, date: string): WeaknessReport & { days: number[] } {
+  const ws = weekStart(date);
+  const between = (from: string, to: string) => s.results.filter((r) => r.date >= from && r.date < to);
+  const echo = pickWeakness(type, between(addDays(ws, -7), ws));
+  const week = between(addDays(date, -7), date);
+  const fill = weaknessFill(echo, week);
+  const days = Array.from({ length: 7 }, (_, i) => {
+    const d = addDays(date, i - 7);
+    return Math.max(0, Math.min(1, s.results.find((r) => r.date === d)?.echoes[echo] ?? 0));
+  });
+  return { echo, fill, days };
 }
 
 export const ROSTER = WILD_ROSTER;
@@ -646,13 +871,18 @@ export function fightBoss(prev: GameState, charge: number): GameState {
   return s;
 }
 
+/** The three charges for a boss on `date` (board ㊿), from the worn days before it. */
+export const bossPrep = (s: GameState, date: string) => prepCharges(s.results.filter((r) => r.worn && r.date < date).map((r) => r.echoes));
+
 function resolveBoss(s: GameState, charge: number) {
   const pending = s.bossPending;
   if (!pending) return;
   const { date, type } = pending;
   s.bossPending = null;
-  const { opponent, result } = runWeeklyBoss(s.pet, { userId: s.userId, date, type, recentQualities: s.qualities.slice(-3), loadout: currentLoadout(s), tactic: s.tactic, charge }, E());
-  s.boss = { date, opponentName: opponent.name, opponentType: type, result, matchup: bossMatchup(type, petTypes(s.pet)) };
+  // The weakness is one of the three charges now (counted more against this boss), not a gauge of its own.
+  const { echo } = weaknessOn(s, type, date);
+  const { opponent, result } = runWeeklyBoss(s.pet, { userId: s.userId, date, type, foeLevel: bossLevel(s, date), recentQualities: s.qualities.slice(-3), loadout: currentLoadout(s), tactic: s.tactic, charge, prep: bossPrep(s, date), weak: chargeOf(echo) }, E());
+  s.boss = { date, opponentName: opponent.name, opponentType: type, result, matchup: bossMatchup(type, petTypes(s.pet)), weakness: { echo, fill: 0 } };
   s.bosses.unshift(s.boss);
   const won = result.winner === "a";
   // The gold cup (it brings dragons, docs/design/18) is only ever won from a weekly boss: one, if there isn't one yet.
@@ -785,6 +1015,7 @@ export function swapPartner(prev: GameState): GameState {
   const s: GameState = structuredClone(prev);
   [s.pet, s.partner] = [s.partner!, s.pet];
   s.loadout = null;
+  s.powerMark = powerMark(s);
   return s;
 }
 
@@ -816,10 +1047,26 @@ export function giftFor(sender: GameState, receiverId: string, date: string): { 
   return { item: list[(h >>> 8) % list.length]!, rare: false };
 }
 
-/** A friend's gift unwrapped: into the collection book, and a line in the feed. */
+/** What can be given to a friend from the pocket instead of the day's gift: food (crops, fish, berries…), seeds and
+ * the places' keepsakes. It arrives in their pocket, to eat, plant or set out. */
+export const POCKET_GIFTS: { has(item: string): boolean } = { has: (item) => WORLD_FOODS.includes(item) || ["seed", "acorn", "clover", "shell", "star"].includes(item) };
+
+/** Give a friend something from the pocket (the gift itself is stored by the server). */
+export function giveFromPocket(prev: GameState, item: string): GameState {
+  if (!POCKET_GIFTS.has(item)) throw new WorldRefusal("unknown_item");
+  if (!prev.world.pocket[item]) throw new WorldRefusal("not_in_pocket");
+  const s: GameState = structuredClone(prev);
+  s.world.pocket[item] -= 1;
+  if (!s.world.pocket[item]) delete s.world.pocket[item];
+  return s;
+}
+
+/** A friend's gift unwrapped: into the collection book, and a line in the feed; a thing for the world goes into the
+ * pocket too, to use. */
 export function openGift(prev: GameState, gift: { item: string; from: Parameters<typeof raw>[0] }): GameState {
   const s: GameState = structuredClone(prev);
   s.collection[gift.item] = (s.collection[gift.item] ?? 0) + 1;
+  if (POCKET_GIFTS.has(gift.item)) s.world.pocket[gift.item] = (s.world.pocket[gift.item] ?? 0) + 1;
   s.feed.unshift({ date: s.today, text: msg("feed.gift", { name: raw(gift.from), item: itemMsg(gift.item) }), kind: "info" });
   return s;
 }
@@ -857,6 +1104,16 @@ export function receiveWave(prev: GameState, fromId: string, name: Parameters<ty
   const s: GameState = structuredClone(prev);
   s.waves = [{ from: fromId, date: s.today }, ...s.waves.filter((w) => w.from !== fromId)].slice(0, 30);
   s.feed.unshift({ date: s.today, text: msg("feed.wave", { name: raw(name) }), kind: "info" });
+  s.feed = s.feed.slice(0, 200);
+  return s;
+}
+
+/** A friend came to look round the island: a line in the feed, once a day each. */
+export function receiveCaller(prev: GameState, fromId: string, name: Parameters<typeof raw>[0]): GameState {
+  if ((prev.callers ?? []).some((c) => c.from === fromId && c.date === prev.today)) return prev;
+  const s: GameState = structuredClone(prev);
+  s.callers = [{ from: fromId, date: s.today }, ...(s.callers ?? []).filter((c) => c.from !== fromId)].slice(0, 30);
+  s.feed.unshift({ date: s.today, text: msg("feed.caller", { name: raw(name) }), kind: "info" });
   s.feed = s.feed.slice(0, 200);
   return s;
 }
@@ -908,6 +1165,15 @@ export function goodnight(prev: GameState): GameState {
 }
 
 export const SNACKS_PER_ROUND = 5;
+/** Walking shakes fruit down: one for every FRUIT_STEPS of a worn day, at most a day's feeds, kept for the next morning. */
+export const FRUIT_STEPS = 3000;
+
+function shakeFruit(s: GameState, day: DailyHealth, morning: string) {
+  const n = day.worn ? Math.min(FEEDS_PER_DAY, Math.floor((day.steps ?? 0) / FRUIT_STEPS), SNACKS_MAX - (s.snacks ?? 0)) : 0;
+  if (n <= 0) return;
+  s.snacks = (s.snacks ?? 0) + n;
+  s.feed.unshift({ date: morning, text: msg("feed.fruit", { n }), kind: "info" });
+}
 export const SNACKS_MAX = 15;
 export const FEEDS_PER_DAY = 3;
 export const SNACK_GROWTH = 1;
@@ -921,6 +1187,7 @@ export function feedSnack(prev: GameState, now = Date.now()): GameState {
   const s: GameState = structuredClone(prev);
   s.snacks -= 1;
   s.fed = { date: s.today, n: (s.fed?.date === s.today ? s.fed.n : 0) + 1 };
+  s.fruitEaten = (s.fruitEaten ?? 0) + 1;
   addGrowth(s, SNACK_GROWTH);
   bumpNeeds(s, now, { full: FOOD_FULL });
   return s;
@@ -970,6 +1237,7 @@ export function setPetName(prev: GameState, name: string): GameState {
 /** Fill fields added after a save was written, so old saves keep loading. */
 export function migrate(s: GameState): GameState {
   s.world ??= newWorld();
+  markPower(s);
   if (!s.world.spots) {
     // The picnic blanket is there from the start, by the pond.
     s.world.spots = { pond: ["blanket"] };
@@ -1009,6 +1277,7 @@ export function migrate(s: GameState): GameState {
       }),
   ];
   s.fed ??= { date: s.today, n: 0 };
+  s.milestones ??= seedMilestones(s);
   s.bestCatch ??= 0;
   s.moves ??= [];
   s.friendBattles ??= [];
@@ -1019,6 +1288,8 @@ export function migrate(s: GameState): GameState {
   s.title ??= null;
   s.petName ??= null;
   s.bossPending ??= null;
+  s.steps ??= { done: stepsOf(s.pet.totalGrowth), pity: false };
+  s.gifts ??= [];
   s.wishes ??= [];
   s.tomorrow ??= null;
   s.treasures ??= [];
@@ -1056,14 +1327,21 @@ export interface WorldState {
   pocket: Record<string, number>;
   /** Things put down in the world, in world pixels. */
   placed: { id: number; item: string; x: number; y: number }[];
-  /** The vegetable patch: what's growing in each bed and the lifetime step count when it went in. */
-  plots: ({ crop: string; at: number } | null)[];
+  /** The vegetable patch: what's growing in each bed and the lifetime step count when it went in (moved back by a
+   *  good night or rain, docs/design/46); `seed`: picking it brings a seed too. */
+  plots: ({ crop: string; at: number; seed?: boolean } | null)[];
+  /** The day the stall's crop order was last filled (docs/design/46). */
+  sold?: string;
+  /** The crop chosen to plant (docs/design/46); none chosen: each seed comes up as any of them. */
+  sow?: string;
   /** Which of today's mounds are dug. */
   dug: { date: string; spots: number[] };
   nextId: number;
   /** What's set out at each of the four places to bring visitors (docs/design/18). */
   spots: Partial<Record<LureSpot, string[]>>;
   /** Heartbeat beans: earned by living (steps, sleep, workouts) and from visitors, spent in the shop. */
+  /** Landmarks built (docs/design/39 §3). */
+  landmarks?: string[];
   beans: number;
   /** Species id → hearts from visits; HEARTS_TO_CAPTURE befriends it for good. */
   hearts: Record<string, number>;
@@ -1074,20 +1352,65 @@ export interface WorldState {
   /** Out working or at class, and what the last outing brought back. */
   outing?: Outing | null;
   back?: Return | null;
+  /** The trip it is on, the last card it sent, and how many trips it has finished (docs/design/25). */
+  trip?: Trip | null;
+  mail?: Mail | null;
+  trips?: number;
   /** Classes taken, by stat; the day of the last one (one a day). */
   courses?: Partial<Record<Stat, number>>;
   studied?: string;
+  /** The day a shift last set out (one a day). */
+  worked?: string;
+  /** The room (docs/design/28): the furniture bought (piece id → how many) and where each piece stands. Missing in saves from before it: the starter room. */
+  furniture?: Record<string, number>;
+  room?: { id: number; item: string; x: number; y: number }[];
+  roomNext?: number;
+  /** The places open to walk in (lands.ts), oldest first; missing in saves from before them. */
+  lands?: Dest[];
+  /** Residents greeted today, and places today's keepsake was picked up from. */
+  greeted?: { date: string; ids: string[] };
+  gathered?: { date: string; lands: string[] };
+  /** Cups of water drunk with it today (docs/design/48, H): the time of the last one too. */
+  drank?: { date: string; n: number; at: number };
+  /** Last night's line at the pond (fishing.ts), and the fish caught so far, one of each, in the room's tank. */
+  rod?: Rod | null;
+  tank?: string[];
+  /** Walking drops (docs/design/53): what it has picked up on the way today, in order. */
+  foraged?: { date: string; finds: Find[] };
+}
+
+/** One walking drop: an item into the pocket, or beans (`item` "bean", `n` of them). */
+export interface Find {
+  item: string;
+  n: number;
 }
 
 /** What mounds turn up (seeds twice as often: they're what the garden needs). */
 export const WORLD_FINDS = ["seed", "seed", "star", "clover", "shell", "acorn", "berry"];
 export const CROPS = ["carrot", "radish", "beet"];
-export const WORLD_FOODS = ["carrot", "radish", "beet", "berry"];
-export const WORLD_ITEMS = ["seed", "star", "clover", "shell", "acorn", "berry", "carrot", "radish", "beet", ...LURE_ITEMS.map((i) => i.id).filter((i) => !["acorn", "berry", "carrot"].includes(i))];
+/** What it can eat (and take for lunch): the garden's crops and the shop's meals (the meals also bring visitors). */
+export const WORLD_FOODS = ["carrot", "radish", "beet", "berry", "onigiri", "fish", "honey"];
+export const WORLD_ITEMS = ["seed", "star", "clover", "shell", "acorn", "berry", "carrot", "radish", "beet", ...LURE_ITEMS.map((i) => i.id).filter((i) => !["acorn", "berry", "carrot", "radish", "beet"].includes(i))];
+/** What each crop does eaten (docs/design/46): a radish fills it most, a beet is sweet and cheers it up. Other food: FOOD_FULL. */
+export const CROP_FOOD: Record<string, { full: number; mood?: number }> = { carrot: { full: FOOD_FULL }, radish: { full: 40 }, beet: { full: 20, mood: 15 } };
+/** About one bed in SEED_BACK_ODDS gives a seed back with its crop (fixed when it's planted). */
+export const SEED_BACK_ODDS = 3;
+/** The stall on the board (docs/design/46): a day's order is ORDER_CROPS crops, any kind, for ORDER_BEANS. */
+export const ORDER_CROPS = 3;
+export const ORDER_BEANS = 10;
 /** The shop: what beans buy (seeds, and the things that bring visitors that are sold). */
 export const SHOP: { item: string; price: number }[] = [{ item: "seed", price: 2 }, ...LURE_ITEMS.filter((i) => i.price).map((i) => ({ item: i.id, price: i.price! }))];
 /** Steps from seed to harvest; the crop changes look at a third and two thirds. */
 export const GROW_STEPS = 1500;
+/** Drinking water with it (docs/design/48, H). */
+export const CUPS_MAX = 8;
+export const CUP_MOOD = 4;
+/** The first this many cups a day also water the garden, each worth this much walking to the crops. */
+export const WATERINGS = 3;
+export const WATER_STEPS = 150;
+/** A befriended visitor waters the garden this far on. */
+export const FRIEND_WATER_STEPS = 300;
+export const cupsToday = (s: GameState) => (s.world.drank?.date === s.today ? s.world.drank.n : 0);
 export const PLOTS = 6;
 export const DIGS_PER_DAY = 3;
 export const PLACED_MAX = 24;
@@ -1097,7 +1420,40 @@ const WORLD_H = 560;
 /** More than anyone walks in a day; today's count comes from the phone. */
 const TODAY_STEPS_MAX = 100_000;
 
+/**
+ * Walking drops (docs/design/53): every FORAGE_EVERY steps today it picks something up on the way, up to FORAGE_MAX a
+ * day. What each one is follows from the user, the day and its number (the same walk always finds the same things).
+ * Mostly the mounds' little finds; now and then a few beans, rarely honey or a handful of beans.
+ */
+export const FORAGE_EVERY = 1000;
+export const FORAGE_MAX = 10;
+const FORAGE_TABLE: [string, number, number][] = [
+  ["seed", 1, 24], ["berry", 1, 15], ["clover", 1, 12], ["shell", 1, 12], ["acorn", 1, 12], ["star", 1, 8],
+  ["bean", 2, 13], ["honey", 1, 3], ["bean", 5, 1],
+];
+const FORAGE_WEIGHT = FORAGE_TABLE.reduce((n, [, , w]) => n + w, 0);
+export function forageFind(s: GameState, i: number): Find {
+  let roll = hashStr(`${s.userId}:${s.today}:forage:${i}`) % FORAGE_WEIGHT;
+  for (const [item, n, w] of FORAGE_TABLE) {
+    if (roll < w) return { item, n };
+    roll -= w;
+  }
+  return { item: "seed", n: 1 };
+}
+export const foragedToday = (s: GameState): Find[] => (s.world.foraged?.date === s.today ? s.world.foraged.finds : []);
+/** How many drops today's steps have earned so far. */
+export const forageEarned = (todaySteps: number) => Math.min(FORAGE_MAX, Math.floor(Math.max(0, Math.min(TODAY_STEPS_MAX, todaySteps)) / FORAGE_EVERY));
+
 export const newWorld = (): WorldState => ({ pocket: {}, placed: [], plots: Array.from({ length: PLOTS }, () => null), dug: { date: "", spots: [] }, nextId: 1, spots: { pond: ["blanket"] }, beans: 0, hearts: {}, visits: { date: "", list: [] }, outing: null, back: null, courses: {} });
+
+/** The room's furniture and layout, the starter room for a save that never had one. Mutates nothing. */
+export function roomOf(w: WorldState): { furniture: Record<string, number>; room: { id: number; item: string; x: number; y: number }[]; next: number } {
+  if (w.room && w.furniture) return { furniture: w.furniture, room: w.room, next: w.roomNext ?? 1 };
+  const room = STARTER_ROOM.map((p, i) => ({ id: i + 1, ...p }));
+  const furniture: Record<string, number> = {};
+  for (const p of STARTER_ROOM) furniture[p.item] = (furniture[p.item] ?? 0) + 1;
+  return { furniture, room, next: room.length + 1 };
+}
 
 /** The world's stage before today (0 at hatching), from growth steps. */
 export const worldStage = (s: GameState) => STAGE_STEPS.filter((n) => n <= grownBefore(s)).length - 1;
@@ -1109,24 +1465,105 @@ export const worldStage = (s: GameState) => STAGE_STEPS.filter((n) => n <= grown
 function settleVisits(s: GameState, list: Visit[], date: string, morning: string) {
   const w = s.world;
   for (const v of list) {
-    if (v.ate) {
+    for (const gone of [v.ate, v.took]) {
+      if (!gone) continue;
       const at = w.spots[v.spot] ?? [];
-      const i = at.indexOf(v.ate);
+      const i = at.indexOf(gone);
       if (i >= 0) at.splice(i, 1);
     }
     const entry = (s.dex[v.species] ??= { seen: date });
-    w.hearts[v.species] = Math.min(HEARTS_TO_CAPTURE + 2, (w.hearts[v.species] ?? 0) + 1);
-    if (w.hearts[v.species]! >= HEARTS_TO_CAPTURE && !entry.captured) {
-      entry.captured = morning;
-      const sp = WILD_ROSTER.find((x) => x.id === v.species);
-      if (sp && !s.learned.includes(sp.teaches)) s.learned.push(sp.teaches);
-      s.feed.unshift({ date: morning, text: msg("feed.capture", { name: speciesMsg(v.species) }), kind: "capture" });
+    // A friend already (docs/design/48 C): it comes to help, not only to eat. It waters the garden and leaves a seed.
+    if (entry.captured) {
+      for (const p of w.plots) if (p) p.at -= FRIEND_WATER_STEPS;
+      w.pocket.seed = (w.pocket.seed ?? 0) + 1;
     }
+    w.hearts[v.species] = Math.min(HEARTS_TO_CAPTURE + 2, (w.hearts[v.species] ?? 0) + 1);
+    if (w.hearts[v.species]! >= HEARTS_TO_CAPTURE && !entry.captured) befriend(s, v.species, morning, "visit");
     if (v.shiny && entry.captured) entry.shiny = true;
     if (v.gift && "beans" in v.gift) w.beans += v.gift.beans;
     if (v.gift && "item" in v.gift) w.pocket[v.gift.item] = (w.pocket[v.gift.item] ?? 0) + 1;
   }
   w.visits = { date, list };
+}
+
+/** One arrival in EGG_ODDS brings an egg: a resident of that place not yet befriended, hatched and befriended. */
+const EGG_ODDS = 0.4;
+function tripEgg(s: GameState) {
+  const m = s.world.mail;
+  if (!m || m.stop < 3) return;
+  const left = LAND_RESIDENTS[m.dest].filter((sp) => !s.dex[sp]?.captured);
+  if (!left.length || (hashStr(`${s.userId}:${m.at}:egg`) % 1000) / 1000 >= EGG_ODDS) return;
+  const sp = left[hashStr(`${s.userId}:${m.at}:egg:who`) % left.length]!;
+  s.world.hearts[sp] = Math.max(HEARTS_TO_CAPTURE, s.world.hearts[sp] ?? 0);
+  befriend(s, sp, s.today, "egg");
+  m.egg = sp;
+}
+
+/**
+ * The week against the guidelines (engine fitness.ts): when a week is over (its Sunday settled, or a later day if
+ * Sunday never came in), all four met brings GUIDE_BEANS and a line in the feed. Each week is looked at once.
+ */
+function closeGuideWeeks(s: GameState, date: string) {
+  const weeks = [weekStart(addDays(weekStart(date), -1))];
+  if (isSunday(date)) weeks.push(weekStart(date));
+  for (const wk of weeks) {
+    if ((s.guideWeeks ?? []).includes(wk)) continue;
+    s.guideWeeks = [wk, ...(s.guideWeeks ?? [])].slice(0, 8);
+    // A week a rest touched is skipped: neither kept nor broken (guideStreak steps over it).
+    if (restTouches(s, wk)) continue;
+    const g = guideOf(s.history.filter((d) => d.date >= wk && d.date <= addDays(wk, 6)), usualSleep(s.history, wk));
+    if (!guideMet(g)) {
+      // A freeze keeps the run going (used by itself, only when there's a run to keep).
+      if ((s.freezes ?? 0) > 0 && (s.guideKept ?? []).includes(addDays(wk, -7))) {
+        s.freezes = (s.freezes ?? 0) - 1;
+        s.guideKept = [wk, ...(s.guideKept ?? [])].slice(0, 60);
+        s.feed.unshift({ date: s.today, text: msg("feed.freeze"), kind: "info" });
+      }
+      continue;
+    }
+    s.guideKept = [wk, ...(s.guideKept ?? [])].slice(0, 60);
+    s.guideMet = (s.guideMet ?? 0) + 1;
+    s.world.beans += GUIDE_BEANS;
+    s.feed.unshift({ date: s.today, text: msg("feed.guide", { n: GUIDE_BEANS }), kind: "info" });
+  }
+}
+
+/** Landmarks lit by the day just settled pay their beans; on the first of a month a quicker recovery moves the vane. */
+function landmarkDay(s: GameState, day: DailyHealth) {
+  const built = s.world.landmarks ?? [];
+  if (!built.length || !day.worn) return;
+  for (const l of LANDMARKS) if (built.includes(l.id) && landmarkLit(l.id, day)) s.world.beans += LANDMARK_BEANS;
+  if (built.includes("vane")) {
+    const gain = vaneGain(s.history, s.today);
+    if (gain !== null && gain >= 1) {
+      s.world.beans += VANE_BEANS;
+      s.feed.unshift({ date: s.today, text: msg("feed.vane", { v: Math.round(gain), n: VANE_BEANS }), kind: "info" });
+    }
+  }
+}
+
+/** A new best VO2max (engine fitness.ts): the first reading only sets the mark; beating it by VO2_STEP earns beans. */
+function vo2Record(s: GameState, vo2?: number) {
+  if (typeof vo2 !== "number" || vo2 <= 0) return;
+  if (s.vo2Best === undefined) {
+    s.vo2Best = vo2;
+    return;
+  }
+  if (vo2 < s.vo2Best + VO2_STEP) return;
+  s.vo2Best = vo2;
+  s.world.beans += VO2_BEANS;
+  s.feed.unshift({ date: s.today, text: msg("feed.vo2", { v: vo2.toFixed(1), n: VO2_BEANS }), kind: "info" });
+  if (!(s.milestones ??= []).some((m) => m.id === "vo2")) s.milestones.push({ id: "vo2", n: Math.round(vo2), date: s.today });
+}
+
+/** Three hearts: in the dex for good, its skill learned, a line in the feed. */
+function befriend(s: GameState, species: string, date: string, how: NonNullable<DexEntry["how"]>) {
+  const entry = (s.dex[species] ??= { seen: date });
+  entry.captured = date;
+  entry.how = how;
+  const sp = wildSpecies(species);
+  if (sp && !s.learned.includes(sp.teaches)) s.learned.push(sp.teaches);
+  s.feed.unshift({ date, text: msg("feed.capture", { name: speciesMsg(species) }), kind: "capture" });
 }
 
 export class WorldRefusal extends Error {
@@ -1138,9 +1575,11 @@ export class WorldRefusal extends Error {
 /** Today's mounds: where along the path (`u`, 0 the bottom edge … 1 the camp), which side, and what's under each. */
 export function digSpots(s: GameState): { i: number; u: number; side: 1 | -1; item: string; dug: boolean }[] {
   const dug = s.world.dug.date === s.today ? s.world.dug.spots : [];
-  return Array.from({ length: DIGS_PER_DAY }, (_, i) => {
+  // Storage pieces in the room turn up one more each (docs/design/28, board ㉔).
+  const n = DIGS_PER_DAY + roomCare(roomOf(s.world).room).find.length;
+  return Array.from({ length: n }, (_, i) => {
     const h = hashStr(`${s.userId}:${s.today}:dig:${i}`);
-    return { i, u: 0.06 + ((i + (h % 1000) / 1000) / DIGS_PER_DAY) * 0.86, side: (h >>> 10) & 1 ? 1 : -1, item: WORLD_FINDS[(h >>> 12) % WORLD_FINDS.length]!, dug: dug.includes(i) };
+    return { i, u: 0.06 + ((i + (h % 1000) / 1000) / n) * 0.86, side: (h >>> 10) & 1 ? 1 : -1, item: WORLD_FINDS[(h >>> 12) % WORLD_FINDS.length]!, dug: dug.includes(i) };
   });
 }
 
@@ -1157,6 +1596,32 @@ export const grownBefore = (s: GameState) => Math.round(s.history.reduce((n, d) 
 /** Steps walked since hatching, before today. */
 export const walkedBefore = (s: GameState) => s.history.reduce((n, d) => (d.date >= s.installDate && d.worn ? n + (d.steps ?? 0) : n), 0);
 const walkedNow = (s: GameState, todaySteps: number) => walkedBefore(s) + Math.max(0, Math.min(TODAY_STEPS_MAX, Math.round(todaySteps)));
+
+/** The garden opens at stage 1 (20,000 growth steps), today's steps counted. */
+const gardenOpen = (s: GameState, todaySteps: number) => grownBefore(s) + growthOf(Math.max(0, Math.min(TODAY_STEPS_MAX, todaySteps))) >= STAGE_STEPS[1]!;
+
+/** A settled day in the garden (docs/design/46): a good night, and rain on the morning it opens, each grow every bed
+ *  still growing by a third (its planting point moves back). Ripe ones stay as they are. */
+function gardenDay(s: GameState, day: DailyHealth, date: string, morning: string) {
+  const slept = day.worn && goodNight(day.sleepMinutes, usualSleep(s.history, date));
+  const rain = s.sky?.date === morning && (s.sky.kind === "rain" || s.sky.kind === "storm");
+  const push = ((slept ? 1 : 0) + (rain ? 1 : 0)) * Math.round(GROW_STEPS / 3);
+  if (!push) return;
+  const walked = walkedBefore(s);
+  for (const p of s.world.plots) if (p && cropStage(p, walked) < 3) p.at -= push;
+}
+
+/** Today's order at the stall, once the garden is open: how many crops, for how many beans, and whether it's filled. */
+export function cropOrder(s: GameState): { need: number; beans: number; done: boolean } | null {
+  if (grownBefore(s) < STAGE_STEPS[1]!) return null;
+  return { need: ORDER_CROPS, beans: ORDER_BEANS, done: s.world.sold === s.today };
+}
+
+/** What talk may ask of the garden now (docs/design/46 §6): plant (open, a seed, an empty bed), harvest (something growing). */
+export function gardenCan(s: GameState): { plant: boolean; harvest: boolean } {
+  const w = s.world;
+  return { plant: grownBefore(s) >= STAGE_STEPS[1]! && (w.pocket.seed ?? 0) > 0 && w.plots.some((p) => !p), harvest: w.plots.some((p) => !!p) };
+}
 
 /** 0 just planted … 3 ripe; -1 empty. */
 export const cropStage = (plot: WorldState["plots"][number], walked: number) => {
@@ -1177,11 +1642,24 @@ export type WorldAction =
   | { action: "set"; spot: LureSpot; item: string }
   | { action: "unset"; spot: LureSpot; index: number }
   | { action: "buy"; item: string }
+  | { action: "furnish"; item: string; x: number; y: number }
+  | { action: "move"; id: number; x: number; y: number }
+  | { action: "stow"; id: number }
   | { action: "pet" }
   | { action: "bathe" }
-  | { action: "go"; kind: "work" | "study"; id: string; hours: number; todaySteps: number }
+  | { action: "drink" }
+  | { action: "go"; kind: "work" | "study"; id: string; hours: number; todaySteps: number; lunch?: string | null }
   | { action: "recall"; todaySteps: number }
-  | { action: "claim"; todaySteps: number };
+  | { action: "claim"; todaySteps: number }
+  | { action: "travel"; dest: string; todaySteps: number }
+  | { action: "mail"; todaySteps: number }
+  | { action: "home" }
+  | { action: "greet"; land: string; species: string }
+  | { action: "gather"; land: string }
+  | { action: "reel" }
+  | { action: "sell" }
+  | { action: "sow"; item: string }
+  | { action: "forage"; todaySteps: number };
 
 /** One thing done in the world at `now` (ms). Throws WorldRefusal when it can't be (nothing there, pocket empty, not ripe…). */
 export function worldAct(prev: GameState, a: WorldAction, now = Date.now()): GameState {
@@ -1218,9 +1696,10 @@ export function worldAct(prev: GameState, a: WorldAction, now = Date.now()): Gam
     case "plant": {
       if (a.plot < 0 || a.plot >= PLOTS || w.plots[a.plot]) throw new WorldRefusal("plot_taken");
       // the garden opens at stage 1
-      if (grownBefore(s) + growthOf(Math.max(0, Math.min(TODAY_STEPS_MAX, a.todaySteps))) < STAGE_STEPS[1]!) throw new WorldRefusal("garden_locked");
+      if (!gardenOpen(s, a.todaySteps)) throw new WorldRefusal("garden_locked");
       take("seed");
-      w.plots[a.plot] = { crop: CROPS[hashStr(`${s.userId}:${s.today}:plant:${w.nextId++}`) % CROPS.length]!, at: walkedNow(s, a.todaySteps) };
+      const h = hashStr(`${s.userId}:${s.today}:plant:${w.nextId++}`);
+      w.plots[a.plot] = { crop: w.sow && CROPS.includes(w.sow) ? w.sow : CROPS[h % CROPS.length]!, at: walkedNow(s, a.todaySteps), ...((h >>> 8) % SEED_BACK_ODDS === 0 ? { seed: true } : {}) };
       break;
     }
     case "harvest": {
@@ -1228,7 +1707,24 @@ export function worldAct(prev: GameState, a: WorldAction, now = Date.now()): Gam
       if (!plot) throw new WorldRefusal("nothing_there");
       if (cropStage(plot, walkedNow(s, a.todaySteps)) < 3) throw new WorldRefusal("not_ripe");
       give(plot.crop);
+      if (plot.seed) give("seed");
       w.plots[a.plot] = null;
+      break;
+    }
+    case "sow":
+      if (!CROPS.includes(a.item)) throw new WorldRefusal("unknown_item");
+      w.sow = a.item;
+      break;
+    case "sell": {
+      // the stall's order: any crops, the ones there are most of first
+      const order = cropOrder(s);
+      if (!order) throw new WorldRefusal("garden_locked");
+      if (order.done) throw new WorldRefusal("sold");
+      if (CROPS.reduce((n, c) => n + (w.pocket[c] ?? 0), 0) < order.need) throw new WorldRefusal("not_enough_crops");
+      const most = [...CROPS].sort((a, b) => (w.pocket[b] ?? 0) - (w.pocket[a] ?? 0));
+      for (let i = 0; i < order.need; i++) take(most.find((c) => w.pocket[c])!);
+      w.beans += order.beans;
+      w.sold = s.today;
       break;
     }
     case "eat": {
@@ -1237,26 +1733,94 @@ export function worldAct(prev: GameState, a: WorldAction, now = Date.now()): Gam
       take(a.item);
       s.fed = { date: s.today, n: bitesToday(s) + 1 };
       addGrowth(s, SNACK_GROWTH);
-      bumpNeeds(s, now, { full: FOOD_FULL });
+      bumpNeeds(s, now, CROP_FOOD[a.item] ?? { full: FOOD_FULL });
       break;
     }
     case "pet":
       stroke(s, now);
       break;
+    case "reel":
+      if (!w.rod || w.rod.date !== s.today) throw new WorldRefusal("no_rod");
+      if (w.rod.reeled) throw new WorldRefusal("reeled");
+      reelIn(s);
+      break;
     case "bathe":
       bumpNeeds(s, now, { clean: 100 });
       break;
+    case "forage": {
+      // Walking drops (docs/design/53): everything the steps since the last pick-up have earned, at once.
+      const had = foragedToday(s);
+      const earned = forageEarned(a.todaySteps);
+      if (earned <= had.length) throw new WorldRefusal("nothing_there");
+      const finds = [...had];
+      for (let i = had.length; i < earned; i++) {
+        const f = forageFind(s, i);
+        if (f.item === "bean") w.beans += f.n;
+        else for (let k = 0; k < f.n; k++) give(f.item);
+        finds.push(f);
+      }
+      w.foraged = { date: s.today, finds };
+      break;
+    }
+    case "drink": {
+      // A cup of water with it (docs/design/48, H): a little mood each, and the first few water the garden too (the
+      // crops get on by WATER_STEPS of walking). Never more than CUPS_MAX a day: drinking more gives nothing more.
+      const n = cupsToday(s);
+      if (n >= CUPS_MAX) throw new WorldRefusal("enough");
+      w.drank = { date: s.today, n: n + 1, at: now };
+      bumpNeeds(s, now, { mood: CUP_MOOD });
+      if (n < WATERINGS) for (const p of w.plots) if (p) p.at -= WATER_STEPS;
+      break;
+    }
     case "go":
     case "recall":
     case "claim":
       try {
-        if (a.action === "go") goOut(s, now, a.kind, a.id, a.hours, a.todaySteps);
+        if (a.action === "go") {
+          if (w.trip) throw new WorldRefusal("travelling");
+          if (a.lunch && !WORLD_FOODS.includes(a.lunch)) throw new WorldRefusal("not_food");
+          if (a.lunch && !w.outing) take(a.lunch);
+          goOut(s, now, a.kind, a.id, a.hours, a.todaySteps, a.lunch ?? null);
+        }
         else comeHome(s, now, a.todaySteps, a.action === "recall");
       } catch (e) {
         if (e instanceof OutingRefusal) throw new WorldRefusal(e.code);
         throw e;
       }
       break;
+    case "travel":
+    case "mail":
+    case "home":
+      try {
+        if (a.action === "travel") startTrip(s, now, a.dest, a.todaySteps);
+        else if (a.action === "mail") {
+          collectMail(s, now, a.todaySteps);
+          tripEgg(s);
+        }
+        else endTrip(s);
+      } catch (e) {
+        if (e instanceof OutingRefusal) throw new WorldRefusal(e.code);
+        throw e;
+      }
+      break;
+    case "greet": {
+      // A resident out in one of the places (lands.ts): a heart a day, three befriend it.
+      if (!landOpen(s, a.land)) throw new WorldRefusal("land_closed");
+      if (!(LAND_RESIDENTS[a.land as Dest] ?? []).includes(a.species)) throw new WorldRefusal("not_here");
+      if (greetedToday(s, a.species)) throw new WorldRefusal("greeted");
+      w.greeted = { date: s.today, ids: [...(w.greeted?.date === s.today ? w.greeted.ids : []), a.species] };
+      s.dex[a.species] ??= { seen: s.today };
+      w.hearts[a.species] = Math.min(HEARTS_TO_CAPTURE + 2, (w.hearts[a.species] ?? 0) + 1);
+      if (w.hearts[a.species]! >= HEARTS_TO_CAPTURE && !s.dex[a.species]!.captured) befriend(s, a.species, s.today, "greet");
+      break;
+    }
+    case "gather": {
+      if (!landOpen(s, a.land)) throw new WorldRefusal("land_closed");
+      if (gatheredToday(s, a.land)) throw new WorldRefusal("gathered");
+      w.gathered = { date: s.today, lands: [...(w.gathered?.date === s.today ? w.gathered.lands : []), a.land] };
+      give(landItem(a.land as Dest));
+      break;
+    }
     case "set": {
       if (!LURE_SPOTS.includes(a.spot) || worldStage(s) < SPOT_STAGE[a.spot]) throw new WorldRefusal("spot_locked");
       if (!lureItem(a.item)) throw new WorldRefusal("unknown_item");
@@ -1274,7 +1838,68 @@ export function worldAct(prev: GameState, a: WorldAction, now = Date.now()): Gam
       give(item);
       break;
     }
+    case "furnish": {
+      if (w.needs) bumpNeeds(s, now, {}); // the needs so far drop at the old room's rate
+      const f = furnitureOf(a.item);
+      if (!f) throw new WorldRefusal("unknown_item");
+      const r = roomOf(w);
+      if (r.room.filter((p) => p.item === a.item).length >= (r.furniture[a.item] ?? 0)) throw new WorldRefusal("not_owned");
+      if (r.room.length >= roomSlots(worldStage(s))) throw new WorldRefusal("room_full");
+      const x = Math.round(a.x), y = Math.round(a.y);
+      if (!fits(f, x, y)) throw new WorldRefusal("blocked");
+      w.furniture = r.furniture;
+      w.room = [...r.room, { id: r.next, item: a.item, x, y }];
+      w.roomNext = r.next + 1;
+      break;
+    }
+    case "move": {
+      const r = roomOf(w);
+      const p = r.room.find((q) => q.id === a.id);
+      if (!p) throw new WorldRefusal("nothing_there");
+      const x = Math.round(a.x), y = Math.round(a.y);
+      if (!fits(furnitureOf(p.item)!, x, y)) throw new WorldRefusal("blocked");
+      w.furniture = r.furniture;
+      w.room = r.room.map((q) => (q.id === a.id ? { ...q, x, y } : q));
+      w.roomNext = r.next;
+      break;
+    }
+    case "stow": {
+      if (w.needs) bumpNeeds(s, now, {}); // the needs so far drop at the old room's rate
+      const r = roomOf(w);
+      if (!r.room.some((q) => q.id === a.id)) throw new WorldRefusal("nothing_there");
+      w.furniture = r.furniture;
+      w.room = r.room.filter((q) => q.id !== a.id);
+      w.roomNext = r.next;
+      break;
+    }
     case "buy": {
+      const lm = landmarkOf(a.item);
+      if (lm) {
+        if ((w.landmarks ?? []).includes(lm.id)) throw new WorldRefusal("enough");
+        if (w.beans < lm.price) throw new WorldRefusal("not_enough_beans");
+        w.beans -= lm.price;
+        w.landmarks = [...(w.landmarks ?? []), lm.id];
+        break;
+      }
+      if (a.item === "freeze") {
+        if ((s.freezes ?? 0) >= FREEZE_MAX) throw new WorldRefusal("enough");
+        if (w.beans < FREEZE_PRICE) throw new WorldRefusal("not_enough_beans");
+        w.beans -= FREEZE_PRICE;
+        s.freezes = (s.freezes ?? 0) + 1;
+        break;
+      }
+      const f = furnitureOf(a.item);
+      if (f) {
+        if (worldStage(s) < f.stage) throw new WorldRefusal("locked");
+        const r = roomOf(w);
+        if ((r.furniture[a.item] ?? 0) >= FURNITURE_EACH_MAX) throw new WorldRefusal("enough");
+        if (w.beans < f.price) throw new WorldRefusal("not_enough_beans");
+        w.beans -= f.price;
+        w.furniture = { ...r.furniture, [a.item]: (r.furniture[a.item] ?? 0) + 1 };
+        w.room = r.room;
+        w.roomNext = r.next;
+        break;
+      }
       const offer = SHOP.find((o) => o.item === a.item);
       if (!offer) throw new WorldRefusal("not_sold");
       if (w.beans < offer.price) throw new WorldRefusal("not_enough_beans");

@@ -165,6 +165,9 @@ export interface BattleOptions {
   regenScale?: number;
   /** Spars only: how much luck goes into who moves first (default BATTLE.speedJitter). */
   speedJitter?: number;
+  /** A rest held back (the boss's sleep charge, prep.ts): once, when that side drops under 40% HP, it gets back this
+   * fraction of its max HP, as a `rest`. */
+  reserve?: { side: Side; heal: number };
 }
 
 export function simulateBattle(a: Combatant, b: Combatant, seed: string, opts: BattleOptions = {}): BattleResult {
@@ -173,6 +176,7 @@ export function simulateBattle(a: Combatant, b: Combatant, seed: string, opts: B
   const fb = fighter(b, opts.typeScale ?? 1, opts.defenseOffset);
   const log: BattleEvent[] = [];
   let turn = 0;
+  let reserved = false;
 
   while (turn < BATTLE.maxTurns && fa.hp > 0 && fb.hp > 0) {
     turn++;
@@ -187,6 +191,15 @@ export function simulateBattle(a: Combatant, b: Combatant, seed: string, opts: B
       if (me.hp <= 0 || foe.hp <= 0) break;
       const e = act(me, foe, chooseSkill(me, foe, turn), rng, turn, side);
       log.push({ ...e, hp: [fa.hp, fb.hp] });
+      // The rest held back, the moment the hit takes its side low.
+      const r = opts.reserve;
+      const held = r?.side === "a" ? fa : fb;
+      if (r && !reserved && r.heal > 0 && held.hp > 0 && held.hp / held.maxHp < 0.4) {
+        reserved = true;
+        const healed = Math.min(Math.round(held.maxHp * r.heal), held.maxHp - held.hp);
+        held.hp += healed;
+        log.push({ turn, actor: r.side, skill: "rest", kind: "heal", heal: healed, hp: [fa.hp, fb.hp] });
+      }
     }
     for (const f of [fa, fb])
       if (f.hp > 0) f.hp = Math.min(f.maxHp, f.hp + Math.round(f.c.stats.recovery * BATTLE.regenPerRecovery * (opts.regenScale ?? 1)));

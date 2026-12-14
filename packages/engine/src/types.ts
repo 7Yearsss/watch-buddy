@@ -57,6 +57,30 @@ export interface DailyHealth {
   highIntensityMinutes?: number;
   cardioMinutes?: number;
   distanceKm?: number;
+  remSleepRatio?: number;
+  nightRespiratoryRate?: number;
+  /** Cardio fitness estimate (mL/kg/min), on days the watch made one. */
+  vo2Max?: number;
+  /** Training load: minutes weighted by heart-rate reserve band (1 at 50–60% … 5 at 90%+). */
+  trimp?: number;
+  workouts?: WorkoutLog[];
+  /** Landmarks (docs/design/39 §3): daylight minutes, mindful minutes, a mood logged, heart-rate drop a minute after a workout. */
+  daylightMinutes?: number;
+  mindfulMinutes?: number;
+  moodLogged?: boolean;
+  hrRecovery?: number;
+  /** An easy day (docs/design/39 §5.4): the phone saw a period day. Only this flag is uploaded. */
+  easyDay?: boolean;
+}
+
+export interface WorkoutLog {
+  activity: string;
+  kind: "cardio" | "strength" | "interval" | "walk" | "other";
+  /** Minutes after midnight it started. */
+  start?: number;
+  minutes: number;
+  avgHr?: number;
+  trimp?: number;
 }
 
 export const DAILY_METRICS = [
@@ -110,6 +134,8 @@ export interface PetState {
   shiny: boolean;
   stage: Stage;
   adultVariant?: AdultVariant;
+  /** Which creature the adult grew into on its path (forms.ts); only how it looks. */
+  adultForm?: string;
   target?: AdultVariant;
   hatchedOn: string;
   stageStartedOn: string;
@@ -117,4 +143,6 @@ export interface PetState {
   progress: number;
   totalGrowth: number;
   statGrowth: Record<Stat, number>;
+  /** Stars of skills met again (gift steps, docs/design/33): each adds a little power. */
+  skillStars?: Partial<Record<string, number>>;
 }

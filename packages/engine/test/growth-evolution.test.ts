@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   addDays,
+  adultForm,
+  ADULT_FORMS,
   conditionMultiplier,
   dayGrowth,
   defaultConfig as cfg,
@@ -21,6 +23,8 @@ function simulate(days: DailyHealth[], fromIndex: number, pet: PetState, stopWhe
     p = processDay(p, day, days.slice(0, i), { active: true }, cfg).pet;
     const status = evolutionStatus(p, days.slice(0, i + 1), day.date, cfg);
     if (status.auto) p = evolve(p, status, status.auto, day.date);
+    // The player picks the target path as soon as it is open (a juvenile never grows up on its own).
+    else if (status.ready && p.target && status.options.find((o) => o.variant === p.target)?.met) p = evolve(p, status, p.target, day.date);
     if (stopWhen?.(p, day.date)) return { pet: p, day: day.date };
   }
   return { pet: p, day: days[days.length - 1]!.date };
@@ -114,12 +118,13 @@ describe("evolution", () => {
     expect(evolve(after.pet, status, "pure", after.day).adultVariant).toBe("pure");
   });
 
-  it("evolves into the target automatically once its lifestyle condition holds", () => {
+  it("can evolve into the target once its lifestyle condition holds, as the default form", () => {
     const days = series(28 + 120, lifter);
     const { pet } = hatch({ id: "l", starter: "grass", date: addDays(START, 28), history: days.slice(0, 28) }, cfg);
     const res = simulate(days, 28, { ...pet, target: "fighting" }, (p) => p.stage === "adult");
     expect(res.pet.stage).toBe("adult");
     expect(res.pet.adultVariant).toBe("fighting");
+    expect(res.pet.adultForm).toBe("bear");
   });
 
   it("reports what is missing for the dragon form", () => {
@@ -184,5 +189,84 @@ describe("evolution path progress", () => {
       expect(o.progress === 1).toBe(o.met);
       expect(o.feeds.length).toBeGreaterThan(0);
     }
+  });
+});
+
+describe("rarity progress", () => {
+  it("is how near the next evolution is to earning a tier, 1 only when it would", () => {
+    const hatched = (days: DailyHealth[], rarity: PetState["rarity"] = "common") => ({ ...hatch({ id: "rp", starter: "grass", date: addDays(START, 28), history: [] }, cfg).pet, rarity, hatchRarity: rarity });
+    const runs = series(28 + 14, runner);
+    const lazy = series(28 + 14, () => ({}));
+    const last = (d: DailyHealth[]) => d[d.length - 1]!.date;
+    const baby = hatched(runs);
+    expect(evolutionStatus(baby, runs, last(runs), cfg).rarityProgress).toBe(1);
+    const part = evolutionStatus(baby, lazy, last(lazy), cfg).rarityProgress!;
+    expect(part).toBeGreaterThanOrEqual(0);
+    expect(part).toBeLessThan(1);
+    // juvenile: the nearest non-pure form
+    const juvenile: PetState = { ...baby, stage: "juvenile" };
+    const j = evolutionStatus(juvenile, runs, last(runs), cfg);
+    expect(j.rarityProgress).toBe(Math.max(...j.options.filter((o) => o.variant !== "pure").map((o) => o.progress)));
+    // nothing left to earn: an epic pet, and an adult
+    expect(evolutionStatus(hatched(runs, "epic"), runs, last(runs), cfg).rarityProgress).toBeNull();
+    expect(evolutionStatus({ ...baby, stage: "adult", adultVariant: "pure" }, runs, last(runs), cfg).rarityProgress).toBeNull();
+  });
+});
+
+describe("adult forms", () => {
+  const ready = () => {
+    const days = series(28 + 14, runner);
+    const juvenile: PetState = { ...hatch({ id: "f", starter: "water", date: addDays(START, 28), history: [] }, cfg).pet, stage: "juvenile", progress: cfg.evolution.adult.threshold, stageStartedOn: "2025-01-01" };
+    const day = days[days.length - 1]!.date;
+    return { juvenile, status: evolutionStatus(juvenile, days, day, cfg), day };
+  };
+
+  it("never grows a juvenile up on its own", () => {
+    const { status } = ready();
+    expect(status.ready).toBe(true);
+    expect(status.auto).toBeNull();
+  });
+
+  it("grows into the form picked on that path, and only one on it", () => {
+    const { juvenile, status, day } = ready();
+    expect(evolve(juvenile, status, "pure", day, "capybara").adultForm).toBe("capybara");
+    expect(() => evolve(juvenile, status, "pure", day, "owl")).toThrow();
+    expect(evolve(juvenile, status, "pure", day).adultForm).toBe(ADULT_FORMS.pure[0]);
+  });
+
+  it("gives older adults without a form their path's first", () => {
+    const { juvenile } = ready();
+    expect(adultForm({ ...juvenile, stage: "adult", adultVariant: "ground" })).toBe("rhino");
+    expect(adultForm({ ...juvenile, stage: "adult", adultVariant: "ground", adultForm: "owl" })).toBe("rhino");
+    expect(adultForm(juvenile)).toBeNull();
+  });
+});
+
+describe("adult forms", () => {
+  const ready = () => {
+    const days = series(28 + 14, runner);
+    const juvenile: PetState = { ...hatch({ id: "f", starter: "water", date: addDays(START, 28), history: [] }, cfg).pet, stage: "juvenile", progress: cfg.evolution.adult.threshold, stageStartedOn: "2025-01-01" };
+    const day = days[days.length - 1]!.date;
+    return { juvenile, status: evolutionStatus(juvenile, days, day, cfg), day };
+  };
+
+  it("never grows a juvenile up on its own", () => {
+    const { status } = ready();
+    expect(status.ready).toBe(true);
+    expect(status.auto).toBeNull();
+  });
+
+  it("grows into the form picked on that path, and only one on it", () => {
+    const { juvenile, status, day } = ready();
+    expect(evolve(juvenile, status, "pure", day, "capybara").adultForm).toBe("capybara");
+    expect(() => evolve(juvenile, status, "pure", day, "owl")).toThrow();
+    expect(evolve(juvenile, status, "pure", day).adultForm).toBe(ADULT_FORMS.pure[0]);
+  });
+
+  it("gives older adults without a form their path's first", () => {
+    const { juvenile } = ready();
+    expect(adultForm({ ...juvenile, stage: "adult", adultVariant: "ground" })).toBe("rhino");
+    expect(adultForm({ ...juvenile, stage: "adult", adultVariant: "ground", adultForm: "owl" })).toBe("rhino");
+    expect(adultForm(juvenile)).toBeNull();
   });
 });

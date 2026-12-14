@@ -27,7 +27,30 @@ public final class HealthReader: @unchecked Sendable { // HKHealthStore is docum
         HKCategoryType(.appleStandHour),
         HKCategoryType(.sleepAnalysis),
         HKObjectType.workoutType(),
+        HKQuantityType(.respiratoryRate),
+        HKQuantityType(.vo2Max),
     ]
+
+    /// Asked only when a landmark that needs them is built (docs/design/39 §3), so nobody is asked up front.
+    public enum Extra: String, Sendable { case daylight, mindful, recovery, cycle }
+    /// The settings switch for easy days: period data is read only while it's on.
+    public static let cycleKey = "health.cycle"
+    public static func types(_ e: Extra) -> Set<HKObjectType> {
+        switch e {
+        case .daylight: [HKQuantityType(.timeInDaylight)]
+        case .mindful: [HKCategoryType(.mindfulSession), HKSampleType.stateOfMindType()]
+        case .recovery: [HKQuantityType(.heartRateRecoveryOneMinute)]
+        case .cycle: [HKCategoryType(.menstrualFlow)]
+        }
+    }
+    public func requestAccess(_ e: Extra) async throws {
+        try await store.requestAuthorization(toShare: [], read: Self.types(e))
+    }
+
+    /// True when some of `readTypes` have never been asked for (a newer version reads more): ask again, in context.
+    public func needsAsking() async -> Bool {
+        (try? await store.statusForAuthorizationRequest(toShare: [], read: Self.readTypes)) == .shouldRequest
+    }
 
     /// Shows the Health permission sheet once. HealthKit never says what was denied; a denied type just reads empty.
     public func requestAccess() async throws {
@@ -68,6 +91,20 @@ public final class HealthReader: @unchecked Sendable { // HKHealthStore is docum
         input.sleep = try await categorySamples(.sleepAnalysis, night).compactMap { s in
             Self.stage(s.value).map { .init(stage: $0, start: minute(s.startDate), end: minute(s.endDate), manual: manual(s)) }
         }
+        input.respiratory = try await quantitySamples(.respiratoryRate, night).map {
+            .init(minute: minute($0.startDate), value: $0.quantity.doubleValue(for: .count().unitDivided(by: .minute())), manual: manual($0))
+        }
+        input.vo2Max = try await average(.vo2Max, HKUnit(from: "ml/kg*min"), day)
+        // Landmark data: nothing comes back until its permission was given, which is fine.
+        input.daylightMinutes = try? await sum(.timeInDaylight, .minute(), day)
+        let mindful = (try? await categorySamples(.mindfulSession, day)) ?? []
+        input.mindfulMinutes = mindful.isEmpty ? nil : mindful.reduce(0) { $0 + $1.endDate.timeIntervalSince($1.startDate) / 60 }
+        let moods = try? await HKSampleQueryDescriptor(predicates: [.sample(type: HKSampleType.stateOfMindType(), predicate: day)], sortDescriptors: []).result(for: store)
+        input.moodLogged = (moods?.isEmpty == false) ? true : nil
+        input.hrRecovery = try? await average(.heartRateRecoveryOneMinute, .count().unitDivided(by: .minute()), day)
+        // An easy day (docs/design/39 §5.4): only whether a period day was logged; nothing else leaves the phone.
+        let flow = UserDefaults.standard.bool(forKey: Self.cycleKey) ? ((try? await categorySamples(.menstrualFlow, day)) ?? []) : []
+        input.easyDay = flow.contains { $0.value != HKCategoryValueVaginalBleeding.none.rawValue } ? true : nil
         input.workouts = try await workouts(day).map {
             .init(activity: Self.activityName($0.workoutActivityType), start: minute($0.startDate), end: minute($0.endDate), manual: manual($0))
         }
@@ -101,6 +138,45 @@ public final class HealthReader: @unchecked Sendable { // HKHealthStore is docum
         return (0..<hours).map { h in
             guard let start = calendar.date(byAdding: .hour, value: h, to: midnight) else { return 0 }
             return collection.statistics(for: start)?.sumQuantity()?.doubleValue(for: .count()) ?? 0
+        }
+    }
+
+    /// Your usual steps by each hour's end (docs/design/42 §5.2): over the `days` days before today, each day's running
+    /// total at the end of every hour, then the 25th and 75th percentile per hour. Days with under 500 steps (the watch
+    /// left in a drawer) stay out. Empty with fewer than seven days.
+    public func usualStepsByHour(days: Int = 28) async throws -> [ClosedRange<Double>] {
+        let today = calendar.startOfDay(for: .now)
+        guard let from = calendar.date(byAdding: .day, value: -days, to: today) else { return [] }
+        let p = HKQuery.predicateForSamples(withStart: from, end: today, options: .strictStartDate)
+        let q = HKStatisticsCollectionQueryDescriptor(
+            predicate: .quantitySample(type: HKQuantityType(.stepCount), predicate: notTyped(p)),
+            options: .cumulativeSum,
+            anchorDate: today,
+            intervalComponents: DateComponents(hour: 1)
+        )
+        let collection = try await q.result(for: store)
+        var runs: [[Double]] = []
+        for d in 0..<days {
+            guard let start = calendar.date(byAdding: .day, value: d, to: from) else { continue }
+            var total = 0.0
+            let run: [Double] = (0..<24).map { h in
+                if let hour = calendar.date(byAdding: .hour, value: h, to: start) {
+                    total += collection.statistics(for: hour)?.sumQuantity()?.doubleValue(for: .count()) ?? 0
+                }
+                return total
+            }
+            if total >= 500 { runs.append(run) }
+        }
+        guard runs.count >= 7 else { return [] }
+        func pct(_ s: [Double], _ q: Double) -> Double {
+            let p = Double(s.count - 1) * q
+            let lo = Int(p)
+            let hi = min(lo + 1, s.count - 1)
+            return s[lo] + (s[hi] - s[lo]) * (p - Double(lo))
+        }
+        return (0..<24).map { h in
+            let s = runs.map { $0[h] }.sorted()
+            return pct(s, 0.25)...pct(s, 0.75)
         }
     }
 

@@ -136,7 +136,9 @@
             "enum": [
               "zh",
               "zh-Hant",
-              "en"
+              "en",
+              "ja",
+              "ko"
             ],
             "description": "Language of every text field in this view"
           },
@@ -174,6 +176,13 @@
               "type"
             ]
           },
+          "aura": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Yesterday's strongest echo when it stood out (docs/design/49 §C1): drawn as motes rising round the pet all day"
+          },
           "lastBoss": {
             "type": [
               "object",
@@ -186,6 +195,13 @@
               "string",
               "null"
             ]
+          },
+          "bossNames": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Each weekly boss by type: its own name"
           },
           "wish": {
             "type": [
@@ -412,6 +428,74 @@
                     "string",
                     "null"
                   ]
+                },
+                "how": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "beat",
+                    "visit",
+                    "greet",
+                    "egg",
+                    null
+                  ],
+                  "description": "How it joined"
+                },
+                "hearts": {
+                  "type": "integer",
+                  "description": "Hearts with it (three befriend)"
+                },
+                "bio": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "A line about it, once caught"
+                },
+                "likes": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "spot": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "when": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "spot",
+                    "when"
+                  ],
+                  "description": "What brings it to the island: things, a place (null: anywhere) and a time of day"
+                },
+                "land": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The place it lives in (met there, not lured home)"
+                },
+                "teaches": {
+                  "type": "string",
+                  "description": "The skill it teaches once befriended"
+                },
+                "teachesName": {
+                  "type": "string"
                 }
               },
               "required": [
@@ -425,7 +509,9 @@
                 "captured",
                 "shiny",
                 "seenOn",
-                "caughtOn"
+                "caughtOn",
+                "bio",
+                "likes"
               ]
             },
             "description": "Every wild species in dex order; name is null until first seen"
@@ -513,6 +599,13 @@
             },
             "description": "Skill id → name, for every known skill"
           },
+          "skillStars": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "description": "Stars (0–5) of the known skills that can gain them (the eight type skills); others are missing"
+          },
           "ownTypeSkills": {
             "type": "array",
             "items": {
@@ -597,6 +690,12 @@
                   "null"
                 ]
               },
+              "form": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "shiny": {
                 "type": "boolean"
               },
@@ -609,6 +708,7 @@
               "stage",
               "stageName",
               "variant",
+              "form",
               "shiny",
               "progress"
             ],
@@ -757,6 +857,166 @@
             "type": "boolean",
             "description": "Tonight's goodnight is said (a promise to sleep well)"
           },
+          "rest": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "why": {
+                "type": "string",
+                "enum": [
+                  "sick",
+                  "away"
+                ]
+              },
+              "since": {
+                "type": "string"
+              },
+              "days": {
+                "type": "integer"
+              },
+              "maxDays": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "why",
+              "since",
+              "days",
+              "maxDays"
+            ],
+            "description": "Resting (docs/design/39 §5.1): the run and the boss wait; null when not"
+          },
+          "restBack": {
+            "type": "boolean",
+            "description": "It came back from a rest today (the welcome)"
+          },
+          "aiOk": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "The player allowed a third-party AI to write the pet's words; null until asked"
+          },
+          "snow": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "balls": {
+                "type": "integer"
+              },
+              "stage": {
+                "type": "integer"
+              },
+              "next": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "balls",
+              "stage",
+              "next"
+            ],
+            "description": "This winter's snowman (docs/design/39 §6.1): snowballs, stage 0–3, snowballs to the next stage; null outside winter"
+          },
+          "lastMonth": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "month": {
+                "type": "string"
+              },
+              "worn": {
+                "type": "integer"
+              },
+              "activeDays": {
+                "type": "integer"
+              },
+              "steps": {
+                "type": "integer"
+              },
+              "sleep": {
+                "type": "integer"
+              },
+              "workoutDays": {
+                "type": "integer"
+              },
+              "goalWeeks": {
+                "type": "integer"
+              },
+              "weakest": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "minutes",
+                  "strength",
+                  "steps",
+                  "nights",
+                  null
+                ]
+              }
+            },
+            "required": [
+              "month",
+              "worn",
+              "activeDays",
+              "steps",
+              "sleep",
+              "workoutDays",
+              "goalWeeks",
+              "weakest"
+            ],
+            "description": "Last month's numbers for the month's report (docs/design/40 §1); null with under 7 worn days"
+          },
+          "year": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "year": {
+                "type": "string"
+              },
+              "activeDays": {
+                "type": "integer"
+              },
+              "steps": {
+                "type": "integer"
+              },
+              "goalWeeks": {
+                "type": "integer"
+              },
+              "caught": {
+                "type": "integer"
+              },
+              "litDays": {
+                "type": "integer"
+              },
+              "bestMonth": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "year",
+              "activeDays",
+              "steps",
+              "goalWeeks",
+              "caught",
+              "litDays",
+              "bestMonth"
+            ],
+            "description": "The year's book (§6.2): this year's in December, last year's in January; null otherwise"
+          },
           "usualBedtime": {
             "type": [
               "integer",
@@ -773,6 +1033,12 @@
                   "type": "string"
                 },
                 "variant": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "form": {
                   "type": [
                     "string",
                     "null"
@@ -820,6 +1086,26 @@
                 "quality": {
                   "type": "integer",
                   "description": "0–100 against its own usual; -1 = watch not worn"
+                },
+                "steps": {
+                  "type": "integer",
+                  "description": "That day's steps"
+                },
+                "sleep": {
+                  "type": "integer",
+                  "description": "The night's sleep, minutes (none: no data)"
+                },
+                "move": {
+                  "type": "integer",
+                  "description": "Workout minutes (cardio, strength, high intensity)"
+                },
+                "beans": {
+                  "type": "integer",
+                  "description": "Heartbeat beans the day's living earned"
+                },
+                "gain": {
+                  "type": "integer",
+                  "description": "Growth the day earned"
                 }
               },
               "required": [
@@ -828,6 +1114,968 @@
               ]
             },
             "description": "The last 84 settled days, oldest first (the Data page's calendar)"
+          },
+          "prep": {
+            "type": "object",
+            "properties": {
+              "bonus": {
+                "type": "integer",
+                "description": "Extra damage in a fight now, in percent, from how the last worn days went"
+              },
+              "max": {
+                "type": "integer",
+                "description": "The most that can be (percent)"
+              },
+              "counted": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                  "example": "2026-11-24"
+                },
+                "description": "The days that count (the last few worn ones)"
+              },
+              "charges": {
+                "type": "object",
+                "properties": {
+                  "rest": {
+                    "type": "integer"
+                  },
+                  "power": {
+                    "type": "integer"
+                  },
+                  "walk": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "rest",
+                  "power",
+                  "walk"
+                ],
+                "description": "The three charges, 0–100: sleep (a rest held back), workouts (attack), walking (first move)"
+              },
+              "heal": {
+                "type": "integer",
+                "description": "Max HP it gets back once when low, in percent"
+              },
+              "lead": {
+                "type": "integer",
+                "description": "Turns it moves first"
+              },
+              "weak": {
+                "type": "string",
+                "enum": [
+                  "rest",
+                  "power",
+                  "walk"
+                ],
+                "description": "The charge this week's boss is weak to: it counts half again"
+              },
+              "level": {
+                "type": "integer",
+                "description": "The weekly boss's level: where an ordinary player would be by its day (docs/design/49 §C3)"
+              }
+            },
+            "required": [
+              "bonus",
+              "max",
+              "counted"
+            ],
+            "description": "Getting ready for the weekly boss (docs/design/26): what the days before it add to the fight"
+          },
+          "steps": {
+            "type": "object",
+            "properties": {
+              "blocks": {
+                "type": "integer",
+                "description": "How far to the next growth step, 0–9 of 10 blocks"
+              },
+              "togo": {
+                "type": "integer",
+                "description": "Growth still to earn for the next step"
+              },
+              "pity": {
+                "type": "boolean",
+                "description": "The last gift was an item, so the next one is a skill for sure"
+              },
+              "opened": {
+                "type": "integer",
+                "description": "Steps opened so far"
+              },
+              "gifts": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "date": {
+                      "type": "string",
+                      "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                      "example": "2026-11-24"
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "skill",
+                        "item"
+                      ]
+                    },
+                    "echo": {
+                      "type": "string",
+                      "description": "The habit it followed (echo type)"
+                    },
+                    "skill": {
+                      "type": "string"
+                    },
+                    "skillName": {
+                      "type": "string"
+                    },
+                    "stars": {
+                      "type": "integer",
+                      "description": "Stars of the skill after this gift (0 = just learned)"
+                    },
+                    "learned": {
+                      "type": "boolean",
+                      "description": "A skill it did not know before"
+                    },
+                    "item": {
+                      "type": "string"
+                    },
+                    "itemName": {
+                      "type": "string"
+                    },
+                    "beans": {
+                      "type": "integer",
+                      "description": "Beans, when the book already had the item"
+                    },
+                    "options": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "skill": {
+                            "type": "string"
+                          },
+                          "skillName": {
+                            "type": "string"
+                          },
+                          "echo": {
+                            "type": "string",
+                            "description": "The habit it follows (echo type)"
+                          },
+                          "learn": {
+                            "type": "boolean",
+                            "description": "Not known yet (learned), else one more star"
+                          },
+                          "stars": {
+                            "type": "integer",
+                            "description": "Stars it has now (before this gift)"
+                          }
+                        },
+                        "required": [
+                          "skill",
+                          "skillName",
+                          "echo",
+                          "learn",
+                          "stars"
+                        ]
+                      },
+                      "description": "A skill gift still to choose (pick one with POST /v1/gift/pick); present until chosen. The first is taken when the next morning comes unchosen"
+                    }
+                  },
+                  "required": [
+                    "date",
+                    "kind",
+                    "echo"
+                  ]
+                },
+                "description": "This morning's gifts, oldest first; empty most days"
+              }
+            },
+            "required": [
+              "blocks",
+              "togo",
+              "pity",
+              "opened",
+              "gifts"
+            ],
+            "description": "Growth steps (docs/design/33): every 30 growth opens a gift the next morning"
+          },
+          "weakness": {
+            "type": "object",
+            "properties": {
+              "bossType": {
+                "type": "string",
+                "description": "The week's boss type"
+              },
+              "echo": {
+                "type": "string",
+                "description": "The habit (echo type) that makes this boss easier"
+              },
+              "blocks": {
+                "type": "integer",
+                "description": "Gauge, 0–10 blocks"
+              },
+              "bonus": {
+                "type": "integer",
+                "description": "Extra damage on boss day at the current gauge, in percent"
+              },
+              "max": {
+                "type": "integer",
+                "description": "The most that can be (percent)"
+              },
+              "days": {
+                "type": "array",
+                "items": {
+                  "type": "integer"
+                },
+                "description": "The last seven days of that habit, 0–100 each (0 = no better than usual), oldest first"
+              }
+            },
+            "required": [
+              "bossType",
+              "echo",
+              "blocks",
+              "bonus",
+              "max",
+              "days"
+            ],
+            "description": "This week's weakness for the weekly boss (docs/design/31): do more of this and the boss is easier"
+          },
+          "fitness": {
+            "type": "object",
+            "properties": {
+              "week": {
+                "type": "object",
+                "properties": {
+                  "minutes": {
+                    "type": "integer"
+                  },
+                  "strengthDays": {
+                    "type": "integer"
+                  },
+                  "stepDays": {
+                    "type": "integer"
+                  },
+                  "nights": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "minutes",
+                  "strengthDays",
+                  "stepDays",
+                  "nights"
+                ],
+                "description": "This week's settled days against the guidelines; the phone adds today's"
+              },
+              "targets": {
+                "type": "object",
+                "properties": {
+                  "minutes": {
+                    "type": "integer"
+                  },
+                  "strengthDays": {
+                    "type": "integer"
+                  },
+                  "strengthAt": {
+                    "type": "integer"
+                  },
+                  "stepDays": {
+                    "type": "integer"
+                  },
+                  "stepsAt": {
+                    "type": "integer"
+                  },
+                  "nights": {
+                    "type": "integer"
+                  },
+                  "beans": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "minutes",
+                  "strengthDays",
+                  "strengthAt",
+                  "stepDays",
+                  "stepsAt",
+                  "nights",
+                  "beans"
+                ]
+              },
+              "readiness": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "score": {
+                    "type": "integer"
+                  },
+                  "grade": {
+                    "type": "string",
+                    "enum": [
+                      "high",
+                      "ok",
+                      "low"
+                    ]
+                  },
+                  "rest": {
+                    "type": "boolean",
+                    "description": "Low enough that resting today earns the workout beans"
+                  },
+                  "parts": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "key": {
+                          "type": "string",
+                          "enum": [
+                            "hrv",
+                            "rhr",
+                            "sleep",
+                            "breath"
+                          ]
+                        },
+                        "value": {
+                          "type": "number"
+                        },
+                        "usual": {
+                          "type": "number"
+                        },
+                        "score": {
+                          "type": "integer"
+                        },
+                        "band": {
+                          "type": [
+                            "array",
+                            "null"
+                          ],
+                          "items": {
+                            "type": "number"
+                          },
+                          "description": "Your usual range, [25th, 75th percentile] of the month before; null under seven readings"
+                        },
+                        "week": {
+                          "type": "array",
+                          "items": {
+                            "type": "number"
+                          },
+                          "description": "The last seven worn nights' readings, oldest first, last night last"
+                        }
+                      },
+                      "required": [
+                        "key",
+                        "value",
+                        "usual",
+                        "score",
+                        "band",
+                        "week"
+                      ]
+                    }
+                  },
+                  "date": {
+                    "type": "string",
+                    "description": "The night it reads"
+                  },
+                  "deep": {
+                    "type": [
+                      "number",
+                      "null"
+                    ],
+                    "description": "That night's deep share of sleep (0–1), when staged"
+                  },
+                  "rem": {
+                    "type": [
+                      "number",
+                      "null"
+                    ],
+                    "description": "That night's REM share of sleep (0–1), when staged"
+                  }
+                },
+                "required": [
+                  "score",
+                  "grade",
+                  "rest",
+                  "parts",
+                  "date",
+                  "deep",
+                  "rem"
+                ]
+              },
+              "bedtimeSpread": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "description": "How far bedtimes wandered over the last seven nights (minutes, standard deviation)"
+              },
+              "load": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "unit": {
+                    "type": "string",
+                    "enum": [
+                      "trimp",
+                      "min"
+                    ]
+                  },
+                  "week": {
+                    "type": "integer"
+                  },
+                  "usual": {
+                    "type": "integer"
+                  },
+                  "ratio": {
+                    "type": "number"
+                  },
+                  "trend": {
+                    "type": "string",
+                    "enum": [
+                      "spike",
+                      "steady",
+                      "dip"
+                    ]
+                  }
+                },
+                "required": [
+                  "unit",
+                  "week",
+                  "usual",
+                  "ratio",
+                  "trend"
+                ]
+              },
+              "sleepMix": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "deep": {
+                    "type": "number"
+                  },
+                  "rem": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "deep",
+                  "rem"
+                ],
+                "description": "Deep and REM shares of sleep, averaged over the last seven staged nights"
+              },
+              "vo2": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "date": {
+                      "type": "string"
+                    },
+                    "value": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "date",
+                    "value"
+                  ]
+                },
+                "description": "VO2max readings over the last 90 days, oldest first"
+              },
+              "vo2Best": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "The best VO2max so far; beating it by vo2Step earns vo2Beans"
+              },
+              "vo2Step": {
+                "type": "number"
+              },
+              "vo2Beans": {
+                "type": "integer"
+              },
+              "workouts": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "date": {
+                      "type": "string"
+                    },
+                    "activity": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "cardio",
+                        "strength",
+                        "interval",
+                        "walk",
+                        "other"
+                      ]
+                    },
+                    "minutes": {
+                      "type": "number"
+                    },
+                    "avgHr": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "trimp": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "recovery": {
+                      "type": [
+                        "number",
+                        "null"
+                      ],
+                      "description": "That day's heart-rate drop a minute after a workout (bpm)"
+                    }
+                  },
+                  "required": [
+                    "date",
+                    "activity",
+                    "kind",
+                    "minutes",
+                    "avgHr",
+                    "trimp",
+                    "recovery"
+                  ]
+                },
+                "description": "Workouts over the last 14 days, newest first"
+              },
+              "stimulus": {
+                "type": "object",
+                "properties": {
+                  "unit": {
+                    "type": "string",
+                    "enum": [
+                      "trimp",
+                      "min"
+                    ]
+                  },
+                  "effective": {
+                    "type": "integer"
+                  },
+                  "enough": {
+                    "type": "integer"
+                  },
+                  "over": {
+                    "type": "integer"
+                  },
+                  "factor": {
+                    "type": "number"
+                  },
+                  "estimate": {
+                    "type": "boolean"
+                  },
+                  "perMinute": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "unit",
+                  "effective",
+                  "enough",
+                  "over",
+                  "factor",
+                  "estimate",
+                  "perMinute"
+                ],
+                "description": "Today's training stimulus lines (docs/design/39 §1.1), in TRIMP or guide minutes × perMinute"
+              },
+              "weather": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "level": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 3
+                  },
+                  "signals": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "enum": [
+                            "hr",
+                            "hrv",
+                            "resp"
+                          ]
+                        },
+                        "delta": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "delta"
+                      ]
+                    }
+                  },
+                  "date": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "level",
+                  "signals",
+                  "date"
+                ],
+                "description": "Body weather from last night against your four weeks (§5.2): 0 clear … 3 blanket; null without enough readings"
+              },
+              "after": {
+                "type": "object",
+                "properties": {
+                  "plaster": {
+                    "type": "boolean"
+                  },
+                  "spring": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "plaster",
+                  "spring"
+                ],
+                "description": "After yesterday's training (§5.3): a plaster after strength, the hot spring after an over day"
+              },
+              "grew": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "date": {
+                    "type": "string"
+                  },
+                  "level": {
+                    "type": "string",
+                    "enum": [
+                      "full",
+                      "half"
+                    ]
+                  }
+                },
+                "required": [
+                  "date",
+                  "level"
+                ],
+                "description": "Last night turned yesterday's training into strength"
+              },
+              "form": {
+                "type": "object",
+                "properties": {
+                  "unit": {
+                    "type": "string",
+                    "enum": [
+                      "trimp",
+                      "min"
+                    ]
+                  },
+                  "need": {
+                    "type": "integer",
+                    "description": "Worn days still needed before the line is drawn"
+                  },
+                  "days": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "date": {
+                          "type": "string"
+                        },
+                        "value": {
+                          "type": "integer"
+                        },
+                        "low": {
+                          "type": "integer"
+                        },
+                        "high": {
+                          "type": "integer"
+                        },
+                        "kind": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "enum": [
+                            "cardio",
+                            "strength",
+                            "interval",
+                            "walk",
+                            "other",
+                            null
+                          ]
+                        }
+                      },
+                      "required": [
+                        "date",
+                        "value",
+                        "low",
+                        "high",
+                        "kind"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "unit",
+                  "need",
+                  "days"
+                ],
+                "description": "The form line: 7-day average load against the band from the four weeks before (§1.2)"
+              },
+              "usualRange": {
+                "type": "object",
+                "properties": {
+                  "steps": {
+                    "type": [
+                      "array",
+                      "null"
+                    ],
+                    "items": {
+                      "type": "integer"
+                    }
+                  },
+                  "sleepMinutes": {
+                    "type": [
+                      "array",
+                      "null"
+                    ],
+                    "items": {
+                      "type": "integer"
+                    }
+                  },
+                  "moveMinutes": {
+                    "type": [
+                      "array",
+                      "null"
+                    ],
+                    "items": {
+                      "type": "integer"
+                    }
+                  }
+                },
+                "required": [
+                  "steps",
+                  "sleepMinutes",
+                  "moveMinutes"
+                ],
+                "description": "Usual range, [25th, 75th percentile] of the last 28 worn days; null under seven (§1.4)"
+              },
+              "streak": {
+                "type": "object",
+                "properties": {
+                  "weeks": {
+                    "type": "integer",
+                    "description": "Weeks in a row with all four rings closed (or saved by a freeze)"
+                  },
+                  "freezes": {
+                    "type": "integer"
+                  },
+                  "freezeMax": {
+                    "type": "integer"
+                  },
+                  "freezePrice": {
+                    "type": "integer",
+                    "description": "Beans for a freeze (buy it with the world action buy, item freeze)"
+                  },
+                  "days": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "date": {
+                          "type": "string"
+                        },
+                        "lit": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "date",
+                        "lit"
+                      ]
+                    },
+                    "description": "This week's settled days: whether each helped a ring"
+                  }
+                },
+                "required": [
+                  "weeks",
+                  "freezes",
+                  "freezeMax",
+                  "freezePrice",
+                  "days"
+                ],
+                "description": "Keeping it up (docs/design/39 §2.1)"
+              }
+            },
+            "required": [
+              "week",
+              "targets",
+              "readiness",
+              "bedtimeSpread",
+              "load",
+              "sleepMix",
+              "vo2",
+              "vo2Best",
+              "vo2Step",
+              "vo2Beans",
+              "workouts",
+              "stimulus",
+              "weather",
+              "after",
+              "grew",
+              "form",
+              "usualRange",
+              "streak"
+            ],
+            "description": "Fitness against WHO guidelines and yourself (docs/design/36)"
+          },
+          "milestones": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "n": {
+                  "type": "integer"
+                },
+                "date": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "n",
+                "date"
+              ]
+            },
+            "description": "Milestones reached in the last 30 days, oldest first: a balloon on the morning each came (docs/design/39 §2.2)"
+          },
+          "beanRules": {
+            "type": "object",
+            "properties": {
+              "stepsPer": {
+                "type": "integer"
+              },
+              "stepsMax": {
+                "type": "integer"
+              },
+              "night": {
+                "type": "integer"
+              },
+              "workout": {
+                "type": "integer"
+              },
+              "workoutAt": {
+                "type": "integer",
+                "description": "Workout minutes (cardio + strength) that earn the workout beans"
+              },
+              "goodNightAt": {
+                "type": "integer",
+                "description": "Minutes of sleep a good night needs for this player (seven hours, less for a short sleeper)"
+              },
+              "loadTiers": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "at": {
+                      "type": "integer"
+                    },
+                    "beans": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "at",
+                    "beans"
+                  ]
+                },
+                "description": "Training load (TRIMP) that earns more workout beans; the best of these and the flat rule counts"
+              }
+            },
+            "required": [
+              "stepsPer",
+              "stepsMax",
+              "night",
+              "workout",
+              "workoutAt",
+              "goodNightAt",
+              "loadTiers"
+            ],
+            "description": "How a day turns into beans: a bean per stepsPer steps (up to stepsMax), night for a good night, workout for workoutAt minutes"
+          },
+          "usual": {
+            "type": "object",
+            "properties": {
+              "steps": {
+                "type": "number"
+              },
+              "standHours": {
+                "type": "number"
+              },
+              "activeEnergyKcal": {
+                "type": "number"
+              },
+              "flightsClimbed": {
+                "type": "number"
+              },
+              "strengthMinutes": {
+                "type": "number"
+              },
+              "cardioMinutes": {
+                "type": "number"
+              },
+              "highHrZoneMinutes": {
+                "type": "number"
+              },
+              "sleepMinutes": {
+                "type": "number"
+              },
+              "deepSleepRatio": {
+                "type": "number"
+              },
+              "nightHrvMs": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "steps",
+              "standHours",
+              "activeEnergyKcal",
+              "flightsClimbed",
+              "strengthMinutes",
+              "cardioMinutes",
+              "highHrZoneMinutes",
+              "sleepMinutes",
+              "deepSleepRatio",
+              "nightHrvMs"
+            ],
+            "description": "Its owner's usual day (the personal baseline, per day; weekly totals divided by 7): the watch's today page draws today against it (docs/design/32)"
           },
           "moves": {
             "type": "array",
@@ -918,12 +2166,20 @@
           "allToppers",
           "weeks",
           "saidGoodnight",
+          "rest",
+          "restBack",
+          "aiOk",
+          "snow",
+          "lastMonth",
+          "year",
           "usualBedtime",
           "album",
           "feedsLeft",
           "playedToday",
           "bestCatch",
           "calendar",
+          "steps",
+          "weakness",
           "moves",
           "petName",
           "defence",
@@ -974,6 +2230,14 @@
           },
           "gain": {
             "type": "number"
+          },
+          "levelFrom": {
+            "type": "integer",
+            "description": "Level before yesterday's growth"
+          },
+          "levelTo": {
+            "type": "integer",
+            "description": "Level after it (higher: it levelled up)"
           },
           "from": {
             "type": "number",
@@ -1152,6 +2416,19 @@
               "null"
             ]
           },
+          "adultForm": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Which creature the adult grew into (its sheets are pet-<starter>-adult-<form>-…)"
+          },
+          "formName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "rarity": {
             "type": "string",
             "enum": [
@@ -1207,6 +2484,64 @@
               ]
             }
           },
+          "level": {
+            "type": "object",
+            "properties": {
+              "value": {
+                "type": "integer"
+              },
+              "into": {
+                "type": "integer"
+              },
+              "need": {
+                "type": "integer",
+                "description": "Growth this level takes; 0 at the top"
+              }
+            },
+            "required": [
+              "value",
+              "into",
+              "need"
+            ],
+            "description": "Lv 1–100: total growth read as a level (docs/design/49 §A)"
+          },
+          "power": {
+            "type": "object",
+            "properties": {
+              "value": {
+                "type": "integer"
+              },
+              "gain": {
+                "type": "integer",
+                "description": "Added this week (Monday on)"
+              },
+              "parts": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "description": "A stat id, evolve or skill"
+                    },
+                    "n": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "n"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "value",
+              "gain",
+              "parts"
+            ],
+            "description": "战力: the stats plus skills learned and stars, from health data only (packages/game power.ts)"
+          },
           "evolution": {
             "type": "object",
             "properties": {
@@ -1231,6 +2566,23 @@
                 "type": "number",
                 "description": "0–1 toward the next stage"
               },
+              "points": {
+                "type": "integer",
+                "description": "Growth points in this stage"
+              },
+              "threshold": {
+                "type": "integer",
+                "description": "Growth points the next stage needs; 0 when there is none"
+              },
+              "rarityProgress": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "minimum": 0,
+                "maximum": 1,
+                "description": "0–1 toward the rarity tier the next evolution could earn; null when none is left"
+              },
               "barFull": {
                 "type": "boolean"
               },
@@ -1242,6 +2594,47 @@
               },
               "minDays": {
                 "type": "integer"
+              },
+              "eta": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "days": {
+                    "type": "integer"
+                  },
+                  "by": {
+                    "type": "string",
+                    "enum": [
+                      "points",
+                      "days"
+                    ]
+                  },
+                  "avgGain": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "days",
+                  "by",
+                  "avgGain"
+                ],
+                "description": "About how many days to the next stage (0 when ready) and what holds it back; null when there is none"
+              },
+              "adultEta": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "description": "About how many days until adult, counting the stage between; null once there"
+              },
+              "todayGain": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "description": "Growth the last settled day gave"
               },
               "target": {
                 "type": [
@@ -1265,6 +2658,25 @@
                     },
                     "raisesRarity": {
                       "type": "boolean"
+                    },
+                    "forms": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name"
+                        ]
+                      },
+                      "description": "Who it can grow into on this path, the default first"
                     },
                     "progress": {
                       "type": "number",
@@ -1315,22 +2727,68 @@
                     "name",
                     "met",
                     "raisesRarity",
+                    "forms",
                     "progress",
                     "feeds"
                   ]
                 }
+              },
+              "paths": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "variant": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "forms": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "variant",
+                    "name",
+                    "forms"
+                  ]
+                },
+                "description": "Every path it may take one day and who it can grow into on each (shown before it can choose)"
               }
             },
             "required": [
               "nextStage",
               "nextStageName",
               "progress",
+              "points",
+              "threshold",
+              "rarityProgress",
               "barFull",
               "ready",
               "daysInStage",
               "minDays",
+              "eta",
+              "adultEta",
+              "todayGain",
               "target",
-              "options"
+              "options",
+              "paths"
             ]
           }
         },
@@ -1342,6 +2800,8 @@
           "stageName",
           "adultVariant",
           "variantName",
+          "adultForm",
+          "formName",
           "rarity",
           "rarityName",
           "rarityStars",
@@ -1382,6 +2842,23 @@
               "neutral",
               "bossAdvantage"
             ]
+          },
+          "weakness": {
+            "type": "object",
+            "properties": {
+              "echo": {
+                "type": "string"
+              },
+              "bonus": {
+                "type": "integer",
+                "description": "Extra damage that fight, in percent, from the weakness gauge"
+              }
+            },
+            "required": [
+              "echo",
+              "bonus"
+            ],
+            "description": "The week's weakness at that fight (docs/design/31)"
           },
           "won": {
             "type": "boolean"
@@ -1532,6 +3009,10 @@
                 },
                 "at": {
                   "type": "number"
+                },
+                "seed": {
+                  "type": "boolean",
+                  "description": "Picking it brings a seed too (docs/design/46)"
                 }
               },
               "required": [
@@ -1539,7 +3020,7 @@
                 "at"
               ]
             },
-            "description": "The vegetable beds; `at` is the step count (since hatching) when it was planted"
+            "description": "The vegetable beds; `at` is the step count (since hatching) when it was planted, moved back by a good night or rain"
           },
           "digs": {
             "type": "array",
@@ -1587,9 +3068,72 @@
             "type": "integer",
             "description": "Steps from seed to harvest"
           },
+          "sow": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The crop chosen to plant (world action sow, item carrot / radish / beet); null: any (docs/design/46)"
+          },
           "bitesLeft": {
             "type": "integer",
             "description": "How many more things it can eat today (snacks and crops share it)"
+          },
+          "cups": {
+            "type": "object",
+            "properties": {
+              "n": {
+                "type": "integer"
+              },
+              "max": {
+                "type": "integer"
+              },
+              "at": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "When the last one was (ms), today"
+              }
+            },
+            "required": [
+              "n",
+              "max",
+              "at"
+            ],
+            "description": "Cups of water drunk with it today (world action drink; docs/design/48 H)"
+          },
+          "landmarks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "enum": [
+                    "sunflower",
+                    "lantern",
+                    "vane"
+                  ]
+                },
+                "price": {
+                  "type": "integer"
+                },
+                "built": {
+                  "type": "boolean"
+                },
+                "litYesterday": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "id",
+                "price",
+                "built",
+                "litYesterday"
+              ]
+            },
+            "description": "Landmarks (docs/design/39 §3): buy with the world action buy, item landmark-<id>; the body lights them"
           },
           "spots": {
             "type": "array",
@@ -1620,6 +3164,44 @@
           "beans": {
             "type": "integer",
             "description": "Heartbeat beans to spend in the shop"
+          },
+          "forage": {
+            "type": "object",
+            "properties": {
+              "every": {
+                "type": "integer",
+                "description": "Steps per drop"
+              },
+              "max": {
+                "type": "integer",
+                "description": "Drops a day at most"
+              },
+              "finds": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "item": {
+                      "type": "string"
+                    },
+                    "n": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "item",
+                    "n"
+                  ]
+                },
+                "description": "Today's drops picked up so far, in order; item \"bean\" is n beans"
+              }
+            },
+            "required": [
+              "every",
+              "max",
+              "finds"
+            ],
+            "description": "Newer servers only. Walking drops (docs/design/53): one every `every` steps today, picked up with the world action forage"
           },
           "hearts": {
             "type": "array",
@@ -1666,6 +3248,13 @@
                     "null"
                   ]
                 },
+                "took": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The keepsake from its home it came for"
+                },
                 "beans": {
                   "type": "integer"
                 },
@@ -1706,6 +3295,121 @@
                 "price"
               ]
             }
+          },
+          "room": {
+            "type": "object",
+            "properties": {
+              "pieces": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "integer"
+                    },
+                    "item": {
+                      "type": "string"
+                    },
+                    "x": {
+                      "type": "number"
+                    },
+                    "y": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "item",
+                    "x",
+                    "y"
+                  ]
+                },
+                "description": "What stands in the room: a floor piece's point is the middle of its base, a wall piece's its middle (room pixels, 128 × 176)"
+              },
+              "owned": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "item": {
+                      "type": "string"
+                    },
+                    "count": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "item",
+                    "count"
+                  ]
+                },
+                "description": "Furniture bought (account-wide), standing or not"
+              },
+              "slots": {
+                "type": "integer",
+                "description": "How many pieces the room holds now (it grows with the world)"
+              },
+              "catalog": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "item": {
+                      "type": "string"
+                    },
+                    "price": {
+                      "type": "integer"
+                    },
+                    "stage": {
+                      "type": "integer"
+                    },
+                    "w": {
+                      "type": "integer"
+                    },
+                    "h": {
+                      "type": "integer"
+                    },
+                    "wall": {
+                      "type": "boolean"
+                    },
+                    "flat": {
+                      "type": "boolean"
+                    },
+                    "care": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "full",
+                        "clean",
+                        "mood",
+                        "find",
+                        null
+                      ],
+                      "description": "What it does standing in the room (docs/design/28): slows that need's drop, or (find) one more mound a day; null: only looks nice"
+                    }
+                  },
+                  "required": [
+                    "item",
+                    "price",
+                    "stage",
+                    "w",
+                    "h",
+                    "wall",
+                    "flat"
+                  ]
+                },
+                "description": "Every piece for sale, with its size and the world stage it opens at"
+              }
+            },
+            "required": [
+              "pieces",
+              "owned",
+              "slots",
+              "catalog"
+            ],
+            "description": "Newer servers only. The room inside the tent: buy furniture with beans and put it where you like"
           },
           "seed": {
             "type": "string",
@@ -1753,7 +3457,43 @@
                   "clean",
                   "mood"
                 ],
-                "description": "How much each drops an hour"
+                "description": "How much each drops an hour (the room's furniture slows some)"
+              },
+              "care": {
+                "type": "object",
+                "properties": {
+                  "full": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "clean": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "mood": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "find": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "required": [
+                  "full",
+                  "clean",
+                  "mood",
+                  "find"
+                ],
+                "description": "The pieces standing that help with each (at most two count): the first three slow that need, find adds a mound a day"
               }
             },
             "required": [
@@ -1789,6 +3529,13 @@
               },
               "end": {
                 "type": "number"
+              },
+              "lunch": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "The food packed for the way"
               }
             },
             "required": [
@@ -1839,6 +3586,13 @@
               },
               "recalled": {
                 "type": "boolean"
+              },
+              "found": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Something it picked up on the way (already in the pocket)"
               }
             },
             "required": [
@@ -1851,6 +3605,223 @@
               "recalled"
             ],
             "description": "What the last outing brought back"
+          },
+          "trip": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "dest": {
+                "type": "string"
+              },
+              "goal": {
+                "type": "integer",
+                "description": "Steps the whole way takes"
+              },
+              "walked": {
+                "type": "integer",
+                "description": "Road on settled days from the day it left (workout minutes counted). The road so far is max(0, walked + today's live steps − stepsAt)"
+              },
+              "stepsAt": {
+                "type": "integer",
+                "description": "Today's steps when it left (they were walked before it set off)"
+              },
+              "got": {
+                "type": "integer",
+                "description": "Stops that have already written home (of 3)"
+              },
+              "startedAt": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "dest",
+              "goal",
+              "walked",
+              "stepsAt",
+              "got",
+              "startedAt"
+            ],
+            "description": "The trip it is on (docs/design/25): the steps you walk are its road"
+          },
+          "mail": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "dest": {
+                "type": "string"
+              },
+              "stop": {
+                "type": "integer"
+              },
+              "at": {
+                "type": "number"
+              },
+              "beans": {
+                "type": "integer"
+              },
+              "souvenir": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "egg": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "dest",
+              "stop",
+              "at",
+              "beans",
+              "souvenir"
+            ],
+            "description": "The last card it sent from the road; `stop` 3 is the arrival"
+          },
+          "trips": {
+            "type": "integer",
+            "description": "Trips finished"
+          },
+          "rod": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "date": {
+                "type": "string"
+              },
+              "tier": {
+                "type": "integer"
+              },
+              "reeled": {
+                "type": "boolean"
+              },
+              "fish": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "first": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "date",
+              "tier",
+              "reeled",
+              "fish",
+              "first"
+            ],
+            "description": "Last night's line at the pond (board ㊽): `tier` 0…3 from the night's sleep; the fish shows once reeled in"
+          },
+          "tank": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Fish caught, one of each, in the room's tank"
+          },
+          "places": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "goal": {
+                  "type": "integer"
+                },
+                "souvenir": {
+                  "type": "string"
+                },
+                "beans": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "id",
+                "goal",
+                "souvenir",
+                "beans"
+              ]
+            },
+            "description": "Where it can go"
+          },
+          "lands": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "open": {
+                  "type": "boolean",
+                  "description": "A trip has arrived here: the boat goes any time"
+                },
+                "item": {
+                  "type": "string",
+                  "description": "The keepsake to pick up here once a day"
+                },
+                "gathered": {
+                  "type": "boolean",
+                  "description": "Today's is picked up"
+                },
+                "residents": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "species": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "description": "Null until met"
+                      },
+                      "hearts": {
+                        "type": "integer"
+                      },
+                      "greeted": {
+                        "type": "boolean",
+                        "description": "Greeted today (a heart a day)"
+                      },
+                      "captured": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "species",
+                      "name",
+                      "hearts",
+                      "greeted",
+                      "captured"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "open",
+                "item",
+                "gathered",
+                "residents"
+              ]
+            },
+            "description": "The places to walk around in (docs/design/35): trip destinations, opened by arriving"
           },
           "board": {
             "type": "object",
@@ -1959,6 +3930,10 @@
               "studiedToday": {
                 "type": "boolean"
               },
+              "workedToday": {
+                "type": "boolean",
+                "description": "A shift already set out today (one a day)"
+              },
               "grade": {
                 "type": "string",
                 "enum": [
@@ -1988,7 +3963,76 @@
                 ]
               },
               "moodToGo": {
-                "type": "integer"
+                "type": "integer",
+                "description": "Kept for older phones: always 0, it never refuses to go"
+              },
+              "pick": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "study",
+                      "work",
+                      "home"
+                    ]
+                  },
+                  "id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "hours": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "why": {
+                    "type": "string",
+                    "enum": [
+                      "slept_well",
+                      "next_job",
+                      "earn",
+                      "low",
+                      "done"
+                    ]
+                  }
+                },
+                "required": [
+                  "kind",
+                  "id",
+                  "hours",
+                  "why"
+                ],
+                "description": "Where it would like to go today, and why (docs/design/48): a suggestion, null while it's out"
+              },
+              "order": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "need": {
+                    "type": "integer"
+                  },
+                  "beans": {
+                    "type": "integer"
+                  },
+                  "done": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "need",
+                  "beans",
+                  "done"
+                ],
+                "description": "The stall (docs/design/46): today's order of crops, any kind, for beans; the world action sell fills it. Null until the garden opens"
               }
             },
             "required": [
@@ -1997,6 +4041,7 @@
               "work",
               "course",
               "studiedToday",
+              "workedToday",
               "grade",
               "gain",
               "moodToGo"
@@ -2043,6 +4088,19 @@
           "transactions"
         ]
       },
+      "AppleNoticeBody": {
+        "type": "object",
+        "properties": {
+          "signedPayload": {
+            "type": "string",
+            "maxLength": 60000,
+            "description": "App Store Server Notifications V2: the signed payload, as Apple posts it"
+          }
+        },
+        "required": [
+          "signedPayload"
+        ]
+      },
       "WorldActionBody": {
         "type": "object",
         "properties": {
@@ -2058,11 +4116,24 @@
               "set",
               "unset",
               "buy",
+              "furnish",
+              "move",
+              "stow",
               "pet",
               "bathe",
+              "drink",
               "go",
               "recall",
-              "claim"
+              "claim",
+              "travel",
+              "mail",
+              "home",
+              "greet",
+              "gather",
+              "reel",
+              "sell",
+              "sow",
+              "forage"
             ]
           },
           "kind": {
@@ -2081,6 +4152,19 @@
           "hours": {
             "type": "integer",
             "description": "How long a job (go)"
+          },
+          "lunch": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 20,
+            "description": "A food from the pocket packed for the way (go)"
+          },
+          "dest": {
+            "type": "string",
+            "maxLength": 20,
+            "description": "Where to (travel), or the place you're in (greet, gather)"
           },
           "place": {
             "type": "string",
@@ -2101,7 +4185,8 @@
           },
           "item": {
             "type": "string",
-            "maxLength": 20
+            "maxLength": 20,
+            "description": "The item; the resident's species (greet)"
           },
           "x": {
             "type": "number"
@@ -2118,7 +4203,7 @@
           "todaySteps": {
             "type": "number",
             "minimum": 0,
-            "description": "Steps so far today (plant, harvest, go, recall, claim)"
+            "description": "Steps so far today (plant, harvest, go, recall, claim, travel, mail, forage)"
           }
         },
         "required": [
@@ -2260,6 +4345,105 @@
             "type": "number",
             "minimum": 0,
             "maximum": 500
+          },
+          "remSleepRatio": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "nightRespiratoryRate": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 60,
+            "description": "Mean breaths a minute while asleep"
+          },
+          "vo2Max": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100,
+            "description": "Cardio fitness estimate (mL/kg/min), on days the watch made one"
+          },
+          "trimp": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 5000,
+            "description": "Training load: minutes weighted by heart-rate reserve band (1 at 50–60% … 5 at 90%+)"
+          },
+          "workouts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "activity": {
+                  "type": "string",
+                  "maxLength": 40
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "cardio",
+                    "strength",
+                    "interval",
+                    "walk",
+                    "other"
+                  ]
+                },
+                "start": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1440,
+                  "description": "Minutes after midnight it started"
+                },
+                "minutes": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1440
+                },
+                "avgHr": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 250
+                },
+                "trimp": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 5000
+                }
+              },
+              "required": [
+                "activity",
+                "kind",
+                "minutes"
+              ]
+            },
+            "maxItems": 20,
+            "description": "The day's workouts one by one"
+          },
+          "daylightMinutes": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1440,
+            "description": "Minutes in daylight (watch)"
+          },
+          "mindfulMinutes": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1440,
+            "description": "Mindful minutes"
+          },
+          "moodLogged": {
+            "type": "boolean",
+            "description": "A mood or emotion was logged"
+          },
+          "easyDay": {
+            "type": "boolean",
+            "description": "An easy day (the phone saw a period day); no other detail is sent"
+          },
+          "hrRecovery": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 120,
+            "description": "Heart rate drop one minute after a workout (bpm), the day's average"
           }
         },
         "required": [
@@ -2316,6 +4500,432 @@
         },
         "required": [
           "charge"
+        ]
+      },
+      "Line": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The pet's line for today, or null: nothing extra to show"
+          }
+        },
+        "required": [
+          "text"
+        ]
+      },
+      "LineRequest": {
+        "type": "object",
+        "properties": {
+          "scene": {
+            "type": "string",
+            "enum": [
+              "morning",
+              "postcard",
+              "weekly",
+              "insight",
+              "battle",
+              "visit",
+              "month",
+              "year",
+              "pick"
+            ]
+          },
+          "key": {
+            "type": "string",
+            "maxLength": 40,
+            "description": "Which one: a postcard's outing (its return time), a weekly letter's date, the Monday of the week an insight is about, a boss fight's date, the day of the visitors, the month (YYYY-MM) of a month's report, the year of the year's story. Morning needs none."
+          }
+        },
+        "required": [
+          "scene"
+        ]
+      },
+      "Moments": {
+        "type": "object",
+        "properties": {
+          "lines": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "A line per moment that may happen today (harvest, classA, work, visitor, trip, water): absent when there's none"
+          }
+        },
+        "required": [
+          "lines"
+        ]
+      },
+      "Talk": {
+        "type": "object",
+        "properties": {
+          "reply": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "What it says back; null if it didn't catch that (not counted)"
+          },
+          "heavy": {
+            "type": "boolean",
+            "description": "True when the reply is the fixed, gentle one for heavy words: the model never saw them"
+          },
+          "left": {
+            "type": "integer",
+            "description": "Turns left today"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Turns a day (free 5; Plus a quiet ceiling)"
+          },
+          "max": {
+            "type": "integer",
+            "description": "Characters one turn may have (free 60, Plus 500)"
+          },
+          "note": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "text": {
+                "type": "string"
+              },
+              "at": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "fact",
+                  "like",
+                  "goal",
+                  "plan",
+                  "event"
+                ],
+                "description": "What it's about: a fact, a like, a goal, a plan of theirs, or an event that passes"
+              },
+              "until": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "When an event is over (it's forgotten the day after); null for the rest"
+              },
+              "mine": {
+                "type": "boolean",
+                "description": "The owner wrote it themself"
+              }
+            },
+            "required": [
+              "id",
+              "text",
+              "at",
+              "kind",
+              "until",
+              "mine"
+            ],
+            "description": "Something it kept from this turn"
+          },
+          "promise": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A promise it wrote down for tomorrow, in words ('走 8000 步'), checked the morning after"
+          },
+          "actions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TalkAction"
+            },
+            "description": "What it was told to do and will, in order (at most 2); empty when nothing"
+          },
+          "free": {
+            "type": "boolean",
+            "description": "A plain command, answered without the model: it didn't use up a turn"
+          },
+          "basis": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TalkBasis"
+            },
+            "description": "Where the numbers in a health answer came from (docs/design/43 §5); empty otherwise"
+          }
+        },
+        "required": [
+          "reply",
+          "heavy",
+          "left",
+          "limit",
+          "max",
+          "note",
+          "promise",
+          "actions",
+          "basis"
+        ]
+      },
+      "TalkAction": {
+        "type": "object",
+        "properties": {
+          "tool": {
+            "type": "string",
+            "description": "go (walk somewhere on the island), do (a move), open (a page): docs/design/45; garden (plant or pick): docs/design/46"
+          },
+          "arg": {
+            "type": "string",
+            "description": "go: pond fire tent board mailbox come; do: hop dance sleep swim pet; open: today steps pet dex friends keepsakes data board room; garden: plant harvest; work: a job id; study: a course (stat id); trip: a place"
+          },
+          "confirm": {
+            "type": "boolean",
+            "description": "Not done yet: shown as a card under the answer, done only if the owner says yes (work, study, trip)"
+          }
+        },
+        "required": [
+          "tool",
+          "arg"
+        ]
+      },
+      "TalkBasis": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string",
+            "description": "The number it was given: 'HRV 58 ms · 昨晚'"
+          },
+          "detail": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Your usual, when there is one: '平常 52–64 ms'"
+          }
+        },
+        "required": [
+          "label",
+          "detail"
+        ]
+      },
+      "TalkRequest": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "text"
+        ]
+      },
+      "TalkNotes": {
+        "type": "object",
+        "properties": {
+          "notes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "text": {
+                  "type": "string"
+                },
+                "at": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "fact",
+                    "like",
+                    "goal",
+                    "plan",
+                    "event"
+                  ],
+                  "description": "What it's about: a fact, a like, a goal, a plan of theirs, or an event that passes"
+                },
+                "until": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "When an event is over (it's forgotten the day after); null for the rest"
+                },
+                "mine": {
+                  "type": "boolean",
+                  "description": "The owner wrote it themself"
+                }
+              },
+              "required": [
+                "id",
+                "text",
+                "at",
+                "kind",
+                "until",
+                "mine"
+              ]
+            }
+          },
+          "profile": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "text": {
+                "type": "string"
+              },
+              "at": {
+                "type": "string"
+              },
+              "by": {
+                "type": "string",
+                "enum": [
+                  "pet",
+                  "owner"
+                ]
+              }
+            },
+            "required": [
+              "text",
+              "at",
+              "by"
+            ],
+            "description": "Its profile of the owner, if it has one"
+          },
+          "left": {
+            "type": "integer"
+          },
+          "limit": {
+            "type": "integer"
+          },
+          "max": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "notes",
+          "profile",
+          "left",
+          "limit",
+          "max"
+        ]
+      },
+      "TalkHistory": {
+        "type": "object",
+        "properties": {
+          "days": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TalkDay"
+            },
+            "description": "Up to a week of days with talk, oldest first"
+          },
+          "more": {
+            "type": "boolean",
+            "description": "There are earlier days still kept"
+          }
+        },
+        "required": [
+          "days",
+          "more"
+        ]
+      },
+      "TalkDay": {
+        "type": "object",
+        "properties": {
+          "day": {
+            "type": "string"
+          },
+          "turns": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "you": {
+                  "type": "string"
+                },
+                "it": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "you",
+                "it"
+              ]
+            }
+          }
+        },
+        "required": [
+          "day",
+          "turns"
+        ]
+      },
+      "NoteRequest": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 30
+          }
+        },
+        "required": [
+          "text"
+        ]
+      },
+      "ProfileRequest": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 300
+          }
+        }
+      },
+      "Report": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "description": "False once today's flags are used up (20)"
+          }
+        },
+        "required": [
+          "ok"
+        ]
+      },
+      "ReportRequest": {
+        "type": "object",
+        "properties": {
+          "you": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "What the owner said (empty when it spoke first)"
+          },
+          "it": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 600,
+            "description": "Its answer, the one flagged"
+          }
+        },
+        "required": [
+          "you",
+          "it"
         ]
       },
       "Chat": {
@@ -2397,6 +5007,13 @@
               "shadow",
               "dragon"
             ]
+          },
+          "form": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Who it grows into on that path; left out, the path's first"
           }
         },
         "required": [
@@ -2490,10 +5107,7 @@
               "null"
             ]
           }
-        },
-        "required": [
-          "id"
-        ]
+        }
       },
       "Topper": {
         "type": "object",
@@ -2504,10 +5118,7 @@
               "null"
             ]
           }
-        },
-        "required": [
-          "id"
-        ]
+        }
       },
       "Sky": {
         "type": "object",
@@ -2526,6 +5137,65 @@
         "required": [
           "kind"
         ]
+      },
+      "AiBody": {
+        "type": "object",
+        "properties": {
+          "on": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "on"
+        ]
+      },
+      "Beacon": {
+        "type": "object",
+        "properties": {
+          "week": {
+            "type": "string",
+            "description": "Monday of this week"
+          },
+          "lights": {
+            "type": "integer",
+            "description": "Lights everyone added this week"
+          },
+          "target": {
+            "type": "integer",
+            "description": "Lights to light it this week"
+          },
+          "lit": {
+            "type": "boolean"
+          },
+          "mine": {
+            "type": "integer",
+            "description": "Lights this player added this week"
+          }
+        },
+        "required": [
+          "week",
+          "lights",
+          "target",
+          "lit",
+          "mine"
+        ],
+        "description": "The lighthouse everyone lights together (docs/design/39 §6.3)"
+      },
+      "RestBody": {
+        "type": "object",
+        "properties": {
+          "why": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "sick",
+              "away",
+              null
+            ]
+          }
+        }
       },
       "CatchOutcome": {
         "type": "object",
@@ -2599,6 +5269,18 @@
         },
         "required": [
           "name"
+        ]
+      },
+      "GiftPick": {
+        "type": "object",
+        "properties": {
+          "skill": {
+            "type": "string",
+            "maxLength": 40
+          }
+        },
+        "required": [
+          "skill"
         ]
       },
       "FriendsView": {
@@ -2695,6 +5377,12 @@
               "null"
             ]
           },
+          "form": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "types": {
             "type": "array",
             "items": {
@@ -2774,6 +5462,7 @@
           "starter",
           "stage",
           "variant",
+          "form",
           "types",
           "dayNumber",
           "wins",
@@ -3005,6 +5694,121 @@
           "emoji"
         ]
       },
+      "FriendIsland": {
+        "type": "object",
+        "properties": {
+          "placed": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "integer"
+                },
+                "item": {
+                  "type": "string"
+                },
+                "x": {
+                  "type": "number"
+                },
+                "y": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "id",
+                "item",
+                "x",
+                "y"
+              ]
+            }
+          },
+          "plots": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "crop": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "at": {
+                  "type": "number"
+                },
+                "seed": {
+                  "type": "boolean",
+                  "description": "Picking it brings a seed too (docs/design/46)"
+                }
+              },
+              "required": [
+                "crop",
+                "at"
+              ]
+            },
+            "description": "The vegetable beds; `at` is the step count (since hatching) when it was planted, moved back by a good night or rain"
+          },
+          "walked": {
+            "type": "number",
+            "description": "Steps since hatching, before today; crops grow with this plus today's"
+          },
+          "grown": {
+            "type": "number",
+            "description": "Growth steps since hatching, before today (past 15,000 a day count half); the world's stage follows"
+          },
+          "stageSteps": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "description": "Growth steps each stage opens at (stage 0 is 0)"
+          },
+          "growSteps": {
+            "type": "integer",
+            "description": "Steps from seed to harvest"
+          },
+          "spots": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "spot": {
+                  "type": "string"
+                },
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "open": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "spot",
+                "items",
+                "open"
+              ]
+            },
+            "description": "Newer servers only. The four places to set things out for visitors (fire, pond, garden, rock), what's there, and whether the world has grown to it"
+          },
+          "name": {
+            "type": "string",
+            "description": "Whose island (their pet's name)"
+          }
+        },
+        "required": [
+          "placed",
+          "plots",
+          "walked",
+          "grown",
+          "stageSteps",
+          "growSteps",
+          "name"
+        ]
+      },
       "GiftOpened": {
         "type": "object",
         "properties": {
@@ -3106,6 +5910,12 @@
                         "null"
                       ]
                     },
+                    "form": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
                     "topper": {
                       "type": [
                         "string",
@@ -3125,6 +5935,7 @@
                     "starter",
                     "stage",
                     "variant",
+                    "form",
                     "topper",
                     "me",
                     "inToday"
@@ -3153,6 +5964,12 @@
                         "string",
                         "null"
                       ]
+                    },
+                    "form": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     }
                   },
                   "required": [
@@ -3160,7 +5977,8 @@
                     "name",
                     "starter",
                     "stage",
-                    "variant"
+                    "variant",
+                    "form"
                   ]
                 },
                 "description": "Invited, not joined yet"
@@ -3204,6 +6022,12 @@
                     "string",
                     "null"
                   ]
+                },
+                "form": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 }
               },
               "required": [
@@ -3211,7 +6035,8 @@
                 "fromName",
                 "starter",
                 "stage",
-                "variant"
+                "variant",
+                "form"
               ]
             }
           }
@@ -3460,10 +6285,42 @@
         }
       }
     },
+    "/v1/apple/notifications": {
+      "post": {
+        "operationId": "appleNotification",
+        "summary": "App Store Server Notifications V2: renewals, expiries, refunds reach the server without the app",
+        "description": "Apple posts here (the URL is set in App Store Connect). The payload and the transaction inside are checked against Apple's certificates. The subscription is matched by its original transaction, or for a first purchase by the appAccountToken the phone set (the account id).",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AppleNoticeBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Taken (or ignored: another app, no transaction, nobody we know)"
+          },
+          "422": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/world": {
       "post": {
         "operationId": "worldAction",
-        "summary": "Dig a mound, put something down or pick it up, plant, harvest, eat from the pocket, set something out for visitors or take it back, or buy in the shop",
+        "summary": "Dig a mound, put something down or pick it up, plant, harvest, eat from the pocket, set something out for visitors or take it back, buy in the shop, or buy and move the room's furniture",
         "security": [
           {
             "bearer": []
@@ -3817,6 +6674,629 @@
           },
           "409": {
             "description": "Not in production: Plus comes from the App Store",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/line": {
+      "post": {
+        "operationId": "petLine",
+        "summary": "The pet's own words for today (written once a day per scene, then kept)",
+        "description": "Facts from the rules, said in the pet's voice by a model and checked. At most one try per user per day per scene, so the cost is fixed; `text` is null when there's nothing to add (no model, or the line didn't pass).",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LineRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Today's line, or null",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Line"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or unknown token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No pet yet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/moments": {
+      "post": {
+        "operationId": "petMoments",
+        "summary": "The pet's lines for what may happen today, written ahead in one go (docs/design/48 §6.2)",
+        "description": "One model call a day per language, then kept; each line checked against its own facts. Empty when AI writing is off.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Today's lines",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Moments"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or unknown token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No pet yet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/talk": {
+      "post": {
+        "operationId": "talk",
+        "summary": "Say something to the pet and hear it back (free: 5 a day of up to 60 characters; Plus: longer and without a shown limit)",
+        "description": "Typed words, an answer from the model in the pet's voice, checked like every other line. Heavy words never reach the model: the answer is a fixed gentle one (`heavy`), not counted. A model failure gives `reply: null`, not counted. It may keep one note about the owner (at most 20, each deletable).",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TalkRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Its answer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Talk"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or unknown token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Plus only",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No pet yet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "No turns left today",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/talk/notes": {
+      "get": {
+        "operationId": "talkNotes",
+        "summary": "What it remembers (its profile of the owner and its notes), and the turns left today",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The notes",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TalkNotes"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or unknown token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No pet yet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "addTalkNote",
+        "summary": "Tell it something to remember (the owner's own note, at most 30 characters)",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NoteRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "What it remembers now",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TalkNotes"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or unknown token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No pet yet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/talk/history/{before}": {
+      "get": {
+        "operationId": "talkHistory",
+        "summary": "What was said on the days before this one (YYYY-MM-DD), a week of talking days at a time: free keeps a month, Plus all of it",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+            },
+            "required": true,
+            "name": "before",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The days",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TalkHistory"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or unknown token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No pet yet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/talk/notes/{id}": {
+      "delete": {
+        "operationId": "forgetTalkNote",
+        "summary": "Make it forget one thing it was told",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "What's left",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TalkNotes"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or unknown token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No pet yet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "operationId": "editTalkNote",
+        "summary": "Correct something it remembers",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NoteRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "What it remembers now",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TalkNotes"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or unknown token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No pet yet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/talk/profile": {
+      "put": {
+        "operationId": "setTalkProfile",
+        "summary": "Write its profile of the owner yourself (kept as written; left out or null clears it)",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProfileRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "What it remembers now",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TalkNotes"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or unknown token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No pet yet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/talk/report": {
+      "post": {
+        "operationId": "reportTalk",
+        "summary": "Flag one of its answers as wrong (docs/design/44 §3.4): only that turn is kept, for review, 90 days",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Kept, or not (today's flags used up)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Report"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or unknown token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No pet yet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/talk/memory": {
+      "delete": {
+        "operationId": "forgetEverything",
+        "summary": "Make it forget everything: notes, profile and the conversation",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Nothing left",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TalkNotes"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or unknown token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No pet yet",
             "content": {
               "application/json": {
                 "schema": {
@@ -4300,6 +7780,155 @@
         }
       }
     },
+    "/v1/ai": {
+      "put": {
+        "operationId": "setAi",
+        "summary": "Allow or stop a third-party AI writing the pet's words",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PetView"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or unknown token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No pet yet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/beacon": {
+      "get": {
+        "operationId": "getBeacon",
+        "summary": "This week's lighthouse: everyone's lights, the target, and this player's",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "This week",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Beacon"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or unknown token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No pet yet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/rest": {
+      "put": {
+        "operationId": "setRest",
+        "summary": "Start resting (sick or away) or come back (null)",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RestBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PetView"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or unknown token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No pet yet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/goodnight": {
       "post": {
         "operationId": "goodnight",
@@ -4597,6 +8226,59 @@
         "responses": {
           "200": {
             "description": "Named",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PetView"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or unknown token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No pet yet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/gift/pick": {
+      "post": {
+        "operationId": "pickGift",
+        "summary": "Choose one of this morning's skill gift options (nothing changes when it is not on offer)",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GiftPick"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Chosen",
             "content": {
               "application/json": {
                 "schema": {
@@ -5090,6 +8772,59 @@
         }
       }
     },
+    "/v1/friends/{id}/visit": {
+      "post": {
+        "operationId": "visitFriend",
+        "summary": "Look round a friend's island: what they've built and planted; they get a line that you came",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Their island",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FriendIsland"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or unknown token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not a friend",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/friends/{id}/together": {
       "post": {
         "operationId": "claimTogether",
@@ -5156,7 +8891,7 @@
     "/v1/friends/{id}/gift": {
       "post": {
         "operationId": "sendGift",
-        "summary": "Send a friend today's gift (one per friend per day)",
+        "summary": "Send a friend today's gift (one per friend per day): the day's own, or something from your pocket",
         "security": [
           {
             "bearer": []
@@ -5170,6 +8905,17 @@
             "required": true,
             "name": "id",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 40,
+              "description": "Something from your pocket (food, a seed or a keepsake) instead of the day's gift: it goes into their pocket"
+            },
+            "required": false,
+            "description": "Something from your pocket (food, a seed or a keepsake) instead of the day's gift: it goes into their pocket",
+            "name": "item",
+            "in": "query"
           }
         ],
         "responses": {
@@ -5204,7 +8950,7 @@
             }
           },
           "409": {
-            "description": "Already sent them a gift today",
+            "description": "Already sent them a gift today, or it isn't in your pocket",
             "content": {
               "application/json": {
                 "schema": {

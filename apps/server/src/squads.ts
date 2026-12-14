@@ -1,4 +1,4 @@
-import { addDays, petTypes, WILD_ROSTER } from "@pulseling/engine";
+import { addDays, adultForm, petTypes, WILD_ROSTER } from "@pulseling/engine";
 import { migrate, msg, speciesMsg, t, weekOf, type GameState, type Locale } from "@pulseling/game";
 import { nameOf } from "./friends";
 import type { Store } from "./store";
@@ -31,7 +31,7 @@ export function weekHits(s: GameState, week: string): number[] {
   });
 }
 
-const look = (s: GameState) => ({ starter: s.pet.starter as string, stage: s.pet.stage as string, variant: s.pet.adultVariant ?? null });
+const look = (s: GameState) => ({ starter: s.pet.starter as string, stage: s.pet.stage as string, variant: s.pet.adultVariant ?? null, form: adultForm(s.pet) });
 
 export async function squadView(store: Store, userId: string, me: GameState, locale: Locale) {
   const T = (x: Parameters<typeof t>[0]) => t(x, locale);

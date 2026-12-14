@@ -22,10 +22,12 @@ const pct = (xs: number[], p: number) => {
 const share = (n: number, d: number) => (d === 0 ? "—" : `${Math.round((100 * n) / d)}%`);
 const fmt = (x: number) => (Number.isNaN(x) ? "—" : String(Math.round(x * 10) / 10));
 
+// NO_WEAK=1: the boss as it was before the weekly weakness, for comparing.
+const cfg = defaultConfig;
 const started = Date.now();
 const outcomes: Outcome[] = [];
 for (let i = 0; i < users; i++) {
-  outcomes.push(simulateUser(makeUser(i, seed), days, seed, defaultConfig));
+  outcomes.push(simulateUser(makeUser(i, seed), days, seed, cfg));
   if ((i + 1) % 100 === 0) process.stderr.write(`  ${i + 1}/${users}\r`);
 }
 process.stderr.write("\n");
@@ -125,6 +127,8 @@ for (const m of ["bossAdvantage", "neutral", "petAdvantage"] as const) {
 }
 const allBosses = outcomes.flatMap((o) => o.bosses);
 w(`| all | ${allBosses.length} | ${share(allBosses.filter((b) => b.won).length, allBosses.length)} | |`);
+w();
+w(`Weakness gauge at the boss: mean ${(allBosses.reduce((s, b) => s + b.fill, 0) / Math.max(1, allBosses.length)).toFixed(2)}, full (≥0.9) in ${share(allBosses.filter((b) => b.fill >= 0.9).length, allBosses.length)}, empty (<0.05) in ${share(allBosses.filter((b) => b.fill < 0.05).length, allBosses.length)} of fights.`);
 w();
 
 const report = lines.join("\n");

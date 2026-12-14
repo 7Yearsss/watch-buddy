@@ -45,7 +45,8 @@ export function badges(s: GameState): Badge[] {
   secret("twenty-k", worn.some((d) => (d.steps ?? 0) >= 20000) ? 1 : 0, 1);
   secret("good-sleep-week", longestRun(worn, (d) => (d.sleepMinutes ?? 0) >= 450), 7);
   secret("stand-tall", worn.filter((d) => (d.standHours ?? 0) >= 12).length, 30);
-  secret("fruit", s.bestCatch ?? 0, 15);
+  // Fruit fed (a catch of 15 on the old watch game already counts).
+  secret("fruit", (s.bestCatch ?? 0) >= 15 ? 30 : s.fruitEaten ?? 0, 30);
   // Asleep by 23:00 (bedtime is minutes from midnight, so 23:00 is -60).
   secret("early-bird", worn.filter((d) => d.bedtimeMinutes !== undefined && d.bedtimeMinutes <= -60).length, 7);
   secret("weekend-walker", worn.filter((d) => isWeekend(d.date) && (d.steps ?? 0) >= 8000).length, 8);

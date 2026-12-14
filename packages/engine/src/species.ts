@@ -1,4 +1,5 @@
 import { conditionMultiplier, statValue } from "./growth";
+import { starMultiplier } from "./gift";
 import type { EngineConfig } from "./config";
 import { getSkill, TYPE_SKILL, ULTIMATE, type Skill, type SkillId } from "./skills";
 import { STATS, type AdultVariant, type ElementType, type PetState, type Stat, type Starter } from "./types";
@@ -101,7 +102,11 @@ export function petCombatant(
     name: pet.id,
     types: petTypes(pet),
     stats: petStats(pet),
-    skills: (opts.loadout ?? defaultLoadout(pet)).map(getSkill),
+    skills: (opts.loadout ?? defaultLoadout(pet)).map((id) => {
+      const skill = getSkill(id);
+      const stars = pet.skillStars?.[id] ?? 0;
+      return stars > 0 ? { ...skill, power: skill.power * starMultiplier(stars) } : skill;
+    }),
     tactic: opts.tactic ?? "balanced",
     damageBonus: conditionMultiplier(opts.recentQualities ?? [], cfg),
   };

@@ -18,7 +18,7 @@ export interface Notice {
 
 export const NOTICE_MAX_CHARS = 25;
 /** English runs about 1.8× longer than Chinese for the same line. */
-const MAX_CHARS: Record<Locale, number> = { zh: NOTICE_MAX_CHARS, "zh-Hant": NOTICE_MAX_CHARS, en: 45 };
+const MAX_CHARS: Record<Locale, number> = { zh: NOTICE_MAX_CHARS, "zh-Hant": NOTICE_MAX_CHARS, en: 45, ja: 28, ko: 30 };
 export const CHANNEL_NAME: Record<Notice["channel"], string> = { morning: "早上开奖", milestone: "进化和收服", friends: "好友", absence: "很久没见" };
 export const CHANNEL_DEFAULT: Record<Notice["channel"], boolean> = { morning: true, milestone: true, friends: false, absence: true };
 

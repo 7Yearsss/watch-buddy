@@ -36,14 +36,14 @@ const WEATHER: EchoType[] = ["water", "fire", "flying", "electric"];
 
 /** Collectibles by type. They go into the collection book and never give battle power. */
 export const ITEMS: Record<EchoType, string[]> = {
-  grass: ["clover", "acorn", "bud"],
-  water: ["shell", "dewdrop", "blue-pebble"],
-  shadow: ["moonstone", "night-jasmine", "star-shard"],
-  fire: ["flint", "warm-ember", "maple-leaf"],
-  fighting: ["wristband", "tiny-dumbbell", "glove-buckle"],
-  flying: ["white-feather", "dandelion", "pinwheel"],
-  electric: ["battery-stone", "copper-wire", "storm-cloud"],
-  ground: ["fossil", "pottery-shard", "gold-sand"],
+  grass: ["clover", "acorn", "bud", "tea-leaf", "herb", "sprout", "twig", "hazelnut"],
+  water: ["shell", "dewdrop", "blue-pebble", "little-fish", "shrimp", "octopus", "calamari", "spring-water"],
+  shadow: ["moonstone", "night-jasmine", "star-shard", "crescent", "amethyst", "dusk-berry", "night-eye", "dream-letter"],
+  fire: ["flint", "warm-ember", "maple-leaf", "ruby", "skewer", "roast-meat", "egg-pan", "hot-noodle"],
+  fighting: ["wristband", "tiny-dumbbell", "glove-buckle", "iron-bar", "copper-bar", "silver-cup", "gold-bar", "power-steak"],
+  flying: ["white-feather", "dandelion", "pinwheel", "little-tune", "sunbeam", "faraway-letter", "wind-feather", "fortune-cookie"],
+  electric: ["battery-stone", "copper-wire", "storm-cloud", "topaz", "mithril", "silver-bar", "spark-coin", "tangerine"],
+  ground: ["fossil", "pottery-shard", "gold-sand", "rock", "log", "emerald", "clay-pot", "gold-nugget"],
 };
 /** Item id → its name in Chinese (the prototype's collection book). */
 export const itemName = (id: string) => zh[`item.${id}`] ?? id;

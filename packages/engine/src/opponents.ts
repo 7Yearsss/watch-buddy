@@ -1,3 +1,5 @@
+import { prepEffects, type ChargeKey, type PrepCharges } from "./prep";
+import { BOSS_LEVEL_SHIFT, levelStats, WILD_LEVEL_SHIFT } from "./level";
 import { CHARGE_MAX_BONUS } from "./friends";
 import { simulateBattle, type BattleResult } from "./battle";
 import type { EngineConfig } from "./config";
@@ -5,6 +7,7 @@ import type { WildSpecies } from "./encounter";
 import { getSkill, TYPE_SKILL, ULTIMATE, type SkillId } from "./skills";
 import { petCombatant, petStats, petTypes, type Combatant, type StatBlock, type Tactic } from "./species";
 import { effectiveness } from "./typechart";
+import { weaknessMultiplier } from "./weakness";
 import { STATS, type EchoType, type ElementType, type PetState } from "./types";
 
 const meanStat = (s: StatBlock) => STATS.reduce((a, k) => a + s[k], 0) / STATS.length;
@@ -75,29 +78,45 @@ export interface PetBattleOptions {
   recentQualities?: number[];
   /** 0–1 accuracy of the pre-battle tap on the watch; adds up to CHARGE_MAX_BONUS damage, never less. */
   charge?: number;
+  /** The three charges from the days before (prep.ts), in place of the condition bonus. */
+  prep?: PrepCharges;
+  /** The boss only: the charge it's weak to (counts WEAK_CHARGE times). */
+  weak?: ChargeKey;
+}
+
+/** The charges' effects on a fighter, and the battle options they need. */
+function withPrep(me: Combatant, prep: PrepCharges | undefined, weak?: ChargeKey) {
+  if (!prep) return {};
+  const fx = prepEffects(prep, weak);
+  me.damageBonus = fx.damage;
+  return { reserve: { side: "a" as const, heal: fx.heal }, ...(fx.lead ? { lead: { side: "a" as const, turns: fx.lead } } : {}) };
 }
 
 /** Daily trial against today's wild monster (or a training dummy). Winning a wild one captures it. */
 export function runDailyTrial(
   pet: PetState,
-  input: { userId: string; date: string; wild: WildSpecies | null } & PetBattleOptions,
+  input: { userId: string; date: string; wild: WildSpecies | null; /** Foes' level (docs/design/49 §B); without it they match the pet. */ foeLevel?: number } & PetBattleOptions,
   cfg: EngineConfig,
 ): { opponent: Combatant; result: BattleResult; captured: boolean } {
-  const me = petCombatant(pet, input, cfg);
-  const reference = petStats(pet);
-  const opponent = input.wild ? wildCombatant(input.wild, reference, cfg) : trainingCombatant(reference, cfg);
-  const result = simulateBattle(me, opponent, `${input.userId}:${input.date}:trial`);
+  const me = petCombatant(pet, input.prep ? { ...input, recentQualities: [] } : input, cfg);
+  const opts = withPrep(me, input.prep);
+  const at = (shift: number) => (input.foeLevel === undefined ? petStats(pet) : levelStats(Math.max(1, input.foeLevel + shift), cfg));
+  const opponent = input.wild ? wildCombatant(input.wild, at(WILD_LEVEL_SHIFT[input.wild.rarity]), cfg) : trainingCombatant(at(0), cfg);
+  const result = simulateBattle(me, opponent, `${input.userId}:${input.date}:trial`, opts);
   return { opponent, result, captured: input.wild !== null && result.winner === "a" };
 }
 
 export function runWeeklyBoss(
   pet: PetState,
-  input: { userId: string; date: string; type: EchoType } & PetBattleOptions,
+  input: { userId: string; date: string; type: EchoType; /** 0–1 weakness gauge (weakness.ts). */ weakness?: number; foeLevel?: number } & PetBattleOptions,
   cfg: EngineConfig,
 ): { opponent: Combatant; result: BattleResult } {
-  const opponent = bossCombatant(input.type, petStats(pet), petTypes(pet), cfg);
-  const me = petCombatant(pet, input, cfg);
-  me.damageBonus = (me.damageBonus ?? 1) * (1 + CHARGE_MAX_BONUS * Math.max(0, Math.min(1, input.charge ?? 0)));
-  const result = simulateBattle(me, opponent, `${input.userId}:${input.date}:boss`);
+  const reference = input.foeLevel === undefined ? petStats(pet) : levelStats(input.foeLevel + BOSS_LEVEL_SHIFT, cfg);
+  const opponent = bossCombatant(input.type, reference, petTypes(pet), cfg);
+  const me = petCombatant(pet, input.prep ? { ...input, recentQualities: [] } : input, cfg);
+  const opts = withPrep(me, input.prep, input.weak);
+  // With the charges, the weakness is one of them (counted more); the old gauge only without.
+  me.damageBonus = (me.damageBonus ?? 1) * (1 + CHARGE_MAX_BONUS * Math.max(0, Math.min(1, input.charge ?? 0))) * (input.prep ? 1 : weaknessMultiplier(input.weakness ?? 0));
+  const result = simulateBattle(me, opponent, `${input.userId}:${input.date}:boss`, opts);
   return { opponent, result };
 }

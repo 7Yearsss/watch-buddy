@@ -118,12 +118,13 @@ describe("daily trial and weekly boss", () => {
 
   describe("weekly boss balance (targets from the design)", () => {
     const avg = petStats(juvenile);
+    /** A week as good as `q` fills the weakness gauge as far as `q` (a good week is good at everything). */
     const rate = (type: EchoType, q: number, loadout?: SkillId[]) => {
       let wins = 0;
       for (let i = 0; i < 300; i++) {
         const { result } = runWeeklyBoss(
           juvenile,
-          { userId: `u${i}`, date: "2026-03-08", type, recentQualities: [q, q, q], loadout },
+          { userId: `u${i}`, date: "2026-03-08", type, recentQualities: [q, q, q], loadout, weakness: q },
           cfg,
         );
         if (result.winner === "a") wins++;

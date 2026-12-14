@@ -36,6 +36,8 @@ final class RulesEngine {
         let hour: Double
         let shiny: Bool
         let ate: String?
+        /// The keepsake from its home it came for, and took.
+        var took: String? = nil
     }
 
     struct LureInput: Encodable {
@@ -45,6 +47,10 @@ final class RulesEngine {
         let echoes: [String: Double]
         let weekly: Double
         let shinyOdds: Double
+        /// Befriended residents of the places, in the server's order: one drops in some days.
+        var friends: [String] = []
+        /// An open place's keepsake → who from there might come for it (packages/game lands.ts keepsakeGuests).
+        var keepsakes: [String: [String]] = [:]
     }
 
     /// The day's visitors to what's set out: the very draw the server settles the next morning.
@@ -56,9 +62,11 @@ final class RulesEngine {
     }
 
     /// Heartbeat beans today has earned so far.
-    func beans(_ today: DailyHealth) -> Int {
+    /// `usualSleep`: your usual night in minutes (a good night is seven hours or half an hour over it).
+    /// `rest`: this morning's readiness was low, so resting earns the workout beans too.
+    func beans(_ today: DailyHealth, usualSleep: Double? = nil, rest: Bool = false) -> Int {
         guard let engine, let json = try? String(decoding: JSONEncoder().encode(today), as: UTF8.self) else { return 0 }
-        return Int(engine.invokeMethod("beans", withArguments: [json])?.toInt32() ?? 0)
+        return Int(engine.invokeMethod("beans", withArguments: [json, usualSleep ?? 0, rest])?.toInt32() ?? 0)
     }
 
     /// Today so far against your usual: one echo per type in -1…1 (0 is usual). `history`: the days before today.

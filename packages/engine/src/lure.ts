@@ -3,6 +3,7 @@
  * so the phone (during the day, from today so far) and the server (settling the day the next morning) agree.
  */
 import { WILD_ROSTER, type WildSpecies } from "./encounter";
+import { goodNight } from "./night";
 import { createRng, type Rng } from "./rng";
 import type { EchoScores, ElementType } from "./types";
 
@@ -23,8 +24,9 @@ export const SPOT_ITEMS = 2;
 
 export interface LureItem {
   id: string;
-  /** Food is eaten (one per visitor); furniture, toys and treasure stay. */
-  kind: "food" | "furniture" | "toy" | "treasure";
+  /** Food is eaten (one per visitor); furniture, toys and treasure stay; a keepsake is taken home by a resident of
+   * the place it comes from. */
+  kind: "food" | "furniture" | "toy" | "treasure" | "keepsake";
   tags: ElementType[];
   /** In heartbeat beans; none: not sold (found, given, or won). */
   price?: number;
@@ -34,6 +36,9 @@ export const LURE_ITEMS: LureItem[] = [
   { id: "onigiri", kind: "food", tags: ["grass", "fighting"], price: 4 },
   { id: "berry", kind: "food", tags: ["grass", "flying"], price: 3 },
   { id: "carrot", kind: "food", tags: ["ground", "grass"] },
+  // the garden's other two crops (docs/design/46): not sold, grown
+  { id: "radish", kind: "food", tags: ["grass", "water"] },
+  { id: "beet", kind: "food", tags: ["ground", "fire"] },
   { id: "acorn", kind: "food", tags: ["ground", "shadow"], price: 3 },
   { id: "fish", kind: "food", tags: ["water", "fire"], price: 5 },
   { id: "honey", kind: "food", tags: ["flying", "electric"], price: 5 },
@@ -43,6 +48,10 @@ export const LURE_ITEMS: LureItem[] = [
   { id: "flute", kind: "toy", tags: ["flying", "electric"], price: 70 },
   { id: "mirror", kind: "toy", tags: ["shadow", "electric"] },
   { id: "cup", kind: "treasure", tags: ["dragon"] },
+  // Keepsakes from the places (the acorn above is the forest's): set one out and someone from there may come for it.
+  { id: "clover", kind: "keepsake", tags: ["grass"] },
+  { id: "shell", kind: "keepsake", tags: ["water"] },
+  { id: "star", kind: "keepsake", tags: ["electric"] },
 ];
 export const lureItem = (id: string) => LURE_ITEMS.find((i) => i.id === id);
 
@@ -60,7 +69,8 @@ export interface Likes {
 
 /** Each species' favourite things and place (docs/design/18, "18 只野怪喜欢什么"). */
 export const LIKES: Record<string, Likes> = {
-  sprout: { items: ["onigiri"], spot: "garden", when: "day" },
+  // the garden's three each love one of its crops (docs/design/46): radish, carrot, beet
+  sprout: { items: ["onigiri", "radish"], spot: "garden", when: "day" },
   puddle: { items: ["fish"], spot: "pond", when: "any" },
   spark: { items: ["pot"], spot: "fire", when: "evening" },
   zap: { items: ["honey"], spot: "rock", when: "any" },
@@ -73,7 +83,7 @@ export const LIKES: Record<string, Likes> = {
   coralis: { items: ["blanket"], spot: "pond", when: "morning" },
   cinderfox: { items: ["pot"], spot: "fire", when: "night" },
   voltail: { items: ["flute"], spot: "rock", when: "evening" },
-  dunemole: { items: ["acorn"], spot: "garden", when: "any" },
+  dunemole: { items: ["acorn", "beet"], spot: "garden", when: "any" },
   brawlbit: { items: ["stool", "onigiri"], spot: "fire", when: "day" },
   skylark: { items: ["flute", "berry"], spot: "rock", when: "morning" },
   umbra: { items: ["mirror"], spot: "pond", when: "night" },
@@ -91,6 +101,11 @@ export interface LureInput {
   weekly: number;
   /** One in this many is shiny (64; less while a shiny event runs). */
   shinyOdds?: number;
+  /** Residents of the places you've befriended: now and then one drops in at home, nothing set out needed. */
+  friends?: string[];
+  /** A place's keepsake → who lives there (open places only; those not yet befriended, or all once they are): one of
+   * them may come for it when it's set out, and takes it home. */
+  keepsakes?: Record<string, string[]>;
 }
 
 export interface Visit {
@@ -101,6 +116,8 @@ export interface Visit {
   shiny: boolean;
   /** The food it ate, if any was out. */
   ate?: string;
+  /** The keepsake from its home it came for, and took. */
+  took?: string;
   /** What it left: beans or an item. */
   gift?: { beans: number } | { item: string };
 }
@@ -184,15 +201,72 @@ export function dayVisits(input: LureInput, roster = WILD_ROSTER): Visit[] {
       visits.push({ species: species.id, spot, hour, shiny: rng() < 1 / (input.shinyOdds ?? 64), ...(food ? { ate: food } : {}), ...(gift ? { gift } : {}) });
     }
   }
+  // Someone from a place comes for its keepsake: its own draw, so the rest of the day's is the same with or without.
+  const k = createRng(`${input.userId}:${input.date}:keepsake`);
+  for (const spot of LURE_SPOTS) {
+    // What the day's visitors left (an acorn may have been eaten).
+    for (const item of [...left[spot]!]) {
+      const who = input.keepsakes?.[item] ?? [];
+      if (!who.length || visits.length >= MAX_VISITS || k() >= KEEPSAKE_ODDS) continue;
+      left[spot]!.splice(left[spot]!.indexOf(item), 1);
+      const species = who[Math.floor(k() * who.length)]!;
+      const [from, to] = WINDOWS.any;
+      const hour = from + k() * (to - from);
+      const gift: Visit["gift"] | undefined = k() < 0.5 ? { beans: 2 + Math.floor(k() * 3) } : undefined;
+      visits.push({ species, spot, hour, shiny: false, took: item, ...(gift ? { gift } : {}) });
+    }
+  }
+  // A befriended resident drops in, one some days: its own draw, so the rest of the day's is the same with or without.
+  const friends = input.friends ?? [];
+  if (friends.length && visits.length < MAX_VISITS) {
+    const f = createRng(`${input.userId}:${input.date}:friend`);
+    if (f() < FRIEND_ODDS) {
+      const species = friends[Math.floor(f() * friends.length)]!;
+      const spot: LureSpot = f() < 0.5 ? "fire" : "pond";
+      const [from, to] = WINDOWS.any;
+      const hour = from + f() * (to - from);
+      const gift: Visit["gift"] | undefined = f() < 0.4 ? { beans: 1 + Math.floor(f() * 3) } : undefined;
+      visits.push({ species, spot, hour, shiny: false, ...(gift ? { gift } : {}) });
+    }
+  }
   return visits.sort((a, b) => a.hour - b.hour);
 }
 
+/** How often someone from a place comes for its keepsake set out at home (each one, each day). */
+export const KEEPSAKE_ODDS = 0.6;
+
+/** How often a befriended resident drops in. */
+export const FRIEND_ODDS = 0.35;
+
 /** Heartbeat beans a day earns (docs/design/18, "货币和小店"): one per 1,000 steps (up to 15), five for a night's sleep
  * of seven hours or more, five for a workout of twenty minutes or more. */
-export function dayBeans(day: { steps?: number; sleepMinutes?: number; cardioMinutes?: number; strengthMinutes?: number; highIntensityMinutes?: number }): number {
-  const steps = Math.min(15, Math.floor((day.steps ?? 0) / 1000));
-  const sleep = (day.sleepMinutes ?? 0) >= 420 ? 5 : 0;
-  const workout = (day.cardioMinutes ?? 0) + (day.strengthMinutes ?? 0) + (day.highIntensityMinutes ?? 0) >= 20 ? 5 : 0;
+/** How a day turns into beans; the app draws its tiles' bean bars from this too. */
+export const BEAN_RULES = {
+  stepsPer: 1000,
+  stepsMax: 15,
+  night: 5,
+  workout: 5,
+  workoutAt: 20,
+  /** Training load (TRIMP) earns more than the flat workout beans, by tier; the best of the two counts. */
+  loadTiers: [
+    { at: 30, beans: 5 },
+    { at: 90, beans: 8 },
+    { at: 150, beans: 10 },
+  ],
+} as const;
+
+/** The workout beans a day's training load earns on its own. */
+export const loadBeans = (trimp?: number) => BEAN_RULES.loadTiers.reduce((b, t) => ((trimp ?? 0) >= t.at ? t.beans : b), 0 as number);
+
+/** A day's workout minutes, the same sum everywhere (the usual day is measured the same way). */
+export const workoutMinutes = (day: { cardioMinutes?: number; strengthMinutes?: number }) => (day.cardioMinutes ?? 0) + (day.strengthMinutes ?? 0);
+
+/** `rest`: the morning's readiness was low (fitness.ts), so resting earns the workout beans too. */
+export function dayBeans(day: { steps?: number; sleepMinutes?: number; cardioMinutes?: number; strengthMinutes?: number; trimp?: number }, usualSleep?: number, rest = false): number {
+  const steps = Math.min(BEAN_RULES.stepsMax, Math.floor((day.steps ?? 0) / BEAN_RULES.stepsPer));
+  const sleep = goodNight(day.sleepMinutes, usualSleep) ? BEAN_RULES.night : 0;
+  const flat = rest || workoutMinutes(day) >= BEAN_RULES.workoutAt ? BEAN_RULES.workout : 0;
+  const workout = Math.max(flat, loadBeans(day.trimp));
   return steps + sleep + workout;
 }
 

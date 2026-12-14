@@ -46,6 +46,7 @@ final class WatchDelegate: NSObject, WKApplicationDelegate {
     func applicationDidFinishLaunching() {
         guard !UserDefaults.standard.bool(forKey: "demo") else { return }
         WorkoutWatcher.shared.startObserving()
+        StepWatcher.shared.startObserving()
     }
 }
 
@@ -68,10 +69,17 @@ final class WatchModel {
     var squad: SquadView?
     /// A call in flight (the fight button shows a spinner).
     var busy = false
+    /// What just came out of the walking bag (docs/design/53), while it's on show.
+    var picked: [WalkFind] = []
+    /// Taking the bag's contents right now.
+    var foraging = false
     /// Sat all this hour so far (after :40, 9:00–21:00): the pet stretches and asks you up.
     var sitting = false
     /// Steps since midnight, read on the watch (the wish's progress; never uploaded).
     var stepsSoFar: Double?
+    /// Today so far and last night, read on the watch to draw against the usual day (never uploaded from here).
+    var today: DailyHealth?
+    var lastNight: DailyHealth?
     /// The server says there's no game on this account (the phone hasn't hatched one, or it was deleted).
     private(set) var noGame = false
     /// The last try to reach the server failed; it's tried again by itself, further apart each time.
@@ -88,7 +96,7 @@ final class WatchModel {
     init(defaults: UserDefaults = .standard) {
         screen = defaults.string(forKey: "screen")
         demo = defaults.bool(forKey: "demo")
-        page = ["morning": 1, "wish": 2, "boss": 3, "friends": 4, "squad": 5, "catch": 6, "catch-play": 6, "fish-play": 6][defaults.string(forKey: "screen") ?? ""] ?? 0
+        page = ["morning": 1, "wish": 2, "boss": 3, "friends": 4, "squad": 5, "night": 6, "today": 7][defaults.string(forKey: "screen") ?? ""] ?? 0
         let language = Locale.preferredLanguages.first?.hasPrefix("zh") == true ? "zh" : "en"
         if demo,
            let url = Bundle.main.url(forResource: "pet-\(language)", withExtension: "json"),
@@ -97,6 +105,21 @@ final class WatchModel {
             view = saved
             glance = Glance(saved)
             stepsSoFar = saved.wish.map { $0.target * 0.68 }
+            if let u = saved.usual {
+                // A made-up day around the usual one, for screenshots.
+                var d = DailyHealth(date: saved.today, worn: true)
+                d.steps = u.steps * 1.24
+                d.activeEnergyKcal = u.activeEnergyKcal * 0.82
+                d.strengthMinutes = 0
+                d.cardioMinutes = u.cardioMinutes * 1.6
+                d.highHrZoneMinutes = u.highHrZoneMinutes * 0.6
+                d.flightsClimbed = u.flightsClimbed * 1.1
+                today = d
+                var n = DailyHealth(date: saved.today, worn: true)
+                n.sleepMinutes = u.sleepMinutes * 0.86
+                n.deepSleepRatio = u.deepSleepRatio * 1.2
+                lastNight = n
+            }
         } else {
             glance = GlanceStore(appGroup: AppInfo.appGroup).load() ?? .placeholder
         }
@@ -127,6 +150,7 @@ final class WatchModel {
         if let saved = store.load(), saved.updatedAt > glance.updatedAt { glance = saved }
         await refreshSteps()
         await refreshStand()
+        await refreshDay()
         await fetchGame()
         if cheer == nil, !unhatched, let info = await WorkoutWatcher.shared.recentlyFinished() {
             withAnimation(.smooth) { cheer = info }
@@ -203,6 +227,27 @@ final class WatchModel {
         return out.spar
     }
 
+    /// Walking drops waiting (docs/design/53): what today's steps have earned past what's been picked up.
+    var dropsReady: Int {
+        guard let f = view?.world?.forage, let steps = stepsSoFar, f.every > 0 else { return 0 }
+        return max(0, min(f.max, Int(steps) / f.every) - f.finds.count)
+    }
+
+    /// Take everything in the bag; the finds come out on show.
+    func forage() async {
+        guard dropsReady > 0, !foraging, let steps = stepsSoFar else { return }
+        let before = view?.world?.forage?.finds.count ?? 0
+        foraging = true
+        defer { foraging = false }
+        guard let next = try? await service.world(.forage(todaySteps: steps)) else {
+            await fetchGame()
+            return
+        }
+        apply(next)
+        let finds = (next.world?.forage?.finds ?? []).enumerated().dropFirst(before).map { WalkFind(id: $0.offset, item: $0.element.item, n: $0.element.n) }
+        withAnimation(.smooth(duration: 0.25)) { picked = finds }
+    }
+
     /// Feed one snack from the wrist; the count drops at once.
     func feedSnack() async {
         guard let v = view, v.feedsLeft > 0 else { return }
@@ -210,19 +255,6 @@ final class WatchModel {
         view?.feedsLeft -= 1
         if demo { return }
         if let next = try? await service.feedSnack() { apply(next) }
-    }
-
-    /// Score today's fruit round. Demo: a made-up find so the result screen can be seen.
-    func playCatch(_ caught: Int) async -> WatchCatch.Outcome? {
-        if demo {
-            view?.playedToday = true
-            let best = caught > (view?.bestCatch ?? 0)
-            if best { view?.bestCatch = caught }
-            return .init(itemName: caught >= 8 ? "🐚" : nil, growth: caught / 2, best: best)
-        }
-        guard let out = try? await service.playCatch(caught: caught) else { return nil }
-        apply(out.pet)
-        return .init(itemName: out.itemName, growth: out.growth, best: out.best)
     }
 
     /// Cheer a friend's news; the heart fills at once.
@@ -306,6 +338,29 @@ final class WatchModel {
         stepsSoFar = steps
     }
 
+    /// Today so far and last night (the night belongs to yesterday's row: 18:00 to noon).
+    func refreshDay() async {
+        guard !demo, HealthReader.isAvailable else { return }
+        let f = DateFormatter()
+        f.calendar = Calendar(identifier: .gregorian)
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "yyyy-MM-dd"
+        let now = Date.now
+        if let d = try? await reader.day(f.string(from: now)) {
+            today = d
+            // The stimulus complication follows today's training as the watch reads it.
+            let load = glance.stimLoad, date = glance.stimDate
+            glance.setStimulus(d, date: d.date)
+            if glance.stimLoad != load || glance.stimDate != date {
+                try? store.save(glance)
+                WidgetCenter.shared.reloadAllTimelines()
+            }
+        }
+        if let y = Calendar.current.date(byAdding: .day, value: -1, to: now), let n = try? await reader.day(f.string(from: y)) {
+            lastNight = n.sleepMinutes == nil ? nil : n
+        }
+    }
+
     /// Fights today's boss on the server with the crown's charge; nil if it didn't go through (the page says so).
     func fightBoss(charge: Double) async -> PetView? {
         if demo { return view }
@@ -316,7 +371,9 @@ final class WatchModel {
 
     private func apply(_ next: PetView) {
         view = next
+        WalkDrops.remember(next)
         glance = Glance(next)
+        if let today { glance.setStimulus(today, date: today.date) }
         try? store.save(glance)
         WidgetCenter.shared.reloadAllTimelines()
     }
@@ -352,10 +409,21 @@ struct WatchHome: View {
             if let card = model.view?.card {
                 MorningPage(card: card).tag(1)
             }
+            if let usual = model.view?.usual, model.lastNight != nil {
+                LastNightPage(habits: WatchHabit.night(model.lastNight, usual: usual), look: model.petLook).tag(6)
+            }
             if let wish = model.view?.wish {
                 WishPage(label: wish.label, short: wish.short, target: wish.target, soFar: model.stepsSoFar ?? 0, week: model.view?.challenge?.week ?? [], look: model.petLook)
                     .task { await model.refreshSteps() }
                     .tag(2)
+            }
+            if let usual = model.view?.usual, model.today != nil {
+                TodayHabitsPage(habits: WatchHabit.day(model.today, usual: usual))
+                    .task { await model.refreshDay() }
+                    .tag(7)
+            }
+            if !model.unhatched {
+                BreathePage(look: model.petLook).tag(8)
             }
             if let view = model.view, view.bossPending != nil || view.battle != nil {
                 WatchBossPage(
@@ -371,9 +439,6 @@ struct WatchHome: View {
             }
             if let squad = model.squad, squad.squad != nil {
                 WatchSquadPage(squad: squad).tag(5)
-            }
-            if model.view != nil {
-                CatchPage(model: model).tag(6)
             }
         }
         .tabViewStyle(.verticalPage)
@@ -398,12 +463,20 @@ struct MorningPage: View {
     @State private var landed = 0
     @State private var surpriseIn = false
     @State private var sparkling = false
+    /// It crossed a level overnight: a gold "Lv N" pops onto the ring's foot after the count lands (docs/design/51 W2).
+    @State private var levelIn = false
     /// The morning already played (so paging back doesn't replay it; a new card does).
     @State private var playedFor: String?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.isLuminanceReduced) private var dimmed
 
     private var gain: Int { max(0, Int(card.gain.rounded())) }
+
+    /// The level it reached, when yesterday took it past one.
+    private var levelUp: Int? {
+        guard let from = card.levelFrom, let to = card.levelTo, to > from else { return nil }
+        return to
+    }
 
     var body: some View {
         VStack(spacing: 8) {
@@ -430,6 +503,17 @@ struct MorningPage: View {
                     .opacity(dimmed ? 0.6 : 1)
             }
             .frame(width: 96, height: 96)
+            .overlay(alignment: .bottom) {
+                if let lv = levelUp, levelIn {
+                    Text(verbatim: "Lv \(lv)")
+                        .font(.system(.caption2, design: .rounded).weight(.heavy).monospacedDigit())
+                        .foregroundStyle(.black)
+                        .padding(.horizontal, 7).padding(.vertical, 2)
+                        .background(Color(red: 1, green: 0.84, blue: 0.42).opacity(dimmed ? 0.5 : 1), in: Capsule())
+                        .offset(y: 9)
+                        .transition(reduceMotion ? AnyTransition.opacity : AnyTransition.scale(scale: 0.4, anchor: .top).combined(with: .opacity))
+                }
+            }
             .background {
                 if sparkling, !dimmed {
                     Particles(style: .sparkles([Palette.good, .white]), trigger: landed)
@@ -460,6 +544,7 @@ struct MorningPage: View {
         .navigationTitle("今天早上")
         .animation(.smooth(duration: 0.4), value: dimmed)
         .sensoryFeedback(.success, trigger: landed)
+        .sensoryFeedback(.levelChange, trigger: levelIn) { _, on in on }
         .task(id: card.date) { await play() }
     }
 
@@ -506,12 +591,14 @@ struct MorningPage: View {
             filled = true
             shownGain = total
             surpriseIn = true
+            levelIn = levelUp != nil
             if !dimmed { landed += 1 }
             return
         }
         filled = false
         shownGain = 0
         surpriseIn = false
+        levelIn = false
         try? await Task.sleep(for: .milliseconds(250))
         withAnimation(.smooth(duration: 0.9)) { filled = true }
         let ticks = min(total, 12)
@@ -526,11 +613,16 @@ struct MorningPage: View {
             filled = true
             shownGain = total
             surpriseIn = true
+            levelIn = levelUp != nil
             return
         }
         shownGain = total
         landed += 1
         sparkling = true
+        if levelUp != nil {
+            try? await Task.sleep(for: .milliseconds(200))
+            withAnimation(.spring(duration: 0.4, bounce: 0.5)) { levelIn = true }
+        }
         try? await Task.sleep(for: .milliseconds(350))
         withAnimation(.spring(duration: 0.45, bounce: 0.45)) { surpriseIn = true }
         // The sparkles are done by now; take their timeline off the screen.

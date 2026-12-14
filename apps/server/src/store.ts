@@ -1,4 +1,6 @@
 import type { DayInput, GameState } from "@pulseling/game";
+import { addDays } from "@pulseling/engine";
+import type { TurnKey } from "./recall";
 
 export interface DayRow {
   date: string;
@@ -54,6 +56,21 @@ export interface PurchaseRow {
 }
 
 /** Everything the API needs from storage. D1 in production, an in-memory map in tests. */
+export interface TalkTurn { day: string; n: number; you: string; it: string }
+export interface TalkPromise { day: string; kind: string; target: number }
+/** A turn the owner flagged: what they said and what it answered. */
+export interface TalkReport { day: string; you: string; it: string }
+/** What a note is about (docs/design/43 §4): a fact, a like, a goal, a plan of theirs, or an event that passes. */
+export type NoteKind = "fact" | "like" | "goal" | "plan" | "event";
+export const NOTE_KINDS: readonly NoteKind[] = ["fact", "like", "goal", "plan", "event"];
+export interface TalkNote { id: string; text: string; at: string; kind: NoteKind; until: string | null; mine: boolean }
+export type NewNote = Omit<TalkNote, "id">;
+/** The short profile of the owner it always has in mind: rewritten from the notes weekly, or as the owner wrote it. */
+export interface TalkProfile { text: string; at: string; by: "pet" | "owner" }
+
+interface NoteRow { id: string; text: string; at: string; kind: string; until: string | null; mine: number }
+const noteOf = (r: NoteRow): TalkNote => ({ id: r.id, text: r.text, at: r.at, kind: (NOTE_KINDS as readonly string[]).includes(r.kind) ? (r.kind as NoteKind) : "fact", until: r.until ?? null, mine: r.mine === 1 });
+
 export interface Store {
   createUser(id: string, tokenHash: string, now: string): Promise<void>;
   userIdForToken(tokenHash: string): Promise<string | null>;
@@ -66,6 +83,50 @@ export interface Store {
   /** Inserts or updates by original transaction; the purchase moves to `userId` if another account had it. */
   savePurchase(row: PurchaseRow): Promise<void>;
   purchasesOf(userId: string): Promise<PurchaseRow[]>;
+  /** Who holds a subscription (by its original transaction), if anyone yet. */
+  purchaseOwner(originalId: string): Promise<string | null>;
+  /** One more settled day in this 2,000-step band (anonymous: no user, no date). */
+  countStepBand(band: number): Promise<void>;
+  /** The lighthouse (docs/design/39 §6.3), anonymous: a week's lights and its target, or null before its first light. */
+  beacon(week: string): Promise<{ lights: number; target: number } | null>;
+  /** One more light in a week; the first sets the target. */
+  addLight(week: string, target: number): Promise<void>;
+  /** Anonymous talk counters (docs/design/44 §3.4): one per month and kind, no user, no words. */
+  countTalk(month: string, kinds: string[]): Promise<void>;
+  talkEvents(month: string): Promise<Record<string, number>>;
+  /** The line already written for this day and scene: its text (empty if the try failed), or null if none yet. */
+  getLine(userId: string, date: string, scene: string): Promise<string | null>;
+  putLine(userId: string, date: string, scene: string, text: string): Promise<void>;
+  /** Talk since `sinceDay`, oldest first. */
+  talkTurns(userId: string, sinceDay: string): Promise<TalkTurn[]>;
+  /** Adds one turn and drops anything before `keepFrom`. */
+  /** Keeps a turn and drops those before `keepFrom`: returns the new turn's number and the keys it dropped. */
+  addTalkTurn(userId: string, day: string, you: string, it: string, keepFrom: string): Promise<{ n: number; dropped: TurnKey[] }>;
+  /** Every kept turn's key (to forget their meaning too). */
+  talkTurnKeys(userId: string): Promise<TurnKey[]>;
+  /** These turns, oldest first (the ones semantic recall found). */
+  turnsAt(userId: string, keys: TurnKey[]): Promise<TalkTurn[]>;
+  talkNotes(userId: string): Promise<TalkNote[]>;
+  /** Keeps a note (newest last); past `limit` the oldest it wrote itself goes first. Returns the note. */
+  addTalkNote(userId: string, note: NewNote, limit: number): Promise<TalkNote>;
+  /** Changes a note's words, kind or end; null when there's no such note. */
+  editTalkNote(userId: string, id: string, change: Partial<Pick<TalkNote, "text" | "kind" | "until">>): Promise<TalkNote | null>;
+  deleteTalkNote(userId: string, id: string): Promise<void>;
+  /** Drops notes whose end is before `today` ("Friday's exam" on Saturday). */
+  dropPastNotes(userId: string, today: string): Promise<void>;
+  talkProfile(userId: string): Promise<TalkProfile | null>;
+  setTalkProfile(userId: string, profile: TalkProfile | null): Promise<void>;
+  /** Older turns (before `before`) that share any of `words`, newest first, at most `limit`. */
+  searchTurns(userId: string, before: string, words: string[], limit: number): Promise<TalkTurn[]>;
+  /** Everything it remembers: notes, profile and the conversation. */
+  forgetAll(userId: string): Promise<void>;
+  /** A turn the owner flagged as wrong (docs/design/44 §3.4); false once they've flagged `perDay` today. Drops ones
+   * older than 90 days. */
+  addTalkReport(userId: string, r: TalkReport, perDay: number): Promise<boolean>;
+  talkReports(userId: string): Promise<TalkReport[]>;
+  /** One promise per kind per day: a new one replaces it. */
+  addTalkPromise(userId: string, p: TalkPromise): Promise<void>;
+  talkPromises(userId: string, day: string): Promise<TalkPromise[]>;
   getGame(userId: string): Promise<{ state: GameState; rev: number } | null>;
   /** Inserts when `rev` is 0, otherwise updates only if the stored rev still matches. Returns false on a lost race. */
   saveGame(userId: string, state: GameState, rev: number, now: string, days?: DayRow[]): Promise<boolean>;
@@ -180,6 +241,122 @@ export function d1Store(db: D1Database): Store {
         .bind(r.originalId, r.userId, r.product, r.expiresAt, r.revoked ? 1 : 0, r.updatedAt)
         .run();
     },
+    async getLine(userId, date, scene) {
+      return (await db.prepare("SELECT text FROM lines WHERE user_id = ? AND date = ? AND scene = ?").bind(userId, date, scene).first<{ text: string }>())?.text ?? null;
+    },
+    async putLine(userId, date, scene, text) {
+      await db.prepare("INSERT OR IGNORE INTO lines (user_id, date, scene, text) VALUES (?, ?, ?, ?)").bind(userId, date, scene, text).run();
+    },
+    async talkTurns(userId, sinceDay) {
+      const { results } = await db.prepare("SELECT day, n, you, it FROM talk_turns WHERE user_id = ? AND day >= ? ORDER BY day, n").bind(userId, sinceDay).all<TalkTurn>();
+      return results;
+    },
+    async addTalkTurn(userId, day, you, it, keepFrom) {
+      const { results: dropped } = await db.prepare("SELECT day, n FROM talk_turns WHERE user_id = ? AND day < ?").bind(userId, keepFrom).all<TurnKey>();
+      await db.batch([
+        db.prepare("INSERT INTO talk_turns (user_id, day, n, you, it) SELECT ?, ?, COALESCE(MAX(n), 0) + 1, ?, ? FROM talk_turns WHERE user_id = ? AND day = ?").bind(userId, day, you, it, userId, day),
+        db.prepare("DELETE FROM talk_turns WHERE user_id = ? AND day < ?").bind(userId, keepFrom),
+      ]);
+      const last = await db.prepare("SELECT MAX(n) AS n FROM talk_turns WHERE user_id = ? AND day = ?").bind(userId, day).first<{ n: number }>();
+      return { n: last?.n ?? 1, dropped };
+    },
+    async talkTurnKeys(userId) {
+      const { results } = await db.prepare("SELECT day, n FROM talk_turns WHERE user_id = ?").bind(userId).all<TurnKey>();
+      return results;
+    },
+    async turnsAt(userId, keys) {
+      if (!keys.length) return [];
+      const where = keys.map(() => "(day = ? AND n = ?)").join(" OR ");
+      const { results } = await db.prepare(`SELECT day, n, you, it FROM talk_turns WHERE user_id = ? AND (${where}) ORDER BY day, n`).bind(userId, ...keys.flatMap((k) => [k.day, k.n])).all<TalkTurn>();
+      return results;
+    },
+    async talkNotes(userId) {
+      const { results } = await db.prepare("SELECT id, text, at, kind, until, mine FROM talk_notes WHERE user_id = ? ORDER BY at, id").bind(userId).all<NoteRow>();
+      return results.map(noteOf);
+    },
+    async addTalkNote(userId, n, limit) {
+      const note: TalkNote = { id: crypto.randomUUID().slice(0, 8), ...n };
+      await db.batch([
+        db.prepare("INSERT INTO talk_notes (user_id, id, text, at, kind, until, mine) VALUES (?, ?, ?, ?, ?, ?, ?)").bind(userId, note.id, n.text, n.at, n.kind, n.until, n.mine ? 1 : 0),
+        db.prepare("DELETE FROM talk_notes WHERE user_id = ? AND id NOT IN (SELECT id FROM talk_notes WHERE user_id = ? ORDER BY mine DESC, at DESC, id DESC LIMIT ?)").bind(userId, userId, limit),
+      ]);
+      return note;
+    },
+    async editTalkNote(userId, id, change) {
+      const row = await db.prepare("SELECT id, text, at, kind, until, mine FROM talk_notes WHERE user_id = ? AND id = ?").bind(userId, id).first<NoteRow>();
+      if (!row) return null;
+      const note = { ...noteOf(row), ...change };
+      await db.prepare("UPDATE talk_notes SET text = ?, kind = ?, until = ? WHERE user_id = ? AND id = ?").bind(note.text, note.kind, note.until, userId, id).run();
+      return note;
+    },
+    async deleteTalkNote(userId, id) {
+      await db.prepare("DELETE FROM talk_notes WHERE user_id = ? AND id = ?").bind(userId, id).run();
+    },
+    async dropPastNotes(userId, today) {
+      await db.prepare("DELETE FROM talk_notes WHERE user_id = ? AND until IS NOT NULL AND until < ?").bind(userId, today).run();
+    },
+    async talkProfile(userId) {
+      return (await db.prepare("SELECT text, at, by FROM talk_profile WHERE user_id = ?").bind(userId).first<TalkProfile>()) ?? null;
+    },
+    async setTalkProfile(userId, p) {
+      if (!p) await db.prepare("DELETE FROM talk_profile WHERE user_id = ?").bind(userId).run();
+      else await db.prepare("INSERT OR REPLACE INTO talk_profile (user_id, text, at, by) VALUES (?, ?, ?, ?)").bind(userId, p.text, p.at, p.by).run();
+    },
+    async searchTurns(userId, before, words, limit) {
+      if (!words.length) return [];
+      const like = words.map(() => "(you LIKE ? ESCAPE '\\' OR it LIKE ? ESCAPE '\\')").join(" OR ");
+      const args = words.flatMap((w) => { const p = `%${w.replace(/[\\%_]/g, (c) => `\\${c}`)}%`; return [p, p]; });
+      const { results } = await db.prepare(`SELECT day, n, you, it FROM talk_turns WHERE user_id = ? AND day < ? AND (${like}) ORDER BY day DESC, n DESC LIMIT ?`).bind(userId, before, ...args, limit).all<TalkTurn>();
+      return results;
+    },
+    async forgetAll(userId) {
+      await db.batch([
+        db.prepare("DELETE FROM talk_notes WHERE user_id = ?").bind(userId),
+        db.prepare("DELETE FROM talk_turns WHERE user_id = ?").bind(userId),
+        db.prepare("DELETE FROM talk_profile WHERE user_id = ?").bind(userId),
+        db.prepare("DELETE FROM talk_reports WHERE user_id = ?").bind(userId),
+      ]);
+    },
+    async addTalkReport(userId, r, perDay) {
+      const n = await db.prepare("SELECT COUNT(*) AS n FROM talk_reports WHERE user_id = ? AND day = ?").bind(userId, r.day).first<{ n: number }>();
+      if ((n?.n ?? 0) >= perDay) return false;
+      await db.batch([
+        db.prepare("DELETE FROM talk_reports WHERE day < ?").bind(addDays(r.day, -90)),
+        db.prepare("INSERT INTO talk_reports (user_id, day, you, it) VALUES (?, ?, ?, ?)").bind(userId, r.day, r.you, r.it),
+      ]);
+      return true;
+    },
+    async talkReports(userId) {
+      const { results } = await db.prepare("SELECT day, you, it FROM talk_reports WHERE user_id = ? ORDER BY day").bind(userId).all<TalkReport>();
+      return results;
+    },
+    async addTalkPromise(userId, p) {
+      await db.prepare("INSERT OR REPLACE INTO talk_promises (user_id, day, kind, target) VALUES (?, ?, ?, ?)").bind(userId, p.day, p.kind, p.target).run();
+    },
+    async talkPromises(userId, day) {
+      const { results } = await db.prepare("SELECT day, kind, target FROM talk_promises WHERE user_id = ? AND day = ?").bind(userId, day).all<TalkPromise>();
+      return results;
+    },
+    async beacon(week) {
+      return (await db.prepare("SELECT lights, target FROM beacon WHERE week = ?").bind(week).first<{ lights: number; target: number }>()) ?? null;
+    },
+    async addLight(week, target) {
+      await db.prepare("INSERT INTO beacon (week, lights, target) VALUES (?, 1, ?) ON CONFLICT(week) DO UPDATE SET lights = lights + 1").bind(week, target).run();
+    },
+    async countTalk(month, kinds) {
+      if (!kinds.length) return;
+      await db.batch(kinds.map((k) => db.prepare("INSERT INTO talk_events (month, kind, n) VALUES (?, ?, 1) ON CONFLICT(month, kind) DO UPDATE SET n = n + 1").bind(month, k)));
+    },
+    async talkEvents(month) {
+      const { results } = await db.prepare("SELECT kind, n FROM talk_events WHERE month = ?").bind(month).all<{ kind: string; n: number }>();
+      return Object.fromEntries(results.map((r) => [r.kind, r.n]));
+    },
+    async countStepBand(band) {
+      await db.prepare("INSERT INTO step_bands (band, days) VALUES (?, 1) ON CONFLICT(band) DO UPDATE SET days = days + 1").bind(band).run();
+    },
+    async purchaseOwner(originalId) {
+      return (await db.prepare("SELECT user_id FROM purchases WHERE original_id = ?").bind(originalId).first<{ user_id: string }>())?.user_id ?? null;
+    },
     async purchasesOf(userId) {
       const { results } = await db.prepare("SELECT * FROM purchases WHERE user_id = ?").bind(userId).all<Record<string, unknown>>();
       return results.map((r) => ({ originalId: r.original_id as string, userId: r.user_id as string, product: r.product as string, expiresAt: (r.expires_at as string | null) ?? null, revoked: r.revoked === 1, updatedAt: r.updated_at as string }));
@@ -224,6 +401,12 @@ export function d1Store(db: D1Database): Store {
         db.prepare("DELETE FROM gifts WHERE sender = ? OR receiver = ?").bind(userId, userId),
         db.prepare("DELETE FROM friends WHERE user_id = ? OR friend_id = ?").bind(userId, userId),
         db.prepare("DELETE FROM days WHERE user_id = ?").bind(userId),
+        db.prepare("DELETE FROM lines WHERE user_id = ?").bind(userId),
+        db.prepare("DELETE FROM talk_notes WHERE user_id = ?").bind(userId),
+        db.prepare("DELETE FROM talk_turns WHERE user_id = ?").bind(userId),
+        db.prepare("DELETE FROM talk_promises WHERE user_id = ?").bind(userId),
+        db.prepare("DELETE FROM talk_profile WHERE user_id = ?").bind(userId),
+        db.prepare("DELETE FROM talk_reports WHERE user_id = ?").bind(userId),
         db.prepare("DELETE FROM games WHERE user_id = ?").bind(userId),
         db.prepare("DELETE FROM tokens WHERE user_id = ?").bind(userId),
         db.prepare("DELETE FROM purchases WHERE user_id = ?").bind(userId),
@@ -379,6 +562,15 @@ export function memoryStore(): Store {
   let active: string | null = null;
   const apple = new Map<string, string>(); // user id → Apple sub
   const purchases = new Map<string, PurchaseRow>();
+  const bands = new Map<number, number>();
+  const beacons = new Map<string, { lights: number; target: number }>();
+  const lines = new Map<string, string>();
+  const turns = new Map<string, TalkTurn[]>();
+  const notes = new Map<string, TalkNote[]>();
+  const profiles = new Map<string, TalkProfile>();
+  const promises = new Map<string, TalkPromise[]>();
+  const reports = new Map<string, TalkReport[]>();
+  const events = new Map<string, number>(); // month|kind → n
   const copy = <T>(x: T): T => structuredClone(x);
   return {
     async createUser(id, tokenHash) {
@@ -402,6 +594,113 @@ export function memoryStore(): Store {
     },
     async savePurchase(r) {
       purchases.set(r.originalId, copy(r));
+    },
+    async getLine(userId, date, scene) {
+      return lines.get(`${userId}|${date}|${scene}`) ?? null;
+    },
+    async putLine(userId, date, scene, text) {
+      if (!lines.has(`${userId}|${date}|${scene}`)) lines.set(`${userId}|${date}|${scene}`, text);
+    },
+    async talkTurns(userId, sinceDay) {
+      return (turns.get(userId) ?? []).filter((t) => t.day >= sinceDay).map(copy);
+    },
+    async addTalkTurn(userId, day, you, it, keepFrom) {
+      const all = turns.get(userId) ?? [];
+      const dropped = all.filter((t) => t.day < keepFrom).map((t) => ({ day: t.day, n: t.n }));
+      const mine = all.filter((t) => t.day >= keepFrom);
+      const n = mine.filter((t) => t.day === day).length + 1;
+      mine.push({ day, n, you, it });
+      turns.set(userId, mine);
+      return { n, dropped };
+    },
+    async talkTurnKeys(userId) {
+      return (turns.get(userId) ?? []).map((t) => ({ day: t.day, n: t.n }));
+    },
+    async turnsAt(userId, keys) {
+      return (turns.get(userId) ?? []).filter((t) => keys.some((k) => k.day === t.day && k.n === t.n)).map(copy);
+    },
+    async talkNotes(userId) {
+      return (notes.get(userId) ?? []).map(copy);
+    },
+    async addTalkNote(userId, n, limit) {
+      const note: TalkNote = { id: crypto.randomUUID().slice(0, 8), ...n };
+      let all = [...(notes.get(userId) ?? []), note];
+      // past the limit the oldest it wrote itself goes first, then the owner's own
+      while (all.length > limit) {
+        const i = all.findIndex((x) => !x.mine);
+        all.splice(i >= 0 ? i : 0, 1);
+      }
+      notes.set(userId, all);
+      return copy(note);
+    },
+    async editTalkNote(userId, id, change) {
+      const all = notes.get(userId) ?? [];
+      const i = all.findIndex((x) => x.id === id);
+      if (i < 0) return null;
+      all[i] = { ...all[i]!, ...change };
+      return copy(all[i]!);
+    },
+    async dropPastNotes(userId, today) {
+      notes.set(userId, (notes.get(userId) ?? []).filter((x) => !x.until || x.until >= today));
+    },
+    async talkProfile(userId) {
+      const p = profiles.get(userId);
+      return p ? copy(p) : null;
+    },
+    async setTalkProfile(userId, p) {
+      if (p) profiles.set(userId, copy(p));
+      else profiles.delete(userId);
+    },
+    async searchTurns(userId, before, words, limit) {
+      return (turns.get(userId) ?? [])
+        .filter((t) => t.day < before && words.some((w) => t.you.includes(w) || t.it.includes(w)))
+        .reverse()
+        .slice(0, limit)
+        .map(copy);
+    },
+    async forgetAll(userId) {
+      notes.delete(userId);
+      turns.delete(userId);
+      profiles.delete(userId);
+      reports.delete(userId);
+    },
+    async addTalkReport(userId, r, perDay) {
+      const mine = (reports.get(userId) ?? []).filter((x) => x.day >= addDays(r.day, -90));
+      if (mine.filter((x) => x.day === r.day).length >= perDay) return false;
+      reports.set(userId, [...mine, copy(r)]);
+      return true;
+    },
+    async talkReports(userId) {
+      return (reports.get(userId) ?? []).map(copy);
+    },
+    async addTalkPromise(userId, p) {
+      promises.set(userId, [...(promises.get(userId) ?? []).filter((x) => !(x.day === p.day && x.kind === p.kind)), copy(p)]);
+    },
+    async talkPromises(userId, day) {
+      return (promises.get(userId) ?? []).filter((x) => x.day === day).map(copy);
+    },
+    async deleteTalkNote(userId, id) {
+      notes.set(userId, (notes.get(userId) ?? []).filter((n) => n.id !== id));
+    },
+    async beacon(week) {
+      const b = beacons.get(week);
+      return b ? { ...b } : null;
+    },
+    async addLight(week, target) {
+      const b = beacons.get(week);
+      beacons.set(week, b ? { ...b, lights: b.lights + 1 } : { lights: 1, target });
+    },
+    async countTalk(month, kinds) {
+      for (const k of kinds) events.set(`${month}|${k}`, (events.get(`${month}|${k}`) ?? 0) + 1);
+    },
+    async talkEvents(month) {
+      return Object.fromEntries([...events].filter(([k]) => k.startsWith(`${month}|`)).map(([k, n]) => [k.slice(month.length + 1), n]));
+    },
+    async countStepBand(band) {
+      bands.set(band, (bands.get(band) ?? 0) + 1);
+    },
+    async purchaseOwner(originalId) {
+      return purchases.get(originalId)?.userId ?? null;
     },
     async purchasesOf(userId) {
       return [...purchases.values()].filter((p) => p.userId === userId).map(copy);
@@ -432,6 +731,12 @@ export function memoryStore(): Store {
       for (const [k, p] of purchases) if (p.userId === userId) purchases.delete(k);
       games.delete(userId);
       days.delete(userId);
+      turns.delete(userId);
+      notes.delete(userId);
+      profiles.delete(userId);
+      promises.delete(userId);
+      reports.delete(userId);
+      for (const k of lines.keys()) if (k.startsWith(`${userId}|`)) lines.delete(k);
       codes.delete(userId);
       friendships.delete(userId);
       for (const m of friendships.values()) m.delete(userId);

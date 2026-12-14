@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { createApp } from "../src/app";
-import { AppleProofError, verifyIdentityToken, verifyTransaction, type AppleKey, type AppStoreTransaction } from "../src/apple";
+import { AppleProofError, verifyIdentityToken, verifyNotice, verifyTransaction, type AppleKey, type AppStoreTransaction } from "../src/apple";
 import { memoryStore } from "../src/store";
 
 const BUNDLE = "app.pulseling.test";
@@ -21,11 +21,20 @@ async function fakeApple() {
   return { keys: async () => [jwk], token };
 }
 
+/** A notification from Apple's server around a signed transaction, signed by the same test chain. */
+async function signedNotice(type: string, transaction?: string, bundleId = BUNDLE) {
+  return signed({ notificationType: type, data: { bundleId, environment: "Sandbox", signedTransactionInfo: transaction } });
+}
+
 /** A transaction signed by the test chain in fixtures/storekit, like StoreKit's jwsRepresentation. */
 async function signedTransaction(tx: Partial<AppStoreTransaction>) {
+  return signed({ bundleId: BUNDLE, productId: "plus.monthly", originalTransactionId: "1000", transactionId: "1001", ...tx });
+}
+
+async function signed(payload: unknown) {
   const key = await crypto.subtle.importKey("pkcs8", Buffer.from(pemBody(fixture("leaf-key.txt")), "base64"), { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]);
   const head = b64url(JSON.stringify({ alg: "ES256", x5c: ["leaf.pem", "mid.pem", "root.pem"].map((f) => pemBody(fixture(f))) }));
-  const body = b64url(JSON.stringify({ bundleId: BUNDLE, productId: "plus.monthly", originalTransactionId: "1000", transactionId: "1001", ...tx }));
+  const body = b64url(JSON.stringify(payload));
   const sig = new Uint8Array(await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, key, new TextEncoder().encode(`${head}.${body}`)));
   return `${head}.${body}.${b64url(sig)}`;
 }
@@ -40,14 +49,16 @@ function setup(apple: Awaited<ReturnType<typeof fakeApple>>) {
     appleBundleIds: [BUNDLE],
     appleKeys: apple.keys,
     verifyPurchase: async (jws, now) => verifyTransaction(jws, now, await testRoot()),
+    verifyNotice: async (jws, now) => verifyNotice(jws, now, await testRoot()),
   });
+  const notify = async (payload: string) => (await app.request("/v1/apple/notifications", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ signedPayload: payload }) })).status;
   const call = async (token: string, method: string, path: string, body?: unknown) => {
     const res = await app.request(path, { method, headers: { "content-type": "application/json", authorization: `Bearer ${token}` }, body: body === undefined ? undefined : JSON.stringify(body) });
     const text = await res.text();
     return { status: res.status, body: text ? JSON.parse(text) : null };
   };
   const phone = async () => (await (await app.request("/v1/accounts", { method: "POST" })).json()) as { userId: string; token: string };
-  return { store, call, phone, setNow: (d: string) => void (clock = d) };
+  return { store, call, phone, notify, setNow: (d: string) => void (clock = d) };
 }
 
 describe("Sign in with Apple", () => {
@@ -119,6 +130,35 @@ describe("App Store transactions", () => {
     const off = await t.call(a.token, "POST", "/v1/plus/sync", { transactions: [] });
     expect(off.body.trial).toBe("none");
     expect((await t.call(a.token, "GET", "/v1/account")).body.plus).toBeNull();
+  });
+
+  it("follows Apple's notifications without the app: first purchase by account token, then refund", async () => {
+    const t = setup(await fakeApple());
+    const a = await t.phone();
+    await t.call(a.token, "POST", "/v1/game", { starter: "water", installDate: "2027-03-01", history: [] });
+    const bought = await signedTransaction({ originalTransactionId: "77", appAccountToken: a.userId.toUpperCase(), expiresDate: Date.parse("2027-04-01T12:00:00Z") });
+    expect(await t.notify(await signedNotice("SUBSCRIBED", bought))).toBe(200);
+    expect((await t.call(a.token, "GET", "/v1/account")).body.plus).toEqual({ product: "plus.monthly", expires: "2027-04-01T12:00:00.000Z" });
+    expect((await t.call(a.token, "GET", "/v1/game")).body.trial).toBe("active");
+
+    // refunded: matched by the original transaction, no token needed
+    const refunded = await signedTransaction({ originalTransactionId: "77", expiresDate: Date.parse("2027-04-01T12:00:00Z"), revocationDate: Date.parse("2027-03-02T12:00:00Z") });
+    expect(await t.notify(await signedNotice("REFUND", refunded))).toBe(200);
+    expect((await t.call(a.token, "GET", "/v1/account")).body.plus).toBeNull();
+    expect((await t.call(a.token, "GET", "/v1/game")).body.trial).toBe("none");
+
+    // nobody we know, another app, a forged payload
+    expect(await t.notify(await signedNotice("SUBSCRIBED", await signedTransaction({ originalTransactionId: "99" })))).toBe(200);
+    expect(await t.notify(await signedNotice("SUBSCRIBED", bought, "com.other"))).toBe(200);
+    expect(await t.notify("a.b.c")).toBe(422);
+  });
+
+  it("serves the privacy policy without a token, in the asked language", async () => {
+    const app = createApp({ store: memoryStore() });
+    const en = await app.request("/privacy?lang=en");
+    expect(en.status).toBe(200);
+    expect(await en.text()).toContain("Privacy Policy");
+    expect(await (await app.request("/privacy?lang=zh")).text()).toContain("隐私政策");
   });
 
   it("refuses another app's purchase and the old free trial switch", async () => {

@@ -5,7 +5,10 @@ import WidgetKit
 struct PulselingWidgets: WidgetBundle {
     var body: some Widget {
         PetWidget()
+        StimulusWidget()
         NextFormWidget()
+        WeaknessWidget()
+        LevelWidget()
     }
 }
 

@@ -96,6 +96,7 @@ Health data is read, never written. The server only gets daily totals (steps, ho
 | 健身 | 是（每日汇总） | 是（匿名账号） | 否 | App 功能 |
 | 用户 ID | 是（匿名账号 ID） | 是 | 否 | App 功能 |
 | 位置 | 否（只上传天气类型） | — | — | — |
+| 产品交互（使用数据） | 是（打开了哪页、做了哪些事，见 [22](design/22-埋点.md)） | 是（匿名账号） | 否 | 分析 |
 
 ## 审核备注（给苹果审核员）
 

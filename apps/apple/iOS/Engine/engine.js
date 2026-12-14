@@ -406,6 +406,30 @@ var PulselingEngine = (() => {
     wild("umbra", "shadow", "epic", { hp: 50, recovery: 60, attack: 55, speed: 50, defense: 35 }),
     wild("elderwyrm", "dragon", "epic", { hp: 55, recovery: 50, attack: 55, speed: 45, defense: 45 })
   ];
+  var RESIDENTS = [
+    wild("leafcat", "grass", "common", { hp: 50, recovery: 50, attack: 50, speed: 55, defense: 45 }),
+    wild("sproutbug", "grass", "common", { hp: 55, recovery: 55, attack: 40, speed: 45, defense: 55 }),
+    wild("tit", "flying", "common", { hp: 45, recovery: 50, attack: 45, speed: 65, defense: 45 }),
+    wild("capybara", "water", "common", { hp: 65, recovery: 60, attack: 40, speed: 35, defense: 50 }),
+    wild("squirrel", "fire", "common", { hp: 45, recovery: 45, attack: 55, speed: 65, defense: 40 }),
+    wild("startapir", "shadow", "rare", { hp: 60, recovery: 60, attack: 45, speed: 40, defense: 45 }),
+    wild("dolphin", "water", "common", { hp: 50, recovery: 55, attack: 45, speed: 60, defense: 40 }),
+    wild("emberrat", "fire", "common", { hp: 45, recovery: 40, attack: 60, speed: 60, defense: 45 }),
+    wild("wavedolphin", "water", "rare", { hp: 55, recovery: 55, attack: 50, speed: 55, defense: 35 }),
+    wild("frostdeer", "water", "common", { hp: 55, recovery: 55, attack: 45, speed: 50, defense: 45 }),
+    wild("snowfox", "shadow", "common", { hp: 45, recovery: 50, attack: 55, speed: 60, defense: 40 }),
+    wild("moth", "flying", "rare", { hp: 45, recovery: 55, attack: 50, speed: 60, defense: 40 })
+  ];
+  var ALL_WILD = [...WILD_ROSTER, ...RESIDENTS];
+
+  // packages/engine/src/night.ts
+  var GOOD_NIGHT = 420;
+  var FLOOR = 300;
+  var ABOVE_USUAL = 30;
+  function goodNight(sleep, usual) {
+    if (sleep === void 0) return false;
+    return sleep >= GOOD_NIGHT || usual !== void 0 && sleep >= FLOOR && sleep >= usual + ABOVE_USUAL;
+  }
 
   // packages/engine/src/lure.ts
   var LURE_SPOTS = ["fire", "pond", "garden", "rock"];
@@ -419,6 +443,9 @@ var PulselingEngine = (() => {
     { id: "onigiri", kind: "food", tags: ["grass", "fighting"], price: 4 },
     { id: "berry", kind: "food", tags: ["grass", "flying"], price: 3 },
     { id: "carrot", kind: "food", tags: ["ground", "grass"] },
+    // the garden's other two crops (docs/design/46): not sold, grown
+    { id: "radish", kind: "food", tags: ["grass", "water"] },
+    { id: "beet", kind: "food", tags: ["ground", "fire"] },
     { id: "acorn", kind: "food", tags: ["ground", "shadow"], price: 3 },
     { id: "fish", kind: "food", tags: ["water", "fire"], price: 5 },
     { id: "honey", kind: "food", tags: ["flying", "electric"], price: 5 },
@@ -427,12 +454,17 @@ var PulselingEngine = (() => {
     { id: "pot", kind: "furniture", tags: ["fire", "fighting"], price: 50 },
     { id: "flute", kind: "toy", tags: ["flying", "electric"], price: 70 },
     { id: "mirror", kind: "toy", tags: ["shadow", "electric"] },
-    { id: "cup", kind: "treasure", tags: ["dragon"] }
+    { id: "cup", kind: "treasure", tags: ["dragon"] },
+    // Keepsakes from the places (the acorn above is the forest's): set one out and someone from there may come for it.
+    { id: "clover", kind: "keepsake", tags: ["grass"] },
+    { id: "shell", kind: "keepsake", tags: ["water"] },
+    { id: "star", kind: "keepsake", tags: ["electric"] }
   ];
   var lureItem = (id) => LURE_ITEMS.find((i) => i.id === id);
   var WINDOWS = { day: [9, 17], evening: [17, 21], night: [21, 24], any: [8, 22], morning: [6, 10] };
   var LIKES = {
-    sprout: { items: ["onigiri"], spot: "garden", when: "day" },
+    // the garden's three each love one of its crops (docs/design/46): radish, carrot, beet
+    sprout: { items: ["onigiri", "radish"], spot: "garden", when: "day" },
     puddle: { items: ["fish"], spot: "pond", when: "any" },
     spark: { items: ["pot"], spot: "fire", when: "evening" },
     zap: { items: ["honey"], spot: "rock", when: "any" },
@@ -445,7 +477,7 @@ var PulselingEngine = (() => {
     coralis: { items: ["blanket"], spot: "pond", when: "morning" },
     cinderfox: { items: ["pot"], spot: "fire", when: "night" },
     voltail: { items: ["flute"], spot: "rock", when: "evening" },
-    dunemole: { items: ["acorn"], spot: "garden", when: "any" },
+    dunemole: { items: ["acorn", "beet"], spot: "garden", when: "any" },
     brawlbit: { items: ["stool", "onigiri"], spot: "fire", when: "day" },
     skylark: { items: ["flute", "berry"], spot: "rock", when: "morning" },
     umbra: { items: ["mirror"], spot: "pond", when: "night" },
@@ -516,12 +548,55 @@ var PulselingEngine = (() => {
         visits2.push({ species: species.id, spot, hour, shiny: rng() < 1 / (input.shinyOdds ?? 64), ...food ? { ate: food } : {}, ...gift ? { gift } : {} });
       }
     }
+    const k = createRng(`${input.userId}:${input.date}:keepsake`);
+    for (const spot of LURE_SPOTS) {
+      for (const item of [...left[spot]]) {
+        const who = input.keepsakes?.[item] ?? [];
+        if (!who.length || visits2.length >= MAX_VISITS || k() >= KEEPSAKE_ODDS) continue;
+        left[spot].splice(left[spot].indexOf(item), 1);
+        const species = who[Math.floor(k() * who.length)];
+        const [from, to] = WINDOWS.any;
+        const hour = from + k() * (to - from);
+        const gift = k() < 0.5 ? { beans: 2 + Math.floor(k() * 3) } : void 0;
+        visits2.push({ species, spot, hour, shiny: false, took: item, ...gift ? { gift } : {} });
+      }
+    }
+    const friends = input.friends ?? [];
+    if (friends.length && visits2.length < MAX_VISITS) {
+      const f = createRng(`${input.userId}:${input.date}:friend`);
+      if (f() < FRIEND_ODDS) {
+        const species = friends[Math.floor(f() * friends.length)];
+        const spot = f() < 0.5 ? "fire" : "pond";
+        const [from, to] = WINDOWS.any;
+        const hour = from + f() * (to - from);
+        const gift = f() < 0.4 ? { beans: 1 + Math.floor(f() * 3) } : void 0;
+        visits2.push({ species, spot, hour, shiny: false, ...gift ? { gift } : {} });
+      }
+    }
     return visits2.sort((a, b) => a.hour - b.hour);
   }
-  function dayBeans(day) {
-    const steps = Math.min(15, Math.floor((day.steps ?? 0) / 1e3));
-    const sleep = (day.sleepMinutes ?? 0) >= 420 ? 5 : 0;
-    const workout = (day.cardioMinutes ?? 0) + (day.strengthMinutes ?? 0) + (day.highIntensityMinutes ?? 0) >= 20 ? 5 : 0;
+  var KEEPSAKE_ODDS = 0.6;
+  var FRIEND_ODDS = 0.35;
+  var BEAN_RULES = {
+    stepsPer: 1e3,
+    stepsMax: 15,
+    night: 5,
+    workout: 5,
+    workoutAt: 20,
+    /** Training load (TRIMP) earns more than the flat workout beans, by tier; the best of the two counts. */
+    loadTiers: [
+      { at: 30, beans: 5 },
+      { at: 90, beans: 8 },
+      { at: 150, beans: 10 }
+    ]
+  };
+  var loadBeans = (trimp) => BEAN_RULES.loadTiers.reduce((b, t) => (trimp ?? 0) >= t.at ? t.beans : b, 0);
+  var workoutMinutes = (day) => (day.cardioMinutes ?? 0) + (day.strengthMinutes ?? 0);
+  function dayBeans(day, usualSleep, rest = false) {
+    const steps = Math.min(BEAN_RULES.stepsMax, Math.floor((day.steps ?? 0) / BEAN_RULES.stepsPer));
+    const sleep = goodNight(day.sleepMinutes, usualSleep) ? BEAN_RULES.night : 0;
+    const flat = rest || workoutMinutes(day) >= BEAN_RULES.workoutAt ? BEAN_RULES.workout : 0;
+    const workout = Math.max(flat, loadBeans(day.trimp));
     return steps + sleep + workout;
   }
 
@@ -534,8 +609,8 @@ var PulselingEngine = (() => {
   function visits(inputJSON) {
     return JSON.stringify(dayVisits(JSON.parse(inputJSON)));
   }
-  function beans(todayJSON) {
-    return dayBeans(JSON.parse(todayJSON));
+  function beans(todayJSON, usualSleep, rest) {
+    return dayBeans(JSON.parse(todayJSON), typeof usualSleep === "number" && usualSleep > 0 ? usualSleep : void 0, rest === true);
   }
   return __toCommonJS(phone_exports);
 })();

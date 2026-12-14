@@ -1,5 +1,7 @@
 import {
   adultOptions,
+  prepCharges,
+  chargeOf,
   bossMatchup,
   bossTypeForWeek,
   createRng,
@@ -18,6 +20,12 @@ import {
   rollEncounter,
   runDailyTrial,
   runWeeklyBoss,
+  pickWeakness,
+  echoRanking,
+  giftKind,
+  giftSkill,
+  stepsOf,
+  weaknessFill,
   SUPER,
   validateLoadout,
   weeklyEnergy,
@@ -56,7 +64,7 @@ export interface Outcome {
   captures: Map<string, number>;
   encounters: number;
   wild: { rarity: Rarity; won: boolean }[];
-  bosses: { matchup: Matchup; won: boolean; countered: boolean }[];
+  bosses: { matchup: Matchup; won: boolean; countered: boolean; fill: number }[];
   /** Pet as of selected days (for friend-battle checks). */
   snapshots: Map<number, { pet: PetState; qualities: number[]; learned: SkillId[] }>;
 }
@@ -101,6 +109,8 @@ export function simulateUser(user: SimUser, days: number, seed: string, cfg: Eng
   const results: DayResult[] = [];
   const qualities: number[] = [];
   const learned: SkillId[] = [];
+  let steps = 0;
+  let pity = false;
   let daysSinceEncounter = 0;
   let prevEchoes: EchoScores = {};
 
@@ -113,6 +123,24 @@ export function simulateUser(user: SimUser, days: number, seed: string, cfg: Eng
     pet = settled.pet;
     results.push(settled.result);
     if (settled.result.worn) qualities.push(settled.result.quality);
+
+    // Growth steps (docs/design/33): a gift per 30 growth. Items don't touch power, so only skills count here.
+    if (!process.env.NO_GIFT) {
+      const due = stepsOf(pet.totalGrowth) - steps;
+      for (let g = 0; g < due; g++) {
+        const days = results.slice(-7).map((r) => r.echoes);
+        const roll = createRng(`${user.id}:step:${steps + g}`)();
+        let kind = giftKind(roll, pity);
+        if (kind === "skill") {
+          const pick = giftSkill(echoRanking(days), knownSkills(pet, learned), pet.skillStars ?? {});
+          if (!pick) kind = "item";
+          else if (pick.learn) learned.push(pick.skill);
+          else pet = { ...pet, skillStars: { ...pet.skillStars, [pick.skill]: (pet.skillStars?.[pick.skill] ?? 0) + 1 } };
+        }
+        pity = kind === "item";
+      }
+      steps += due;
+    }
 
     const status = evolutionStatus(pet, recent, day.date, cfg);
     if (status.auto) {
@@ -152,7 +180,7 @@ export function simulateUser(user: SimUser, days: number, seed: string, cfg: Eng
     daysSinceEncounter = encounter ? 0 : daysSinceEncounter + 1;
     prevEchoes = settled.result.echoes;
 
-    const trial = runDailyTrial(pet, { userId: user.id, date: day.date, wild: encounter?.species ?? null, recentQualities: qualities.slice(-3) }, cfg);
+    const trial = runDailyTrial(pet, { userId: user.id, date: day.date, wild: encounter?.species ?? null, recentQualities: qualities.slice(-3), ...(process.env.OLD_PREP ? {} : { prep: prepCharges(results.filter((r) => r.worn).map((r) => r.echoes)) }) }, cfg);
     if (encounter) {
       out.encounters++;
       out.wild.push({ rarity: encounter.species.rarity, won: trial.captured });
@@ -165,12 +193,16 @@ export function simulateUser(user: SimUser, days: number, seed: string, cfg: Eng
     if (isBossDay(day.date, pet.hatchedOn)) {
       const type = bossTypeForWeek(user.id, day.date);
       const { loadout, countered } = pickLoadout(pet, learned, [type], engaged);
+      // The weakness is picked from the week before this one and filled by the week just lived (Monday to Saturday).
+      const week = results.slice(-7);
+      const echo = pickWeakness(type, results.slice(-14, -7));
+      const fill = process.env.NO_WEAK ? 0 : weaknessFill(echo, week);
       const { result } = runWeeklyBoss(
         pet,
-        { userId: user.id, date: day.date, type, recentQualities: qualities.slice(-3), loadout },
+        { userId: user.id, date: day.date, type, recentQualities: qualities.slice(-3), loadout, weakness: fill, ...(process.env.OLD_PREP ? {} : { prep: prepCharges(results.filter((r) => r.worn).map((r) => r.echoes)), weak: chargeOf(echo) }) },
         cfg,
       );
-      out.bosses.push({ matchup: bossMatchup(type, petTypes(pet)), won: result.winner === "a", countered });
+      out.bosses.push({ matchup: bossMatchup(type, petTypes(pet)), won: result.winner === "a", countered, fill });
     }
     if (snapshotDays.includes(dayNo)) out.snapshots.set(dayNo, { pet, qualities: qualities.slice(-3), learned: [...learned] });
   }
