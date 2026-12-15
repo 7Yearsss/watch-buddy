@@ -13,6 +13,16 @@ import { memoryStore } from "../src/store";
 const KIT = new URL("../../apple/Packages/PulselingKit/", import.meta.url);
 const SPEC = new URL("Sources/PulselingAPI/openapi.json", KIT);
 
+/** The demo's languages and its pets' names in each (Shared/Demo/<kind>-<lang>.json). */
+const DEMO_LANGS = ["zh", "en", "ja", "ko", "zh-hant"] as const;
+const DEMO_NAMES: Record<(typeof DEMO_LANGS)[number], { pet: string; dash: string; mochi: string; snooze: string; cheer: string }> = {
+  zh: { pet: "泡泡", dash: "阿跑", mochi: "团子", snooze: "小眠", cheer: "喝彩" },
+  en: { pet: "Bubble", dash: "Dash", mochi: "Mochi", snooze: "Snooze", cheer: "cheered" },
+  ja: { pet: "アワ", dash: "ダッシュ", mochi: "モチ", snooze: "スヤ", cheer: "応援" },
+  ko: { pet: "방울", dash: "달리", mochi: "떡이", snooze: "새근", cheer: "응원" },
+  "zh-hant": { pet: "泡泡", dash: "阿跑", mochi: "團子", snooze: "小眠", cheer: "喝彩" },
+};
+
 describe("contract with the Apple apps", () => {
   it("apps/apple has the current openapi.json", async () => {
     const res = await createApp({ store: memoryStore() }).request("/openapi.json");
@@ -21,9 +31,10 @@ describe("contract with the Apple apps", () => {
     expect(readFileSync(SPEC, "utf8").replace(/\r\n/g, "\n")).toBe(spec);
   });
 
-  // Demo views the iOS app shows with `-demo` (CI screenshots, previews): a real 24-day game, in both languages.
+  // Demo views the iOS app shows with `-demo` (CI screenshots, previews): a real 24-day game, in each language the app
+  // speaks (files named by the `lang` sent; the app picks by its own language).
   it("apps/apple has current demo pet views", async () => {
-    for (const lang of ["zh", "en"]) {
+    for (const lang of DEMO_LANGS) {
       const store = memoryStore();
       let clock = "2026-03-01";
       const app = createApp({ store, now: () => new Date(`${clock}T12:00:00Z`) });
@@ -39,7 +50,7 @@ describe("contract with the Apple apps", () => {
       token = (await call("POST", "/v1/accounts")).token;
       const user = makeUser(2, "demo");
       await call("POST", "/v1/game", { starter: "water", installDate: clock, history: makeDays(user, addDays(clock, -28), 28, "demo") });
-      await call("PUT", "/v1/name", { name: lang === "zh" ? "泡泡" : "Bubble" });
+      await call("PUT", "/v1/name", { name: DEMO_NAMES[lang].pet });
       // It wears its first topper once a badge is earned (set again at the end below).
       let view: any;
       // At least 24 days, then until a day opens with a walk wish, so the Today screen shows its daytime progress.
@@ -118,7 +129,7 @@ describe("contract with the Apple apps", () => {
   // The friends page with `-demo`: four players live 24 days side by side, name their pets, add each other and spar on
   // the last days (both directions, so the list has a record, a grudge and spars against "me").
   it("apps/apple has current demo friends views", async () => {
-    for (const lang of ["zh", "en"]) {
+    for (const lang of DEMO_LANGS) {
       const store = memoryStore();
       let clock = "2026-03-01";
       const app = createApp({ store, now: () => new Date(`${clock}T12:00:00Z`) });
@@ -132,9 +143,9 @@ describe("contract with the Apple apps", () => {
       };
       const cast = [
         { starter: "water", persona: 2, name: null as string | null, defence: "guard" },
-        { starter: "grass", persona: 0, name: lang === "zh" ? "阿跑" : "Dash", defence: "ambush" },
-        { starter: "fire", persona: 4, name: lang === "zh" ? "团子" : "Mochi", defence: "assault" },
-        { starter: "grass", persona: 1, name: lang === "zh" ? "小眠" : "Snooze", defence: "guard" },
+        { starter: "grass", persona: 0, name: DEMO_NAMES[lang].dash, defence: "ambush" },
+        { starter: "fire", persona: 4, name: DEMO_NAMES[lang].mochi, defence: "assault" },
+        { starter: "grass", persona: 1, name: DEMO_NAMES[lang].snooze, defence: "guard" },
       ];
       const players = [];
       for (const [i, c] of cast.entries()) {
@@ -195,7 +206,7 @@ describe("contract with the Apple apps", () => {
         await call(me.token, "POST", `/v1/news/${encodeURIComponent(first.key)}/cheer`);
         const friend = players.find((p) => p.userId === first.friendId)!;
         const theirs = await call(friend.token, "GET", "/v1/game");
-        expect(theirs.feed.filter((f: { text: string }) => f.text.includes(lang === "zh" ? "喝彩" : "cheered"))).toHaveLength(1);
+        expect(theirs.feed.filter((f: { text: string }) => f.text.includes(DEMO_NAMES[lang].cheer))).toHaveLength(1);
       }
 
       const view = await call(me.token, "GET", "/v1/friends");

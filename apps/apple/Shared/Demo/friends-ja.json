@@ -1,0 +1,1440 @@
+{
+  "code": "U7U74N",
+  "defence": "guard",
+  "sparsLeft": 2,
+  "tacticNames": {
+    "assault": "強襲",
+    "ambush": "奇襲",
+    "guard": "守り"
+  },
+  "friends": [
+    {
+      "id": "fc9c5b7f-10c1-4afb-a88a-523eb8e031cf",
+      "name": "ダッシュ",
+      "title": null,
+      "starter": "grass",
+      "stage": "juvenile",
+      "variant": null,
+      "form": null,
+      "types": [
+        "grass"
+      ],
+      "dayNumber": 24,
+      "wins": 1,
+      "losses": 4,
+      "streak": -1,
+      "grudge": 1,
+      "rival": false,
+      "defenceHistory": [
+        "ambush",
+        "ambush"
+      ],
+      "sparredToday": false,
+      "giftedToday": true,
+      "wavedToday": false,
+      "bestCatch": 12,
+      "topper": "leaf",
+      "togetherSteps": 18484,
+      "togetherGoal": 120000,
+      "weekGrowth": 28,
+      "togetherClaimed": false
+    },
+    {
+      "id": "db290153-327c-4128-b5b4-c85fc6d1994c",
+      "name": "モチ",
+      "title": null,
+      "starter": "fire",
+      "stage": "juvenile",
+      "variant": null,
+      "form": null,
+      "types": [
+        "fire"
+      ],
+      "dayNumber": 24,
+      "wins": 4,
+      "losses": 1,
+      "streak": 3,
+      "grudge": 0,
+      "rival": false,
+      "defenceHistory": [
+        "assault",
+        "assault",
+        "assault"
+      ],
+      "sparredToday": false,
+      "giftedToday": false,
+      "wavedToday": false,
+      "bestCatch": 7,
+      "topper": null,
+      "togetherSteps": 33558,
+      "togetherGoal": 120000,
+      "weekGrowth": 50,
+      "togetherClaimed": false
+    },
+    {
+      "id": "39c29ec1-2313-4cd8-b297-3752eeec81b6",
+      "name": "スヤ",
+      "title": null,
+      "starter": "grass",
+      "stage": "juvenile",
+      "variant": null,
+      "form": null,
+      "types": [
+        "grass"
+      ],
+      "dayNumber": 24,
+      "wins": 2,
+      "losses": 4,
+      "streak": -2,
+      "grudge": 2,
+      "rival": false,
+      "defenceHistory": [
+        "guard",
+        "guard",
+        "guard"
+      ],
+      "sparredToday": true,
+      "giftedToday": false,
+      "wavedToday": false,
+      "bestCatch": 15,
+      "topper": null,
+      "togetherSteps": 17493,
+      "togetherGoal": 120000,
+      "weekGrowth": 28,
+      "togetherClaimed": false
+    }
+  ],
+  "recent": [
+    {
+      "id": "5a7d5dd0-2c02-4ec8-aed3-457736c6f47b",
+      "date": "2026-03-25",
+      "friendId": "39c29ec1-2313-4cd8-b297-3752eeec81b6",
+      "friendName": "スヤ",
+      "challenged": true,
+      "won": false,
+      "attack": "guard",
+      "defence": "guard",
+      "guess": null,
+      "myReaction": null,
+      "theirReaction": null,
+      "replay": {
+        "date": "2026-03-25",
+        "opponentName": "スヤ",
+        "opponentType": "grass",
+        "opponentTypeName": "くさ",
+        "matchup": "neutral",
+        "won": false,
+        "turns": 4,
+        "maxHp": [
+          139,
+          141
+        ],
+        "log": [
+          {
+            "turn": 1,
+            "side": "pet",
+            "skill": "guard",
+            "skillName": "まもる",
+            "kind": "shield",
+            "damage": 0,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 1,
+            "hp": [
+              139,
+              141
+            ]
+          },
+          {
+            "turn": 1,
+            "side": "boss",
+            "skill": "guard",
+            "skillName": "まもる",
+            "kind": "shield",
+            "damage": 0,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 1,
+            "hp": [
+              139,
+              141
+            ]
+          },
+          {
+            "turn": 2,
+            "side": "pet",
+            "skill": "tide-push",
+            "skillName": "しおのおし",
+            "kind": "attack",
+            "damage": 21,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 0.625,
+            "hp": [
+              139,
+              120
+            ]
+          },
+          {
+            "turn": 2,
+            "side": "boss",
+            "skill": "leaf-cut",
+            "skillName": "はっぱカッター",
+            "kind": "attack",
+            "damage": 21,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 1.6,
+            "hp": [
+              118,
+              120
+            ]
+          },
+          {
+            "turn": 3,
+            "side": "pet",
+            "skill": "tide-push",
+            "skillName": "しおのおし",
+            "kind": "attack",
+            "damage": 31,
+            "heal": 0,
+            "dodged": false,
+            "crit": true,
+            "effectiveness": 0.625,
+            "hp": [
+              122,
+              93
+            ]
+          },
+          {
+            "turn": 3,
+            "side": "boss",
+            "skill": "leaf-cut",
+            "skillName": "はっぱカッター",
+            "kind": "attack",
+            "damage": 20,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 1.6,
+            "hp": [
+              102,
+              93
+            ]
+          },
+          {
+            "turn": 4,
+            "side": "boss",
+            "skill": "bloom-storm",
+            "skillName": "はなふぶき",
+            "kind": "ultimate",
+            "damage": 116,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 1.6,
+            "hp": [
+              0,
+              97
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "9366c611-3ca9-4f9a-9423-b213dc9386d2",
+      "date": "2026-03-25",
+      "friendId": "fc9c5b7f-10c1-4afb-a88a-523eb8e031cf",
+      "friendName": "ダッシュ",
+      "challenged": false,
+      "won": false,
+      "attack": "assault",
+      "defence": "guard",
+      "guess": "me",
+      "myReaction": null,
+      "theirReaction": null,
+      "replay": {
+        "date": "2026-03-25",
+        "opponentName": "ダッシュ",
+        "opponentType": "grass",
+        "opponentTypeName": "くさ",
+        "matchup": "neutral",
+        "won": false,
+        "turns": 4,
+        "maxHp": [
+          140,
+          143
+        ],
+        "log": [
+          {
+            "turn": 1,
+            "side": "pet",
+            "skill": "guard",
+            "skillName": "まもる",
+            "kind": "shield",
+            "damage": 0,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 1,
+            "hp": [
+              140,
+              143
+            ]
+          },
+          {
+            "turn": 1,
+            "side": "boss",
+            "skill": "guard",
+            "skillName": "まもる",
+            "kind": "shield",
+            "damage": 0,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 1,
+            "hp": [
+              140,
+              143
+            ]
+          },
+          {
+            "turn": 2,
+            "side": "pet",
+            "skill": "tide-push",
+            "skillName": "しおのおし",
+            "kind": "attack",
+            "damage": 22,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 0.625,
+            "hp": [
+              140,
+              121
+            ]
+          },
+          {
+            "turn": 2,
+            "side": "boss",
+            "skill": "leaf-cut",
+            "skillName": "はっぱカッター",
+            "kind": "attack",
+            "damage": 27,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 1.6,
+            "hp": [
+              113,
+              121
+            ]
+          },
+          {
+            "turn": 3,
+            "side": "pet",
+            "skill": "tide-push",
+            "skillName": "しおのおし",
+            "kind": "attack",
+            "damage": 20,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 0.625,
+            "hp": [
+              117,
+              105
+            ]
+          },
+          {
+            "turn": 3,
+            "side": "boss",
+            "skill": "leaf-cut",
+            "skillName": "はっぱカッター",
+            "kind": "attack",
+            "damage": 26,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 1.6,
+            "hp": [
+              91,
+              105
+            ]
+          },
+          {
+            "turn": 4,
+            "side": "boss",
+            "skill": "bloom-storm",
+            "skillName": "はなふぶき",
+            "kind": "ultimate",
+            "damage": 110,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 1.6,
+            "hp": [
+              0,
+              109
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "2ed2e98c-b395-43ca-9c42-5e8f2c943e24",
+      "date": "2026-03-24",
+      "friendId": "db290153-327c-4128-b5b4-c85fc6d1994c",
+      "friendName": "モチ",
+      "challenged": true,
+      "won": true,
+      "attack": "ambush",
+      "defence": "assault",
+      "guess": "them",
+      "myReaction": null,
+      "theirReaction": null,
+      "replay": {
+        "date": "2026-03-24",
+        "opponentName": "モチ",
+        "opponentType": "fire",
+        "opponentTypeName": "ほのお",
+        "matchup": "neutral",
+        "won": true,
+        "turns": 5,
+        "maxHp": [
+          144,
+          135
+        ],
+        "log": [
+          {
+            "turn": 1,
+            "side": "boss",
+            "skill": "guard",
+            "skillName": "まもる",
+            "kind": "shield",
+            "damage": 0,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 1,
+            "hp": [
+              144,
+              135
+            ]
+          },
+          {
+            "turn": 1,
+            "side": "pet",
+            "skill": "guard",
+            "skillName": "まもる",
+            "kind": "shield",
+            "damage": 0,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 1,
+            "hp": [
+              144,
+              135
+            ]
+          },
+          {
+            "turn": 2,
+            "side": "boss",
+            "skill": "ember-bite",
+            "skillName": "ひのこがみ",
+            "kind": "attack",
+            "damage": 26,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 0.625,
+            "hp": [
+              118,
+              135
+            ]
+          },
+          {
+            "turn": 2,
+            "side": "pet",
+            "skill": "tide-push",
+            "skillName": "しおのおし",
+            "kind": "attack",
+            "damage": 28,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 1.6,
+            "hp": [
+              118,
+              107
+            ]
+          },
+          {
+            "turn": 3,
+            "side": "boss",
+            "skill": "ember-bite",
+            "skillName": "ひのこがみ",
+            "kind": "attack",
+            "damage": 0,
+            "heal": 0,
+            "dodged": true,
+            "crit": false,
+            "effectiveness": 0.625,
+            "hp": [
+              122,
+              111
+            ]
+          },
+          {
+            "turn": 3,
+            "side": "pet",
+            "skill": "tide-push",
+            "skillName": "しおのおし",
+            "kind": "attack",
+            "damage": 25,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 1.6,
+            "hp": [
+              122,
+              86
+            ]
+          },
+          {
+            "turn": 4,
+            "side": "boss",
+            "skill": "blaze-burst",
+            "skillName": "ほのおのはれつ",
+            "kind": "ultimate",
+            "damage": 44,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 0.625,
+            "hp": [
+              82,
+              90
+            ]
+          },
+          {
+            "turn": 4,
+            "side": "pet",
+            "skill": "tidal-crash",
+            "skillName": "おおなみ",
+            "kind": "ultimate",
+            "damage": 77,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 1.6,
+            "hp": [
+              82,
+              13
+            ]
+          },
+          {
+            "turn": 5,
+            "side": "pet",
+            "skill": "tide-push",
+            "skillName": "しおのおし",
+            "kind": "attack",
+            "damage": 53,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 1.6,
+            "hp": [
+              86,
+              0
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "11bbf5e2-1283-44da-b88c-ce1b65710209",
+      "date": "2026-03-24",
+      "friendId": "39c29ec1-2313-4cd8-b297-3752eeec81b6",
+      "friendName": "スヤ",
+      "challenged": false,
+      "won": false,
+      "attack": "guard",
+      "defence": "guard",
+      "guess": null,
+      "myReaction": null,
+      "theirReaction": null,
+      "replay": {
+        "date": "2026-03-24",
+        "opponentName": "スヤ",
+        "opponentType": "grass",
+        "opponentTypeName": "くさ",
+        "matchup": "neutral",
+        "won": false,
+        "turns": 5,
+        "maxHp": [
+          138,
+          141
+        ],
+        "log": [
+          {
+            "turn": 1,
+            "side": "boss",
+            "skill": "guard",
+            "skillName": "まもる",
+            "kind": "shield",
+            "damage": 0,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 1,
+            "hp": [
+              138,
+              141
+            ]
+          },
+          {
+            "turn": 1,
+            "side": "pet",
+            "skill": "guard",
+            "skillName": "まもる",
+            "kind": "shield",
+            "damage": 0,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 1,
+            "hp": [
+              138,
+              141
+            ]
+          },
+          {
+            "turn": 2,
+            "side": "boss",
+            "skill": "leaf-cut",
+            "skillName": "はっぱカッター",
+            "kind": "attack",
+            "damage": 20,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 1.6,
+            "hp": [
+              118,
+              141
+            ]
+          },
+          {
+            "turn": 2,
+            "side": "pet",
+            "skill": "tide-push",
+            "skillName": "しおのおし",
+            "kind": "attack",
+            "damage": 21,
+            "heal": 0,
+            "dodged": false,
+            "crit": true,
+            "effectiveness": 0.625,
+            "hp": [
+              118,
+              120
+            ]
+          },
+          {
+            "turn": 3,
+            "side": "pet",
+            "skill": "tide-push",
+            "skillName": "しおのおし",
+            "kind": "attack",
+            "damage": 0,
+            "heal": 0,
+            "dodged": true,
+            "crit": false,
+            "effectiveness": 0.625,
+            "hp": [
+              122,
+              124
+            ]
+          },
+          {
+            "turn": 3,
+            "side": "boss",
+            "skill": "leaf-cut",
+            "skillName": "はっぱカッター",
+            "kind": "attack",
+            "damage": 34,
+            "heal": 0,
+            "dodged": false,
+            "crit": true,
+            "effectiveness": 1.6,
+            "hp": [
+              88,
+              124
+            ]
+          },
+          {
+            "turn": 4,
+            "side": "pet",
+            "skill": "tidal-crash",
+            "skillName": "おおなみ",
+            "kind": "ultimate",
+            "damage": 28,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 0.625,
+            "hp": [
+              92,
+              100
+            ]
+          },
+          {
+            "turn": 4,
+            "side": "boss",
+            "skill": "bloom-storm",
+            "skillName": "はなふぶき",
+            "kind": "ultimate",
+            "damage": 89,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 1.6,
+            "hp": [
+              3,
+              100
+            ]
+          },
+          {
+            "turn": 5,
+            "side": "pet",
+            "skill": "tide-push",
+            "skillName": "しおのおし",
+            "kind": "attack",
+            "damage": 29,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 0.625,
+            "hp": [
+              7,
+              75
+            ]
+          },
+          {
+            "turn": 5,
+            "side": "boss",
+            "skill": "leaf-cut",
+            "skillName": "はっぱカッター",
+            "kind": "attack",
+            "damage": 64,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 1.6,
+            "hp": [
+              0,
+              75
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "7046fdc9-b763-43f0-922c-83c878e8b9ca",
+      "date": "2026-03-23",
+      "friendId": "fc9c5b7f-10c1-4afb-a88a-523eb8e031cf",
+      "friendName": "ダッシュ",
+      "challenged": true,
+      "won": true,
+      "attack": "assault",
+      "defence": "ambush",
+      "guess": "me",
+      "myReaction": null,
+      "theirReaction": null,
+      "replay": {
+        "date": "2026-03-23",
+        "opponentName": "ダッシュ",
+        "opponentType": "grass",
+        "opponentTypeName": "くさ",
+        "matchup": "neutral",
+        "won": true,
+        "turns": 4,
+        "maxHp": [
+          138,
+          141
+        ],
+        "log": [
+          {
+            "turn": 1,
+            "side": "pet",
+            "skill": "guard",
+            "skillName": "まもる",
+            "kind": "shield",
+            "damage": 0,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 1,
+            "hp": [
+              138,
+              141
+            ]
+          },
+          {
+            "turn": 1,
+            "side": "boss",
+            "skill": "guard",
+            "skillName": "まもる",
+            "kind": "shield",
+            "damage": 0,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 1,
+            "hp": [
+              138,
+              141
+            ]
+          },
+          {
+            "turn": 2,
+            "side": "pet",
+            "skill": "tide-push",
+            "skillName": "しおのおし",
+            "kind": "attack",
+            "damage": 26,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 0.625,
+            "hp": [
+              138,
+              115
+            ]
+          },
+          {
+            "turn": 2,
+            "side": "boss",
+            "skill": "leaf-cut",
+            "skillName": "はっぱカッター",
+            "kind": "attack",
+            "damage": 27,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 1.6,
+            "hp": [
+              111,
+              115
+            ]
+          },
+          {
+            "turn": 3,
+            "side": "pet",
+            "skill": "tide-push",
+            "skillName": "しおのおし",
+            "kind": "attack",
+            "damage": 27,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 0.625,
+            "hp": [
+              115,
+              92
+            ]
+          },
+          {
+            "turn": 3,
+            "side": "boss",
+            "skill": "leaf-cut",
+            "skillName": "はっぱカッター",
+            "kind": "attack",
+            "damage": 27,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 1.6,
+            "hp": [
+              88,
+              92
+            ]
+          },
+          {
+            "turn": 4,
+            "side": "pet",
+            "skill": "tidal-crash",
+            "skillName": "おおなみ",
+            "kind": "ultimate",
+            "damage": 97,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 0.625,
+            "hp": [
+              92,
+              0
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "2dfc3fff-fc1e-4db0-87c6-085918632c50",
+      "date": "2026-03-23",
+      "friendId": "db290153-327c-4128-b5b4-c85fc6d1994c",
+      "friendName": "モチ",
+      "challenged": false,
+      "won": true,
+      "attack": "ambush",
+      "defence": "guard",
+      "guess": "them",
+      "myReaction": null,
+      "theirReaction": null,
+      "replay": {
+        "date": "2026-03-23",
+        "opponentName": "モチ",
+        "opponentType": "fire",
+        "opponentTypeName": "ほのお",
+        "matchup": "neutral",
+        "won": true,
+        "turns": 4,
+        "maxHp": [
+          143,
+          134
+        ],
+        "log": [
+          {
+            "turn": 1,
+            "side": "boss",
+            "skill": "guard",
+            "skillName": "まもる",
+            "kind": "shield",
+            "damage": 0,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 1,
+            "hp": [
+              143,
+              134
+            ]
+          },
+          {
+            "turn": 1,
+            "side": "pet",
+            "skill": "guard",
+            "skillName": "まもる",
+            "kind": "shield",
+            "damage": 0,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 1,
+            "hp": [
+              143,
+              134
+            ]
+          },
+          {
+            "turn": 2,
+            "side": "boss",
+            "skill": "ember-bite",
+            "skillName": "ひのこがみ",
+            "kind": "attack",
+            "damage": 0,
+            "heal": 0,
+            "dodged": true,
+            "crit": false,
+            "effectiveness": 0.625,
+            "hp": [
+              143,
+              134
+            ]
+          },
+          {
+            "turn": 2,
+            "side": "pet",
+            "skill": "tide-push",
+            "skillName": "しおのおし",
+            "kind": "attack",
+            "damage": 29,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 1.6,
+            "hp": [
+              143,
+              105
+            ]
+          },
+          {
+            "turn": 3,
+            "side": "boss",
+            "skill": "ember-bite",
+            "skillName": "ひのこがみ",
+            "kind": "attack",
+            "damage": 26,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 0.625,
+            "hp": [
+              117,
+              109
+            ]
+          },
+          {
+            "turn": 3,
+            "side": "pet",
+            "skill": "tide-push",
+            "skillName": "しおのおし",
+            "kind": "attack",
+            "damage": 27,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 1.6,
+            "hp": [
+              117,
+              82
+            ]
+          },
+          {
+            "turn": 4,
+            "side": "boss",
+            "skill": "blaze-burst",
+            "skillName": "ほのおのはれつ",
+            "kind": "ultimate",
+            "damage": 45,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 0.625,
+            "hp": [
+              76,
+              86
+            ]
+          },
+          {
+            "turn": 4,
+            "side": "pet",
+            "skill": "tidal-crash",
+            "skillName": "おおなみ",
+            "kind": "ultimate",
+            "damage": 113,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 1.6,
+            "hp": [
+              76,
+              0
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "3d76bf88-276e-4fee-a0fb-284e25c75a63",
+      "date": "2026-03-22",
+      "friendId": "39c29ec1-2313-4cd8-b297-3752eeec81b6",
+      "friendName": "スヤ",
+      "challenged": true,
+      "won": true,
+      "attack": "guard",
+      "defence": "guard",
+      "guess": null,
+      "myReaction": null,
+      "theirReaction": null,
+      "replay": {
+        "date": "2026-03-22",
+        "opponentName": "スヤ",
+        "opponentType": "grass",
+        "opponentTypeName": "くさ",
+        "matchup": "neutral",
+        "won": true,
+        "turns": 5,
+        "maxHp": [
+          137,
+          139
+        ],
+        "log": [
+          {
+            "turn": 1,
+            "side": "boss",
+            "skill": "guard",
+            "skillName": "まもる",
+            "kind": "shield",
+            "damage": 0,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 1,
+            "hp": [
+              137,
+              139
+            ]
+          },
+          {
+            "turn": 1,
+            "side": "pet",
+            "skill": "guard",
+            "skillName": "まもる",
+            "kind": "shield",
+            "damage": 0,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 1,
+            "hp": [
+              137,
+              139
+            ]
+          },
+          {
+            "turn": 2,
+            "side": "pet",
+            "skill": "tide-push",
+            "skillName": "しおのおし",
+            "kind": "attack",
+            "damage": 15,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 0.625,
+            "hp": [
+              137,
+              124
+            ]
+          },
+          {
+            "turn": 2,
+            "side": "boss",
+            "skill": "leaf-cut",
+            "skillName": "はっぱカッター",
+            "kind": "attack",
+            "damage": 0,
+            "heal": 0,
+            "dodged": true,
+            "crit": false,
+            "effectiveness": 1.6,
+            "hp": [
+              137,
+              124
+            ]
+          },
+          {
+            "turn": 3,
+            "side": "pet",
+            "skill": "tide-push",
+            "skillName": "しおのおし",
+            "kind": "attack",
+            "damage": 22,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 0.625,
+            "hp": [
+              137,
+              106
+            ]
+          },
+          {
+            "turn": 3,
+            "side": "boss",
+            "skill": "leaf-cut",
+            "skillName": "はっぱカッター",
+            "kind": "attack",
+            "damage": 27,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 1.6,
+            "hp": [
+              110,
+              106
+            ]
+          },
+          {
+            "turn": 4,
+            "side": "pet",
+            "skill": "tide-push",
+            "skillName": "しおのおし",
+            "kind": "attack",
+            "damage": 43,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 0.625,
+            "hp": [
+              114,
+              67
+            ]
+          },
+          {
+            "turn": 4,
+            "side": "boss",
+            "skill": "bloom-storm",
+            "skillName": "はなふぶき",
+            "kind": "ultimate",
+            "damage": 44,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 1.6,
+            "hp": [
+              70,
+              67
+            ]
+          },
+          {
+            "turn": 5,
+            "side": "boss",
+            "skill": "leaf-cut",
+            "skillName": "はっぱカッター",
+            "kind": "attack",
+            "damage": 59,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 1.6,
+            "hp": [
+              15,
+              71
+            ]
+          },
+          {
+            "turn": 5,
+            "side": "pet",
+            "skill": "tidal-crash",
+            "skillName": "おおなみ",
+            "kind": "ultimate",
+            "damage": 77,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 0.625,
+            "hp": [
+              15,
+              0
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "fced6cf7-581b-4658-888b-b4e31a5720e5",
+      "date": "2026-03-22",
+      "friendId": "fc9c5b7f-10c1-4afb-a88a-523eb8e031cf",
+      "friendName": "ダッシュ",
+      "challenged": false,
+      "won": false,
+      "attack": "assault",
+      "defence": "guard",
+      "guess": "me",
+      "myReaction": null,
+      "theirReaction": null,
+      "replay": {
+        "date": "2026-03-22",
+        "opponentName": "ダッシュ",
+        "opponentType": "grass",
+        "opponentTypeName": "くさ",
+        "matchup": "neutral",
+        "won": false,
+        "turns": 4,
+        "maxHp": [
+          138,
+          141
+        ],
+        "log": [
+          {
+            "turn": 1,
+            "side": "pet",
+            "skill": "guard",
+            "skillName": "まもる",
+            "kind": "shield",
+            "damage": 0,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 1,
+            "hp": [
+              138,
+              141
+            ]
+          },
+          {
+            "turn": 1,
+            "side": "boss",
+            "skill": "guard",
+            "skillName": "まもる",
+            "kind": "shield",
+            "damage": 0,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 1,
+            "hp": [
+              138,
+              141
+            ]
+          },
+          {
+            "turn": 2,
+            "side": "pet",
+            "skill": "tide-push",
+            "skillName": "しおのおし",
+            "kind": "attack",
+            "damage": 16,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 0.625,
+            "hp": [
+              138,
+              125
+            ]
+          },
+          {
+            "turn": 2,
+            "side": "boss",
+            "skill": "leaf-cut",
+            "skillName": "はっぱカッター",
+            "kind": "attack",
+            "damage": 23,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 1.6,
+            "hp": [
+              115,
+              125
+            ]
+          },
+          {
+            "turn": 3,
+            "side": "pet",
+            "skill": "tide-push",
+            "skillName": "しおのおし",
+            "kind": "attack",
+            "damage": 30,
+            "heal": 0,
+            "dodged": false,
+            "crit": true,
+            "effectiveness": 0.625,
+            "hp": [
+              119,
+              99
+            ]
+          },
+          {
+            "turn": 3,
+            "side": "boss",
+            "skill": "leaf-cut",
+            "skillName": "はっぱカッター",
+            "kind": "attack",
+            "damage": 25,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 1.6,
+            "hp": [
+              94,
+              99
+            ]
+          },
+          {
+            "turn": 4,
+            "side": "pet",
+            "skill": "tidal-crash",
+            "skillName": "おおなみ",
+            "kind": "ultimate",
+            "damage": 77,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 0.625,
+            "hp": [
+              98,
+              26
+            ]
+          },
+          {
+            "turn": 4,
+            "side": "boss",
+            "skill": "bloom-storm",
+            "skillName": "はなふぶき",
+            "kind": "ultimate",
+            "damage": 110,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 1.6,
+            "hp": [
+              0,
+              26
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "weekGrowth": 28,
+  "news": [
+    {
+      "key": "39c29ec1-2313-4cd8-b297-3752eeec81b6:2026-03-25:capture",
+      "friendId": "39c29ec1-2313-4cd8-b297-3752eeec81b6",
+      "date": "2026-03-25",
+      "text": "わかばをつかまえた！",
+      "kind": "capture",
+      "cheered": true
+    },
+    {
+      "key": "db290153-327c-4128-b5b4-c85fc6d1994c:2026-03-24:capture",
+      "friendId": "db290153-327c-4128-b5b4-c85fc6d1994c",
+      "date": "2026-03-24",
+      "text": "ホリモグをつかまえた！",
+      "kind": "capture",
+      "cheered": false
+    },
+    {
+      "key": "fc9c5b7f-10c1-4afb-a88a-523eb8e031cf:2026-03-23:capture",
+      "friendId": "fc9c5b7f-10c1-4afb-a88a-523eb8e031cf",
+      "date": "2026-03-23",
+      "text": "ボルテイルをつかまえた！",
+      "kind": "capture",
+      "cheered": false
+    },
+    {
+      "key": "39c29ec1-2313-4cd8-b297-3752eeec81b6:2026-03-22:capture",
+      "friendId": "39c29ec1-2313-4cd8-b297-3752eeec81b6",
+      "date": "2026-03-22",
+      "text": "ナックルをつかまえた！",
+      "kind": "capture",
+      "cheered": false
+    }
+  ],
+  "gifts": [
+    {
+      "id": "1f64cd3f-79ec-46de-b852-2d6f8d420a9c",
+      "fromId": "fc9c5b7f-10c1-4afb-a88a-523eb8e031cf",
+      "fromName": "ダッシュ",
+      "date": "2026-03-25",
+      "rare": false
+    },
+    {
+      "id": "8f600ef5-30c7-42db-9640-3e2c6bb9da2d",
+      "fromId": "db290153-327c-4128-b5b4-c85fc6d1994c",
+      "fromName": "モチ",
+      "date": "2026-03-25",
+      "rare": false
+    }
+  ]
+}

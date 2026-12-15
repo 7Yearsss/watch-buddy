@@ -20,6 +20,10 @@ on:
         description: "Also record the effect clips and the tour (slow; has hung hosted runners)"
         type: boolean
         default: false
+      site:
+        description: "The landing page's screens in English, Japanese, Korean and Traditional Chinese"
+        type: boolean
+        default: false
       store:
         description: "Screenshots on the 6.9-inch Pro Max (the size App Store Connect asks for)"
         type: boolean
@@ -47,6 +51,7 @@ jobs:
       ALLSHOTS: ${{ github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[allshots]') }}
       # Screen recordings load the hosted Mac enough that it has hung several times; only when asked for.
       CLIPS: ${{ (github.event_name == 'workflow_dispatch' && inputs.clips) || contains(github.event.head_commit.message, '[clips]') }}
+      SITESHOTS: ${{ github.event_name == 'workflow_dispatch' && inputs.site }}
       # Which iPhone to prefer: a Pro day to day, the Pro Max for the App Store listing.
       PHONE_PREFER: ${{ (github.event_name == 'workflow_dispatch' && inputs.store) && 'Pro Max$' || 'Pro$' }}
     steps:
@@ -113,7 +118,7 @@ jobs:
           | xcbeautify --renderer github-actions
       # Screenshots in phases, each with its own limit and its own upload, so a slow or failed phase keeps the rest.
       - name: Build for the simulators
-        if: env.SHOTS == 'true'
+        if: env.SHOTS == 'true' || env.SITESHOTS == 'true'
         timeout-minutes: 30
         run: apps/apple/scripts/screenshots.sh build
       - name: Phone screenshots
@@ -133,6 +138,14 @@ jobs:
         if: always() && env.SHOTS == 'true'
         uses: actions/upload-artifact@v4
         with: { name: watch, path: apps/apple/build/screenshots/watch, if-no-files-found: ignore }
+      - name: Site screenshots
+        if: always() && env.SITESHOTS == 'true'
+        timeout-minutes: 40
+        run: apps/apple/scripts/screenshots.sh site
+      - name: Upload site screenshots
+        if: always() && env.SITESHOTS == 'true'
+        uses: actions/upload-artifact@v4
+        with: { name: site, path: apps/apple/build/screenshots/site, if-no-files-found: ignore }
       - name: Recordings
         if: always() && env.CLIPS == 'true'
         timeout-minutes: 15

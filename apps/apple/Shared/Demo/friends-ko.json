@@ -1,0 +1,1512 @@
+{
+  "code": "5BCFEU",
+  "defence": "guard",
+  "sparsLeft": 2,
+  "tacticNames": {
+    "assault": "강습",
+    "ambush": "기습",
+    "guard": "수비"
+  },
+  "friends": [
+    {
+      "id": "12c90377-a51c-4fd3-a2f9-15d5e490ae10",
+      "name": "달리",
+      "title": null,
+      "starter": "grass",
+      "stage": "juvenile",
+      "variant": null,
+      "form": null,
+      "types": [
+        "grass"
+      ],
+      "dayNumber": 24,
+      "wins": 4,
+      "losses": 1,
+      "streak": 2,
+      "grudge": 0,
+      "rival": false,
+      "defenceHistory": [
+        "ambush",
+        "ambush"
+      ],
+      "sparredToday": false,
+      "giftedToday": true,
+      "wavedToday": false,
+      "bestCatch": 12,
+      "topper": "leaf",
+      "togetherSteps": 18484,
+      "togetherGoal": 120000,
+      "weekGrowth": 28,
+      "togetherClaimed": false
+    },
+    {
+      "id": "16749fa4-f665-41ca-ba30-ac632c6d56e3",
+      "name": "떡이",
+      "title": null,
+      "starter": "fire",
+      "stage": "juvenile",
+      "variant": null,
+      "form": null,
+      "types": [
+        "fire"
+      ],
+      "dayNumber": 24,
+      "wins": 4,
+      "losses": 1,
+      "streak": 3,
+      "grudge": 0,
+      "rival": false,
+      "defenceHistory": [
+        "assault",
+        "assault",
+        "assault"
+      ],
+      "sparredToday": false,
+      "giftedToday": false,
+      "wavedToday": false,
+      "bestCatch": 7,
+      "topper": null,
+      "togetherSteps": 33558,
+      "togetherGoal": 120000,
+      "weekGrowth": 50,
+      "togetherClaimed": false
+    },
+    {
+      "id": "e4cbc3dc-ec7d-4121-9244-6fe12ef95019",
+      "name": "새근",
+      "title": null,
+      "starter": "grass",
+      "stage": "juvenile",
+      "variant": null,
+      "form": null,
+      "types": [
+        "grass"
+      ],
+      "dayNumber": 24,
+      "wins": 1,
+      "losses": 5,
+      "streak": 1,
+      "grudge": 0,
+      "rival": false,
+      "defenceHistory": [
+        "guard",
+        "guard",
+        "guard"
+      ],
+      "sparredToday": true,
+      "giftedToday": false,
+      "wavedToday": false,
+      "bestCatch": 15,
+      "topper": null,
+      "togetherSteps": 17493,
+      "togetherGoal": 120000,
+      "weekGrowth": 28,
+      "togetherClaimed": false
+    }
+  ],
+  "recent": [
+    {
+      "id": "9736284b-ec1f-4e9d-8349-4d88e65b0eae",
+      "date": "2026-03-25",
+      "friendId": "e4cbc3dc-ec7d-4121-9244-6fe12ef95019",
+      "friendName": "새근",
+      "challenged": true,
+      "won": true,
+      "attack": "guard",
+      "defence": "guard",
+      "guess": null,
+      "myReaction": null,
+      "theirReaction": null,
+      "replay": {
+        "date": "2026-03-25",
+        "opponentName": "새근",
+        "opponentType": "grass",
+        "opponentTypeName": "풀",
+        "matchup": "neutral",
+        "won": true,
+        "turns": 5,
+        "maxHp": [
+          139,
+          141
+        ],
+        "log": [
+          {
+            "turn": 1,
+            "side": "pet",
+            "skill": "guard",
+            "skillName": "방어",
+            "kind": "shield",
+            "damage": 0,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 1,
+            "hp": [
+              139,
+              141
+            ]
+          },
+          {
+            "turn": 1,
+            "side": "boss",
+            "skill": "guard",
+            "skillName": "방어",
+            "kind": "shield",
+            "damage": 0,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 1,
+            "hp": [
+              139,
+              141
+            ]
+          },
+          {
+            "turn": 2,
+            "side": "pet",
+            "skill": "tide-push",
+            "skillName": "조류 밀치기",
+            "kind": "attack",
+            "damage": 23,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 0.625,
+            "hp": [
+              139,
+              118
+            ]
+          },
+          {
+            "turn": 2,
+            "side": "boss",
+            "skill": "leaf-cut",
+            "skillName": "잎날 가르기",
+            "kind": "attack",
+            "damage": 0,
+            "heal": 0,
+            "dodged": true,
+            "crit": false,
+            "effectiveness": 1.6,
+            "hp": [
+              139,
+              118
+            ]
+          },
+          {
+            "turn": 3,
+            "side": "boss",
+            "skill": "leaf-cut",
+            "skillName": "잎날 가르기",
+            "kind": "attack",
+            "damage": 21,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 1.6,
+            "hp": [
+              118,
+              122
+            ]
+          },
+          {
+            "turn": 3,
+            "side": "pet",
+            "skill": "tide-push",
+            "skillName": "조류 밀치기",
+            "kind": "attack",
+            "damage": 26,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 0.625,
+            "hp": [
+              118,
+              96
+            ]
+          },
+          {
+            "turn": 4,
+            "side": "boss",
+            "skill": "bloom-storm",
+            "skillName": "꽃보라",
+            "kind": "ultimate",
+            "damage": 53,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 1.6,
+            "hp": [
+              69,
+              100
+            ]
+          },
+          {
+            "turn": 4,
+            "side": "pet",
+            "skill": "tidal-crash",
+            "skillName": "해일 충돌",
+            "kind": "ultimate",
+            "damage": 68,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 0.625,
+            "hp": [
+              69,
+              32
+            ]
+          },
+          {
+            "turn": 5,
+            "side": "pet",
+            "skill": "tide-push",
+            "skillName": "조류 밀치기",
+            "kind": "attack",
+            "damage": 41,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 0.625,
+            "hp": [
+              73,
+              0
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "1789ae25-599b-4b7f-8658-dad2bd01661d",
+      "date": "2026-03-25",
+      "friendId": "12c90377-a51c-4fd3-a2f9-15d5e490ae10",
+      "friendName": "달리",
+      "challenged": false,
+      "won": true,
+      "attack": "assault",
+      "defence": "guard",
+      "guess": "me",
+      "myReaction": null,
+      "theirReaction": null,
+      "replay": {
+        "date": "2026-03-25",
+        "opponentName": "달리",
+        "opponentType": "grass",
+        "opponentTypeName": "풀",
+        "matchup": "neutral",
+        "won": true,
+        "turns": 6,
+        "maxHp": [
+          140,
+          143
+        ],
+        "log": [
+          {
+            "turn": 1,
+            "side": "pet",
+            "skill": "guard",
+            "skillName": "방어",
+            "kind": "shield",
+            "damage": 0,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 1,
+            "hp": [
+              140,
+              143
+            ]
+          },
+          {
+            "turn": 1,
+            "side": "boss",
+            "skill": "guard",
+            "skillName": "방어",
+            "kind": "shield",
+            "damage": 0,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 1,
+            "hp": [
+              140,
+              143
+            ]
+          },
+          {
+            "turn": 2,
+            "side": "pet",
+            "skill": "tide-push",
+            "skillName": "조류 밀치기",
+            "kind": "attack",
+            "damage": 17,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 0.625,
+            "hp": [
+              140,
+              126
+            ]
+          },
+          {
+            "turn": 2,
+            "side": "boss",
+            "skill": "leaf-cut",
+            "skillName": "잎날 가르기",
+            "kind": "attack",
+            "damage": 0,
+            "heal": 0,
+            "dodged": true,
+            "crit": false,
+            "effectiveness": 1.6,
+            "hp": [
+              140,
+              126
+            ]
+          },
+          {
+            "turn": 3,
+            "side": "pet",
+            "skill": "tide-push",
+            "skillName": "조류 밀치기",
+            "kind": "attack",
+            "damage": 0,
+            "heal": 0,
+            "dodged": true,
+            "crit": false,
+            "effectiveness": 0.625,
+            "hp": [
+              140,
+              130
+            ]
+          },
+          {
+            "turn": 3,
+            "side": "boss",
+            "skill": "leaf-cut",
+            "skillName": "잎날 가르기",
+            "kind": "attack",
+            "damage": 29,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 1.6,
+            "hp": [
+              111,
+              130
+            ]
+          },
+          {
+            "turn": 4,
+            "side": "pet",
+            "skill": "tide-push",
+            "skillName": "조류 밀치기",
+            "kind": "attack",
+            "damage": 23,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 0.625,
+            "hp": [
+              115,
+              111
+            ]
+          },
+          {
+            "turn": 4,
+            "side": "boss",
+            "skill": "bloom-storm",
+            "skillName": "꽃보라",
+            "kind": "ultimate",
+            "damage": 47,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 1.6,
+            "hp": [
+              68,
+              111
+            ]
+          },
+          {
+            "turn": 5,
+            "side": "pet",
+            "skill": "tidal-crash",
+            "skillName": "해일 충돌",
+            "kind": "ultimate",
+            "damage": 86,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 0.625,
+            "hp": [
+              72,
+              29
+            ]
+          },
+          {
+            "turn": 5,
+            "side": "boss",
+            "skill": "leaf-cut",
+            "skillName": "잎날 가르기",
+            "kind": "attack",
+            "damage": 0,
+            "heal": 0,
+            "dodged": true,
+            "crit": false,
+            "effectiveness": 1.6,
+            "hp": [
+              72,
+              29
+            ]
+          },
+          {
+            "turn": 6,
+            "side": "pet",
+            "skill": "tide-push",
+            "skillName": "조류 밀치기",
+            "kind": "attack",
+            "damage": 36,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 0.625,
+            "hp": [
+              76,
+              0
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "795661fb-0ae7-47d8-8b9d-2bf5449fb701",
+      "date": "2026-03-24",
+      "friendId": "16749fa4-f665-41ca-ba30-ac632c6d56e3",
+      "friendName": "떡이",
+      "challenged": true,
+      "won": true,
+      "attack": "ambush",
+      "defence": "assault",
+      "guess": "them",
+      "myReaction": null,
+      "theirReaction": null,
+      "replay": {
+        "date": "2026-03-24",
+        "opponentName": "떡이",
+        "opponentType": "fire",
+        "opponentTypeName": "불꽃",
+        "matchup": "neutral",
+        "won": true,
+        "turns": 4,
+        "maxHp": [
+          144,
+          135
+        ],
+        "log": [
+          {
+            "turn": 1,
+            "side": "boss",
+            "skill": "guard",
+            "skillName": "방어",
+            "kind": "shield",
+            "damage": 0,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 1,
+            "hp": [
+              144,
+              135
+            ]
+          },
+          {
+            "turn": 1,
+            "side": "pet",
+            "skill": "guard",
+            "skillName": "방어",
+            "kind": "shield",
+            "damage": 0,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 1,
+            "hp": [
+              144,
+              135
+            ]
+          },
+          {
+            "turn": 2,
+            "side": "boss",
+            "skill": "ember-bite",
+            "skillName": "불씨 깨물기",
+            "kind": "attack",
+            "damage": 26,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 0.625,
+            "hp": [
+              118,
+              135
+            ]
+          },
+          {
+            "turn": 2,
+            "side": "pet",
+            "skill": "tide-push",
+            "skillName": "조류 밀치기",
+            "kind": "attack",
+            "damage": 29,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 1.6,
+            "hp": [
+              118,
+              106
+            ]
+          },
+          {
+            "turn": 3,
+            "side": "boss",
+            "skill": "ember-bite",
+            "skillName": "불씨 깨물기",
+            "kind": "attack",
+            "damage": 22,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 0.625,
+            "hp": [
+              100,
+              110
+            ]
+          },
+          {
+            "turn": 3,
+            "side": "pet",
+            "skill": "tide-push",
+            "skillName": "조류 밀치기",
+            "kind": "attack",
+            "damage": 24,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 1.6,
+            "hp": [
+              100,
+              86
+            ]
+          },
+          {
+            "turn": 4,
+            "side": "boss",
+            "skill": "blaze-burst",
+            "skillName": "불꽃 폭발",
+            "kind": "ultimate",
+            "damage": 97,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 0.625,
+            "hp": [
+              7,
+              90
+            ]
+          },
+          {
+            "turn": 4,
+            "side": "pet",
+            "skill": "tidal-crash",
+            "skillName": "해일 충돌",
+            "kind": "ultimate",
+            "damage": 104,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 1.6,
+            "hp": [
+              7,
+              0
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "f624ca76-7fae-46fe-8800-26e0add174a8",
+      "date": "2026-03-24",
+      "friendId": "e4cbc3dc-ec7d-4121-9244-6fe12ef95019",
+      "friendName": "새근",
+      "challenged": false,
+      "won": false,
+      "attack": "guard",
+      "defence": "guard",
+      "guess": null,
+      "myReaction": null,
+      "theirReaction": null,
+      "replay": {
+        "date": "2026-03-24",
+        "opponentName": "새근",
+        "opponentType": "grass",
+        "opponentTypeName": "풀",
+        "matchup": "neutral",
+        "won": false,
+        "turns": 5,
+        "maxHp": [
+          138,
+          141
+        ],
+        "log": [
+          {
+            "turn": 1,
+            "side": "pet",
+            "skill": "guard",
+            "skillName": "방어",
+            "kind": "shield",
+            "damage": 0,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 1,
+            "hp": [
+              138,
+              141
+            ]
+          },
+          {
+            "turn": 1,
+            "side": "boss",
+            "skill": "guard",
+            "skillName": "방어",
+            "kind": "shield",
+            "damage": 0,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 1,
+            "hp": [
+              138,
+              141
+            ]
+          },
+          {
+            "turn": 2,
+            "side": "boss",
+            "skill": "leaf-cut",
+            "skillName": "잎날 가르기",
+            "kind": "attack",
+            "damage": 25,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 1.6,
+            "hp": [
+              113,
+              141
+            ]
+          },
+          {
+            "turn": 2,
+            "side": "pet",
+            "skill": "tide-push",
+            "skillName": "조류 밀치기",
+            "kind": "attack",
+            "damage": 19,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 0.625,
+            "hp": [
+              113,
+              122
+            ]
+          },
+          {
+            "turn": 3,
+            "side": "pet",
+            "skill": "tide-push",
+            "skillName": "조류 밀치기",
+            "kind": "attack",
+            "damage": 0,
+            "heal": 0,
+            "dodged": true,
+            "crit": false,
+            "effectiveness": 0.625,
+            "hp": [
+              117,
+              126
+            ]
+          },
+          {
+            "turn": 3,
+            "side": "boss",
+            "skill": "leaf-cut",
+            "skillName": "잎날 가르기",
+            "kind": "attack",
+            "damage": 21,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 1.6,
+            "hp": [
+              96,
+              126
+            ]
+          },
+          {
+            "turn": 4,
+            "side": "boss",
+            "skill": "leaf-cut",
+            "skillName": "잎날 가르기",
+            "kind": "attack",
+            "damage": 60,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 1.6,
+            "hp": [
+              40,
+              130
+            ]
+          },
+          {
+            "turn": 4,
+            "side": "pet",
+            "skill": "tidal-crash",
+            "skillName": "해일 충돌",
+            "kind": "ultimate",
+            "damage": 0,
+            "heal": 0,
+            "dodged": true,
+            "crit": false,
+            "effectiveness": 0.625,
+            "hp": [
+              40,
+              130
+            ]
+          },
+          {
+            "turn": 5,
+            "side": "pet",
+            "skill": "tide-push",
+            "skillName": "조류 밀치기",
+            "kind": "attack",
+            "damage": 14,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 0.625,
+            "hp": [
+              44,
+              120
+            ]
+          },
+          {
+            "turn": 5,
+            "side": "boss",
+            "skill": "bloom-storm",
+            "skillName": "꽃보라",
+            "kind": "ultimate",
+            "damage": 118,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 1.6,
+            "hp": [
+              0,
+              120
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "a385e512-4ca3-4b88-ade5-52c1297ab84d",
+      "date": "2026-03-23",
+      "friendId": "12c90377-a51c-4fd3-a2f9-15d5e490ae10",
+      "friendName": "달리",
+      "challenged": true,
+      "won": true,
+      "attack": "assault",
+      "defence": "ambush",
+      "guess": "me",
+      "myReaction": null,
+      "theirReaction": null,
+      "replay": {
+        "date": "2026-03-23",
+        "opponentName": "달리",
+        "opponentType": "grass",
+        "opponentTypeName": "풀",
+        "matchup": "neutral",
+        "won": true,
+        "turns": 4,
+        "maxHp": [
+          138,
+          141
+        ],
+        "log": [
+          {
+            "turn": 1,
+            "side": "pet",
+            "skill": "guard",
+            "skillName": "방어",
+            "kind": "shield",
+            "damage": 0,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 1,
+            "hp": [
+              138,
+              141
+            ]
+          },
+          {
+            "turn": 1,
+            "side": "boss",
+            "skill": "guard",
+            "skillName": "방어",
+            "kind": "shield",
+            "damage": 0,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 1,
+            "hp": [
+              138,
+              141
+            ]
+          },
+          {
+            "turn": 2,
+            "side": "pet",
+            "skill": "tide-push",
+            "skillName": "조류 밀치기",
+            "kind": "attack",
+            "damage": 35,
+            "heal": 0,
+            "dodged": false,
+            "crit": true,
+            "effectiveness": 0.625,
+            "hp": [
+              138,
+              106
+            ]
+          },
+          {
+            "turn": 2,
+            "side": "boss",
+            "skill": "leaf-cut",
+            "skillName": "잎날 가르기",
+            "kind": "attack",
+            "damage": 28,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 1.6,
+            "hp": [
+              110,
+              106
+            ]
+          },
+          {
+            "turn": 3,
+            "side": "pet",
+            "skill": "tide-push",
+            "skillName": "조류 밀치기",
+            "kind": "attack",
+            "damage": 22,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 0.625,
+            "hp": [
+              114,
+              88
+            ]
+          },
+          {
+            "turn": 3,
+            "side": "boss",
+            "skill": "leaf-cut",
+            "skillName": "잎날 가르기",
+            "kind": "attack",
+            "damage": 19,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 1.6,
+            "hp": [
+              95,
+              88
+            ]
+          },
+          {
+            "turn": 4,
+            "side": "pet",
+            "skill": "tidal-crash",
+            "skillName": "해일 충돌",
+            "kind": "ultimate",
+            "damage": 96,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 0.625,
+            "hp": [
+              99,
+              0
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "c59a28d5-7f08-46d6-bb46-525420a75268",
+      "date": "2026-03-23",
+      "friendId": "16749fa4-f665-41ca-ba30-ac632c6d56e3",
+      "friendName": "떡이",
+      "challenged": false,
+      "won": true,
+      "attack": "ambush",
+      "defence": "guard",
+      "guess": "them",
+      "myReaction": null,
+      "theirReaction": null,
+      "replay": {
+        "date": "2026-03-23",
+        "opponentName": "떡이",
+        "opponentType": "fire",
+        "opponentTypeName": "불꽃",
+        "matchup": "neutral",
+        "won": true,
+        "turns": 4,
+        "maxHp": [
+          143,
+          134
+        ],
+        "log": [
+          {
+            "turn": 1,
+            "side": "boss",
+            "skill": "guard",
+            "skillName": "방어",
+            "kind": "shield",
+            "damage": 0,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 1,
+            "hp": [
+              143,
+              134
+            ]
+          },
+          {
+            "turn": 1,
+            "side": "pet",
+            "skill": "guard",
+            "skillName": "방어",
+            "kind": "shield",
+            "damage": 0,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 1,
+            "hp": [
+              143,
+              134
+            ]
+          },
+          {
+            "turn": 2,
+            "side": "boss",
+            "skill": "ember-bite",
+            "skillName": "불씨 깨물기",
+            "kind": "attack",
+            "damage": 29,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 0.625,
+            "hp": [
+              114,
+              134
+            ]
+          },
+          {
+            "turn": 2,
+            "side": "pet",
+            "skill": "tide-push",
+            "skillName": "조류 밀치기",
+            "kind": "attack",
+            "damage": 38,
+            "heal": 0,
+            "dodged": false,
+            "crit": true,
+            "effectiveness": 1.6,
+            "hp": [
+              114,
+              96
+            ]
+          },
+          {
+            "turn": 3,
+            "side": "boss",
+            "skill": "ember-bite",
+            "skillName": "불씨 깨물기",
+            "kind": "attack",
+            "damage": 22,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 0.625,
+            "hp": [
+              96,
+              100
+            ]
+          },
+          {
+            "turn": 3,
+            "side": "pet",
+            "skill": "tide-push",
+            "skillName": "조류 밀치기",
+            "kind": "attack",
+            "damage": 44,
+            "heal": 0,
+            "dodged": false,
+            "crit": true,
+            "effectiveness": 1.6,
+            "hp": [
+              96,
+              56
+            ]
+          },
+          {
+            "turn": 4,
+            "side": "boss",
+            "skill": "blaze-burst",
+            "skillName": "불꽃 폭발",
+            "kind": "ultimate",
+            "damage": 99,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 0.625,
+            "hp": [
+              1,
+              60
+            ]
+          },
+          {
+            "turn": 4,
+            "side": "pet",
+            "skill": "tidal-crash",
+            "skillName": "해일 충돌",
+            "kind": "ultimate",
+            "damage": 84,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 1.6,
+            "hp": [
+              1,
+              0
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "8517c8c3-b4be-45c7-b1d2-d34922f433df",
+      "date": "2026-03-22",
+      "friendId": "e4cbc3dc-ec7d-4121-9244-6fe12ef95019",
+      "friendName": "새근",
+      "challenged": true,
+      "won": false,
+      "attack": "guard",
+      "defence": "guard",
+      "guess": null,
+      "myReaction": null,
+      "theirReaction": null,
+      "replay": {
+        "date": "2026-03-22",
+        "opponentName": "새근",
+        "opponentType": "grass",
+        "opponentTypeName": "풀",
+        "matchup": "neutral",
+        "won": false,
+        "turns": 5,
+        "maxHp": [
+          137,
+          139
+        ],
+        "log": [
+          {
+            "turn": 1,
+            "side": "boss",
+            "skill": "guard",
+            "skillName": "방어",
+            "kind": "shield",
+            "damage": 0,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 1,
+            "hp": [
+              137,
+              139
+            ]
+          },
+          {
+            "turn": 1,
+            "side": "pet",
+            "skill": "guard",
+            "skillName": "방어",
+            "kind": "shield",
+            "damage": 0,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 1,
+            "hp": [
+              137,
+              139
+            ]
+          },
+          {
+            "turn": 2,
+            "side": "pet",
+            "skill": "tide-push",
+            "skillName": "조류 밀치기",
+            "kind": "attack",
+            "damage": 0,
+            "heal": 0,
+            "dodged": true,
+            "crit": false,
+            "effectiveness": 0.625,
+            "hp": [
+              137,
+              139
+            ]
+          },
+          {
+            "turn": 2,
+            "side": "boss",
+            "skill": "leaf-cut",
+            "skillName": "잎날 가르기",
+            "kind": "attack",
+            "damage": 26,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 1.6,
+            "hp": [
+              111,
+              139
+            ]
+          },
+          {
+            "turn": 3,
+            "side": "boss",
+            "skill": "leaf-cut",
+            "skillName": "잎날 가르기",
+            "kind": "attack",
+            "damage": 24,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 1.6,
+            "hp": [
+              91,
+              139
+            ]
+          },
+          {
+            "turn": 3,
+            "side": "pet",
+            "skill": "tide-push",
+            "skillName": "조류 밀치기",
+            "kind": "attack",
+            "damage": 21,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 0.625,
+            "hp": [
+              91,
+              118
+            ]
+          },
+          {
+            "turn": 4,
+            "side": "pet",
+            "skill": "tidal-crash",
+            "skillName": "해일 충돌",
+            "kind": "ultimate",
+            "damage": 55,
+            "heal": 0,
+            "dodged": false,
+            "crit": true,
+            "effectiveness": 0.625,
+            "hp": [
+              95,
+              67
+            ]
+          },
+          {
+            "turn": 4,
+            "side": "boss",
+            "skill": "bloom-storm",
+            "skillName": "꽃보라",
+            "kind": "ultimate",
+            "damage": 91,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 1.6,
+            "hp": [
+              4,
+              67
+            ]
+          },
+          {
+            "turn": 5,
+            "side": "pet",
+            "skill": "tide-push",
+            "skillName": "조류 밀치기",
+            "kind": "attack",
+            "damage": 35,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 0.625,
+            "hp": [
+              8,
+              36
+            ]
+          },
+          {
+            "turn": 5,
+            "side": "boss",
+            "skill": "leaf-cut",
+            "skillName": "잎날 가르기",
+            "kind": "attack",
+            "damage": 59,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 1.6,
+            "hp": [
+              0,
+              36
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "c81963f1-cda5-4d0a-be62-e14e0db6ce52",
+      "date": "2026-03-22",
+      "friendId": "12c90377-a51c-4fd3-a2f9-15d5e490ae10",
+      "friendName": "달리",
+      "challenged": false,
+      "won": false,
+      "attack": "assault",
+      "defence": "guard",
+      "guess": "me",
+      "myReaction": null,
+      "theirReaction": null,
+      "replay": {
+        "date": "2026-03-22",
+        "opponentName": "달리",
+        "opponentType": "grass",
+        "opponentTypeName": "풀",
+        "matchup": "neutral",
+        "won": false,
+        "turns": 4,
+        "maxHp": [
+          138,
+          141
+        ],
+        "log": [
+          {
+            "turn": 1,
+            "side": "pet",
+            "skill": "guard",
+            "skillName": "방어",
+            "kind": "shield",
+            "damage": 0,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 1,
+            "hp": [
+              138,
+              141
+            ]
+          },
+          {
+            "turn": 1,
+            "side": "boss",
+            "skill": "guard",
+            "skillName": "방어",
+            "kind": "shield",
+            "damage": 0,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 1,
+            "hp": [
+              138,
+              141
+            ]
+          },
+          {
+            "turn": 2,
+            "side": "pet",
+            "skill": "tide-push",
+            "skillName": "조류 밀치기",
+            "kind": "attack",
+            "damage": 21,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 0.625,
+            "hp": [
+              138,
+              120
+            ]
+          },
+          {
+            "turn": 2,
+            "side": "boss",
+            "skill": "leaf-cut",
+            "skillName": "잎날 가르기",
+            "kind": "attack",
+            "damage": 28,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 1.6,
+            "hp": [
+              110,
+              120
+            ]
+          },
+          {
+            "turn": 3,
+            "side": "pet",
+            "skill": "tide-push",
+            "skillName": "조류 밀치기",
+            "kind": "attack",
+            "damage": 18,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 0.625,
+            "hp": [
+              114,
+              106
+            ]
+          },
+          {
+            "turn": 3,
+            "side": "boss",
+            "skill": "leaf-cut",
+            "skillName": "잎날 가르기",
+            "kind": "attack",
+            "damage": 33,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 1.6,
+            "hp": [
+              81,
+              106
+            ]
+          },
+          {
+            "turn": 4,
+            "side": "pet",
+            "skill": "tidal-crash",
+            "skillName": "해일 충돌",
+            "kind": "ultimate",
+            "damage": 90,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 0.625,
+            "hp": [
+              85,
+              20
+            ]
+          },
+          {
+            "turn": 4,
+            "side": "boss",
+            "skill": "bloom-storm",
+            "skillName": "꽃보라",
+            "kind": "ultimate",
+            "damage": 103,
+            "heal": 0,
+            "dodged": false,
+            "crit": false,
+            "effectiveness": 1.6,
+            "hp": [
+              0,
+              20
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "weekGrowth": 28,
+  "news": [
+    {
+      "key": "16749fa4-f665-41ca-ba30-ac632c6d56e3:2026-03-24:capture",
+      "friendId": "16749fa4-f665-41ca-ba30-ac632c6d56e3",
+      "date": "2026-03-24",
+      "text": "불꽃이을(를) 잡았어요!",
+      "kind": "capture",
+      "cheered": true
+    },
+    {
+      "key": "12c90377-a51c-4fd3-a2f9-15d5e490ae10:2026-03-22:capture",
+      "friendId": "12c90377-a51c-4fd3-a2f9-15d5e490ae10",
+      "date": "2026-03-22",
+      "text": "늙은 용을(를) 잡았어요!",
+      "kind": "capture",
+      "cheered": false
+    },
+    {
+      "key": "16749fa4-f665-41ca-ba30-ac632c6d56e3:2026-03-22:capture",
+      "friendId": "16749fa4-f665-41ca-ba30-ac632c6d56e3",
+      "date": "2026-03-22",
+      "text": "어둑이을(를) 잡았어요!",
+      "kind": "capture",
+      "cheered": false
+    }
+  ],
+  "gifts": [
+    {
+      "id": "84f5ea50-0bb1-43d2-8a93-53b38273c106",
+      "fromId": "12c90377-a51c-4fd3-a2f9-15d5e490ae10",
+      "fromName": "달리",
+      "date": "2026-03-25",
+      "rare": false
+    },
+    {
+      "id": "00349ea3-1b61-4ff0-83fa-1044b8723933",
+      "fromId": "16749fa4-f665-41ca-ba30-ac632c6d56e3",
+      "fromName": "떡이",
+      "date": "2026-03-25",
+      "rare": false
+    }
+  ]
+}

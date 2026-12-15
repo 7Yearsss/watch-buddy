@@ -163,9 +163,8 @@ final class AppModel {
         if !demo { WatchLink.shared.activate() }
     }
 
-    var language: String {
-        Locale.preferredLanguages.first?.hasPrefix("zh") == true ? "zh" : "en"
-    }
+    /// The demo files' language (Shared/Demo/<kind>-<language>.json): the one the app is showing.
+    var language: String { DemoLanguage.current }
 
     func start() async {
         if demo {

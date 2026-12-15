@@ -188,6 +188,39 @@ do_watch() {
   done
 }
 
+# The landing page's screens (apps/site/public/app) in each language the app speaks besides Chinese, which the phone
+# and watch phases already take: five phone screens and five watch screens each.
+do_site() {
+  out="$here/build/screenshots/site"
+  rm -rf "$out" && mkdir -p "$out"
+  exec > >(tee -a "$out/log.txt") 2>&1
+  note "site screenshots"
+  only "$udid"
+  install "$udid" "$app"
+  ensure "$udid"
+  limit 30 xcrun simctl get_app_container "$udid" "$bundle" >/dev/null 2>&1 || install "$udid" "$app"
+  limit 60 xcrun simctl launch "$udid" "$bundle" -demo YES -screen pet >/dev/null || true
+  sleep 12
+  limit 60 xcrun simctl status_bar "$udid" override --time "9:41" --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3 || true
+  local lang
+  for lang in en ja ko zh-Hant; do
+    suffix="-1" shot "$out" "$lang" light story -storyPage 1
+    for screen in today-cake today data battle; do shot "$out" "$lang" light "$screen"; done
+  done
+  has_watch || { echo "No watch simulator found"; return; }
+  only "$wudid"
+  install "$wudid" "$watchapp"
+  for lang in en ja ko zh-Hant; do
+    for screen in morning wish cheer boss dimmed; do
+      limit 20 xcrun simctl terminate "$wudid" "$bundle.watchkitapp" 2>/dev/null || true
+      limit 60 xcrun simctl launch "$wudid" "$bundle.watchkitapp" -demo YES -screen "$screen" -AppleLanguages "($lang)" -AppleLocale "$lang" >/dev/null || true
+      sleep 4
+      limit 30 xcrun simctl io "$wudid" screenshot --type=png "$out/watch-$lang-$screen.png" >/dev/null 2>&1 || true
+      echo "  watch $lang $screen"
+    done
+  done
+}
+
 # A short recording; a warm-up run first so shaders and particle textures are compiled and it doesn't start white.
 clip() { # out device bundle name seconds [args...]
   local out=$1 dev=$2 bid=$3 name=$4 secs=$5; shift 5
@@ -252,6 +285,7 @@ case "$phase" in
   phone) do_phone ;;
   watch) do_watch ;;
   clips) do_clips ;;
+  site) do_site ;;
   all) do_build; do_phone; do_watch; do_clips ;;
-  *) echo "usage: $0 [build|phone|watch|clips]"; exit 2 ;;
+  *) echo "usage: $0 [build|phone|watch|clips|site]"; exit 2 ;;
 esac

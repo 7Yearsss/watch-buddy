@@ -1,0 +1,4349 @@
+{
+  "today": "2026-03-25",
+  "dayNumber": 24,
+  "locale": "ko",
+  "pet": {
+    "id": "68040745-2769-4daa-bbba-890df88e681a",
+    "starter": "water",
+    "personality": "gentle",
+    "hatchRarity": "uncommon",
+    "rarity": "uncommon",
+    "rarityUpgrades": [],
+    "cosmetics": {
+      "accessory": "leaf-cap"
+    },
+    "activeDays": 4,
+    "shiny": false,
+    "stage": "juvenile",
+    "hatchedOn": "2026-03-01",
+    "stageStartedOn": "2026-03-15",
+    "progress": 146.83555370617978,
+    "totalGrowth": 356.35584228929906,
+    "statGrowth": {
+      "hp": 68.32795426246834,
+      "recovery": 69,
+      "attack": 55,
+      "speed": 64.58331111111112,
+      "defense": 46.05714285714286
+    },
+    "skillStars": {
+      "tide-push": 2
+    }
+  },
+  "evolution": {
+    "stage": "juvenile",
+    "nextStage": "adult",
+    "progress": 146.83555370617978,
+    "threshold": 850,
+    "daysInStage": 9,
+    "minDays": 40,
+    "barFull": false,
+    "ready": false,
+    "options": [
+      {
+        "variant": "pure",
+        "met": true,
+        "gaps": [],
+        "earnsRarityUpgrade": false,
+        "progress": 1,
+        "feeds": []
+      },
+      {
+        "variant": "flying",
+        "met": false,
+        "gaps": [
+          {
+            "kind": "below",
+            "type": "flying",
+            "current": 0.17149999999999999,
+            "required": 0.6
+          }
+        ],
+        "earnsRarityUpgrade": false,
+        "progress": 0.28583333333333333,
+        "feeds": [
+          {
+            "key": "cardio",
+            "progress": 0.245
+          },
+          {
+            "key": "distance",
+            "progress": 0
+          }
+        ]
+      },
+      {
+        "variant": "fighting",
+        "met": false,
+        "gaps": [
+          {
+            "kind": "below",
+            "type": "fighting",
+            "current": 0,
+            "required": 0.6
+          }
+        ],
+        "earnsRarityUpgrade": false,
+        "progress": 0,
+        "feeds": [
+          {
+            "key": "strength",
+            "progress": 0
+          }
+        ]
+      },
+      {
+        "variant": "ground",
+        "met": false,
+        "gaps": [
+          {
+            "kind": "below",
+            "type": "ground",
+            "current": 0.4900000000000001,
+            "required": 0.6
+          }
+        ],
+        "earnsRarityUpgrade": false,
+        "progress": 0.8166666666666669,
+        "feeds": [
+          {
+            "key": "activeDays",
+            "progress": 0.28
+          },
+          {
+            "key": "floors",
+            "progress": 0.805
+          }
+        ]
+      },
+      {
+        "variant": "dragon",
+        "met": false,
+        "earnsRarityUpgrade": false,
+        "gaps": [
+          {
+            "kind": "dragon",
+            "strongTypes": [],
+            "requiredTypes": 4,
+            "strongExercise": 0,
+            "requiredExercise": 2
+          }
+        ],
+        "progress": 0.4771274038461538,
+        "feeds": [
+          {
+            "key": "steps",
+            "progress": 0.47118269230769233
+          },
+          {
+            "key": "stand",
+            "progress": 0.7884615384615384
+          },
+          {
+            "key": "activeDays",
+            "progress": 0.3230769230769231
+          },
+          {
+            "key": "floors",
+            "progress": 0.8307692307692308
+          },
+          {
+            "key": "activeEnergy",
+            "progress": 0.6021538461538462
+          },
+          {
+            "key": "vigorous",
+            "progress": 0
+          },
+          {
+            "key": "cardio",
+            "progress": 0.37692307692307686
+          },
+          {
+            "key": "distance",
+            "progress": 0
+          }
+        ]
+      }
+    ],
+    "auto": null,
+    "earnsRarityUpgrade": false,
+    "rarityProgress": 0.8166666666666669
+  },
+  "condition": 1.1213916506471595,
+  "card": {
+    "date": "2026-03-25",
+    "night": {
+      "icon": "none",
+      "text": "워치는 충전 중이었지만 푹 잤어요"
+    },
+    "highlights": [
+      "평소보다 훨씬 많이 걸었어요 → 체력 +4",
+      "평소보다 유산소 운동이 많았어요 → 속도 ↑"
+    ],
+    "headline": "평소보다 훨씬 많이 걸었어요 → 체력 +4",
+    "gain": 20,
+    "levelFrom": 18,
+    "levelTo": 19,
+    "from": 0.14913275126106676,
+    "to": 0.17274771024256444,
+    "surprise": {
+      "kind": "capture",
+      "label": "야생 몬스터",
+      "text": "두더지를 잡았어요!",
+      "short": "두더지를 잡았어요!",
+      "species": "dunemole"
+    },
+    "extras": [
+      {
+        "text": "소원 「몸을 움직여요」을 이뤄 줬네요! 성장 +6",
+        "good": true
+      },
+      {
+        "text": "물 타입 몬스터가 늘었어요",
+        "good": true
+      }
+    ],
+    "wish": {
+      "label": "더 걸어요",
+      "text": "오늘은 밖에 더 나가고 싶어요. 4,200걸음까지 갈 수 있을까요?",
+      "short": "오늘 4,200걸음"
+    },
+    "expedition": {
+      "place": "wind-hill",
+      "placeName": "바람 언덕",
+      "item": "kite-string",
+      "itemName": "연줄",
+      "tier": 2,
+      "minutes": 35,
+      "line": "바람 언덕의 바람에 이렇게 멀리 날려 왔어요!"
+    }
+  },
+  "display": {
+    "starter": "water",
+    "types": [
+      "water"
+    ],
+    "typeNames": [
+      "물"
+    ],
+    "stage": "juvenile",
+    "stageName": "어린",
+    "adultVariant": null,
+    "variantName": null,
+    "adultForm": null,
+    "formName": null,
+    "rarity": "uncommon",
+    "rarityName": "희귀",
+    "rarityStars": 2,
+    "personality": "gentle",
+    "personalityName": "온화",
+    "shiny": false,
+    "hatchedOn": "2026-03-01",
+    "activeDays": 4,
+    "stats": [
+      {
+        "id": "hp",
+        "name": "체력",
+        "value": 74
+      },
+      {
+        "id": "recovery",
+        "name": "회복",
+        "value": 71
+      },
+      {
+        "id": "attack",
+        "name": "공격",
+        "value": 62
+      },
+      {
+        "id": "speed",
+        "name": "속도",
+        "value": 60
+      },
+      {
+        "id": "defense",
+        "name": "방어",
+        "value": 58
+      }
+    ],
+    "level": {
+      "value": 19,
+      "into": 0,
+      "need": 41
+    },
+    "power": {
+      "value": 424,
+      "gain": 4,
+      "parts": [
+        {
+          "id": "hp",
+          "n": 1
+        },
+        {
+          "id": "recovery",
+          "n": 1
+        },
+        {
+          "id": "attack",
+          "n": 1
+        },
+        {
+          "id": "speed",
+          "n": 1
+        }
+      ]
+    },
+    "evolution": {
+      "nextStage": "adult",
+      "nextStageName": "성체",
+      "progress": 0.17274771024256444,
+      "points": 147,
+      "threshold": 850,
+      "rarityProgress": 0.8166666666666669,
+      "barFull": false,
+      "ready": false,
+      "daysInStage": 9,
+      "minDays": 40,
+      "eta": {
+        "days": 45,
+        "by": "points",
+        "avgGain": 16
+      },
+      "adultEta": 45,
+      "todayGain": 20,
+      "target": null,
+      "options": [
+        {
+          "variant": "pure",
+          "name": "순수",
+          "met": true,
+          "raisesRarity": false,
+          "forms": [
+            {
+              "id": "leafcat",
+              "name": "새싹냥"
+            },
+            {
+              "id": "capybara",
+              "name": "카피바라"
+            },
+            {
+              "id": "squirrel",
+              "name": "붉은다람"
+            }
+          ],
+          "progress": 1,
+          "feeds": []
+        },
+        {
+          "variant": "flying",
+          "name": "비행",
+          "met": false,
+          "raisesRarity": false,
+          "forms": [
+            {
+              "id": "tit",
+              "name": "박새"
+            },
+            {
+              "id": "owl",
+              "name": "흰올빼미"
+            },
+            {
+              "id": "moth",
+              "name": "얼음나방"
+            }
+          ],
+          "progress": 0.28583333333333333,
+          "feeds": [
+            {
+              "key": "cardio",
+              "progress": 0.245
+            },
+            {
+              "key": "distance",
+              "progress": 0
+            }
+          ]
+        },
+        {
+          "variant": "fighting",
+          "name": "격투",
+          "met": false,
+          "raisesRarity": false,
+          "forms": [
+            {
+              "id": "bear",
+              "name": "바위곰"
+            },
+            {
+              "id": "badger",
+              "name": "오소리"
+            },
+            {
+              "id": "ringtail",
+              "name": "링테일"
+            }
+          ],
+          "progress": 0,
+          "feeds": [
+            {
+              "key": "strength",
+              "progress": 0
+            }
+          ]
+        },
+        {
+          "variant": "ground",
+          "name": "땅",
+          "met": false,
+          "raisesRarity": false,
+          "forms": [
+            {
+              "id": "rhino",
+              "name": "코뿔뿔"
+            },
+            {
+              "id": "armadillo",
+              "name": "용암갑"
+            },
+            {
+              "id": "whirl",
+              "name": "모래회오리"
+            }
+          ],
+          "progress": 0.8166666666666669,
+          "feeds": [
+            {
+              "key": "activeDays",
+              "progress": 0.28
+            },
+            {
+              "key": "floors",
+              "progress": 0.805
+            }
+          ]
+        },
+        {
+          "variant": "dragon",
+          "name": "드래곤",
+          "met": false,
+          "raisesRarity": false,
+          "forms": [
+            {
+              "id": "tidedragon",
+              "name": "조수룡"
+            },
+            {
+              "id": "scaledragon",
+              "name": "보라비늘룡"
+            },
+            {
+              "id": "lavadillo",
+              "name": "용암아르마딜로"
+            }
+          ],
+          "progress": 0.4771274038461538,
+          "feeds": [
+            {
+              "key": "steps",
+              "progress": 0.47118269230769233
+            },
+            {
+              "key": "stand",
+              "progress": 0.7884615384615384
+            },
+            {
+              "key": "activeDays",
+              "progress": 0.3230769230769231
+            },
+            {
+              "key": "floors",
+              "progress": 0.8307692307692308
+            },
+            {
+              "key": "activeEnergy",
+              "progress": 0.6021538461538462
+            },
+            {
+              "key": "vigorous",
+              "progress": 0
+            },
+            {
+              "key": "cardio",
+              "progress": 0.37692307692307686
+            },
+            {
+              "key": "distance",
+              "progress": 0
+            }
+          ]
+        }
+      ],
+      "paths": [
+        {
+          "variant": "pure",
+          "name": "순수",
+          "forms": [
+            {
+              "id": "leafcat",
+              "name": "새싹냥"
+            },
+            {
+              "id": "capybara",
+              "name": "카피바라"
+            },
+            {
+              "id": "squirrel",
+              "name": "붉은다람"
+            }
+          ]
+        },
+        {
+          "variant": "flying",
+          "name": "비행",
+          "forms": [
+            {
+              "id": "tit",
+              "name": "박새"
+            },
+            {
+              "id": "owl",
+              "name": "흰올빼미"
+            },
+            {
+              "id": "moth",
+              "name": "얼음나방"
+            }
+          ]
+        },
+        {
+          "variant": "fighting",
+          "name": "격투",
+          "forms": [
+            {
+              "id": "bear",
+              "name": "바위곰"
+            },
+            {
+              "id": "badger",
+              "name": "오소리"
+            },
+            {
+              "id": "ringtail",
+              "name": "링테일"
+            }
+          ]
+        },
+        {
+          "variant": "ground",
+          "name": "땅",
+          "forms": [
+            {
+              "id": "rhino",
+              "name": "코뿔뿔"
+            },
+            {
+              "id": "armadillo",
+              "name": "용암갑"
+            },
+            {
+              "id": "whirl",
+              "name": "모래회오리"
+            }
+          ]
+        },
+        {
+          "variant": "dragon",
+          "name": "드래곤",
+          "forms": [
+            {
+              "id": "tidedragon",
+              "name": "조수룡"
+            },
+            {
+              "id": "scaledragon",
+              "name": "보라비늘룡"
+            },
+            {
+              "id": "lavadillo",
+              "name": "용암아르마딜로"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "line": null,
+  "short": "소원 성취!",
+  "bossPending": null,
+  "aura": "grass",
+  "lastBoss": {
+    "date": "2026-03-22",
+    "opponentName": "boss-fighting",
+    "opponentType": "fighting",
+    "result": {
+      "winner": "b",
+      "turns": 7,
+      "hpLeft": [
+        0,
+        0.18248175182481752
+      ],
+      "maxHp": [
+        146,
+        137
+      ],
+      "log": [
+        {
+          "turn": 1,
+          "actor": "b",
+          "skill": "guard",
+          "kind": "shield",
+          "hp": [
+            146,
+            137
+          ]
+        },
+        {
+          "turn": 1,
+          "actor": "a",
+          "skill": "guard",
+          "kind": "shield",
+          "hp": [
+            146,
+            137
+          ]
+        },
+        {
+          "turn": 2,
+          "actor": "b",
+          "skill": "iron-fist",
+          "kind": "attack",
+          "damage": 25,
+          "crit": true,
+          "effectiveness": 1,
+          "hp": [
+            121,
+            137
+          ]
+        },
+        {
+          "turn": 2,
+          "actor": "a",
+          "skill": "tide-push",
+          "kind": "attack",
+          "damage": 13,
+          "crit": false,
+          "effectiveness": 1,
+          "hp": [
+            121,
+            124
+          ]
+        },
+        {
+          "turn": 3,
+          "actor": "b",
+          "skill": "iron-fist",
+          "kind": "attack",
+          "damage": 14,
+          "crit": false,
+          "effectiveness": 1,
+          "hp": [
+            111,
+            128
+          ]
+        },
+        {
+          "turn": 3,
+          "actor": "a",
+          "skill": "tide-push",
+          "kind": "attack",
+          "damage": 11,
+          "crit": false,
+          "effectiveness": 1,
+          "hp": [
+            111,
+            117
+          ]
+        },
+        {
+          "turn": 4,
+          "actor": "a",
+          "skill": "tidal-crash",
+          "kind": "ultimate",
+          "damage": 49,
+          "crit": false,
+          "effectiveness": 1,
+          "hp": [
+            115,
+            72
+          ]
+        },
+        {
+          "turn": 4,
+          "actor": "b",
+          "skill": "titan-blow",
+          "kind": "ultimate",
+          "damage": 73,
+          "crit": false,
+          "effectiveness": 1,
+          "hp": [
+            42,
+            72
+          ]
+        },
+        {
+          "turn": 4,
+          "actor": "a",
+          "skill": "rest",
+          "kind": "heal",
+          "heal": 13,
+          "hp": [
+            55,
+            72
+          ]
+        },
+        {
+          "turn": 5,
+          "actor": "b",
+          "skill": "iron-fist",
+          "kind": "attack",
+          "damage": 33,
+          "crit": false,
+          "effectiveness": 1,
+          "hp": [
+            26,
+            76
+          ]
+        },
+        {
+          "turn": 5,
+          "actor": "a",
+          "skill": "tide-push",
+          "kind": "attack",
+          "damage": 0,
+          "dodged": true,
+          "effectiveness": 1,
+          "hp": [
+            26,
+            76
+          ]
+        },
+        {
+          "turn": 6,
+          "actor": "b",
+          "skill": "iron-fist",
+          "kind": "attack",
+          "damage": 29,
+          "crit": false,
+          "effectiveness": 1,
+          "hp": [
+            1,
+            80
+          ]
+        },
+        {
+          "turn": 6,
+          "actor": "a",
+          "skill": "tidal-crash",
+          "kind": "ultimate",
+          "damage": 63,
+          "crit": false,
+          "effectiveness": 1,
+          "hp": [
+            1,
+            17
+          ]
+        },
+        {
+          "turn": 7,
+          "actor": "b",
+          "skill": "titan-blow",
+          "kind": "ultimate",
+          "damage": 105,
+          "crit": true,
+          "effectiveness": 1,
+          "hp": [
+            0,
+            21
+          ]
+        }
+      ]
+    },
+    "matchup": "neutral",
+    "weakness": {
+      "echo": "flying",
+      "fill": 0
+    }
+  },
+  "lastBossName": "주먹의 군주",
+  "bossNames": {
+    "grass": "이끼의 군주",
+    "water": "파도의 군주",
+    "fire": "용광로의 군주",
+    "shadow": "밤의 군주",
+    "ground": "바위의 군주",
+    "flying": "바람의 군주",
+    "fighting": "주먹의 군주",
+    "electric": "천둥의 군주"
+  },
+  "wish": {
+    "date": "2026-03-25",
+    "kind": "walk",
+    "target": 4200,
+    "label": "더 걸어요",
+    "text": "오늘은 밖에 더 나가고 싶어요. 4,200걸음까지 갈 수 있을까요?",
+    "short": "오늘 4,200걸음"
+  },
+  "letters": [
+    {
+      "date": "2026-03-23",
+      "text": "좋은 아침, 새로운 한 주예요. 지난주를 같이 돌아보고 싶었어요.\n지난주에는 6일 동안 나를 착용해 줬어요. 가장 많이 걸은 날은 토요일, 4,917걸음이었어요.\n내 성장 포인트가 86 늘었어요. 새싹를 잡았어요! 도감에 넣을 작은 보물을 2개 찾았어요.\n새로운 한 주. 서두르지 않아도 돼요, 여기 있으니까.",
+      "read": false
+    },
+    {
+      "date": "2026-03-22",
+      "text": "당신에게. 이번 주도 고마워요.\n\n이번 주는 하루 3,600걸음을 걷고, 운동은 1번 했어요. 나는 모두 합쳐 성장 포인트 98만큼 자랐고, 새싹도 잡았어요.  바람 언덕에도 모험을 다녀왔어요!\n이번 주말의 격투 보스에게는 이기지 못했어요… 정말 강했어요. 다음 주에 다시 도전해요.\n다음 주는 물 보스예요. 이기고 싶다면 이번 주는 조금 더 움직여요.\n\n앞으로도 계속 곁에 있을게요.",
+      "read": false
+    },
+    {
+      "date": "2026-03-16",
+      "text": "좋은 아침, 새로운 한 주예요. 지난주를 같이 돌아보고 싶었어요.\n지난주에는 매일 나를 착용해 줬어요! 가장 많이 걸은 날은 화요일, 5,252걸음이었어요.\n내 성장 포인트가 92 늘었어요. 물웅덩이, 종달새, 조약돌를 잡았어요! 도감에 넣을 작은 보물을 하나 찾았어요.\n새로운 한 주. 서두르지 않아도 돼요, 여기 있으니까.",
+      "read": false
+    },
+    {
+      "date": "2026-03-15",
+      "text": "당신에게. 이번 주도 고마워요.\n\n이번 주는 하루 3,700걸음을 걷고, 운동은 0번 했어요. 나는 모두 합쳐 성장 포인트 93만큼 자랐고, 물웅덩이, 종달새, 조약돌도 잡았어요.\n이번 주말의 물 보스에게는 이기지 못했어요… 정말 강했어요. 다음 주에 다시 도전해요.\n다음 주는 격투 보스예요. 이기고 싶다면 이번 주는 조금 더 움직여요.\n\n앞으로도 계속 곁에 있을게요.",
+      "read": false
+    },
+    {
+      "date": "2026-03-09",
+      "text": "좋은 아침, 새로운 한 주예요. 지난주를 같이 돌아보고 싶었어요.\n지난주에는 매일 나를 착용해 줬어요! 가장 많이 걸은 날은 화요일, 4,680걸음이었어요.\n내 성장 포인트가 92 늘었어요. 불꽃이, 아기 용, 어둑이를 잡았어요!\n새로운 한 주. 서두르지 않아도 돼요, 여기 있으니까.",
+      "read": false
+    },
+    {
+      "date": "2026-03-07",
+      "text": "당신에게. 이번 주도 고마워요.\n\n이번 주는 하루 3,800걸음을 걷고, 운동은 0번 했어요. 나는 모두 합쳐 성장 포인트 79만큼 자랐고, 불꽃이, 아기 용도 잡았어요.\n이번 주말의 불꽃 보스에게는 이기지 못했어요… 정말 강했어요. 다음 주에 다시 도전해요.\n다음 주는 불꽃 보스예요. 이기고 싶다면 이번 주는 조금 더 움직여요.\n\n앞으로도 계속 곁에 있을게요.",
+      "read": false
+    }
+  ],
+  "feed": [
+    {
+      "date": "2026-03-25",
+      "text": "바람 언덕에서 「연줄」을 가지고 돌아왔어요",
+      "kind": "info"
+    },
+    {
+      "date": "2026-03-25",
+      "text": "두더지을(를) 잡았어요!",
+      "kind": "capture"
+    },
+    {
+      "date": "2026-03-25",
+      "text": "소원 「몸을 움직여요」을 이뤄 줬네요! 성장 +6",
+      "kind": "info"
+    },
+    {
+      "date": "2026-03-24",
+      "text": "바람 언덕에서 「연줄」을 가지고 돌아왔어요",
+      "kind": "info"
+    },
+    {
+      "date": "2026-03-24",
+      "text": "재여우을(를) 잡았어요!",
+      "kind": "capture"
+    },
+    {
+      "date": "2026-03-23",
+      "text": "편지가 도착했어요",
+      "kind": "info"
+    },
+    {
+      "date": "2026-03-22",
+      "text": "편지가 도착했어요",
+      "kind": "info"
+    },
+    {
+      "date": "2026-03-22",
+      "text": "격투 주간 보스에게 졌어요. 다음 주에 다시 도전해요",
+      "kind": "boss"
+    },
+    {
+      "date": "2026-03-22",
+      "text": "이번 주 격투 보스가 왔어요!",
+      "kind": "boss"
+    },
+    {
+      "date": "2026-03-22",
+      "text": "바람 언덕에서 「연줄」을 가지고 돌아왔어요",
+      "kind": "info"
+    },
+    {
+      "date": "2026-03-21",
+      "text": "과일 9개를 잡고 이슬방울도 찾았어요",
+      "kind": "info"
+    },
+    {
+      "date": "2026-03-21",
+      "text": "새싹을(를) 잡았어요!",
+      "kind": "capture"
+    },
+    {
+      "date": "2026-03-21",
+      "text": "걸었더니 과일 1개가 떨어졌어요",
+      "kind": "info"
+    },
+    {
+      "date": "2026-03-20",
+      "text": "소원 「계단을 올라요」을 이뤄 줬네요! 성장 +6",
+      "kind": "info"
+    },
+    {
+      "date": "2026-03-20",
+      "text": "걸었더니 과일 1개가 떨어졌어요",
+      "kind": "info"
+    },
+    {
+      "date": "2026-03-18",
+      "text": "「크게 기지개」를 배웠어요!",
+      "kind": "info"
+    },
+    {
+      "date": "2026-03-18",
+      "text": "소원 「더 걸어요」을 이뤄 줬네요! 성장 +6",
+      "kind": "info"
+    },
+    {
+      "date": "2026-03-18",
+      "text": "걸었더니 과일 1개가 떨어졌어요",
+      "kind": "info"
+    },
+    {
+      "date": "2026-03-17",
+      "text": "걸었더니 과일 1개가 떨어졌어요",
+      "kind": "info"
+    },
+    {
+      "date": "2026-03-16",
+      "text": "편지가 도착했어요",
+      "kind": "info"
+    },
+    {
+      "date": "2026-03-15",
+      "text": "어린이 모습으로 진화했어요!",
+      "kind": "evolve"
+    },
+    {
+      "date": "2026-03-16",
+      "text": "소원 「계단을 올라요」을 이뤄 줬네요! 성장 +6",
+      "kind": "info"
+    },
+    {
+      "date": "2026-03-15",
+      "text": "편지가 도착했어요",
+      "kind": "info"
+    },
+    {
+      "date": "2026-03-15",
+      "text": "물 주간 보스에게 졌어요. 다음 주에 다시 도전해요",
+      "kind": "boss"
+    },
+    {
+      "date": "2026-03-15",
+      "text": "이번 주 물 보스가 왔어요!",
+      "kind": "boss"
+    },
+    {
+      "date": "2026-03-15",
+      "text": "걸었더니 과일 1개가 떨어졌어요",
+      "kind": "info"
+    },
+    {
+      "date": "2026-03-13",
+      "text": "걸었더니 과일 1개가 떨어졌어요",
+      "kind": "info"
+    },
+    {
+      "date": "2026-03-12",
+      "text": "조약돌을(를) 잡았어요!",
+      "kind": "capture"
+    },
+    {
+      "date": "2026-03-12",
+      "text": "걸었더니 과일 1개가 떨어졌어요",
+      "kind": "info"
+    },
+    {
+      "date": "2026-03-11",
+      "text": "종달새을(를) 잡았어요!",
+      "kind": "capture"
+    }
+  ],
+  "chat": [
+    {
+      "from": "me",
+      "text": "힘내!"
+    },
+    {
+      "from": "pet",
+      "text": "응, 천천히 같이 나아지자."
+    }
+  ],
+  "replies": [
+    {
+      "id": "pet",
+      "label": "쓰다듬기"
+    },
+    {
+      "id": "cheer",
+      "label": "힘내!"
+    },
+    {
+      "id": "sleep-early",
+      "label": "오늘은 일찍 잘게"
+    },
+    {
+      "id": "move",
+      "label": "내일은 운동할게"
+    },
+    {
+      "id": "tired",
+      "label": "오늘 너무 피곤해"
+    }
+  ],
+  "memories": [
+    {
+      "date": "2026-03-22",
+      "text": "첫 바람 언덕 나들이"
+    },
+    {
+      "date": "2026-03-08",
+      "text": "함께한 7일"
+    }
+  ],
+  "dex": {
+    "puddle": {
+      "seen": "2026-03-01",
+      "captured": "2026-03-09",
+      "how": "visit"
+    },
+    "spark": {
+      "seen": "2026-03-03",
+      "captured": "2026-03-03",
+      "how": "beat"
+    },
+    "wyrmling": {
+      "seen": "2026-03-04",
+      "captured": "2026-03-04",
+      "how": "beat"
+    },
+    "thornback": {
+      "seen": "2026-03-06"
+    },
+    "murk": {
+      "seen": "2026-03-06",
+      "captured": "2026-03-08",
+      "how": "beat"
+    },
+    "skylark": {
+      "seen": "2026-03-11",
+      "captured": "2026-03-11",
+      "how": "beat"
+    },
+    "pebble": {
+      "seen": "2026-03-12",
+      "captured": "2026-03-12",
+      "how": "beat"
+    },
+    "sprout": {
+      "seen": "2026-03-16",
+      "captured": "2026-03-21",
+      "how": "beat"
+    },
+    "cinderfox": {
+      "seen": "2026-03-24",
+      "captured": "2026-03-24",
+      "how": "beat"
+    },
+    "dunemole": {
+      "seen": "2026-03-25",
+      "captured": "2026-03-25",
+      "how": "beat"
+    }
+  },
+  "growth": [
+    {
+      "date": "2026-03-11",
+      "gain": 13,
+      "worn": true
+    },
+    {
+      "date": "2026-03-12",
+      "gain": 13,
+      "worn": true
+    },
+    {
+      "date": "2026-03-13",
+      "gain": 13,
+      "worn": true
+    },
+    {
+      "date": "2026-03-14",
+      "gain": 13,
+      "worn": true
+    },
+    {
+      "date": "2026-03-15",
+      "gain": 12,
+      "worn": true
+    },
+    {
+      "date": "2026-03-16",
+      "gain": 15,
+      "worn": true
+    },
+    {
+      "date": "2026-03-17",
+      "gain": 14,
+      "worn": true
+    },
+    {
+      "date": "2026-03-18",
+      "gain": 13,
+      "worn": true
+    },
+    {
+      "date": "2026-03-19",
+      "gain": 13,
+      "worn": true
+    },
+    {
+      "date": "2026-03-20",
+      "gain": 13,
+      "worn": true
+    },
+    {
+      "date": "2026-03-21",
+      "gain": 18,
+      "worn": true
+    },
+    {
+      "date": "2026-03-22",
+      "gain": 0,
+      "worn": false
+    },
+    {
+      "date": "2026-03-23",
+      "gain": 19,
+      "worn": true
+    },
+    {
+      "date": "2026-03-24",
+      "gain": 20,
+      "worn": true
+    }
+  ],
+  "roster": [
+    {
+      "id": "sprout",
+      "element": "grass",
+      "typeName": "풀",
+      "rarity": "common",
+      "rarityStars": 1,
+      "name": "새싹",
+      "seen": true,
+      "captured": true,
+      "shiny": false,
+      "seenOn": "2026-03-16",
+      "caughtOn": "2026-03-21",
+      "how": "beat",
+      "hearts": 0,
+      "likes": {
+        "items": [
+          "onigiri",
+          "radish"
+        ],
+        "spot": "garden",
+        "when": "day"
+      },
+      "land": null,
+      "teaches": "leaf-cut",
+      "teachesName": "잎날 가르기",
+      "bio": "머리 위 작은 새싹이 기분 따라 흔들려요. 주먹밥을 먹고 나면 텃밭 옆에서 낮잠을 자요."
+    },
+    {
+      "id": "puddle",
+      "element": "water",
+      "typeName": "물",
+      "rarity": "common",
+      "rarityStars": 1,
+      "name": "물웅덩이",
+      "seen": true,
+      "captured": true,
+      "shiny": false,
+      "seenOn": "2026-03-01",
+      "caughtOn": "2026-03-09",
+      "how": "visit",
+      "hearts": 5,
+      "likes": {
+        "items": [
+          "fish"
+        ],
+        "spot": "pond",
+        "when": "any"
+      },
+      "land": null,
+      "teaches": "tide-push",
+      "teachesName": "조류 밀치기",
+      "bio": "비 냄새가 나면 나타나 연못가에 쪼그려 앉아 물고기를 구경해요. 콕 찌르면 물을 튀겨요."
+    },
+    {
+      "id": "spark",
+      "element": "fire",
+      "typeName": "불꽃",
+      "rarity": "common",
+      "rarityStars": 1,
+      "name": "불꽃이",
+      "seen": true,
+      "captured": true,
+      "shiny": false,
+      "seenOn": "2026-03-03",
+      "caughtOn": "2026-03-03",
+      "how": "beat",
+      "hearts": 0,
+      "likes": {
+        "items": [
+          "pot"
+        ],
+        "spot": "fire",
+        "when": "evening"
+      },
+      "land": null,
+      "teaches": "ember-bite",
+      "teachesName": "불씨 깨물기",
+      "bio": "해 질 녘 모닥불 곁에서 가장 활기차요. 냄비가 끓기 시작하면 달려와요."
+    },
+    {
+      "id": "zap",
+      "element": "electric",
+      "typeName": "전기",
+      "rarity": "common",
+      "rarityStars": 1,
+      "name": null,
+      "seen": false,
+      "captured": false,
+      "shiny": false,
+      "seenOn": null,
+      "caughtOn": null,
+      "how": null,
+      "hearts": 0,
+      "likes": {
+        "items": [
+          "honey"
+        ],
+        "spot": "rock",
+        "when": "any"
+      },
+      "land": null,
+      "teaches": "static-jolt",
+      "teachesName": "정전기 충격",
+      "bio": null
+    },
+    {
+      "id": "pebble",
+      "element": "ground",
+      "typeName": "땅",
+      "rarity": "common",
+      "rarityStars": 1,
+      "name": "조약돌",
+      "seen": true,
+      "captured": true,
+      "shiny": false,
+      "seenOn": "2026-03-12",
+      "caughtOn": "2026-03-12",
+      "how": "beat",
+      "hearts": 0,
+      "likes": {
+        "items": [
+          "acorn"
+        ],
+        "spot": "rock",
+        "when": "any"
+      },
+      "land": null,
+      "teaches": "rock-stomp",
+      "teachesName": "바위 밟기",
+      "bio": "겉보기엔 바위지만 사실 도토리를 세느라 바빠요. 세다 보면 늘 잊어버려요."
+    },
+    {
+      "id": "knuckle",
+      "element": "fighting",
+      "typeName": "격투",
+      "rarity": "common",
+      "rarityStars": 1,
+      "name": null,
+      "seen": false,
+      "captured": false,
+      "shiny": false,
+      "seenOn": null,
+      "caughtOn": null,
+      "how": null,
+      "hearts": 0,
+      "likes": {
+        "items": [
+          "stool"
+        ],
+        "spot": "fire",
+        "when": "day"
+      },
+      "land": null,
+      "teaches": "iron-fist",
+      "teachesName": "강철 주먹",
+      "bio": null
+    },
+    {
+      "id": "feather",
+      "element": "flying",
+      "typeName": "비행",
+      "rarity": "common",
+      "rarityStars": 1,
+      "name": null,
+      "seen": false,
+      "captured": false,
+      "shiny": false,
+      "seenOn": null,
+      "caughtOn": null,
+      "how": null,
+      "hearts": 0,
+      "likes": {
+        "items": [
+          "berry"
+        ],
+        "spot": "rock",
+        "when": "day"
+      },
+      "land": null,
+      "teaches": "gust-dive",
+      "teachesName": "돌풍 급강하",
+      "bio": null
+    },
+    {
+      "id": "murk",
+      "element": "shadow",
+      "typeName": "그림자",
+      "rarity": "common",
+      "rarityStars": 1,
+      "name": "어둑이",
+      "seen": true,
+      "captured": true,
+      "shiny": false,
+      "seenOn": "2026-03-06",
+      "caughtOn": "2026-03-08",
+      "how": "beat",
+      "hearts": 5,
+      "likes": {
+        "items": [
+          "mirror"
+        ],
+        "spot": "pond",
+        "when": "night"
+      },
+      "land": null,
+      "teaches": "night-fang",
+      "teachesName": "밤의 송곳니",
+      "bio": "밤에만 나와 연못의 거울을 가만히 들여다봐요. 누굴 보는 건지는 아무도 몰라요."
+    },
+    {
+      "id": "wyrmling",
+      "element": "dragon",
+      "typeName": "드래곤",
+      "rarity": "common",
+      "rarityStars": 1,
+      "name": "아기 용",
+      "seen": true,
+      "captured": true,
+      "shiny": false,
+      "seenOn": "2026-03-04",
+      "caughtOn": "2026-03-04",
+      "how": "beat",
+      "hearts": 0,
+      "likes": {
+        "items": [
+          "cup"
+        ],
+        "spot": null,
+        "when": "any"
+      },
+      "land": null,
+      "teaches": "wyrm-claw",
+      "teachesName": "용의 발톱",
+      "bio": "아직 다 자라지 않은 용이에요. 반짝이는 컵을 지키며, 누가 다가오면 센 척을 해요."
+    },
+    {
+      "id": "thornback",
+      "element": "grass",
+      "typeName": "풀",
+      "rarity": "rare",
+      "rarityStars": 3,
+      "name": "가시등",
+      "seen": true,
+      "captured": false,
+      "shiny": false,
+      "seenOn": "2026-03-06",
+      "caughtOn": null,
+      "how": null,
+      "hearts": 0,
+      "likes": {
+        "items": [
+          "carrot"
+        ],
+        "spot": "garden",
+        "when": "day"
+      },
+      "land": null,
+      "teaches": "leaf-cut",
+      "teachesName": "잎날 가르기",
+      "bio": null
+    },
+    {
+      "id": "coralis",
+      "element": "water",
+      "typeName": "물",
+      "rarity": "rare",
+      "rarityStars": 3,
+      "name": null,
+      "seen": false,
+      "captured": false,
+      "shiny": false,
+      "seenOn": null,
+      "caughtOn": null,
+      "how": null,
+      "hearts": 0,
+      "likes": {
+        "items": [
+          "blanket"
+        ],
+        "spot": "pond",
+        "when": "morning"
+      },
+      "land": null,
+      "teaches": "tide-push",
+      "teachesName": "조류 밀치기",
+      "bio": null
+    },
+    {
+      "id": "cinderfox",
+      "element": "fire",
+      "typeName": "불꽃",
+      "rarity": "rare",
+      "rarityStars": 3,
+      "name": "재여우",
+      "seen": true,
+      "captured": true,
+      "shiny": false,
+      "seenOn": "2026-03-24",
+      "caughtOn": "2026-03-24",
+      "how": "beat",
+      "hearts": 0,
+      "likes": {
+        "items": [
+          "pot"
+        ],
+        "spot": "fire",
+        "when": "night"
+      },
+      "land": null,
+      "teaches": "ember-bite",
+      "teachesName": "불씨 깨물기",
+      "bio": "깊은 밤에만 살금살금 모닥불에 다가와요. 냄비가 달그락거리면 꼬리 끝이 빛나요."
+    },
+    {
+      "id": "voltail",
+      "element": "electric",
+      "typeName": "전기",
+      "rarity": "rare",
+      "rarityStars": 3,
+      "name": null,
+      "seen": false,
+      "captured": false,
+      "shiny": false,
+      "seenOn": null,
+      "caughtOn": null,
+      "how": null,
+      "hearts": 0,
+      "likes": {
+        "items": [
+          "flute"
+        ],
+        "spot": "rock",
+        "when": "evening"
+      },
+      "land": null,
+      "teaches": "static-jolt",
+      "teachesName": "정전기 충격",
+      "bio": null
+    },
+    {
+      "id": "dunemole",
+      "element": "ground",
+      "typeName": "땅",
+      "rarity": "rare",
+      "rarityStars": 3,
+      "name": "두더지",
+      "seen": true,
+      "captured": true,
+      "shiny": false,
+      "seenOn": "2026-03-25",
+      "caughtOn": "2026-03-25",
+      "how": "beat",
+      "hearts": 0,
+      "likes": {
+        "items": [
+          "acorn",
+          "beet"
+        ],
+        "spot": "garden",
+        "when": "any"
+      },
+      "land": null,
+      "teaches": "rock-stomp",
+      "teachesName": "바위 밟기",
+      "bio": "텃밭 흙에서 쏙 튀어나와요. 도토리를 껴안고 절대 놓지 않아요."
+    },
+    {
+      "id": "brawlbit",
+      "element": "fighting",
+      "typeName": "격투",
+      "rarity": "rare",
+      "rarityStars": 3,
+      "name": null,
+      "seen": false,
+      "captured": false,
+      "shiny": false,
+      "seenOn": null,
+      "caughtOn": null,
+      "how": null,
+      "hearts": 0,
+      "likes": {
+        "items": [
+          "stool",
+          "onigiri"
+        ],
+        "spot": "fire",
+        "when": "day"
+      },
+      "land": null,
+      "teaches": "iron-fist",
+      "teachesName": "강철 주먹",
+      "bio": null
+    },
+    {
+      "id": "skylark",
+      "element": "flying",
+      "typeName": "비행",
+      "rarity": "epic",
+      "rarityStars": 4,
+      "name": "종달새",
+      "seen": true,
+      "captured": true,
+      "shiny": false,
+      "seenOn": "2026-03-11",
+      "caughtOn": "2026-03-11",
+      "how": "beat",
+      "hearts": 0,
+      "likes": {
+        "items": [
+          "flute",
+          "berry"
+        ],
+        "spot": "rock",
+        "when": "morning"
+      },
+      "land": null,
+      "teaches": "gust-dive",
+      "teachesName": "돌풍 급강하",
+      "bio": "해가 뜰 때 큰 바위 위에서 노래해요. 바라는 건 베리와 플루트뿐이에요."
+    },
+    {
+      "id": "umbra",
+      "element": "shadow",
+      "typeName": "그림자",
+      "rarity": "epic",
+      "rarityStars": 4,
+      "name": null,
+      "seen": false,
+      "captured": false,
+      "shiny": false,
+      "seenOn": null,
+      "caughtOn": null,
+      "how": null,
+      "hearts": 0,
+      "likes": {
+        "items": [
+          "mirror"
+        ],
+        "spot": "pond",
+        "when": "night"
+      },
+      "land": null,
+      "teaches": "night-fang",
+      "teachesName": "밤의 송곳니",
+      "bio": null
+    },
+    {
+      "id": "elderwyrm",
+      "element": "dragon",
+      "typeName": "드래곤",
+      "rarity": "epic",
+      "rarityStars": 4,
+      "name": null,
+      "seen": false,
+      "captured": false,
+      "shiny": false,
+      "seenOn": null,
+      "caughtOn": null,
+      "how": null,
+      "hearts": 0,
+      "likes": {
+        "items": [
+          "cup",
+          "honey",
+          "fish"
+        ],
+        "spot": null,
+        "when": "any"
+      },
+      "land": null,
+      "teaches": "wyrm-claw",
+      "teachesName": "용의 발톱",
+      "bio": null
+    },
+    {
+      "id": "leafcat",
+      "element": "grass",
+      "typeName": "풀",
+      "rarity": "common",
+      "rarityStars": 1,
+      "name": null,
+      "seen": false,
+      "captured": false,
+      "shiny": false,
+      "seenOn": null,
+      "caughtOn": null,
+      "how": null,
+      "hearts": 0,
+      "likes": null,
+      "land": "meadow",
+      "teaches": "leaf-cut",
+      "teachesName": "잎날 가르기",
+      "bio": null
+    },
+    {
+      "id": "sproutbug",
+      "element": "grass",
+      "typeName": "풀",
+      "rarity": "common",
+      "rarityStars": 1,
+      "name": null,
+      "seen": false,
+      "captured": false,
+      "shiny": false,
+      "seenOn": null,
+      "caughtOn": null,
+      "how": null,
+      "hearts": 0,
+      "likes": null,
+      "land": "meadow",
+      "teaches": "leaf-cut",
+      "teachesName": "잎날 가르기",
+      "bio": null
+    },
+    {
+      "id": "tit",
+      "element": "flying",
+      "typeName": "비행",
+      "rarity": "common",
+      "rarityStars": 1,
+      "name": null,
+      "seen": false,
+      "captured": false,
+      "shiny": false,
+      "seenOn": null,
+      "caughtOn": null,
+      "how": null,
+      "hearts": 0,
+      "likes": null,
+      "land": "meadow",
+      "teaches": "gust-dive",
+      "teachesName": "돌풍 급강하",
+      "bio": null
+    },
+    {
+      "id": "capybara",
+      "element": "water",
+      "typeName": "물",
+      "rarity": "common",
+      "rarityStars": 1,
+      "name": null,
+      "seen": false,
+      "captured": false,
+      "shiny": false,
+      "seenOn": null,
+      "caughtOn": null,
+      "how": null,
+      "hearts": 0,
+      "likes": null,
+      "land": "forest",
+      "teaches": "tide-push",
+      "teachesName": "조류 밀치기",
+      "bio": null
+    },
+    {
+      "id": "squirrel",
+      "element": "fire",
+      "typeName": "불꽃",
+      "rarity": "common",
+      "rarityStars": 1,
+      "name": null,
+      "seen": false,
+      "captured": false,
+      "shiny": false,
+      "seenOn": null,
+      "caughtOn": null,
+      "how": null,
+      "hearts": 0,
+      "likes": null,
+      "land": "forest",
+      "teaches": "ember-bite",
+      "teachesName": "불씨 깨물기",
+      "bio": null
+    },
+    {
+      "id": "startapir",
+      "element": "shadow",
+      "typeName": "그림자",
+      "rarity": "rare",
+      "rarityStars": 3,
+      "name": null,
+      "seen": false,
+      "captured": false,
+      "shiny": false,
+      "seenOn": null,
+      "caughtOn": null,
+      "how": null,
+      "hearts": 0,
+      "likes": null,
+      "land": "forest",
+      "teaches": "night-fang",
+      "teachesName": "밤의 송곳니",
+      "bio": null
+    },
+    {
+      "id": "dolphin",
+      "element": "water",
+      "typeName": "물",
+      "rarity": "common",
+      "rarityStars": 1,
+      "name": null,
+      "seen": false,
+      "captured": false,
+      "shiny": false,
+      "seenOn": null,
+      "caughtOn": null,
+      "how": null,
+      "hearts": 0,
+      "likes": null,
+      "land": "seaside",
+      "teaches": "tide-push",
+      "teachesName": "조류 밀치기",
+      "bio": null
+    },
+    {
+      "id": "emberrat",
+      "element": "fire",
+      "typeName": "불꽃",
+      "rarity": "common",
+      "rarityStars": 1,
+      "name": null,
+      "seen": false,
+      "captured": false,
+      "shiny": false,
+      "seenOn": null,
+      "caughtOn": null,
+      "how": null,
+      "hearts": 0,
+      "likes": null,
+      "land": "seaside",
+      "teaches": "ember-bite",
+      "teachesName": "불씨 깨물기",
+      "bio": null
+    },
+    {
+      "id": "wavedolphin",
+      "element": "water",
+      "typeName": "물",
+      "rarity": "rare",
+      "rarityStars": 3,
+      "name": null,
+      "seen": false,
+      "captured": false,
+      "shiny": false,
+      "seenOn": null,
+      "caughtOn": null,
+      "how": null,
+      "hearts": 0,
+      "likes": null,
+      "land": "seaside",
+      "teaches": "tide-push",
+      "teachesName": "조류 밀치기",
+      "bio": null
+    },
+    {
+      "id": "frostdeer",
+      "element": "water",
+      "typeName": "물",
+      "rarity": "common",
+      "rarityStars": 1,
+      "name": null,
+      "seen": false,
+      "captured": false,
+      "shiny": false,
+      "seenOn": null,
+      "caughtOn": null,
+      "how": null,
+      "hearts": 0,
+      "likes": null,
+      "land": "mountain",
+      "teaches": "tide-push",
+      "teachesName": "조류 밀치기",
+      "bio": null
+    },
+    {
+      "id": "snowfox",
+      "element": "shadow",
+      "typeName": "그림자",
+      "rarity": "common",
+      "rarityStars": 1,
+      "name": null,
+      "seen": false,
+      "captured": false,
+      "shiny": false,
+      "seenOn": null,
+      "caughtOn": null,
+      "how": null,
+      "hearts": 0,
+      "likes": null,
+      "land": "mountain",
+      "teaches": "night-fang",
+      "teachesName": "밤의 송곳니",
+      "bio": null
+    },
+    {
+      "id": "moth",
+      "element": "flying",
+      "typeName": "비행",
+      "rarity": "rare",
+      "rarityStars": 3,
+      "name": null,
+      "seen": false,
+      "captured": false,
+      "shiny": false,
+      "seenOn": null,
+      "caughtOn": null,
+      "how": null,
+      "hearts": 0,
+      "likes": null,
+      "land": "mountain",
+      "teaches": "gust-dive",
+      "teachesName": "돌풍 급강하",
+      "bio": null
+    }
+  ],
+  "dexNames": {
+    "puddle": "물웅덩이",
+    "spark": "불꽃이",
+    "wyrmling": "아기 용",
+    "thornback": "가시등",
+    "murk": "어둑이",
+    "skylark": "종달새",
+    "pebble": "조약돌",
+    "sprout": "새싹",
+    "cinderfox": "재여우",
+    "dunemole": "두더지"
+  },
+  "collection": [
+    {
+      "id": "shrimp",
+      "name": "민물새우",
+      "count": 1
+    },
+    {
+      "id": "spring-water",
+      "name": "샘물",
+      "count": 1
+    },
+    {
+      "id": "shell",
+      "name": "작은 조개껍데기",
+      "count": 1
+    },
+    {
+      "id": "dewdrop",
+      "name": "이슬방울",
+      "count": 2
+    },
+    {
+      "id": "blue-pebble",
+      "name": "파란 조약돌",
+      "count": 1
+    },
+    {
+      "id": "little-fish",
+      "name": "작은 물고기",
+      "count": 1
+    },
+    {
+      "id": "kite-string",
+      "name": "연줄",
+      "count": 3
+    },
+    {
+      "id": "octopus",
+      "name": "문어",
+      "count": 1
+    }
+  ],
+  "itemBook": [
+    {
+      "id": "clover",
+      "name": "네잎클로버",
+      "kind": "grass",
+      "count": 0
+    },
+    {
+      "id": "acorn",
+      "name": "도토리",
+      "kind": "grass",
+      "count": 0
+    },
+    {
+      "id": "bud",
+      "name": "새싹",
+      "kind": "grass",
+      "count": 0
+    },
+    {
+      "id": "tea-leaf",
+      "name": "찻잎",
+      "kind": "grass",
+      "count": 0
+    },
+    {
+      "id": "herb",
+      "name": "들풀",
+      "kind": "grass",
+      "count": 0
+    },
+    {
+      "id": "sprout",
+      "name": "새싹",
+      "kind": "grass",
+      "count": 0
+    },
+    {
+      "id": "twig",
+      "name": "나뭇가지",
+      "kind": "grass",
+      "count": 0
+    },
+    {
+      "id": "hazelnut",
+      "name": "헤이즐넛",
+      "kind": "grass",
+      "count": 0
+    },
+    {
+      "id": "shell",
+      "name": "작은 조개껍데기",
+      "kind": "water",
+      "count": 1
+    },
+    {
+      "id": "dewdrop",
+      "name": "이슬방울",
+      "kind": "water",
+      "count": 2
+    },
+    {
+      "id": "blue-pebble",
+      "name": "파란 조약돌",
+      "kind": "water",
+      "count": 1
+    },
+    {
+      "id": "little-fish",
+      "name": "작은 물고기",
+      "kind": "water",
+      "count": 1
+    },
+    {
+      "id": "shrimp",
+      "name": "민물새우",
+      "kind": "water",
+      "count": 1
+    },
+    {
+      "id": "octopus",
+      "name": "문어",
+      "kind": "water",
+      "count": 1
+    },
+    {
+      "id": "calamari",
+      "name": "오징어링",
+      "kind": "water",
+      "count": 0
+    },
+    {
+      "id": "spring-water",
+      "name": "샘물",
+      "kind": "water",
+      "count": 1
+    },
+    {
+      "id": "moonstone",
+      "name": "문스톤",
+      "kind": "shadow",
+      "count": 0
+    },
+    {
+      "id": "night-jasmine",
+      "name": "밤 재스민",
+      "kind": "shadow",
+      "count": 0
+    },
+    {
+      "id": "star-shard",
+      "name": "별 조각",
+      "kind": "shadow",
+      "count": 0
+    },
+    {
+      "id": "crescent",
+      "name": "초승달",
+      "kind": "shadow",
+      "count": 0
+    },
+    {
+      "id": "amethyst",
+      "name": "자수정",
+      "kind": "shadow",
+      "count": 0
+    },
+    {
+      "id": "dusk-berry",
+      "name": "황혼 열매",
+      "kind": "shadow",
+      "count": 0
+    },
+    {
+      "id": "night-eye",
+      "name": "밤의 눈",
+      "kind": "shadow",
+      "count": 0
+    },
+    {
+      "id": "dream-letter",
+      "name": "꿈속의 편지",
+      "kind": "shadow",
+      "count": 0
+    },
+    {
+      "id": "flint",
+      "name": "부싯돌",
+      "kind": "fire",
+      "count": 0
+    },
+    {
+      "id": "warm-ember",
+      "name": "따뜻한 불씨",
+      "kind": "fire",
+      "count": 0
+    },
+    {
+      "id": "maple-leaf",
+      "name": "붉은 단풍잎",
+      "kind": "fire",
+      "count": 0
+    },
+    {
+      "id": "ruby",
+      "name": "루비",
+      "kind": "fire",
+      "count": 0
+    },
+    {
+      "id": "skewer",
+      "name": "꼬치구이",
+      "kind": "fire",
+      "count": 0
+    },
+    {
+      "id": "roast-meat",
+      "name": "구운 고기",
+      "kind": "fire",
+      "count": 0
+    },
+    {
+      "id": "egg-pan",
+      "name": "계란 프라이",
+      "kind": "fire",
+      "count": 0
+    },
+    {
+      "id": "hot-noodle",
+      "name": "따뜻한 국수",
+      "kind": "fire",
+      "count": 0
+    },
+    {
+      "id": "wristband",
+      "name": "오래된 손목밴드",
+      "kind": "fighting",
+      "count": 0
+    },
+    {
+      "id": "tiny-dumbbell",
+      "name": "작은 덤벨",
+      "kind": "fighting",
+      "count": 0
+    },
+    {
+      "id": "glove-buckle",
+      "name": "글러브 버클",
+      "kind": "fighting",
+      "count": 0
+    },
+    {
+      "id": "iron-bar",
+      "name": "철괴",
+      "kind": "fighting",
+      "count": 0
+    },
+    {
+      "id": "copper-bar",
+      "name": "구리괴",
+      "kind": "fighting",
+      "count": 0
+    },
+    {
+      "id": "silver-cup",
+      "name": "은 컵",
+      "kind": "fighting",
+      "count": 0
+    },
+    {
+      "id": "gold-bar",
+      "name": "금괴",
+      "kind": "fighting",
+      "count": 0
+    },
+    {
+      "id": "power-steak",
+      "name": "파워 스테이크",
+      "kind": "fighting",
+      "count": 0
+    },
+    {
+      "id": "white-feather",
+      "name": "하얀 깃털",
+      "kind": "flying",
+      "count": 0
+    },
+    {
+      "id": "dandelion",
+      "name": "민들레",
+      "kind": "flying",
+      "count": 0
+    },
+    {
+      "id": "pinwheel",
+      "name": "바람개비",
+      "kind": "flying",
+      "count": 0
+    },
+    {
+      "id": "little-tune",
+      "name": "작은 노래",
+      "kind": "flying",
+      "count": 0
+    },
+    {
+      "id": "sunbeam",
+      "name": "햇살",
+      "kind": "flying",
+      "count": 0
+    },
+    {
+      "id": "faraway-letter",
+      "name": "먼 곳의 편지",
+      "kind": "flying",
+      "count": 0
+    },
+    {
+      "id": "wind-feather",
+      "name": "바람 깃털",
+      "kind": "flying",
+      "count": 0
+    },
+    {
+      "id": "fortune-cookie",
+      "name": "포춘쿠키",
+      "kind": "flying",
+      "count": 0
+    },
+    {
+      "id": "battery-stone",
+      "name": "배터리 스톤",
+      "kind": "electric",
+      "count": 0
+    },
+    {
+      "id": "copper-wire",
+      "name": "반짝이는 구리선",
+      "kind": "electric",
+      "count": 0
+    },
+    {
+      "id": "storm-cloud",
+      "name": "폭풍 구름",
+      "kind": "electric",
+      "count": 0
+    },
+    {
+      "id": "topaz",
+      "name": "토파즈",
+      "kind": "electric",
+      "count": 0
+    },
+    {
+      "id": "mithril",
+      "name": "미스릴",
+      "kind": "electric",
+      "count": 0
+    },
+    {
+      "id": "silver-bar",
+      "name": "은괴",
+      "kind": "electric",
+      "count": 0
+    },
+    {
+      "id": "spark-coin",
+      "name": "스파크 동전",
+      "kind": "electric",
+      "count": 0
+    },
+    {
+      "id": "tangerine",
+      "name": "귤",
+      "kind": "electric",
+      "count": 0
+    },
+    {
+      "id": "fossil",
+      "name": "작은 화석",
+      "kind": "ground",
+      "count": 0
+    },
+    {
+      "id": "pottery-shard",
+      "name": "토기 조각",
+      "kind": "ground",
+      "count": 0
+    },
+    {
+      "id": "gold-sand",
+      "name": "황금 모래",
+      "kind": "ground",
+      "count": 0
+    },
+    {
+      "id": "rock",
+      "name": "바위",
+      "kind": "ground",
+      "count": 0
+    },
+    {
+      "id": "log",
+      "name": "통나무",
+      "kind": "ground",
+      "count": 0
+    },
+    {
+      "id": "emerald",
+      "name": "에메랄드",
+      "kind": "ground",
+      "count": 0
+    },
+    {
+      "id": "clay-pot",
+      "name": "항아리",
+      "kind": "ground",
+      "count": 0
+    },
+    {
+      "id": "gold-nugget",
+      "name": "금덩이",
+      "kind": "ground",
+      "count": 0
+    },
+    {
+      "id": "hill-flower",
+      "name": "언덕의 꽃",
+      "kind": "wind-hill",
+      "count": 0
+    },
+    {
+      "id": "kite-string",
+      "name": "연줄",
+      "kind": "wind-hill",
+      "count": 3
+    },
+    {
+      "id": "cloud-wisp",
+      "name": "한 줄기 구름",
+      "kind": "wind-hill",
+      "count": 0
+    },
+    {
+      "id": "campfire-stone",
+      "name": "모닥불 돌",
+      "kind": "rock-camp",
+      "count": 0
+    },
+    {
+      "id": "climbing-rope",
+      "name": "클라이밍 로프",
+      "kind": "rock-camp",
+      "count": 0
+    },
+    {
+      "id": "crystal-chunk",
+      "name": "수정 덩어리",
+      "kind": "rock-camp",
+      "count": 0
+    },
+    {
+      "id": "static-fluff",
+      "name": "정전기 솜털",
+      "kind": "thunder-peak",
+      "count": 0
+    },
+    {
+      "id": "thunder-bead",
+      "name": "천둥 구슬",
+      "kind": "thunder-peak",
+      "count": 0
+    },
+    {
+      "id": "lightning-feather",
+      "name": "번개 깃털",
+      "kind": "thunder-peak",
+      "count": 0
+    },
+    {
+      "id": "map-piece",
+      "name": "오래된 지도 조각",
+      "kind": "treasure",
+      "count": 0
+    },
+    {
+      "id": "golden-acorn",
+      "name": "황금 도토리",
+      "kind": "treasure",
+      "count": 0
+    },
+    {
+      "id": "rainbow-shell",
+      "name": "무지개 조개껍데기",
+      "kind": "treasure",
+      "count": 0
+    },
+    {
+      "id": "star-sand",
+      "name": "별모래 병",
+      "kind": "treasure",
+      "count": 0
+    },
+    {
+      "id": "glowing-stone",
+      "name": "빛나는 돌",
+      "kind": "treasure",
+      "count": 0
+    },
+    {
+      "id": "trail-badge",
+      "name": "트레일 배지",
+      "kind": "challenge",
+      "count": 0
+    },
+    {
+      "id": "summit-flag",
+      "name": "정상의 깃발",
+      "kind": "challenge",
+      "count": 0
+    },
+    {
+      "id": "night-cap",
+      "name": "나이트캡",
+      "kind": "challenge",
+      "count": 0
+    },
+    {
+      "id": "sun-dial",
+      "name": "해시계",
+      "kind": "challenge",
+      "count": 0
+    },
+    {
+      "id": "medal",
+      "name": "작은 메달",
+      "kind": "challenge",
+      "count": 0
+    },
+    {
+      "id": "pillow-star",
+      "name": "별 베개",
+      "kind": "challenge",
+      "count": 0
+    },
+    {
+      "id": "squad-banner",
+      "name": "팀 배너",
+      "kind": "friends",
+      "count": 0
+    },
+    {
+      "id": "friend-band",
+      "name": "우정 밴드",
+      "kind": "friends",
+      "count": 0
+    }
+  ],
+  "battle": {
+    "date": "2026-03-22",
+    "opponentName": "주먹의 군주",
+    "opponentType": "fighting",
+    "opponentTypeName": "격투",
+    "matchup": "neutral",
+    "weakness": {
+      "echo": "flying",
+      "bonus": 0
+    },
+    "won": false,
+    "turns": 7,
+    "maxHp": [
+      146,
+      137
+    ],
+    "log": [
+      {
+        "turn": 1,
+        "side": "boss",
+        "skill": "guard",
+        "skillName": "방어",
+        "kind": "shield",
+        "damage": 0,
+        "heal": 0,
+        "dodged": false,
+        "crit": false,
+        "effectiveness": 1,
+        "hp": [
+          146,
+          137
+        ]
+      },
+      {
+        "turn": 1,
+        "side": "pet",
+        "skill": "guard",
+        "skillName": "방어",
+        "kind": "shield",
+        "damage": 0,
+        "heal": 0,
+        "dodged": false,
+        "crit": false,
+        "effectiveness": 1,
+        "hp": [
+          146,
+          137
+        ]
+      },
+      {
+        "turn": 2,
+        "side": "boss",
+        "skill": "iron-fist",
+        "skillName": "강철 주먹",
+        "kind": "attack",
+        "damage": 25,
+        "heal": 0,
+        "dodged": false,
+        "crit": true,
+        "effectiveness": 1,
+        "hp": [
+          121,
+          137
+        ]
+      },
+      {
+        "turn": 2,
+        "side": "pet",
+        "skill": "tide-push",
+        "skillName": "조류 밀치기",
+        "kind": "attack",
+        "damage": 13,
+        "heal": 0,
+        "dodged": false,
+        "crit": false,
+        "effectiveness": 1,
+        "hp": [
+          121,
+          124
+        ]
+      },
+      {
+        "turn": 3,
+        "side": "boss",
+        "skill": "iron-fist",
+        "skillName": "강철 주먹",
+        "kind": "attack",
+        "damage": 14,
+        "heal": 0,
+        "dodged": false,
+        "crit": false,
+        "effectiveness": 1,
+        "hp": [
+          111,
+          128
+        ]
+      },
+      {
+        "turn": 3,
+        "side": "pet",
+        "skill": "tide-push",
+        "skillName": "조류 밀치기",
+        "kind": "attack",
+        "damage": 11,
+        "heal": 0,
+        "dodged": false,
+        "crit": false,
+        "effectiveness": 1,
+        "hp": [
+          111,
+          117
+        ]
+      },
+      {
+        "turn": 4,
+        "side": "pet",
+        "skill": "tidal-crash",
+        "skillName": "해일 충돌",
+        "kind": "ultimate",
+        "damage": 49,
+        "heal": 0,
+        "dodged": false,
+        "crit": false,
+        "effectiveness": 1,
+        "hp": [
+          115,
+          72
+        ]
+      },
+      {
+        "turn": 4,
+        "side": "boss",
+        "skill": "titan-blow",
+        "skillName": "거인의 일격",
+        "kind": "ultimate",
+        "damage": 73,
+        "heal": 0,
+        "dodged": false,
+        "crit": false,
+        "effectiveness": 1,
+        "hp": [
+          42,
+          72
+        ]
+      },
+      {
+        "turn": 4,
+        "side": "pet",
+        "skill": "rest",
+        "skillName": "휴식",
+        "kind": "heal",
+        "damage": 0,
+        "heal": 13,
+        "dodged": false,
+        "crit": false,
+        "effectiveness": 1,
+        "hp": [
+          55,
+          72
+        ]
+      },
+      {
+        "turn": 5,
+        "side": "boss",
+        "skill": "iron-fist",
+        "skillName": "강철 주먹",
+        "kind": "attack",
+        "damage": 33,
+        "heal": 0,
+        "dodged": false,
+        "crit": false,
+        "effectiveness": 1,
+        "hp": [
+          26,
+          76
+        ]
+      },
+      {
+        "turn": 5,
+        "side": "pet",
+        "skill": "tide-push",
+        "skillName": "조류 밀치기",
+        "kind": "attack",
+        "damage": 0,
+        "heal": 0,
+        "dodged": true,
+        "crit": false,
+        "effectiveness": 1,
+        "hp": [
+          26,
+          76
+        ]
+      },
+      {
+        "turn": 6,
+        "side": "boss",
+        "skill": "iron-fist",
+        "skillName": "강철 주먹",
+        "kind": "attack",
+        "damage": 29,
+        "heal": 0,
+        "dodged": false,
+        "crit": false,
+        "effectiveness": 1,
+        "hp": [
+          1,
+          80
+        ]
+      },
+      {
+        "turn": 6,
+        "side": "pet",
+        "skill": "tidal-crash",
+        "skillName": "해일 충돌",
+        "kind": "ultimate",
+        "damage": 63,
+        "heal": 0,
+        "dodged": false,
+        "crit": false,
+        "effectiveness": 1,
+        "hp": [
+          1,
+          17
+        ]
+      },
+      {
+        "turn": 7,
+        "side": "boss",
+        "skill": "titan-blow",
+        "skillName": "거인의 일격",
+        "kind": "ultimate",
+        "damage": 105,
+        "heal": 0,
+        "dodged": false,
+        "crit": true,
+        "effectiveness": 1,
+        "hp": [
+          0,
+          21
+        ]
+      }
+    ]
+  },
+  "loadout": [
+    "tackle",
+    "tide-push",
+    "guard",
+    "tidal-crash"
+  ],
+  "tactic": "balanced",
+  "knownSkills": [
+    "tackle",
+    "guard",
+    "rest",
+    "chill",
+    "tide-push",
+    "tidal-crash",
+    "ember-bite",
+    "wyrm-claw",
+    "night-fang",
+    "leaf-cut",
+    "gust-dive",
+    "rock-stomp",
+    "iron-fist",
+    "static-jolt"
+  ],
+  "skillNames": {
+    "tackle": "몸통박치기",
+    "guard": "방어",
+    "rest": "휴식",
+    "chill": "어깨 으쓱",
+    "tide-push": "조류 밀치기",
+    "tidal-crash": "해일 충돌",
+    "ember-bite": "불씨 깨물기",
+    "wyrm-claw": "용의 발톱",
+    "night-fang": "밤의 송곳니",
+    "leaf-cut": "잎날 가르기",
+    "gust-dive": "돌풍 급강하",
+    "rock-stomp": "바위 밟기",
+    "iron-fist": "강철 주먹",
+    "static-jolt": "정전기 충격"
+  },
+  "skillStars": {
+    "tide-push": 2,
+    "ember-bite": 0,
+    "night-fang": 0,
+    "leaf-cut": 0,
+    "gust-dive": 0,
+    "rock-stomp": 0,
+    "iron-fist": 0,
+    "static-jolt": 0
+  },
+  "ownTypeSkills": [
+    "tide-push",
+    "tidal-crash"
+  ],
+  "tacticNames": {
+    "aggressive": "과감",
+    "balanced": "안정",
+    "cautious": "신중"
+  },
+  "challenge": {
+    "kind": "sleep",
+    "name": "푹 자는 주간",
+    "goal": 4,
+    "week": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ],
+    "done": false,
+    "item": "pillow-star",
+    "itemName": "별 베개",
+    "today": 2
+  },
+  "partner": null,
+  "partnerChoices": [],
+  "partnerDaysNeeded": 30,
+  "badges": [
+    {
+      "id": "place.wind-hill",
+      "have": 1,
+      "need": 3,
+      "progress": 0.3333333333333333,
+      "name": "언덕의 단골"
+    },
+    {
+      "id": "place.rock-camp",
+      "have": 0,
+      "need": 3,
+      "progress": 0,
+      "name": "캠프 베테랑"
+    },
+    {
+      "id": "place.thunder-peak",
+      "have": 0,
+      "need": 3,
+      "progress": 0,
+      "name": "봉우리 등반가"
+    },
+    {
+      "id": "treasure",
+      "have": 0,
+      "need": 5,
+      "progress": 0,
+      "name": "보물 사냥꾼"
+    },
+    {
+      "id": "challenges",
+      "have": 0,
+      "need": 3,
+      "progress": 0,
+      "name": "챌린저"
+    },
+    {
+      "id": "dex",
+      "have": 9,
+      "need": 12,
+      "progress": 0.75,
+      "name": "수집가"
+    },
+    {
+      "id": "boss",
+      "have": 0,
+      "need": 5,
+      "progress": 0,
+      "name": "보스 브레이커"
+    },
+    {
+      "id": "spar",
+      "have": 0,
+      "need": 10,
+      "progress": 0,
+      "name": "스파링의 달인"
+    },
+    {
+      "id": "squad",
+      "have": 0,
+      "need": 3,
+      "progress": 0,
+      "name": "팀 플레이어"
+    },
+    {
+      "id": "active",
+      "have": 4,
+      "need": 100,
+      "progress": 0.04,
+      "name": "함께한 100일"
+    },
+    {
+      "id": "adult",
+      "have": 0,
+      "need": 1,
+      "progress": 0,
+      "name": "다 자랐어요"
+    },
+    {
+      "id": "keepsakes",
+      "have": 8,
+      "need": 20,
+      "progress": 0.4,
+      "name": "추억 수집가"
+    },
+    {
+      "id": "climber",
+      "have": 100,
+      "need": 100,
+      "progress": 1,
+      "hidden": true,
+      "name": "등반가"
+    },
+    {
+      "id": "secret-13",
+      "name": "",
+      "have": 0,
+      "need": 1,
+      "progress": 0,
+      "hidden": true
+    },
+    {
+      "id": "secret-14",
+      "name": "",
+      "have": 0,
+      "need": 1,
+      "progress": 0,
+      "hidden": true
+    },
+    {
+      "id": "secret-15",
+      "name": "",
+      "have": 0,
+      "need": 1,
+      "progress": 0,
+      "hidden": true
+    },
+    {
+      "id": "secret-16",
+      "name": "",
+      "have": 0,
+      "need": 1,
+      "progress": 0,
+      "hidden": true
+    },
+    {
+      "id": "secret-17",
+      "name": "",
+      "have": 0,
+      "need": 1,
+      "progress": 0,
+      "hidden": true
+    },
+    {
+      "id": "secret-18",
+      "name": "",
+      "have": 0,
+      "need": 1,
+      "progress": 0,
+      "hidden": true
+    },
+    {
+      "id": "secret-19",
+      "name": "",
+      "have": 0,
+      "need": 1,
+      "progress": 0,
+      "hidden": true
+    },
+    {
+      "id": "secret-20",
+      "name": "",
+      "have": 0,
+      "need": 1,
+      "progress": 0,
+      "hidden": true
+    }
+  ],
+  "title": null,
+  "sky": "rain",
+  "cheers": 0,
+  "waves": [],
+  "snacks": 15,
+  "topper": "leaf",
+  "festiveTopper": null,
+  "toppers": [
+    "leaf"
+  ],
+  "allToppers": [
+    "leaf",
+    "flower",
+    "bow",
+    "star",
+    "party",
+    "crown",
+    "halo",
+    "antenna",
+    "sun-visor",
+    "nightcap",
+    "flower-crown",
+    "detective"
+  ],
+  "weeks": [
+    {
+      "metric": "steps",
+      "thisWeek": 4155,
+      "lastWeek": 3439
+    },
+    {
+      "metric": "sleep",
+      "thisWeek": 0,
+      "lastWeek": 0
+    },
+    {
+      "metric": "workouts",
+      "thisWeek": 3,
+      "lastWeek": 0
+    },
+    {
+      "metric": "stand",
+      "thisWeek": 9,
+      "lastWeek": 10
+    }
+  ],
+  "usualBedtime": null,
+  "saidGoodnight": false,
+  "rest": null,
+  "restBack": false,
+  "aiOk": null,
+  "snow": null,
+  "year": null,
+  "lastMonth": {
+    "month": "2026-02",
+    "worn": 27,
+    "activeDays": 0,
+    "steps": 4079,
+    "sleep": 0,
+    "workoutDays": 0,
+    "goalWeeks": 0,
+    "weakest": "minutes"
+  },
+  "album": [
+    {
+      "stage": "baby",
+      "variant": null,
+      "date": "2026-03-01"
+    },
+    {
+      "stage": "juvenile",
+      "variant": null,
+      "form": null,
+      "date": "2026-03-15"
+    }
+  ],
+  "feedsLeft": 3,
+  "world": {
+    "pocket": [
+      {
+        "item": "fish",
+        "count": 21
+      },
+      {
+        "item": "seed",
+        "count": 13
+      }
+    ],
+    "placed": [],
+    "plots": [
+      {
+        "crop": null,
+        "at": 0,
+        "seed": false
+      },
+      {
+        "crop": null,
+        "at": 0,
+        "seed": false
+      },
+      {
+        "crop": null,
+        "at": 0,
+        "seed": false
+      },
+      {
+        "crop": null,
+        "at": 0,
+        "seed": false
+      },
+      {
+        "crop": null,
+        "at": 0,
+        "seed": false
+      },
+      {
+        "crop": null,
+        "at": 0,
+        "seed": false
+      }
+    ],
+    "digs": [
+      {
+        "spot": 0,
+        "u": 0.34208,
+        "side": 1,
+        "item": "acorn"
+      },
+      {
+        "spot": 1,
+        "u": 0.5195266666666667,
+        "side": 1,
+        "item": "berry"
+      },
+      {
+        "spot": 2,
+        "u": 0.6969733333333334,
+        "side": 1,
+        "item": "seed"
+      }
+    ],
+    "walked": 86861,
+    "grown": 86861,
+    "stageSteps": [
+      0,
+      20000,
+      50000,
+      95000,
+      160000,
+      260000,
+      410000,
+      640000
+    ],
+    "growSteps": 1500,
+    "sow": null,
+    "bitesLeft": 3,
+    "cups": {
+      "n": 0,
+      "max": 8,
+      "at": null
+    },
+    "forage": {
+      "every": 1000,
+      "max": 10,
+      "finds": []
+    },
+    "spots": [
+      {
+        "spot": "fire",
+        "items": [],
+        "open": true
+      },
+      {
+        "spot": "pond",
+        "items": [
+          "blanket"
+        ],
+        "open": true
+      },
+      {
+        "spot": "garden",
+        "items": [],
+        "open": true
+      },
+      {
+        "spot": "rock",
+        "items": [],
+        "open": true
+      }
+    ],
+    "beans": 125,
+    "hearts": [
+      {
+        "species": "puddle",
+        "n": 5
+      },
+      {
+        "species": "murk",
+        "n": 5
+      }
+    ],
+    "visits": [
+      {
+        "species": "puddle",
+        "spot": "pond",
+        "hour": 20.833021593280137,
+        "shiny": false,
+        "date": "2026-03-24",
+        "ate": null,
+        "took": null,
+        "beans": 0,
+        "item": null
+      }
+    ],
+    "shop": [
+      {
+        "item": "seed",
+        "price": 2
+      },
+      {
+        "item": "onigiri",
+        "price": 4
+      },
+      {
+        "item": "berry",
+        "price": 3
+      },
+      {
+        "item": "acorn",
+        "price": 3
+      },
+      {
+        "item": "fish",
+        "price": 5
+      },
+      {
+        "item": "honey",
+        "price": 5
+      },
+      {
+        "item": "stool",
+        "price": 40
+      },
+      {
+        "item": "pot",
+        "price": 50
+      },
+      {
+        "item": "flute",
+        "price": 70
+      }
+    ],
+    "landmarks": [
+      {
+        "id": "sunflower",
+        "price": 120,
+        "built": false,
+        "litYesterday": false
+      },
+      {
+        "id": "lantern",
+        "price": 150,
+        "built": false,
+        "litYesterday": false
+      },
+      {
+        "id": "vane",
+        "price": 180,
+        "built": false,
+        "litYesterday": false
+      }
+    ],
+    "room": {
+      "pieces": [
+        {
+          "id": 1,
+          "item": "f_plant",
+          "x": 48,
+          "y": 80
+        },
+        {
+          "id": 2,
+          "item": "f_stool",
+          "x": 76,
+          "y": 138
+        },
+        {
+          "id": 3,
+          "item": "f_rug",
+          "x": 68,
+          "y": 168
+        }
+      ],
+      "owned": [
+        {
+          "item": "f_plant",
+          "count": 1
+        },
+        {
+          "item": "f_stool",
+          "count": 1
+        },
+        {
+          "item": "f_rug",
+          "count": 1
+        }
+      ],
+      "slots": 7,
+      "catalog": [
+        {
+          "item": "f_plant",
+          "price": 20,
+          "stage": 0,
+          "w": 16,
+          "h": 32,
+          "wall": false,
+          "flat": false,
+          "care": "clean"
+        },
+        {
+          "item": "f_stool",
+          "price": 15,
+          "stage": 0,
+          "w": 16,
+          "h": 12,
+          "wall": false,
+          "flat": false,
+          "care": null
+        },
+        {
+          "item": "f_rug",
+          "price": 30,
+          "stage": 0,
+          "w": 47,
+          "h": 48,
+          "wall": false,
+          "flat": true,
+          "care": null
+        },
+        {
+          "item": "f_pouf",
+          "price": 18,
+          "stage": 0,
+          "w": 14,
+          "h": 13,
+          "wall": false,
+          "flat": false,
+          "care": "mood"
+        },
+        {
+          "item": "f_armchair",
+          "price": 30,
+          "stage": 0,
+          "w": 15,
+          "h": 14,
+          "wall": false,
+          "flat": false,
+          "care": "mood"
+        },
+        {
+          "item": "f_pot",
+          "price": 15,
+          "stage": 0,
+          "w": 16,
+          "h": 15,
+          "wall": false,
+          "flat": false,
+          "care": null
+        },
+        {
+          "item": "f_vase",
+          "price": 25,
+          "stage": 0,
+          "w": 14,
+          "h": 15,
+          "wall": false,
+          "flat": false,
+          "care": null
+        },
+        {
+          "item": "f_table",
+          "price": 30,
+          "stage": 0,
+          "w": 16,
+          "h": 15,
+          "wall": false,
+          "flat": false,
+          "care": "full"
+        },
+        {
+          "item": "f_frame",
+          "price": 25,
+          "stage": 0,
+          "w": 14,
+          "h": 11,
+          "wall": true,
+          "flat": false,
+          "care": null
+        },
+        {
+          "item": "f_picture",
+          "price": 20,
+          "stage": 0,
+          "w": 14,
+          "h": 6,
+          "wall": true,
+          "flat": false,
+          "care": null
+        },
+        {
+          "item": "f_wreath",
+          "price": 15,
+          "stage": 0,
+          "w": 9,
+          "h": 7,
+          "wall": true,
+          "flat": false,
+          "care": null
+        },
+        {
+          "item": "f_chest",
+          "price": 40,
+          "stage": 1,
+          "w": 16,
+          "h": 15,
+          "wall": false,
+          "flat": false,
+          "care": "find"
+        },
+        {
+          "item": "f_drawers",
+          "price": 35,
+          "stage": 1,
+          "w": 16,
+          "h": 15,
+          "wall": false,
+          "flat": false,
+          "care": null
+        },
+        {
+          "item": "f_dresser",
+          "price": 50,
+          "stage": 1,
+          "w": 16,
+          "h": 23,
+          "wall": false,
+          "flat": false,
+          "care": "clean"
+        },
+        {
+          "item": "f_cabinet",
+          "price": 50,
+          "stage": 1,
+          "w": 16,
+          "h": 24,
+          "wall": false,
+          "flat": false,
+          "care": "full"
+        },
+        {
+          "item": "f_crate",
+          "price": 45,
+          "stage": 1,
+          "w": 14,
+          "h": 12,
+          "wall": false,
+          "flat": false,
+          "care": "find"
+        },
+        {
+          "item": "f_lamp",
+          "price": 60,
+          "stage": 1,
+          "w": 14,
+          "h": 29,
+          "wall": false,
+          "flat": false,
+          "care": "mood"
+        },
+        {
+          "item": "f_curtain",
+          "price": 40,
+          "stage": 1,
+          "w": 32,
+          "h": 11,
+          "wall": true,
+          "flat": false,
+          "care": null
+        },
+        {
+          "item": "f_wardrobe",
+          "price": 70,
+          "stage": 2,
+          "w": 14,
+          "h": 27,
+          "wall": false,
+          "flat": false,
+          "care": null
+        },
+        {
+          "item": "f_bookcase",
+          "price": 90,
+          "stage": 2,
+          "w": 16,
+          "h": 32,
+          "wall": false,
+          "flat": false,
+          "care": "find"
+        },
+        {
+          "item": "f_shelves",
+          "price": 80,
+          "stage": 2,
+          "w": 16,
+          "h": 32,
+          "wall": false,
+          "flat": false,
+          "care": "find"
+        },
+        {
+          "item": "f_screen",
+          "price": 100,
+          "stage": 2,
+          "w": 14,
+          "h": 30,
+          "wall": false,
+          "flat": false,
+          "care": "clean"
+        },
+        {
+          "item": "f_sofa",
+          "price": 120,
+          "stage": 3,
+          "w": 27,
+          "h": 20,
+          "wall": false,
+          "flat": false,
+          "care": "mood"
+        }
+      ]
+    },
+    "seed": "68040745-2769-4daa-bbba-890df88e681a",
+    "weekly": 0.2780577871104187,
+    "shinyOdds": 64,
+    "needs": {
+      "full": 80,
+      "clean": 80,
+      "mood": 100,
+      "at": 1797320990743,
+      "drift": {
+        "full": 2,
+        "clean": 1.275,
+        "mood": 1.5
+      },
+      "care": {
+        "full": [],
+        "clean": [
+          "f_plant"
+        ],
+        "mood": [],
+        "find": []
+      }
+    },
+    "outing": null,
+    "back": null,
+    "trip": null,
+    "mail": null,
+    "rod": {
+      "date": "2026-03-25",
+      "tier": 0,
+      "reeled": false,
+      "fish": null,
+      "first": false
+    },
+    "tank": [
+      "minnow",
+      "carp"
+    ],
+    "trips": 0,
+    "places": [
+      {
+        "id": "meadow",
+        "goal": 24000,
+        "souvenir": "clover",
+        "beans": 10
+      },
+      {
+        "id": "forest",
+        "goal": 40000,
+        "souvenir": "acorn",
+        "beans": 20
+      },
+      {
+        "id": "seaside",
+        "goal": 60000,
+        "souvenir": "shell",
+        "beans": 30
+      },
+      {
+        "id": "mountain",
+        "goal": 100000,
+        "souvenir": "star",
+        "beans": 50
+      }
+    ],
+    "lands": [
+      {
+        "id": "meadow",
+        "open": false,
+        "item": "clover",
+        "gathered": false,
+        "residents": [
+          {
+            "species": "leafcat",
+            "name": null,
+            "hearts": 0,
+            "greeted": false,
+            "captured": false
+          },
+          {
+            "species": "sproutbug",
+            "name": null,
+            "hearts": 0,
+            "greeted": false,
+            "captured": false
+          },
+          {
+            "species": "tit",
+            "name": null,
+            "hearts": 0,
+            "greeted": false,
+            "captured": false
+          }
+        ]
+      },
+      {
+        "id": "forest",
+        "open": false,
+        "item": "acorn",
+        "gathered": false,
+        "residents": [
+          {
+            "species": "capybara",
+            "name": null,
+            "hearts": 0,
+            "greeted": false,
+            "captured": false
+          },
+          {
+            "species": "startapir",
+            "name": null,
+            "hearts": 0,
+            "greeted": false,
+            "captured": false
+          },
+          {
+            "species": "squirrel",
+            "name": null,
+            "hearts": 0,
+            "greeted": false,
+            "captured": false
+          }
+        ]
+      },
+      {
+        "id": "seaside",
+        "open": false,
+        "item": "shell",
+        "gathered": false,
+        "residents": [
+          {
+            "species": "dolphin",
+            "name": null,
+            "hearts": 0,
+            "greeted": false,
+            "captured": false
+          },
+          {
+            "species": "emberrat",
+            "name": null,
+            "hearts": 0,
+            "greeted": false,
+            "captured": false
+          },
+          {
+            "species": "wavedolphin",
+            "name": null,
+            "hearts": 0,
+            "greeted": false,
+            "captured": false
+          }
+        ]
+      },
+      {
+        "id": "mountain",
+        "open": false,
+        "item": "star",
+        "gathered": false,
+        "residents": [
+          {
+            "species": "frostdeer",
+            "name": null,
+            "hearts": 0,
+            "greeted": false,
+            "captured": false
+          },
+          {
+            "species": "snowfox",
+            "name": null,
+            "hearts": 0,
+            "greeted": false,
+            "captured": false
+          },
+          {
+            "species": "moth",
+            "name": null,
+            "hearts": 0,
+            "greeted": false,
+            "captured": false
+          }
+        ]
+      }
+    ],
+    "board": {
+      "jobs": [
+        {
+          "id": "courier",
+          "rate": 1,
+          "open": true,
+          "needs": []
+        },
+        {
+          "id": "shop",
+          "rate": 2,
+          "open": false,
+          "needs": [
+            {
+              "course": "defense",
+              "n": 2
+            }
+          ]
+        },
+        {
+          "id": "porter",
+          "rate": 2,
+          "open": false,
+          "needs": [
+            {
+              "course": "attack",
+              "n": 3
+            }
+          ]
+        },
+        {
+          "id": "guide",
+          "rate": 3,
+          "open": false,
+          "needs": [
+            {
+              "course": "speed",
+              "n": 4
+            },
+            {
+              "course": "hp",
+              "n": 2
+            }
+          ]
+        }
+      ],
+      "courses": [
+        {
+          "id": "hp",
+          "taken": 0
+        },
+        {
+          "id": "recovery",
+          "taken": 0
+        },
+        {
+          "id": "attack",
+          "taken": 0
+        },
+        {
+          "id": "speed",
+          "taken": 0
+        },
+        {
+          "id": "defense",
+          "taken": 0
+        }
+      ],
+      "work": [
+        {
+          "hours": 1,
+          "full": 13,
+          "mood": 7
+        },
+        {
+          "hours": 4,
+          "full": 28,
+          "mood": 13
+        },
+        {
+          "hours": 8,
+          "full": 48,
+          "mood": 21
+        }
+      ],
+      "course": {
+        "hours": 4,
+        "full": 15,
+        "mood": 10
+      },
+      "studiedToday": false,
+      "workedToday": false,
+      "grade": "B",
+      "gain": {
+        "A": 6,
+        "B": 4,
+        "C": 2
+      },
+      "moodToGo": 0,
+      "pick": {
+        "kind": "study",
+        "id": "defense",
+        "hours": null,
+        "why": "next_job"
+      },
+      "order": {
+        "need": 3,
+        "beans": 10,
+        "done": false
+      }
+    }
+  },
+  "playedToday": false,
+  "bestCatch": 9,
+  "moves": [
+    "stretch"
+  ],
+  "prep": {
+    "bonus": 4,
+    "max": 18,
+    "counted": [
+      "2026-03-21",
+      "2026-03-23",
+      "2026-03-24"
+    ],
+    "charges": {
+      "rest": 50,
+      "power": 20,
+      "walk": 47
+    },
+    "heal": 9,
+    "lead": 1,
+    "weak": "power",
+    "level": 22
+  },
+  "calendar": [
+    {
+      "date": "2026-03-01",
+      "quality": 25,
+      "steps": 3997,
+      "move": 0,
+      "beans": 3,
+      "gain": 13
+    },
+    {
+      "date": "2026-03-02",
+      "quality": 25,
+      "steps": 3984,
+      "move": 0,
+      "beans": 3,
+      "gain": 13
+    },
+    {
+      "date": "2026-03-03",
+      "quality": 28,
+      "steps": 4680,
+      "move": 0,
+      "beans": 4,
+      "gain": 14
+    },
+    {
+      "date": "2026-03-04",
+      "quality": 25,
+      "steps": 4634,
+      "move": 0,
+      "beans": 4,
+      "gain": 14
+    },
+    {
+      "date": "2026-03-05",
+      "quality": 25,
+      "steps": 2785,
+      "move": 0,
+      "beans": 2,
+      "gain": 13
+    },
+    {
+      "date": "2026-03-06",
+      "quality": 25,
+      "steps": 2479,
+      "move": 0,
+      "beans": 2,
+      "gain": 13
+    },
+    {
+      "date": "2026-03-07",
+      "quality": 25,
+      "steps": 2569,
+      "move": 0,
+      "beans": 2,
+      "gain": 13
+    },
+    {
+      "date": "2026-03-08",
+      "quality": 29,
+      "steps": 4018,
+      "move": 0,
+      "beans": 4,
+      "gain": 14
+    },
+    {
+      "date": "2026-03-09",
+      "quality": 25,
+      "steps": 3460,
+      "move": 0,
+      "beans": 3,
+      "gain": 13
+    },
+    {
+      "date": "2026-03-10",
+      "quality": 38,
+      "steps": 5252,
+      "move": 0,
+      "beans": 5,
+      "gain": 15
+    },
+    {
+      "date": "2026-03-11",
+      "quality": 25,
+      "steps": 3278,
+      "move": 0,
+      "beans": 3,
+      "gain": 13
+    },
+    {
+      "date": "2026-03-12",
+      "quality": 25,
+      "steps": 3677,
+      "move": 0,
+      "beans": 3,
+      "gain": 13
+    },
+    {
+      "date": "2026-03-13",
+      "quality": 25,
+      "steps": 2945,
+      "move": 0,
+      "beans": 2,
+      "gain": 13
+    },
+    {
+      "date": "2026-03-14",
+      "quality": 25,
+      "steps": 3331,
+      "move": 0,
+      "beans": 3,
+      "gain": 13
+    },
+    {
+      "date": "2026-03-15",
+      "quality": 25,
+      "steps": 2006,
+      "move": 0,
+      "beans": 2,
+      "gain": 12
+    },
+    {
+      "date": "2026-03-16",
+      "quality": 50,
+      "steps": 4703,
+      "move": 0,
+      "beans": 4,
+      "gain": 15
+    },
+    {
+      "date": "2026-03-17",
+      "quality": 34,
+      "steps": 4136,
+      "move": 0,
+      "beans": 4,
+      "gain": 14
+    },
+    {
+      "date": "2026-03-18",
+      "quality": 25,
+      "steps": 2193,
+      "move": 0,
+      "beans": 2,
+      "gain": 13
+    },
+    {
+      "date": "2026-03-19",
+      "quality": 25,
+      "steps": 3749,
+      "move": 0,
+      "beans": 3,
+      "gain": 13
+    },
+    {
+      "date": "2026-03-20",
+      "quality": 25,
+      "steps": 3618,
+      "move": 0,
+      "beans": 3,
+      "gain": 13
+    },
+    {
+      "date": "2026-03-21",
+      "quality": 45,
+      "steps": 4917,
+      "move": 35,
+      "beans": 9,
+      "gain": 18
+    },
+    {
+      "date": "2026-03-22",
+      "quality": -1
+    },
+    {
+      "date": "2026-03-23",
+      "quality": 48,
+      "steps": 4946,
+      "move": 35,
+      "beans": 9,
+      "gain": 19
+    },
+    {
+      "date": "2026-03-24",
+      "quality": 53,
+      "steps": 5504,
+      "move": 35,
+      "beans": 10,
+      "gain": 20
+    }
+  ],
+  "weakness": {
+    "bossType": "water",
+    "echo": "electric",
+    "blocks": 2,
+    "bonus": 50,
+    "max": 50,
+    "days": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  "usual": {
+    "steps": 3984,
+    "standHours": 9,
+    "activeEnergyKcal": 300,
+    "flightsClimbed": 7,
+    "strengthMinutes": 4.3,
+    "cardioMinutes": 8.6,
+    "highHrZoneMinutes": 2.9,
+    "sleepMinutes": 450,
+    "deepSleepRatio": 0.15,
+    "nightHrvMs": 40
+  },
+  "fitness": {
+    "week": {
+      "minutes": 0,
+      "strengthDays": 0,
+      "stepDays": 0,
+      "nights": 0
+    },
+    "targets": {
+      "minutes": 150,
+      "strengthDays": 2,
+      "strengthAt": 10,
+      "stepDays": 5,
+      "stepsAt": 7000,
+      "nights": 5,
+      "beans": 30
+    },
+    "readiness": {
+      "score": 30,
+      "grade": "low",
+      "parts": [
+        {
+          "key": "rhr",
+          "value": 67,
+          "usual": 65,
+          "score": 30,
+          "band": [
+            64,
+            66
+          ],
+          "week": [
+            64,
+            66,
+            65,
+            67,
+            66,
+            66,
+            67
+          ]
+        }
+      ],
+      "date": "2026-03-24",
+      "deep": null,
+      "rem": null,
+      "rest": true
+    },
+    "bedtimeSpread": null,
+    "load": null,
+    "sleepMix": null,
+    "vo2": [],
+    "vo2Best": null,
+    "vo2Step": 0.5,
+    "vo2Beans": 20,
+    "workouts": [],
+    "stimulus": {
+      "unit": "min",
+      "effective": 9,
+      "enough": 50,
+      "over": 151,
+      "factor": 0.6,
+      "estimate": true,
+      "perMinute": 3
+    },
+    "weather": {
+      "level": 0,
+      "signals": [],
+      "date": "2026-03-24"
+    },
+    "after": {
+      "plaster": false,
+      "spring": false
+    },
+    "grew": null,
+    "form": {
+      "unit": "min",
+      "days": [
+        {
+          "date": "2026-02-23",
+          "value": 0,
+          "low": 0,
+          "high": 0,
+          "kind": null
+        },
+        {
+          "date": "2026-02-24",
+          "value": 0,
+          "low": 0,
+          "high": 0,
+          "kind": null
+        },
+        {
+          "date": "2026-02-25",
+          "value": 0,
+          "low": 0,
+          "high": 0,
+          "kind": null
+        },
+        {
+          "date": "2026-02-26",
+          "value": 0,
+          "low": 0,
+          "high": 0,
+          "kind": null
+        },
+        {
+          "date": "2026-02-27",
+          "value": 0,
+          "low": 0,
+          "high": 0,
+          "kind": null
+        },
+        {
+          "date": "2026-02-28",
+          "value": 0,
+          "low": 0,
+          "high": 0,
+          "kind": null
+        },
+        {
+          "date": "2026-03-01",
+          "value": 0,
+          "low": 0,
+          "high": 0,
+          "kind": null
+        },
+        {
+          "date": "2026-03-02",
+          "value": 0,
+          "low": 0,
+          "high": 0,
+          "kind": null
+        },
+        {
+          "date": "2026-03-03",
+          "value": 0,
+          "low": 0,
+          "high": 0,
+          "kind": null
+        },
+        {
+          "date": "2026-03-04",
+          "value": 0,
+          "low": 0,
+          "high": 0,
+          "kind": null
+        },
+        {
+          "date": "2026-03-05",
+          "value": 0,
+          "low": 0,
+          "high": 0,
+          "kind": null
+        },
+        {
+          "date": "2026-03-06",
+          "value": 0,
+          "low": 0,
+          "high": 0,
+          "kind": null
+        },
+        {
+          "date": "2026-03-07",
+          "value": 0,
+          "low": 0,
+          "high": 0,
+          "kind": null
+        },
+        {
+          "date": "2026-03-08",
+          "value": 0,
+          "low": 0,
+          "high": 0,
+          "kind": null
+        },
+        {
+          "date": "2026-03-09",
+          "value": 0,
+          "low": 0,
+          "high": 0,
+          "kind": null
+        },
+        {
+          "date": "2026-03-10",
+          "value": 0,
+          "low": 0,
+          "high": 0,
+          "kind": null
+        },
+        {
+          "date": "2026-03-11",
+          "value": 0,
+          "low": 0,
+          "high": 0,
+          "kind": null
+        },
+        {
+          "date": "2026-03-12",
+          "value": 0,
+          "low": 0,
+          "high": 0,
+          "kind": null
+        },
+        {
+          "date": "2026-03-13",
+          "value": 0,
+          "low": 0,
+          "high": 0,
+          "kind": null
+        },
+        {
+          "date": "2026-03-14",
+          "value": 0,
+          "low": 0,
+          "high": 0,
+          "kind": null
+        },
+        {
+          "date": "2026-03-15",
+          "value": 0,
+          "low": 0,
+          "high": 0,
+          "kind": null
+        },
+        {
+          "date": "2026-03-16",
+          "value": 0,
+          "low": 0,
+          "high": 0,
+          "kind": null
+        },
+        {
+          "date": "2026-03-17",
+          "value": 0,
+          "low": 0,
+          "high": 0,
+          "kind": null
+        },
+        {
+          "date": "2026-03-18",
+          "value": 0,
+          "low": 0,
+          "high": 0,
+          "kind": null
+        },
+        {
+          "date": "2026-03-19",
+          "value": 0,
+          "low": 0,
+          "high": 0,
+          "kind": null
+        },
+        {
+          "date": "2026-03-20",
+          "value": 0,
+          "low": 0,
+          "high": 0,
+          "kind": null
+        },
+        {
+          "date": "2026-03-21",
+          "value": 0,
+          "low": 0,
+          "high": 0,
+          "kind": null
+        },
+        {
+          "date": "2026-03-22",
+          "value": 0,
+          "low": 0,
+          "high": 0,
+          "kind": null
+        },
+        {
+          "date": "2026-03-23",
+          "value": 0,
+          "low": 0,
+          "high": 0,
+          "kind": null
+        },
+        {
+          "date": "2026-03-24",
+          "value": 0,
+          "low": 0,
+          "high": 0,
+          "kind": null
+        }
+      ],
+      "need": 0
+    },
+    "usualRange": {
+      "steps": [
+        3112,
+        4657
+      ],
+      "sleepMinutes": null,
+      "moveMinutes": [
+        0,
+        0
+      ]
+    },
+    "streak": {
+      "weeks": 0,
+      "freezes": 0,
+      "freezeMax": 1,
+      "freezePrice": 40,
+      "days": [
+        {
+          "date": "2026-03-23",
+          "lit": false
+        },
+        {
+          "date": "2026-03-24",
+          "lit": false
+        }
+      ]
+    }
+  },
+  "milestones": [
+    {
+      "id": "juvenile",
+      "n": 1,
+      "date": "2026-03-16"
+    }
+  ],
+  "beanRules": {
+    "stepsPer": 1000,
+    "stepsMax": 15,
+    "night": 5,
+    "workout": 5,
+    "workoutAt": 20,
+    "loadTiers": [
+      {
+        "at": 30,
+        "beans": 5
+      },
+      {
+        "at": 90,
+        "beans": 8
+      },
+      {
+        "at": 150,
+        "beans": 10
+      }
+    ],
+    "goodNightAt": 420
+  },
+  "steps": {
+    "blocks": 8,
+    "togo": 4,
+    "pity": true,
+    "opened": 11,
+    "gifts": []
+  },
+  "petName": "방울",
+  "defence": "guard",
+  "chatsLeft": 2,
+  "trial": "none",
+  "invite": null
+}
