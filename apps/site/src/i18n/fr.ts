@@ -50,10 +50,10 @@ export const fr: Dict = {
     eyebrow: "Une journée",
     h2: "Sa journée commence<br />avec la vôtre.",
     items: [
-      { chip: "7 h 12", clock: "7:12", title: "Les résultats du matin", text: "Comment vous avez dormi et combien il a grandi. Levez le poignet pour voir.", alt: "Résultats du matin sur la montre : croissance +19, niveau 21" },
-      { chip: "12 h 30", clock: "12:30", title: "En journée", text: "Il fait un petit vœu, comme marcher un peu plus aujourd’hui. S’il se réalise, il est content toute la journée.", alt: "Un vœu sur la montre : 2 788 pas sur 4 100" },
-      { chip: "19 h 05", clock: "19:05", title: "Après la course", text: "Dès qu’un entraînement arrive dans Santé, il le sait, et il vous encourage.", alt: "Il vous encourage sur la montre : course terminée, 32 minutes" },
-      { chip: "21 h", clock: "21:00", title: "Un combat le soir", text: "Le boss de la semaine se combat depuis votre poignet. Bien dormi et bien entraîné cette semaine ? Vous partez avec un avantage.", alt: "Combat de boss sur la montre : Fist Lord, niveau 24, +5 % au départ" },
+      { chip: "7 h 12", clock: "7:12", title: "Les résultats du matin", text: "Comment vous avez dormi et combien il a grandi. Levez le poignet pour voir.", alt: "Résultats du matin sur la montre" },
+      { chip: "12 h 30", clock: "12:30", title: "En journée", text: "Il fait un petit vœu, comme marcher un peu plus aujourd’hui. S’il se réalise, il est content toute la journée.", alt: "Un vœu sur la montre" },
+      { chip: "19 h 05", clock: "19:05", title: "Après la course", text: "Dès qu’un entraînement arrive dans Santé, il le sait, et il vous encourage.", alt: "Il vous encourage sur la montre" },
+      { chip: "21 h", clock: "21:00", title: "Un combat le soir", text: "Le boss de la semaine se combat depuis votre poignet. Bien dormi et bien entraîné cette semaine ? Vous partez avec un avantage.", alt: "Combat de boss sur la montre" },
       { chip: "23 h 40", clock: "23:40", title: "Au coucher", text: "Il a sommeil à vos heures habituelles. Baissez le poignet : l’île s’assombrit et il s’endort. Veiller tard ne coûte rien.", alt: "L’île assombrie, poignet baissé" },
     ],
   },
@@ -71,9 +71,9 @@ export const fr: Dict = {
     items: [
       { chip: "Île", title: "Son île", text: "Il se promène sur son île. Vos marches et votre sommeil y deviennent des petits boulots, des voyages, un potager et la pêche.", alt: "L’île en pixel art sur iPhone, le compagnon au milieu" },
       { chip: "Parler", title: "Lui parler", text: "Maintenez et dites quelque chose. Il répond et fait ce que vous demandez, comme aller en cours.", alt: "Sur l’île, il veut aller en cours, avec une carte pour confirmer" },
-      { chip: "Journal", title: "Le journal du jour", text: "Récupération, pas, entraînement et sommeil sur la page du jour. Ses lettres pour vous sont glissées ici aussi.", alt: "Le journal du jour : récupération, pas, entraînement, sommeil et lettres" },
-      { chip: "Données", title: "Des données lisibles", text: "Chaque chiffre est comparé à vos habitudes, pour voir d’un coup d’œil si c’est bien.", alt: "La page des données : pas, entraînements et état de chaque jour" },
-      { chip: "Combat", title: "Les combats", text: "Croisez une créature sauvage et combattez avec les attaques de votre choix. Gagnez et elle rejoint votre guide.", alt: "Un combat en pixel art : le compagnon contre Fist Lord" },
+      { chip: "Journal", title: "Le journal du jour", text: "Récupération, pas, entraînement et sommeil sur la page du jour. Ses lettres pour vous sont glissées ici aussi.", alt: "Le journal du jour" },
+      { chip: "Données", title: "Des données lisibles", text: "Chaque chiffre est comparé à vos habitudes, pour voir d’un coup d’œil si c’est bien.", alt: "La page des données" },
+      { chip: "Combat", title: "Les combats", text: "Croisez une créature sauvage et combattez avec les attaques de votre choix. Gagnez et elle rejoint votre guide.", alt: "Un combat en pixel art" },
     ],
   },
   mirror: {

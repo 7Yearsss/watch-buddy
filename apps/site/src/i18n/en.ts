@@ -50,10 +50,10 @@ export const en: Dict = {
     eyebrow: "A day",
     h2: "Its day starts<br />when yours does.",
     items: [
-      { chip: "7:12 AM", clock: "7:12", title: "Morning results", text: "How you slept and how much it grew. Raise your wrist to see.", alt: "Morning results on the watch: growth +19, level 21" },
-      { chip: "12:30 PM", clock: "12:30", title: "Daytime", text: "It makes a small wish, like walking a bit more today. Make it come true and it’s happy all day.", alt: "A wish on the watch: 2,788 of 4,100 steps" },
-      { chip: "7:05 PM", clock: "7:05", title: "After your run", text: "As soon as a workout reaches the Health app, it knows, and it cheers.", alt: "It cheers on the watch: run done, 32 minutes" },
-      { chip: "9:00 PM", clock: "9:00", title: "An evening battle", text: "This week’s boss is right on your wrist. Sleep well and train this week, and you start with an edge.", alt: "A boss battle on the watch: Fist Lord, level 24, +5% to start" },
+      { chip: "7:12 AM", clock: "7:12", title: "Morning results", text: "How you slept and how much it grew. Raise your wrist to see.", alt: "Morning results on the watch" },
+      { chip: "12:30 PM", clock: "12:30", title: "Daytime", text: "It makes a small wish, like walking a bit more today. Make it come true and it’s happy all day.", alt: "A wish on the watch" },
+      { chip: "7:05 PM", clock: "7:05", title: "After your run", text: "As soon as a workout reaches the Health app, it knows, and it cheers.", alt: "It cheers on the watch" },
+      { chip: "9:00 PM", clock: "9:00", title: "An evening battle", text: "This week’s boss is right on your wrist. Sleep well and train this week, and you start with an edge.", alt: "A boss battle on the watch" },
       { chip: "11:40 PM", clock: "11:40", title: "Bedtime", text: "It gets sleepy on your usual schedule. Lower your wrist and the island dims as it turns in. Staying up costs nothing.", alt: "The island dimmed with the wrist lowered" },
     ],
   },
@@ -71,9 +71,9 @@ export const en: Dict = {
     items: [
       { chip: "Island", title: "Its island", text: "It wanders around its island. Your walks and your sleep turn into jobs, trips, a garden and fishing there.", alt: "The pixel island on iPhone, with the pet in the middle" },
       { chip: "Talk", title: "Talk to it", text: "Hold and say something. It answers, and does what you ask, like going to class.", alt: "On the island the pet wants to go to class, with a card to confirm" },
-      { chip: "Journal", title: "Today’s journal", text: "Recovery, steps, training and sleep, all on today’s page. Its letters to you are tucked in here too.", alt: "Today in the journal: recovery, steps, training, sleep and letters" },
-      { chip: "Data", title: "Data you can read", text: "Every number is compared with your usual, so you can tell at a glance whether it’s good.", alt: "The data page: steps, workouts and each day’s state" },
-      { chip: "Battle", title: "Battles", text: "Meet a wild creature and battle it with moves you choose. Win and it goes into your field guide.", alt: "A pixel battle: the pet against Fist Lord" },
+      { chip: "Journal", title: "Today’s journal", text: "Recovery, steps, training and sleep, all on today’s page. Its letters to you are tucked in here too.", alt: "Today in the journal" },
+      { chip: "Data", title: "Data you can read", text: "Every number is compared with your usual, so you can tell at a glance whether it’s good.", alt: "The data page" },
+      { chip: "Battle", title: "Battles", text: "Meet a wild creature and battle it with moves you choose. Win and it goes into your field guide.", alt: "A pixel battle" },
     ],
   },
   mirror: {

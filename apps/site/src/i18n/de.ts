@@ -46,10 +46,10 @@ export const de: Dict = {
     eyebrow: "Ein Tag",
     h2: "Sein Tag beginnt,<br />wenn deiner beginnt.",
     items: [
-      { chip: "7:12", clock: "7:12", title: "Morgens das Ergebnis", text: "Wie du geschlafen hast und wie viel es gewachsen ist. Handgelenk heben genügt.", alt: "Morgenergebnis auf der Watch: Wachstum +19, Level 21" },
-      { chip: "12:30", clock: "12:30", title: "Tagsüber", text: "Es wünscht sich etwas Kleines, etwa heute ein bisschen mehr zu gehen. Klappt es, ist es den ganzen Tag gut gelaunt.", alt: "Ein Wunsch auf der Watch: 2.788 von 4.100 Schritten" },
-      { chip: "19:05", clock: "19:05", title: "Nach dem Lauf", text: "Sobald ein Workout in Health landet, weiß es Bescheid und jubelt.", alt: "Es jubelt auf der Watch: Lauf geschafft, 32 Minuten" },
-      { chip: "21:00", clock: "21:00", title: "Ein Kampf am Abend", text: "Den Boss der Woche bekämpfst du direkt am Handgelenk. Gut geschlafen und trainiert? Dann startest du mit einem Vorteil.", alt: "Bosskampf auf der Watch: Fist Lord, Level 24, +5 % zum Start" },
+      { chip: "7:12", clock: "7:12", title: "Morgens das Ergebnis", text: "Wie du geschlafen hast und wie viel es gewachsen ist. Handgelenk heben genügt.", alt: "Morgenergebnis auf der Watch" },
+      { chip: "12:30", clock: "12:30", title: "Tagsüber", text: "Es wünscht sich etwas Kleines, etwa heute ein bisschen mehr zu gehen. Klappt es, ist es den ganzen Tag gut gelaunt.", alt: "Ein Wunsch auf der Watch" },
+      { chip: "19:05", clock: "19:05", title: "Nach dem Lauf", text: "Sobald ein Workout in Health landet, weiß es Bescheid und jubelt.", alt: "Es jubelt auf der Watch" },
+      { chip: "21:00", clock: "21:00", title: "Ein Kampf am Abend", text: "Den Boss der Woche bekämpfst du direkt am Handgelenk. Gut geschlafen und trainiert? Dann startest du mit einem Vorteil.", alt: "Bosskampf auf der Watch" },
       { chip: "23:40", clock: "23:40", title: "Schlafenszeit", text: "Es wird müde, wenn du es sonst auch wirst. Senkst du das Handgelenk, wird die Insel dunkel und es schläft. Lange aufbleiben kostet nichts.", alt: "Die Insel, abgedunkelt bei gesenktem Handgelenk" },
     ],
   },
@@ -67,9 +67,9 @@ export const de: Dict = {
     items: [
       { chip: "Insel", title: "Seine Insel", text: "Es spaziert über seine Insel. Deine Wege und dein Schlaf werden dort zu Jobs, Reisen, einem Garten und Angeln.", alt: "Die Pixel-Insel auf dem iPhone, das Haustier in der Mitte" },
       { chip: "Reden", title: "Mit ihm reden", text: "Halten und etwas sagen. Es antwortet und tut, worum du bittest, etwa zum Unterricht gehen.", alt: "Auf der Insel will es zum Unterricht, darunter eine Karte zum Bestätigen" },
-      { chip: "Tagebuch", title: "Das Tagebuch von heute", text: "Erholung, Schritte, Training und Schlaf auf der Seite von heute. Seine Briefe an dich liegen auch hier.", alt: "Heute im Tagebuch: Erholung, Schritte, Training, Schlaf und Briefe" },
-      { chip: "Daten", title: "Daten, die man versteht", text: "Jede Zahl wird mit deinem Üblichen verglichen. So siehst du sofort, ob sie gut ist.", alt: "Die Datenseite: Schritte, Workouts und der Zustand jedes Tages" },
-      { chip: "Kampf", title: "Kämpfe", text: "Triffst du ein wildes Wesen, kämpfst du mit Attacken deiner Wahl. Gewinnst du, kommt es in dein Lexikon.", alt: "Ein Pixel-Kampf: das Haustier gegen Fist Lord" },
+      { chip: "Tagebuch", title: "Das Tagebuch von heute", text: "Erholung, Schritte, Training und Schlaf auf der Seite von heute. Seine Briefe an dich liegen auch hier.", alt: "Heute im Tagebuch" },
+      { chip: "Daten", title: "Daten, die man versteht", text: "Jede Zahl wird mit deinem Üblichen verglichen. So siehst du sofort, ob sie gut ist.", alt: "Die Datenseite" },
+      { chip: "Kampf", title: "Kämpfe", text: "Triffst du ein wildes Wesen, kämpfst du mit Attacken deiner Wahl. Gewinnst du, kommt es in dein Lexikon.", alt: "Ein Pixel-Kampf" },
     ],
   },
   mirror: {

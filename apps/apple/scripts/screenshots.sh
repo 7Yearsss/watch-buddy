@@ -188,6 +188,19 @@ do_watch() {
   done
 }
 
+# One phone screen at several moments after launch (a page that opens like a book is caught at the end).
+series() { # out lang screen
+  local out=$1 lang=$2 screen=$3 t
+  limit 20 xcrun simctl terminate "$udid" "$bundle" 2>/dev/null || true
+  limit 60 xcrun simctl launch "$udid" "$bundle" -demo YES -screen "$screen" -AppleLanguages "($lang)" -AppleLocale "$lang" >/dev/null || true
+  local prev=0
+  for t in 3 4 6 9; do
+    sleep $((t - prev)); prev=$t
+    limit 30 xcrun simctl io "$udid" screenshot --type=png "$out/$lang-light-$screen-$t.png" >/dev/null 2>&1 || true
+  done
+  echo "  $lang $screen"
+}
+
 # The landing page's screens (apps/site/public/app) in each language the app speaks besides Chinese, which the phone
 # and watch phases already take: five phone screens and five watch screens each.
 do_site() {
@@ -204,9 +217,8 @@ do_site() {
   limit 60 xcrun simctl status_bar "$udid" override --time "9:41" --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3 || true
   local lang
   for lang in en ja ko zh-Hant; do
-    # a longer wait than the daily run: these are kept on the site, so no screen caught mid-transition
-    suffix="-1" wait=8 shot "$out" "$lang" light story -storyPage 1
-    for screen in today-cake today data battle; do wait=8 shot "$out" "$lang" light "$screen"; done
+    suffix="-1" shot "$out" "$lang" light story -storyPage 1
+    for screen in today-cake today data battle; do series "$out" "$lang" "$screen"; done
   done
   has_watch || { echo "No watch simulator found"; return; }
   only "$wudid"
@@ -215,8 +227,12 @@ do_site() {
     for screen in morning wish cheer boss dimmed; do
       limit 20 xcrun simctl terminate "$wudid" "$bundle.watchkitapp" 2>/dev/null || true
       limit 60 xcrun simctl launch "$wudid" "$bundle.watchkitapp" -demo YES -screen "$screen" -AppleLanguages "($lang)" -AppleLocale "$lang" >/dev/null || true
-      sleep 8
-      limit 30 xcrun simctl io "$wudid" screenshot --type=png "$out/watch-$lang-$screen.png" >/dev/null 2>&1 || true
+      # several moments: some screens animate in and some (the cheer) move on by themselves; the best is picked by eye
+      local t prev=0
+      for t in 2 3 4 6; do
+        sleep $((t - prev)); prev=$t
+        limit 30 xcrun simctl io "$wudid" screenshot --type=png "$out/watch-$lang-$screen-$t.png" >/dev/null 2>&1 || true
+      done
       echo "  watch $lang $screen"
     done
   done

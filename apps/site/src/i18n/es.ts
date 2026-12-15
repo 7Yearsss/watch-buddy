@@ -49,10 +49,10 @@ export const es: Dict = {
     eyebrow: "Un día",
     h2: "Su día empieza<br />cuando empieza el tuyo.",
     items: [
-      { chip: "7:12", clock: "7:12", title: "Resultados de la mañana", text: "Cómo dormiste y cuánto creció. Levanta la muñeca para verlo.", alt: "Resultados de la mañana en el reloj: crecimiento +19, nivel 21" },
-      { chip: "12:30", clock: "12:30", title: "Durante el día", text: "Pide un pequeño deseo, como caminar un poco más hoy. Si se cumple, está feliz todo el día.", alt: "Un deseo en el reloj: 2.788 de 4.100 pasos" },
-      { chip: "19:05", clock: "19:05", title: "Después de correr", text: "En cuanto un entrenamiento llega a Salud, lo sabe y te anima.", alt: "Te anima en el reloj: carrera terminada, 32 minutos" },
-      { chip: "21:00", clock: "21:00", title: "Un combate por la noche", text: "El jefe de la semana se combate desde la muñeca. Si esta semana dormiste bien y entrenaste, empiezas con ventaja.", alt: "Combate contra el jefe en el reloj: Fist Lord, nivel 24, +5 % al empezar" },
+      { chip: "7:12", clock: "7:12", title: "Resultados de la mañana", text: "Cómo dormiste y cuánto creció. Levanta la muñeca para verlo.", alt: "Resultados de la mañana en el reloj" },
+      { chip: "12:30", clock: "12:30", title: "Durante el día", text: "Pide un pequeño deseo, como caminar un poco más hoy. Si se cumple, está feliz todo el día.", alt: "Un deseo en el reloj" },
+      { chip: "19:05", clock: "19:05", title: "Después de correr", text: "En cuanto un entrenamiento llega a Salud, lo sabe y te anima.", alt: "Te anima en el reloj" },
+      { chip: "21:00", clock: "21:00", title: "Un combate por la noche", text: "El jefe de la semana se combate desde la muñeca. Si esta semana dormiste bien y entrenaste, empiezas con ventaja.", alt: "Combate contra el jefe en el reloj" },
       { chip: "23:40", clock: "23:40", title: "Antes de dormir", text: "Le entra sueño a tu hora de siempre. Baja la muñeca y la isla se oscurece mientras se duerme. Trasnochar no te quita nada.", alt: "La isla oscurecida con la muñeca bajada" },
     ],
   },
@@ -70,9 +70,9 @@ export const es: Dict = {
     items: [
       { chip: "Isla", title: "Su isla", text: "Pasea por su isla. Tus caminatas y tu sueño se convierten allí en trabajos, viajes, un huerto y pesca.", alt: "La isla en pixel art en el iPhone, con la mascota en el centro" },
       { chip: "Hablar", title: "Háblale", text: "Mantén pulsado y dile algo. Te responde y hace lo que le pides, como ir a clase.", alt: "En la isla quiere ir a clase, con una tarjeta para confirmar" },
-      { chip: "Diario", title: "El diario de hoy", text: "Recuperación, pasos, entrenamiento y sueño en la página de hoy. Sus cartas para ti también están aquí.", alt: "Hoy en el diario: recuperación, pasos, entrenamiento, sueño y cartas" },
-      { chip: "Datos", title: "Datos que se entienden", text: "Cada número se compara con lo habitual en ti, para saber de un vistazo si va bien.", alt: "La página de datos: pasos, entrenamientos y el estado de cada día" },
-      { chip: "Combate", title: "Combates", text: "Encuentra una criatura salvaje y combate con los movimientos que elijas. Si ganas, entra en tu guía.", alt: "Un combate en pixel art: la mascota contra Fist Lord" },
+      { chip: "Diario", title: "El diario de hoy", text: "Recuperación, pasos, entrenamiento y sueño en la página de hoy. Sus cartas para ti también están aquí.", alt: "Hoy en el diario" },
+      { chip: "Datos", title: "Datos que se entienden", text: "Cada número se compara con lo habitual en ti, para saber de un vistazo si va bien.", alt: "La página de datos" },
+      { chip: "Combate", title: "Combates", text: "Encuentra una criatura salvaje y combate con los movimientos que elijas. Si ganas, entra en tu guía.", alt: "Un combate en pixel art" },
     ],
   },
   mirror: {
