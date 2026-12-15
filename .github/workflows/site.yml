@@ -1,0 +1,41 @@
+# Builds the landing page (apps/site, Astro) on every push that touches it, and on master puts it on Cloudflare Pages
+# (project "pulseling", https://pulseling.pages.dev). Uses the server's secrets:
+#   CLOUDFLARE_API_TOKEN   needs "Cloudflare Pages: Edit" as well as what server.yml asks for (My Profile → API Tokens)
+#   CLOUDFLARE_ACCOUNT_ID  the same account
+name: site
+
+on:
+  push:
+    paths: ["apps/site/**", ".github/workflows/site.yml"]
+  workflow_dispatch:
+
+concurrency:
+  group: site-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.9.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @pulseling/site exec astro check
+      - run: pnpm --filter @pulseling/site build
+      - name: Deploy to Cloudflare Pages
+        if: github.ref == 'refs/heads/master'
+        working-directory: apps/site
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          # the first run makes the project; after that this just says it exists
+          npx -y wrangler@4 pages project create pulseling --production-branch master || true
+          npx -y wrangler@4 pages deploy dist --project-name pulseling --branch master --commit-dirty=true

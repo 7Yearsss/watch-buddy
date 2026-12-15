@@ -4,6 +4,7 @@
  * src/pages/index.astro renders it in English, src/pages/zh/index.astro in Chinese.
  */
 import "../styles/site.css";
+import { existsSync } from "node:fs";
 import Pet from "./Pet.astro";
 import Watch from "./Watch.astro";
 import Icon from "./Icon.astro";
@@ -39,6 +40,11 @@ const ICONS: Record<string, string> = {
 const ledeHtml = t.film.lede.replace(/\{(\w+)\}\s?([^\s、，。,.]*)/g, (_, k: string, word: string) => `<span class="nw">${ICONS[k] ?? ""}${word}</span>`);
 const egg = "M100 18 C142 18 170 92 170 142 C170 194 138 224 100 224 C62 224 30 194 30 142 C30 92 58 18 100 18 Z";
 
+// The app's screens in the page's language (the app speaks five; German, French and Spanish pages show English).
+const SHOT_LANG: Record<string, string> = { zh: "zh", "zh-hant": "zh-hant", ja: "ja", ko: "ko" };
+// a language whose screens haven't been taken yet shows the Chinese ones rather than empty frames
+const shotDir = SHOT_LANG[lang] ?? "en";
+const shots = `/app/${existsSync(`${process.cwd()}/public/app/${shotDir}/phone-island-440.webp`) ? shotDir : "zh"}`;
 // each moment of the day: the photo behind, and the real watch screen (apps/apple/scripts/screenshots.sh, demo mode)
 const dayPhotos = [PHOTOS.morning, PHOTOS.walk, PHOTOS.run, PHOTOS.strength, PHOTOS.sleep];
 const dayShots = ["morning", "wish", "cheer", "boss", "dimmed"];
@@ -251,7 +257,7 @@ const chapters = chapterIds.map((href, i) => ({ href, label: t.ui.chapters[i]! }
             </div>
           </div>
           <Watch class="day-watch" bare>
-            {day.map((d, i) => <img class="scr scr-shot" data-i={i} src={`/app/watch-${d.shot}.webp`} width="422" height="514" alt={d.alt} loading="lazy" decoding="async" />)}
+            {day.map((d, i) => <img class="scr scr-shot" data-i={i} src={`${shots}/watch-${d.shot}.webp`} width="422" height="514" alt={d.alt} loading="lazy" decoding="async" />)}
           </Watch>
         </div>
       </div>
@@ -301,7 +307,7 @@ const chapters = chapterIds.map((href, i) => ({ href, label: t.ui.chapters[i]! }
           <div class="iphone">
             <div class="iphone-screen">
               {phone.map((d, i) => (
-                <img class="iphone-shot" data-i={i} src={`/app/phone-${d.shot}-440.webp`} srcset={`/app/phone-${d.shot}-440.webp 440w, /app/phone-${d.shot}-880.webp 880w`}
+                <img class="iphone-shot" data-i={i} src={`${shots}/phone-${d.shot}-440.webp`} srcset={`${shots}/phone-${d.shot}-440.webp 440w, ${shots}/phone-${d.shot}-880.webp 880w`}
                   sizes="(max-width: 760px) 46vw, 340px" width="440" height="956" alt={d.alt} loading="lazy" decoding="async" />
               ))}
               <i class="iphone-island" aria-hidden="true"></i>

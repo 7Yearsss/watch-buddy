@@ -105,7 +105,7 @@ shot() { # out lang appearance screen [extra args...]
   limit 60 xcrun simctl launch "$udid" "$bundle" -demo YES -screen "$screen" -AppleLanguages "($lang)" -AppleLocale "$lang" "$@" >/dev/null || true
   local file="$out/$lang-$look-$screen${suffix:-}.png" try
   for try in 1 2 3 4; do
-    sleep 4
+    sleep "${wait:-4}"
     limit 30 xcrun simctl io "$udid" screenshot --type=png "$file" >/dev/null 2>&1 || continue
     [ "$(stat -f %z "$file")" -gt 150000 ] && break
   done
@@ -204,8 +204,9 @@ do_site() {
   limit 60 xcrun simctl status_bar "$udid" override --time "9:41" --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3 || true
   local lang
   for lang in en ja ko zh-Hant; do
-    suffix="-1" shot "$out" "$lang" light story -storyPage 1
-    for screen in today-cake today data battle; do shot "$out" "$lang" light "$screen"; done
+    # a longer wait than the daily run: these are kept on the site, so no screen caught mid-transition
+    suffix="-1" wait=8 shot "$out" "$lang" light story -storyPage 1
+    for screen in today-cake today data battle; do wait=8 shot "$out" "$lang" light "$screen"; done
   done
   has_watch || { echo "No watch simulator found"; return; }
   only "$wudid"
@@ -214,7 +215,7 @@ do_site() {
     for screen in morning wish cheer boss dimmed; do
       limit 20 xcrun simctl terminate "$wudid" "$bundle.watchkitapp" 2>/dev/null || true
       limit 60 xcrun simctl launch "$wudid" "$bundle.watchkitapp" -demo YES -screen "$screen" -AppleLanguages "($lang)" -AppleLocale "$lang" >/dev/null || true
-      sleep 4
+      sleep 8
       limit 30 xcrun simctl io "$wudid" screenshot --type=png "$out/watch-$lang-$screen.png" >/dev/null 2>&1 || true
       echo "  watch $lang $screen"
     done
