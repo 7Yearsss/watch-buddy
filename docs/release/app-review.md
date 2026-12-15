@@ -26,7 +26,7 @@
 ## 需要你在 App Store Connect 里填的
 
 1. **隐私政策网址**：`https://api.pulseling.workers.dev/privacy`
-2. **技术支持网址**：`https://api.pulseling.workers.dev/support`（现在联系方式是 GitHub Issues，最好换成一个邮箱）
+2. **技术支持网址**：`https://api.pulseling.workers.dev/support`（联系邮箱 a1131951753@gmail.com）
 3. **App 描述末尾**加一行：`使用条款：https://www.apple.com/legal/internet-services/itunes/dev/stdeula/`（有订阅的 App 必须在描述或自定 EULA 里放）
 4. **App 隐私（营养标签）**，照下面填：
    - 健康、健身：收集，关联身份，不用于追踪，用途“App 功能”
@@ -54,7 +54,7 @@
 
 ## 提交前还要做的
 
-- [ ] 联系邮箱：换掉帮助页里的 GitHub Issues（`apps/server/src/legal.ts` 的 `SUPPORT_CONTACT`）
+- [x] 联系邮箱：换掉帮助页里的 GitHub Issues（`apps/server/src/legal.ts` 的 `SUPPORT_CONTACT`）
 - [ ] 真机录一段 1 分钟的视频（孵化、小岛、手账、设置里的删除），审核问到时附上
 - [x] Plus 的权益要和订阅页写的一致，没有“即将上线”的空权益（2.1 / 3.1.2）：七条都在代码里接上了（2026-12-14 核对；“全部历史和趋势”= 数据页月和 3 个月视图及趋势），真机上还要逐条点一遍
 - [ ] 用 Xcode 当前要求的 SDK 打包（CI 已用最新 Xcode）

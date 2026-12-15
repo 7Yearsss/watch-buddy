@@ -3,7 +3,7 @@
  * Written from what the code actually keeps (docs/design/03, the three promises; 15). Chinese and English.
  */
 /** Where people reach us. */
-const SUPPORT_CONTACT = `<a href="https://github.com/7Yearsss/watch-buddy/issues">GitHub Issues</a>`;
+const SUPPORT_CONTACT = `<a href="mailto:a1131951753@gmail.com">a1131951753@gmail.com</a>`;
 
 const page = (lang: string, title: string, body: string) => `<!doctype html>
 <html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
