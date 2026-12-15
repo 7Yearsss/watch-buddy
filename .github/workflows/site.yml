@@ -37,5 +37,5 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           # the first run makes the project; after that this just says it exists
-          npx -y wrangler@4 pages project create pulseling --production-branch master || true
-          npx -y wrangler@4 pages deploy dist --project-name pulseling --branch master --commit-dirty=true
+          pnpm dlx wrangler@4 pages project create pulseling --production-branch master || true
+          pnpm dlx wrangler@4 pages deploy dist --project-name pulseling --branch master --commit-dirty=true
