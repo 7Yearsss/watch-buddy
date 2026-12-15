@@ -161,13 +161,14 @@ section { position: relative; }
 .watch-time { right: 11%; font-variant-numeric: tabular-nums; }
 .watch .pet { width: 58%; }
 
-/* Every pet is alive: it breathes (a slow squash from its feet), blinks at its own moment, and its eyes
-   follow a pointer (site.ts sets --lx/--ly from -1 to 1; the transition smooths the jumps). */
-.pet-breathe { transform-box: fill-box; transform-origin: 50% 100%; animation: breathe 3.6s ease-in-out infinite; }
-@keyframes breathe { 50% { transform: scale(1.025, .976); } }
-.pet-eyes { transform-box: fill-box; transform-origin: 50% 60%; animation: blink 5.2s var(--blink-delay, 0s) infinite; }
-@keyframes blink { 0%, 93%, 100% { transform: scaleY(1); } 95.5% { transform: scaleY(.08); } }
-.pet-look { transform: translate(calc(var(--lx, 0) * 3.2px), calc(var(--ly, 0) * 2.6px)); transition: transform 420ms var(--ease); }
+/* The game's pixel pets: a strip of square frames played in steps (Pet.astro), pixels kept whole at any size. */
+.pet { display: inline-block; vertical-align: middle; aspect-ratio: 1; }
+.pet > i { display: block; width: 100%; height: 100%; background: var(--src) 0 0 / calc(var(--frames) * 100%) 100% no-repeat; image-rendering: pixelated;
+  animation: px-frames calc(var(--frames) * 190ms) steps(var(--frames)) var(--px-delay, 0s) infinite; }
+.pet-adult > i { animation-duration: calc(var(--frames) * 230ms); }
+/* the small ones sit in the middle of a roomy cell: drawn larger from their feet so they fill the space like the big ones */
+.pet:not(.pet-adult) > i { scale: 1.4; transform-origin: 50% 78%; }
+@keyframes px-frames { to { background-position-x: calc(var(--frames) / (var(--frames) - 1) * 100%); } }
 
 /* ───────────── 1. film ─────────────
    One object all the way through. Every value below is driven by a scroll variable (0 → 1) from site.ts,
@@ -375,23 +376,9 @@ html.js:not(.hero-ready) .hero-title { opacity: 0; animation: show-anyway 0s lin
 .day-watch { --w: clamp(230px, min(24vw, 44vh), 330px); }
 .scr { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3%; padding: 19% 9% 8%;
   opacity: 0; transform: scale(.96); transition: opacity var(--t-slow) var(--ease), transform var(--t-slow) var(--ease); text-align: center; }
-.scr .pet { width: 52%; }
-.scr-night { background: #030303; }
-.scr-night .pet { filter: brightness(.6) saturate(.7); }
-/* watchOS type: secondary text in system grey, numbers big and rounded, speech on a dark platter (no white cartoon balloons) */
-.scr-cap { font-size: calc(var(--sw) * .07); color: #8e8e93; line-height: 1.3; }
-.scr-big { font-family: ui-rounded, "SF Pro Rounded", -apple-system, sans-serif; font-size: calc(var(--sw) * .17); font-weight: 700; line-height: 1; color: var(--grow); font-variant-numeric: tabular-nums; }
-.scr-big small { font-size: .42em; font-weight: 600; color: #8e8e93; margin-left: .2em; }
-.mini-ring { width: 50%; padding: 3.4%; border-radius: 50%; background: conic-gradient(var(--grow) 0 72%, rgba(110, 231, 160, .2) 0); }
-.mini-ring .pet { width: 100%; background: #000; border-radius: 50%; padding: 9%; }
-.bubble { padding: .5em .85em; border-radius: .95em; background: #222224; color: #fff; font-size: calc(var(--sw) * .07); font-weight: 500; line-height: 1.25; white-space: nowrap; }
-.bubble.dim { color: #8e8e93; }
-.postcard { width: 82%; border-radius: calc(var(--sw) * .07); overflow: hidden; background: #cfe6ff; position: relative; }
-.postcard svg { width: 100%; }
-.postcard span { position: absolute; left: 8%; top: 10%; color: #1d3557; font-size: calc(var(--sw) * .072); font-weight: 800; }
-.hop { animation: hop 1.2s var(--ease) infinite; }
-@keyframes hop { 0%, 55%, 100% { transform: translateY(0); } 70% { transform: translateY(-10%); } 85% { transform: translateY(0) scale(1.04, .96); } }
 .watch-screen > * { grid-area: 1 / 1; }
+/* a real screenshot fills the screen edge to edge (the hole in the bezel gives it its shape) */
+.scr-shot { padding: 0; width: 100%; height: 100%; object-fit: cover; }
 
 /* the active step (five steps, written out: no JS styling) */
 .day[data-step="0"] .scr[data-i="0"], .day[data-step="1"] .scr[data-i="1"], .day[data-step="2"] .scr[data-i="2"], .day[data-step="3"] .scr[data-i="3"], .day[data-step="4"] .scr[data-i="4"],
@@ -401,6 +388,32 @@ html.js:not(.hero-ready) .hero-title { opacity: 0; animation: show-anyway 0s lin
 .day[data-step="0"] .day-photo[data-i="0"], .day[data-step="1"] .day-photo[data-i="1"], .day[data-step="2"] .day-photo[data-i="2"], .day[data-step="3"] .day-photo[data-i="3"], .day[data-step="4"] .day-photo[data-i="4"],
 .day:not([data-step]) .day-photo[data-i="0"] { opacity: 1; }
 .day[data-step="0"] .day-times [data-i="0"], .day[data-step="1"] .day-times [data-i="1"], .day[data-step="2"] .day-times [data-i="2"], .day[data-step="3"] .day-times [data-i="3"], .day[data-step="4"] .day-times [data-i="4"] { background: #fff; color: var(--night); }
+
+/* ───────────── 3b. on iPhone ─────────────
+   Pinned like the day: the copy on the left steps through five moments, the phone on the right shows the real screen
+   for each (cross-faded, same timing as the watch above). The phone is drawn in CSS: a dark rim, the screen, the island. */
+.phone-scene { height: 460vh; background: var(--bg); }
+.phone-scene .stage { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; }
+.phone-inner { height: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6vw;
+  width: min(1120px, 100% - 48px); margin-inline: auto; padding-top: 40px; }
+.phone-copy { max-width: 520px; }
+.phone-tabs { display: flex; gap: 6px; margin: 32px 0 22px; flex-wrap: wrap; }
+.phone-tabs li { font-size: 13px; font-weight: 700; padding: 6px 12px; border-radius: 999px; color: var(--muted); background: color-mix(in oklab, var(--ink) 6%, transparent);
+  transition: background-color var(--t) var(--ease), color var(--t) var(--ease); }
+.phone-texts { display: grid; }
+.phone-text { grid-area: 1 / 1; opacity: 0; transform: translateY(14px); transition: opacity var(--t-slow) var(--ease), transform var(--t-slow) var(--ease); }
+.phone-text h3 { font-family: var(--serif); font-size: clamp(22px, 2.4vw, 30px); font-weight: 600; }
+.phone-text p { margin-top: 10px; color: var(--muted); font-size: 18px; }
+.iphone { --pw: clamp(230px, min(24vw, 37vh), 330px); width: var(--pw); aspect-ratio: 440 / 956; padding: calc(var(--pw) * .035); border-radius: calc(var(--pw) * .17);
+  background: #1b1b1d; box-shadow: inset 0 0 0 1.5px #3a3a3d, 0 30px 70px -30px rgba(20, 20, 19, .45); }
+.iphone-screen { position: relative; height: 100%; border-radius: calc(var(--pw) * .135); overflow: hidden; background: #f2e6c9; }
+.iphone-shot { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transform: scale(.985);
+  transition: opacity var(--t-slow) var(--ease), transform var(--t-slow) var(--ease); }
+/* the Dynamic Island, drawn the same on every screen (some screenshots have it, some don't) */
+.iphone-island { position: absolute; top: 1.2%; left: 50%; width: 29%; height: 3.9%; translate: -50% 0; border-radius: 999px; background: #000; }
+.phone-scene[data-step="0"] [data-i="0"], .phone-scene[data-step="1"] [data-i="1"], .phone-scene[data-step="2"] [data-i="2"], .phone-scene[data-step="3"] [data-i="3"], .phone-scene[data-step="4"] [data-i="4"],
+.phone-scene:not([data-step]) [data-i="0"] { opacity: 1; transform: none; }
+.phone-scene[data-step="0"] .phone-tabs [data-i="0"], .phone-scene[data-step="1"] .phone-tabs [data-i="1"], .phone-scene[data-step="2"] .phone-tabs [data-i="2"], .phone-scene[data-step="3"] .phone-tabs [data-i="3"], .phone-scene[data-step="4"] .phone-tabs [data-i="4"] { background: var(--ink); color: var(--bg); }
 
 /* ───────────── 3. try it ───────────── */
 .try { padding: clamp(96px, 14vh, 160px) 0; background: linear-gradient(var(--night) calc(100% - var(--seam)), color-mix(in oklab, var(--bg) 10%, var(--night)) calc(100% - var(--seam) * .75), color-mix(in oklab, var(--bg) 50%, var(--night)) calc(100% - var(--seam) * .5), color-mix(in oklab, var(--bg) 90%, var(--night)) calc(100% - var(--seam) * .25), var(--bg)); color: var(--on-night); overflow: hidden; }
@@ -511,7 +524,7 @@ html.js:not(.hero-ready) .hero-title { opacity: 0; animation: show-anyway 0s lin
 .g-slot .pet { position: absolute; inset: 0; width: 100%; }
 .g-sil { filter: brightness(0); opacity: .1; }
 @media (prefers-color-scheme: dark) { .g-sil { filter: brightness(0) invert(1); opacity: .09; } }
-.g-sil .pet-breathe, .g-sil .pet-eyes { animation: none; }
+.g-sil > i { animation: none; }
 .g-col { opacity: 0; transform: scale(.7); transition: opacity 500ms var(--ease), transform var(--arrive) var(--ease-pop); }
 .tile.in .g-col { opacity: 1; transform: none; }
 .tile.in .g-found:nth-child(1) .g-col { transition-delay: 500ms; }
@@ -685,6 +698,12 @@ html.js [data-reveal].in { opacity: 1; transform: none; }
   .day-times { margin: 0 0 16px; justify-content: center; }
   .day-text { text-align: center; }
   .day-text p { font-size: 16px; }
+  .phone-inner { grid-template-columns: 1fr; grid-template-rows: auto auto; align-content: center; gap: 22px; padding-top: 60px; }
+  .iphone { order: -1; justify-self: center; --pw: clamp(150px, min(44vw, 30vh), 220px); }
+  .phone-copy .eyebrow, .phone-copy .h2 { display: none; }
+  .phone-tabs { margin: 0 0 16px; justify-content: center; }
+  .phone-text { text-align: center; }
+  .phone-text p { font-size: 16px; }
   .try-grid { grid-template-columns: 1fr; text-align: center; }
   .try-grid .lede { margin-inline: auto; }
   .try-watch { justify-self: center; }
@@ -738,7 +757,7 @@ html.js [data-reveal].in { opacity: 1; transform: none; }
   .ledger-head span:last-child { transform: none; }
   .band img { transform: none; }
   .mc, .g-col, .boss-hp i, .comp-arc, .paper { transition: none !important; }
-  .day-text, .scr { transform: none !important; }
+  .day-text, .scr, .phone-text, .iphone-shot { transform: none !important; }
   .chapters span { transform: none; }
   *, *::before, *::after { animation: none !important; }
   html.js [data-reveal] { transform: none; transition-property: opacity; }

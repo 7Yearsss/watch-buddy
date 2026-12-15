@@ -39,8 +39,14 @@ const ICONS: Record<string, string> = {
 const ledeHtml = t.film.lede.replace(/\{(\w+)\}\s?([^\s、，。,.]*)/g, (_, k: string, word: string) => `<span class="nw">${ICONS[k] ?? ""}${word}</span>`);
 const egg = "M100 18 C142 18 170 92 170 142 C170 194 138 224 100 224 C62 224 30 194 30 142 C30 92 58 18 100 18 Z";
 
-const dayPhotos = [PHOTOS.morning, PHOTOS.walk, PHOTOS.run, PHOTOS.sleep, PHOTOS.cycle];
-const day = t.day.items.map((d, i) => ({ ...d, photo: dayPhotos[i]! }));
+// each moment of the day: the photo behind, and the real watch screen (apps/apple/scripts/screenshots.sh, demo mode)
+const dayPhotos = [PHOTOS.morning, PHOTOS.walk, PHOTOS.run, PHOTOS.strength, PHOTOS.sleep];
+const dayShots = ["morning", "wish", "cheer", "boss", "dimmed"];
+const day = t.day.items.map((d, i) => ({ ...d, photo: dayPhotos[i]!, shot: dayShots[i]! }));
+
+// the iPhone: five real screens, one per step of its scene
+const phoneShots = ["island", "talk", "journal", "data", "battle"];
+const phone = t.phone.items.map((d, i) => ({ ...d, shot: phoneShots[i]! }));
 
 const formArt = [
   { kind: "flying", photo: PHOTOS.cycle },
@@ -56,7 +62,7 @@ const play = t.play.cards.map((c, i) => ({ ...c, vig: playVigs[i]! }));
 const guide = (["water", "fire", "grass", "flying", "fighting", "ground", "dragon", "egg"] as const).map((kind) => ({ kind, found: kind === "grass" || kind === "flying" || kind === "water" }));
 const raw = t.privacy.raw;
 
-const chapterIds = ["#top", "#day", "#mirror", "#privacy", "#join"];
+const chapterIds = ["#top", "#day", "#app", "#mirror", "#privacy", "#join"];
 const chapters = chapterIds.map((href, i) => ({ href, label: t.ui.chapters[i]! }));
 ---
 <!doctype html>
@@ -244,32 +250,8 @@ const chapters = chapterIds.map((href, i) => ({ href, label: t.ui.chapters[i]! }
               ))}
             </div>
           </div>
-          <Watch class="day-watch" time="--:--" timeSlot>
-            <div class="scr" data-i="0">
-              <div class="mini-ring"><Pet kind="water" mood="happy" /></div>
-              <p class="scr-big">+14<small>{t.day.screen.growth}</small></p>
-              <p class="scr-cap">{t.day.screen.slept}</p>
-            </div>
-            <div class="scr" data-i="1">
-              <div class="bubble">{t.day.screen.steps}</div>
-              <Pet kind="water" />
-            </div>
-            <div class="scr" data-i="2">
-              <div class="bubble">{t.day.screen.ran}</div>
-              <Pet kind="water" mood="happy" class="hop" />
-              <p class="scr-cap">{t.day.screen.off}</p>
-            </div>
-            <div class="scr scr-night" data-i="3">
-              <div class="bubble dim">zzz…</div>
-              <Pet kind="water" mood="sleep" />
-            </div>
-            <div class="scr" data-i="4">
-              <div class="postcard">
-                <svg viewBox="0 0 120 56" aria-hidden="true"><path d="M0 44 C20 30 34 34 50 26 C66 18 82 26 120 14 L120 56 L0 56 Z" fill="#7FB389" /><circle cx="94" cy="14" r="7" fill="#FFD98A" /></svg>
-                <span>{t.day.screen.place}</span>
-              </div>
-              <p class="scr-cap">{t.day.screen.brought}</p>
-            </div>
+          <Watch class="day-watch" bare>
+            {day.map((d, i) => <img class="scr scr-shot" data-i={i} src={`/app/watch-${d.shot}.webp`} width="422" height="514" alt={d.alt} loading="lazy" decoding="async" />)}
           </Watch>
         </div>
       </div>
@@ -293,6 +275,38 @@ const chapters = chapterIds.map((href, i) => ({ href, label: t.ui.chapters[i]! }
               </span>
             </button>
           </Watch>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3b. On iPhone: the island, talking, the journal, the data and battles, one real screen per scroll step. -->
+    <section class="phone-scene" id="app" data-scene data-steps={phone.length} aria-labelledby="app-title">
+      <div class="stage">
+        <div class="phone-inner">
+          <div class="phone-copy">
+            <p class="eyebrow">{t.phone.eyebrow}</p>
+            <h2 id="app-title" class="h2" set:html={t.phone.h2} />
+            <ol class="phone-tabs">
+              {phone.map((d, i) => <li data-i={i}><span>{d.chip}</span></li>)}
+            </ol>
+            <div class="phone-texts">
+              {phone.map((d, i) => (
+                <div class="phone-text" data-i={i}>
+                  <h3>{d.title}</h3>
+                  <p>{d.text}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+          <div class="iphone">
+            <div class="iphone-screen">
+              {phone.map((d, i) => (
+                <img class="iphone-shot" data-i={i} src={`/app/phone-${d.shot}-440.webp`} srcset={`/app/phone-${d.shot}-440.webp 440w, /app/phone-${d.shot}-880.webp 880w`}
+                  sizes="(max-width: 760px) 46vw, 340px" width="440" height="956" alt={d.alt} loading="lazy" decoding="async" />
+              ))}
+              <i class="iphone-island" aria-hidden="true"></i>
+            </div>
+          </div>
         </div>
       </div>
     </section>
@@ -508,6 +522,7 @@ const chapters = chapterIds.map((href, i) => ({ href, label: t.ui.chapters[i]! }
       <div class="foot-row">
         <span>© 2026 Pulseling · {t.foot.tagline}</span>
         <span>{t.foot.photos}{Object.values(PHOTOS).map((p) => p.author).join(t.foot.sep)}</span>
+        <span>{t.foot.creatures}<a href="https://scarloxy.itch.io/mpwsp01" rel="noopener">“Monster Taming Game Essentials” by scarloxy</a> (<a href="https://creativecommons.org/licenses/by/4.0/" rel="noopener">CC BY 4.0</a>, recoloured){t.foot.sep}<a href="https://aaronsprites.itch.io/aaron-sprites-generation-0" rel="noopener">Aaron Sprites</a></span>
       </div>
     </div>
   </footer>
