@@ -207,7 +207,7 @@ Terms of Use: https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
 
 ## 截图和订阅的商店文字
 
-- 截图：GitHub → Actions → apple → Run workflow，勾上 shots 和 store，会在 6.9 寸 Pro Max 上截图，下载 `phone` 产物，挑 3–10 张上传。有手表 App，还要另传 Apple Watch 截图。截图只能用真实界面，按 2.3.8 要符合 4+（对战图选不显得凶的帧）。
+- 截图：GitHub → Actions → apple → Run workflow，勾上 store（或提交信息里带 `[storeshots]`），会在 6.9 寸 Pro Max 上拍上架那一套：今天、宠物、图鉴、对战、朋友、数据六屏，简体、English、日本語、한국어、繁體各一份，文件名开头是语言。下载 `phone` 产物按语言分别上传；手表截图在 `watch` 产物里（目前只有简体）。截图只能用真实界面，按 2.3.8 要符合年龄分级（对战图选不显得凶的帧）。
 - 订阅的本地化显示名和描述（订阅组里填；上限以 App Store Connect 输入框显示的为准，下面的都很短）可以用：
   - 包年 / 包月显示名：`Pulseling Plus · 年` / `Pulseling Plus · 月`；EN `Pulseling Plus (Yearly)` / `Pulseling Plus (Monthly)`
   - 描述：`想聊多久聊多久，每周一封信，每月月报和冻结卡`；EN `Unlimited chat, weekly letters and monthly reports`

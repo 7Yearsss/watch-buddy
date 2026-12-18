@@ -46,14 +46,17 @@ jobs:
     timeout-minutes: 90
     env:
       HAS_ART: ${{ secrets.ART_DEPLOY_KEY != '' }}
-      SHOTS: ${{ (github.event_name == 'workflow_dispatch' && inputs.shots) || contains(github.event.head_commit.message, '[shots]') || contains(github.event.head_commit.message, '[allshots]') || contains(github.event.head_commit.message, '[clips]') }}
+      SHOTS: ${{ (github.event_name == 'workflow_dispatch' && (inputs.shots || inputs.store)) || contains(github.event.head_commit.message, '[shots]') || contains(github.event.head_commit.message, '[allshots]') || contains(github.event.head_commit.message, '[storeshots]') || contains(github.event.head_commit.message, '[clips]') }}
       # [shots] takes the screens that change most (~15); [allshots] (or a manual run) takes all of them.
-      ALLSHOTS: ${{ github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[allshots]') }}
+      ALLSHOTS: ${{ github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[allshots]') || contains(github.event.head_commit.message, '[storeshots]') }}
       # Screen recordings load the hosted Mac enough that it has hung several times; only when asked for.
       CLIPS: ${{ (github.event_name == 'workflow_dispatch' && inputs.clips) || contains(github.event.head_commit.message, '[clips]') }}
       SITESHOTS: ${{ github.event_name == 'workflow_dispatch' && inputs.site }}
-      # Which iPhone to prefer: a Pro day to day, the Pro Max for the App Store listing.
-      PHONE_PREFER: ${{ (github.event_name == 'workflow_dispatch' && inputs.store) && 'Pro Max$' || 'Pro$' }}
+      # The App Store set only (screenshots.sh): six screens in each store language on the Pro Max.
+      STORESHOTS: ${{ (github.event_name == 'workflow_dispatch' && inputs.store) || contains(github.event.head_commit.message, '[storeshots]') }}
+      # Which iPhone to prefer: a Pro day to day, the Pro Max for the App Store listing. [storeshots] in a commit message
+      # does the same as a manual run with store ticked, for when dispatch isn't at hand.
+      PHONE_PREFER: ${{ ((github.event_name == 'workflow_dispatch' && inputs.store) || contains(github.event.head_commit.message, '[storeshots]')) && 'Pro Max$' || 'Pro$' }}
     steps:
       - uses: actions/checkout@v4
       # Art whose licence forbids redistribution lives in a private repo (watch-buddy-art) and lands in apps/apple/Art,

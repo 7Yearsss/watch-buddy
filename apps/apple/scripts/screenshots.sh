@@ -150,6 +150,15 @@ do_phone() {
 
   # Again after the launch timing (it didn't always stick through it): 9:41 and a full battery on every shot.
   limit 60 xcrun simctl status_bar "$udid" override --time "9:41" --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3 || true
+  # The App Store set (STORESHOTS): the six screens the listing shows, in each language the store page has, and nothing
+  # else, so it fits the phase's time limit.
+  if [ "${STORESHOTS:-false}" = "true" ]; then
+    for lang in zh-Hans en ja ko zh-Hant; do
+      for screen in today pet dex battle friends data; do shot "$out" "$lang" light "$screen"; done
+    done
+    echo "Saved $(ls "$out" | wc -l | tr -d ' ') App Store screenshots"
+    return
+  fi
   for screen in today today-cake today-hide pet dex friends data settings friends-add friends-gift friends-profile; do shot "$out" zh-Hans light "$screen"; done
   # The rest (onboarding, the morning story, a battle, more dark mode) only with ALLSHOTS: they change less often.
   if [ "${ALLSHOTS:-true}" = "true" ]; then

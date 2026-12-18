@@ -17,6 +17,7 @@ struct SettingsScreen: View {
     @AppStorage("notify.friends") private var friends = true
     @AppStorage("notify.trip") private var trip = true
     @AppStorage(BedtimeNudge.enabledKey) private var bedtime = true
+    @AppStorage(RunNudge.enabledKey) private var run = true
     @AppStorage(Sound.enabledKey) private var sound = true
     @AppStorage(Babble.enabledKey) private var voice = true
     @AppStorage(SkyReader.enabledKey) private var sky = false
@@ -175,6 +176,11 @@ struct SettingsScreen: View {
                 switchRow("Bedtime", "睡前", $bedtime)
                     .onChange(of: bedtime) { _, on in
                         if on, let v = model.view { Task { await BedtimeNudge.update(v) } } else { BedtimeNudge.cancel() }
+                    }
+                // Sunday at five, only when today alone decides whether the run of weeks goes on.
+                switchRow("OrbFire", "连续周", $run)
+                    .onChange(of: run) { _, _ in
+                        if let v = model.view { let lit = model.todayLit; Task { await RunNudge.update(v, todayLit: lit) } }
                     }
                 // The pet with today's steps in the Dynamic Island and on the Lock Screen.
                 switchRow("Ring", "灵动岛", $island)
