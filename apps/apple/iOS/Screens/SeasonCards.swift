@@ -181,9 +181,8 @@ struct MonthCard: View {
     @State private var text: String?
 
     private var title: String {
+        guard let d = DayKey.date(month) else { return month }
         let f = DateFormatter()
-        f.dateFormat = "yyyy-MM"
-        guard let d = f.date(from: month) else { return month }
         f.setLocalizedDateFormatFromTemplate("MMMM")
         return f.string(from: d)
     }

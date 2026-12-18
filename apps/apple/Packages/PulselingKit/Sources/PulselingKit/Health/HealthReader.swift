@@ -245,10 +245,10 @@ public final class HealthReader: @unchecked Sendable { // HKHealthStore is docum
 
     // MARK: Mapping
 
+    /// The key's year is Gregorian whatever `calendar` is (with the Buddhist calendar, year 2026 was ~543 years ago).
     static func midnight(of date: String, calendar: Calendar) -> Date? {
-        let parts = date.split(separator: "-").compactMap { Int($0) }
-        guard parts.count == 3 else { return nil }
-        return calendar.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2]))
+        guard date.split(separator: "-").count == 3 else { return nil }
+        return DayKey.date(date, timeZone: calendar.timeZone)
     }
 
     static func stage(_ value: Int) -> DayInput.SleepSpan.Stage? {

@@ -22,19 +22,11 @@ struct StimulusGlanceView: View {
 
     enum Zone: Int { case warm, effective, enough, over }
 
-    private static let day: DateFormatter = {
-        let f = DateFormatter()
-        f.calendar = Calendar(identifier: .gregorian)
-        f.locale = Locale(identifier: "en_US_POSIX")
-        f.dateFormat = "yyyy-MM-dd"
-        return f
-    }()
-
     private var lines: (effective: Double, enough: Double, over: Double) {
         let l = entry.glance.stim ?? [60, 135, 270]
         return (Double(l[0]), Double(l.count > 1 ? l[1] : l[0] * 2), Double(l.count > 2 ? l[2] : l[0] * 4))
     }
-    private var load: Double { entry.glance.stimulus(on: Self.day.string(from: entry.date)) }
+    private var load: Double { entry.glance.stimulus(on: DayKey.string(entry.date)) }
     private var zone: Zone {
         let l = lines
         return load >= l.over ? .over : load >= l.enough ? .enough : load >= l.effective ? .effective : .warm

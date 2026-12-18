@@ -59,13 +59,7 @@ enum WalkDrops {
         try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "walk-drops", content: content, trigger: nil))
     }
 
-    static func today() -> String {
-        let f = DateFormatter()
-        f.calendar = Calendar(identifier: .gregorian)
-        f.locale = Locale(identifier: "en_US_POSIX")
-        f.dateFormat = "yyyy-MM-dd"
-        return f.string(from: .now)
-    }
+    static func today() -> String { DayKey.string(.now) }
 }
 
 /// Wakes the app about once an hour when steps are added, to see whether enough is waiting to say so.
