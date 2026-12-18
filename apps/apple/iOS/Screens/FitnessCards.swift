@@ -9,9 +9,11 @@ struct GuideRings: View {
     let rings: [Ring]
     let beans: Int
     /// Keeping it up (docs/design/39 §2.1): this week's seven days (true: it helped a ring; nil: not yet), the run
-    /// of kept weeks, and the freeze (held / can buy at `freezePrice`, with `wallet` beans to spend).
+    /// of finished kept weeks, how many lit days keep a week, and the freeze (held / can buy at `freezePrice`, with
+    /// `wallet` beans to spend).
     var days: [Bool?] = []
     var streak = 0
+    var keepDays = 3
     var freezes = 0
     var freezePrice = 40
     var wallet = 0
@@ -21,10 +23,19 @@ struct GuideRings: View {
     @State private var shown = false
 
     private var allMet: Bool { rings.allSatisfy { $0.done >= $0.target } }
+    /// This week already has its lit days, so it counts in the run before Sunday: the flame ticks up the moment the
+    /// day that keeps it lights.
+    private var keptNow: Bool { days.filter { $0 == true }.count >= keepDays }
+    private var run: Int { streak + (keptNow ? 1 : 0) }
 
     var body: some View {
         VStack(spacing: 10) {
-            if !days.isEmpty { weekRow.animation(reduceMotion ? nil : Motion.base, value: freezes) }
+            if !days.isEmpty {
+                weekRow
+                    .animation(reduceMotion ? nil : Motion.base, value: freezes)
+                    .animation(reduceMotion ? Motion.fast : Motion.base, value: run)
+                    .sensoryFeedback(.success, trigger: run) { old, new in new > old }
+            }
             HStack(spacing: 6) {
                 ForEach(rings, id: \.key) { ring($0) }
             }
@@ -61,12 +72,15 @@ struct GuideRings: View {
                 .animation(reduceMotion ? nil : .spring(duration: 0.4, bounce: 0.4).delay(Double(i) * 0.04), value: shown)
             }
             Spacer(minLength: 6)
-            if streak > 0 {
+            if run > 0 {
                 HStack(spacing: 3) {
                     Image(systemName: "flame.fill").foregroundStyle(Paper.fire)
-                    Text("\(streak) 周").font(.caption.weight(.bold).monospacedDigit()).contentTransition(.numericText(value: Double(streak)))
+                    Text("\(run) 周").font(.caption.weight(.bold).monospacedDigit()).contentTransition(.numericText(value: Double(run)))
                 }
-                .accessibilityElement(children: .combine)
+                .transition(reduceMotion ? .opacity : .scale(scale: 0.6).combined(with: .opacity))
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text("连续周"))
+                .accessibilityValue(Text("\(run) 周"))
             }
             freeze
         }
@@ -78,7 +92,7 @@ struct GuideRings: View {
             Image(systemName: "snowflake").font(.caption.weight(.bold)).foregroundStyle(Paper.night)
                 .transition(.scale.combined(with: .opacity))
                 .accessibilityLabel(Text("冰冻"))
-        } else if let buyFreeze, streak > 0 {
+        } else if let buyFreeze, run > 0 {
             Button(action: buyFreeze) {
                 HStack(spacing: 2) {
                     Image(systemName: "snowflake").font(.caption2.weight(.bold))

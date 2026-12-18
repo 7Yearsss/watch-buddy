@@ -100,7 +100,7 @@ import {
   FREEZE_PRICE,
   power,
 } from "@pulseling/game";
-import { adultForm, levelProgress, ADULT_FORMS, computeBaseline, ECHO_TYPES, STEP_GROWTH, TYPE_SKILL, WEAKNESS_BONUS, addDays, getSkill, stageThreshold, knownSkills, petStats, petTypes, RARITIES, ALL_WILD, LIKES, LURE_SPOTS, SPOT_STAGE, weeklyEnergy, weeklyEnergyFraction, prepEffects, PREP, chargeOf, WEAK_CHARGE, usualSleep, dayBeans, BEAN_RULES, goodNightAt, workoutMinutes, GUIDE, GUIDE_BEANS, guideOf, readiness, REST_BELOW, bedtimeSpread, trainingLoad, weekStart, sleepMix, VO2_STEP, VO2_BEANS, stimulusLines, grewFrom, formLine, usualRange, STIM_PER_MIN, evolutionEta, dayCounts, daysBetween, bodyWeather, afterTraining } from "@pulseling/engine";
+import { adultForm, levelProgress, ADULT_FORMS, computeBaseline, ECHO_TYPES, STEP_GROWTH, TYPE_SKILL, WEAKNESS_BONUS, addDays, getSkill, stageThreshold, knownSkills, petStats, petTypes, RARITIES, ALL_WILD, LIKES, LURE_SPOTS, SPOT_STAGE, weeklyEnergy, weeklyEnergyFraction, prepEffects, PREP, chargeOf, WEAK_CHARGE, usualSleep, dayBeans, BEAN_RULES, goodNightAt, workoutMinutes, GUIDE, GUIDE_BEANS, guideOf, readiness, REST_BELOW, bedtimeSpread, trainingLoad, weekStart, sleepMix, VO2_STEP, VO2_BEANS, stimulusLines, grewFrom, formLine, usualRange, STIM_PER_MIN, evolutionEta, dayCounts, KEEP_DAYS, daysBetween, bodyWeather, afterTraining } from "@pulseling/engine";
 
 const REPLY_IDS: ReplyId[] = ["pet", "cheer", "sleep-early", "move", "tired"];
 const STAT_IDS = ["hp", "recovery", "attack", "speed", "defense"] as const;
@@ -187,6 +187,7 @@ function fitnessView(s: GameState) {
     usualRange: usualRange(s.history, s.today),
     streak: {
       weeks: guideStreak(s),
+      keepDays: KEEP_DAYS,
       freezes: s.freezes ?? 0,
       freezeMax: FREEZE_MAX,
       freezePrice: FREEZE_PRICE,

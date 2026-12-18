@@ -47,6 +47,7 @@ import {
   VO2_BEANS,
   guideOf,
   guideMet,
+  weekKept,
   GUIDE_BEANS,
   isSunday,
   chargeOf,
@@ -236,7 +237,7 @@ export interface GameState {
   waves: { from: string; date: string }[];
   /** Weeks (their Mondays) already checked against the guidelines, newest first. */
   guideWeeks?: string[];
-  /** Weeks (Mondays) kept: all four rings closed, or saved by a freeze; newest first (docs/design/39 §2.1). */
+  /** Weeks (Mondays) kept: KEEP_DAYS days that helped a ring, or saved by a freeze; newest first (docs/design/39 §2.1). */
   guideKept?: string[];
   /** How many weeks ever closed all four rings. */
   guideMet?: number;
@@ -1519,7 +1520,8 @@ function tripEgg(s: GameState) {
 
 /**
  * The week against the guidelines (engine fitness.ts): when a week is over (its Sunday settled, or a later day if
- * Sunday never came in), all four met brings GUIDE_BEANS and a line in the feed. Each week is looked at once.
+ * Sunday never came in), KEEP_DAYS lit days keep it in the run (weekKept) and all four rings met bring GUIDE_BEANS and
+ * a line in the feed. Each week is looked at once.
  */
 function closeGuideWeeks(s: GameState, date: string) {
   const weeks = [weekStart(addDays(weekStart(date), -1))];
@@ -1529,8 +1531,9 @@ function closeGuideWeeks(s: GameState, date: string) {
     s.guideWeeks = [wk, ...(s.guideWeeks ?? [])].slice(0, 8);
     // A week a rest touched is skipped: neither kept nor broken (guideStreak steps over it).
     if (restTouches(s, wk)) continue;
-    const g = guideOf(s.history.filter((d) => d.date >= wk && d.date <= addDays(wk, 6)), usualSleep(s.history, wk));
-    if (!guideMet(g)) {
+    const days = s.history.filter((d) => d.date >= wk && d.date <= addDays(wk, 6));
+    const usual = usualSleep(s.history, wk);
+    if (!weekKept(days, usual)) {
       // A freeze keeps the run going (used by itself, only when there's a run to keep).
       if ((s.freezes ?? 0) > 0 && (s.guideKept ?? []).includes(addDays(wk, -7))) {
         s.freezes = (s.freezes ?? 0) - 1;
@@ -1540,6 +1543,7 @@ function closeGuideWeeks(s: GameState, date: string) {
       continue;
     }
     s.guideKept = [wk, ...(s.guideKept ?? [])].slice(0, 60);
+    if (!guideMet(guideOf(days, usual))) continue;
     s.guideMet = (s.guideMet ?? 0) + 1;
     s.world.beans += GUIDE_BEANS;
     s.feed.unshift({ date: s.today, text: msg("feed.guide", { n: GUIDE_BEANS }), kind: "info" });

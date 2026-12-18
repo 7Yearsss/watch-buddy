@@ -3,7 +3,7 @@ import type { GameState } from "./state";
 import { restTouches } from "./rest";
 
 /**
- * Keeping it up (docs/design/39 §2.1–2.2): weeks in a row with all four guideline rings closed (a freeze, bought in
+ * Keeping it up (docs/design/39 §2.1–2.2): weeks in a row with KEEP_DAYS days that helped a ring (a freeze, bought in
  * the shop, keeps a missed week from breaking it), and the milestones that get a balloon on the morning they come.
  */
 export const FREEZE_PRICE = 40;

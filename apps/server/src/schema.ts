@@ -734,7 +734,8 @@ export const PetView = z
           .openapi({ description: "Usual range, [25th, 75th percentile] of the last 28 worn days; null under seven (§1.4)" }),
         streak: z
           .object({
-            weeks: z.number().int().openapi({ description: "Weeks in a row with all four rings closed (or saved by a freeze)" }),
+            weeks: z.number().int().openapi({ description: "Finished weeks in a row kept: keepDays days that helped a ring (or saved by a freeze)" }),
+            keepDays: z.number().int().optional().openapi({ description: "Lit days that keep a week (engine KEEP_DAYS); this week counts once it has them" }),
             freezes: z.number().int(),
             freezeMax: z.number().int(),
             freezePrice: z.number().int().openapi({ description: "Beans for a freeze (buy it with the world action buy, item freeze)" }),

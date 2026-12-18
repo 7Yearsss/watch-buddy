@@ -758,7 +758,7 @@ export function createApp(deps: Deps) {
         if (s.trial === "active" && m && key === prevMonth(monthOf(s.today))) {
           const before = monthFacts(s, prevMonth(key));
           const hm = (n: number) => `${Math.floor(n / 60)}小时${n % 60}分`;
-          const side = (x: NonNullable<typeof m>) => ({ 每天步数: x.steps, 每晚睡眠: hm(x.sleep), 运动天数: x.workoutDays, 活跃天: x.activeDays, 达标周: x.goalWeeks });
+          const side = (x: NonNullable<typeof m>) => ({ 每天步数: x.steps, 每晚睡眠: hm(x.sleep), 运动天数: x.workoutDays, 活跃天: x.activeDays, 坚持周: x.goalWeeks });
           const tryNext = { minutes: "每周动够 150 分钟", strength: "每周练 2 次力量", steps: "每周有 5 天走到 7000 步", nights: "每周睡好 5 晚" } as const;
           facts = { 上个月: side(m), 再上个月: before ? side(before) : null, 下个月可以试试: m.weakest ? tryNext[m.weakest] : "保持现在这样" };
         }
@@ -773,7 +773,7 @@ export function createApp(deps: Deps) {
             年份: y.year,
             活跃天: y.activeDays,
             总步数: y.steps,
-            达标周: y.goalWeeks,
+            坚持周: y.goalWeeks,
             新伙伴: y.caught,
             最勤快的月份: y.bestMonth || null,
             长大: s.album.filter((a) => a.date.startsWith(y.year)).map((a) => ({ 日期: a.date, 阶段: lang.startsWith("zh") ? ({ baby: "幼年", juvenile: "少年", adult: "成年" } as Record<string, string>)[a.stage] ?? a.stage : t(msg(`stage.${a.stage}`), lang) })),

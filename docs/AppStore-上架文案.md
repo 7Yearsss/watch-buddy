@@ -21,7 +21,7 @@
 
 ## 描述（上限 4000）
 
-### 中文（1591 字符，含换行）
+### 中文（1615 字符，含换行）
 
 你走路、睡觉、运动，它就长大。
 
@@ -61,7 +61,7 @@ iPhone 上
 宠物每天的话、聊天回复、明信片和周信，由第三方 AI 服务来写。第一次会先问你，你同意后才会这样做；不同意或在设置里关掉，它就只说 App 自带的话，打字聊天也会关闭。写话时只发出当天的文字结论和你打的话，不发账号、名字、邮箱，也不发逐分钟的数据。
 
 不会被拿走
-长出来的不会倒退，几天没动，它也只是没长。它会饿、会想洗澡，但这只改变它的样子，不会让它变弱或离开。每周把运动时长、力量训练、步数和睡眠四个环都合上，就能连成"连续周"；漏掉一周会从头算，手里有冻结卡的话会自动帮你保住一次。
+长出来的不会倒退，几天没动，它也只是没长。它会饿、会想洗澡，但这只改变它的样子，不会让它变弱或离开。一周里有三天动过或睡好，这周就算坚持住，连成"连续周"；四个环（运动时长、力量训练、步数、睡眠）都合上还有额外的豆子。漏掉一周会从头算，手里有冻结卡的话会自动帮你保住一次。
 
 Pulseling Plus（可选订阅）
 · 想聊多久聊多久（免费版每天 5 句）
@@ -81,7 +81,7 @@ Plus 有包月和包年两种，都是自动续订订阅，首次订阅可免费
 隐私政策：https://api.pulseling.workers.dev/privacy
 使用条款：https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
 
-### English（3973 characters, line breaks included）
+### English（3997 characters, line breaks included）
 
 You walk, you sleep, it grows.
 
@@ -121,7 +121,7 @@ Talking with it
 Your pet's words, chat replies, postcards and letters are written by a third-party AI service, only after you agree when the app asks. Say no, or turn it off in Settings, and it uses its own built-in lines (typed chat is then off). Only short written conclusions and what you type are sent: never your account, name or email, and never minute-by-minute data.
 
 Nothing gets taken away
-What it grows stays grown; quiet days just mean no growth. It gets hungry and wants a bath, but that only changes how it looks. Close all four weekly rings (active minutes, strength, steps, sleep) to build a run of weeks; miss one and the run starts over, unless you hold a freeze card, which saves it once on its own.
+What it grows stays grown; quiet days just mean no growth. It gets hungry and wants a bath, but that only changes how it looks. Move or sleep well on three days a week to keep your weekly run going; close all four rings (active minutes, strength, steps, sleep) for extra beans. Miss a week and the run restarts, unless a freeze card saves it.
 
 Pulseling Plus (optional subscription)
 · Chat as much as you like (free: 5 messages a day)

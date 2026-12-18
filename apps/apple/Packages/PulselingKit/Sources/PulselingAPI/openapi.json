@@ -1888,7 +1888,11 @@
                 "properties": {
                   "weeks": {
                     "type": "integer",
-                    "description": "Weeks in a row with all four rings closed (or saved by a freeze)"
+                    "description": "Finished weeks in a row kept: keepDays days that helped a ring (or saved by a freeze)"
+                  },
+                  "keepDays": {
+                    "type": "integer",
+                    "description": "Lit days that keep a week (engine KEEP_DAYS); this week counts once it has them"
                   },
                   "freezes": {
                     "type": "integer"

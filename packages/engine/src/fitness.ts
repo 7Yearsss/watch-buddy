@@ -322,6 +322,18 @@ export function usualRange(history: DailyHealth[], asOf: string) {
 export const dayCounts = (d: DailyHealth, usualSleepMin?: number) =>
   d.worn && (d.easyDay === true || guideMinutes(d) >= 10 || (d.strengthMinutes ?? 0) >= GUIDE.strengthAt || (d.steps ?? 0) >= GUIDE.stepsAt || goodNight(d.sleepMinutes, usualSleepMin));
 
+/**
+ * Days lit that keep a week in the run (docs/design/39 §2.1, revised 2026-12-18). The run used to need all four rings,
+ * which the persona sim put at ~0% of weeks (WHO's aerobic plus strength alone is met by about a quarter of adults), so
+ * the run, its milestones and the freeze were out of reach for nearly everyone. Showing up on three days keeps a week;
+ * closing all four rings stays the week's honour and its beans. Weekly runs with a low bar are the norm (Strava, Peloton).
+ */
+export const KEEP_DAYS = 3;
+
+/** The week is kept: at least KEEP_DAYS of its days helped a ring. */
+export const weekKept = (days: DailyHealth[], usualSleepMin?: number) =>
+  days.filter((d) => dayCounts(d, usualSleepMin)).length >= KEEP_DAYS;
+
 /** Body weather (docs/design/39 §5.2): which of last night's signals sit well off your own last four weeks. */
 export const WEATHER = { z: 1.5, minHr: 3, minHrvShare: 0.1, minResp: 1, minReadings: 10 };
 export type WeatherSignal = "hr" | "hrv" | "resp";

@@ -88,7 +88,8 @@ struct JournalToday: View {
                     VStack(alignment: .leading, spacing: 10) {
                         SectionHeader(title: "本周")
                         GuideRings(rings: rings, beans: view.fitness?.targets.beans ?? 30, days: weekDots,
-                                   streak: view.fitness?.streak.weeks ?? 0, freezes: view.fitness?.streak.freezes ?? 0,
+                                   streak: view.fitness?.streak.weeks ?? 0, keepDays: view.fitness?.streak.keepDays ?? 3,
+                                   freezes: view.fitness?.streak.freezes ?? 0,
                                    freezePrice: view.fitness?.streak.freezePrice ?? 40, wallet: view.world?.beans ?? 0) {
                             Task { await model.lure(.buy(item: "freeze")); JournalSound.world("coin") }
                         }
