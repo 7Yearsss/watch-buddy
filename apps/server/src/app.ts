@@ -138,10 +138,11 @@ export interface Deps {
   gateway?: Gateway;
 }
 
-/** Names for the postcards' facts (the phone has its own for the screen). */
-const JOB_NAMES: Record<string, string> = { courier: "送信", shop: "看店", porter: "搬货", guide: "当向导" };
-const COURSE_NAMES: Record<string, string> = { hp: "体力课", attack: "攻击课", defense: "防御课", speed: "速度课", recovery: "恢复课" };
-const DEST_NAMES: Record<string, string> = { meadow: "开满花的草地", forest: "森林", seaside: "海边", mountain: "雪山" };
+/** Names for the lines' facts, in the app's language: a place, a job or a class (the phone has its own for the screen).
+ *  A postcard's place name is one the line may say as given, so it must already be in the line's language. */
+const destName = (dest: string, lang: Lang) => (DESTS.some((d) => d.id === dest) ? t(msg(`dest.${dest}`), lang) : dest);
+const jobName = (id: string, lang: Lang) => t(msg(`job.${id}`), lang);
+const className = (stat: string, lang: Lang) => t(msg("class.of", { stat: msg(`stat.${stat}`) }), lang);
 const HISTORY_DAYS = 28;
 /** Longest gap we fill with "not worn" days in one upload. */
 const MAX_GAP_DAYS = 90;
@@ -714,7 +715,7 @@ export function createApp(deps: Deps) {
         const p = todayPick(s, now().getTime());
         if (p) {
           facts = {
-            想做: p.kind === "study" ? `去上${t(msg(`stat.${p.id}`), lang)}课` : p.kind === "work" ? `去打工：${t(msg(`job.${p.id}`), lang)}，${p.hours}小时` : "在家",
+            想做: p.kind === "study" ? `去上课：${className(p.id!, lang)}` : p.kind === "work" ? `去打工：${jobName(p.id!, lang)}，${p.hours}小时` : "在家",
             为什么: { slept_well: "昨晚睡得好，今天上课能拿 A", next_job: "多上这门课，能做更好的工作", earn: "今天还没打工，出去走走能赚心跳豆", low: "肚子饿了或者有点闷，想先在家", done: "今天课也上了、工也打了" }[p.why],
           };
           key = `${s.today}:${p.kind}:${p.id ?? ""}`;
@@ -754,7 +755,6 @@ export function createApp(deps: Deps) {
         if (s.trial === "active" && y && key === y.year) {
           const wins = s.bosses.filter((b) => b.date.startsWith(y.year) && b.result.winner === "a").length;
           // dates as numbers and stages as words in the app's language: nothing in another language to copy out
-          const stage: Record<string, string> = { baby: "baby", juvenile: "juvenile", adult: "adult" };
           facts = {
             年份: y.year,
             活跃天: y.activeDays,
@@ -762,7 +762,7 @@ export function createApp(deps: Deps) {
             达标周: y.goalWeeks,
             新伙伴: y.caught,
             最勤快的月份: y.bestMonth || null,
-            长大: s.album.filter((a) => a.date.startsWith(y.year)).map((a) => ({ 日期: a.date, 阶段: lang.startsWith("zh") ? ({ baby: "幼年", juvenile: "少年", adult: "成年" } as Record<string, string>)[a.stage] ?? a.stage : stage[a.stage] ?? a.stage })),
+            长大: s.album.filter((a) => a.date.startsWith(y.year)).map((a) => ({ 日期: a.date, 阶段: lang.startsWith("zh") ? ({ baby: "幼年", juvenile: "少年", adult: "成年" } as Record<string, string>)[a.stage] ?? a.stage : t(msg(`stage.${a.stage}`), lang) })),
             // none won: left out, not said as a loss
             打赢的对手: wins || undefined,
           };
@@ -786,7 +786,7 @@ export function createApp(deps: Deps) {
         if (mail && key === String(Math.round(mail.at)))
           facts = {
             what: "旅行",
-            name: DEST_NAMES[mail.dest] ?? mail.dest,
+            name: destName(mail.dest, lang),
             走到了: mail.stop >= 3 ? "终点" : `全程的 ${mail.stop}/3`,
             beans: mail.beans,
             found: mail.souvenir ? t(itemMsg(mail.souvenir), lang) : null,
@@ -794,7 +794,7 @@ export function createApp(deps: Deps) {
         else if (back && key === String(Math.round(back.at)))
           facts = {
             what: back.kind === "work" ? "打工" : "上课",
-            name: (back.kind === "work" ? JOB_NAMES : COURSE_NAMES)[back.id] ?? back.id,
+            name: back.kind === "work" ? jobName(back.id, lang) : className(back.id, lang),
             grade: back.grade ?? null,
             beans: back.beans,
             found: back.found ? t(itemMsg(back.found), lang) : null,
@@ -842,7 +842,7 @@ export function createApp(deps: Deps) {
       if (crops.length) events.harvest = { 事: "刚从菜园收了菜", 菜: crops };
       if (!studiedToday(s) && gradeFor(s) === "A") events.classA = { 事: "上完课回来，拿了 A", 为什么: "昨晚睡得好" };
       if (!workedToday(s)) events.work = { 事: "打工回来了，带回了心跳豆" };
-      if (w.trip) events.trip = { 事: "旅行路上寄回了一张明信片", 去: DEST_NAMES[w.trip.dest] ?? w.trip.dest };
+      if (w.trip) events.trip = { 事: "旅行路上寄回了一张明信片", 去: destName(w.trip.dest, lang) };
       const lines = await momentLines(deps.gateway, s.pet.personality, events, lang);
       await store.putLine(userId, s.today, scene, Object.keys(lines).length ? JSON.stringify(lines) : "");
       return c.json({ lines }, 200);
@@ -1465,7 +1465,7 @@ export function createApp(deps: Deps) {
 
       const { grudge } = record(between, userId);
       const row = await mutate(userId, (s) => {
-        const { state, report } = sparFriend(s, { id: friendId, name: nameOf(other, "zh") }, { ...snapshotOf(other), defence: other.defence }, attack, charge, grudge);
+        const { state, report } = sparFriend(s, { id: friendId, name: namesOf(other) }, { ...snapshotOf(other), defence: other.defence }, attack, charge, grudge);
         const stored: StoredSpar = { result: report.result, guess: report.guess, types: { challenger: petTypes(s.pet)[0] ?? s.pet.starter, defender: petTypes(other.pet)[0] ?? other.pet.starter } };
         const spar = { id: crypto.randomUUID(), challenger: userId, defender: friendId, date: s.today, attack, defence: other.defence, result: JSON.stringify(stored), challengerReaction: null, defenderReaction: null, createdAt: now().toISOString() };
         return { state, result: spar };
@@ -1688,7 +1688,7 @@ export function createApp(deps: Deps) {
     const code = c.req.param("code").trim().toUpperCase().replace(/[^0-9A-Z]/g, "").slice(0, 12);
     const friend = code ? await store.userIdForCode(code) : null;
     const g = friend ? await store.getGame(friend) : null;
-    const locale = pickLocale(c.req.header("accept-language"));
+    const locale = c.get("locale");
     const name = g ? nameOf(migrate(g.state), locale) : "Pulseling";
     const esc = (x: string) => x.replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
     const open = locale === "zh" ? "打开 Pulseling" : locale === "zh-Hant" ? "打開 Pulseling" : locale === "ja" ? "Pulseling を開く" : locale === "ko" ? "Pulseling 열기" : "Open Pulseling";

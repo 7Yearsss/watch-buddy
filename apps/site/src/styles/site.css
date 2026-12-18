@@ -663,7 +663,7 @@ details[open]::details-content { block-size: auto; }
 .foot a:hover, .foot a[aria-current] { color: var(--on-night); }
 .foot-top { display: flex; justify-content: space-between; align-items: center; gap: 20px; flex-wrap: wrap; padding: 28px 0; border-top: 1px solid rgba(255, 255, 255, .08); }
 .foot .brand { color: var(--on-night); }
-.foot-links { display: flex; gap: 28px; flex-wrap: wrap; font-size: 15px; }
+.foot-links { display: flex; gap: 12px 28px; flex-wrap: wrap; font-size: 15px; }
 .foot-row { display: flex; justify-content: space-between; gap: 8px 24px; flex-wrap: wrap; padding-top: 20px; border-top: 1px solid rgba(255, 255, 255, .08); font-size: 13px; color: rgba(241, 242, 238, .42); }
 
 /* ───────────── reveal on view ───────────── */

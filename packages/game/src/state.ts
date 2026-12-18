@@ -81,7 +81,7 @@ import {
   type Tactic,
 } from "@pulseling/engine";
 import { activeConfig, eventsOn, flag } from "./config";
-import { speciesMsg, typeMsg } from "./text";
+import { speciesMsg, stageAsName, typeMsg } from "./text";
 import { itemIdFromName, itemMsg, ITEMS, pickSurprise, TREASURE_ITEMS, type IdleMove, type Surprise } from "./surprise";
 import { expeditionFor, PLACE_ITEMS, type Expedition } from "./expedition";
 import { collectMail, endTrip, startTrip, type Dest, type Mail, type Trip } from "./trip";
@@ -98,7 +98,7 @@ import { plusMonth } from "./plus";
 import { fits, furnitureOf, FURNITURE_EACH_MAX, roomCare, roomSlots, STARTER_ROOM } from "./room";
 import { firstWish, pickWish, wishKept, wishResultLine, wishReward, WISH_GROWTH, type Wish } from "./wish";
 import { CAPSULE_DAYS, capsuleLetter, CHATS_PER_DAY, mondayLetter, promiseKept, promiseLine, replyLabel, replyLine, weeklyLetter, type PromiseKind, type ReplyId } from "./talk";
-import { asMsg, asMsgOrNull, lines, msg, raw, type Msg } from "./i18n";
+import { asMsg, asMsgOrNull, LOCALES, lines, msg, raw, t, type Msg } from "./i18n";
 import { markPower, powerMark, type PowerMark } from "./power";
 
 
@@ -952,7 +952,8 @@ export function fightFriend(prev: GameState, friend: { id: string; name: string 
 /** Spar v2 against a friend's snapshot: tactic guess, equalised build, grudge. Both sides auto-bring a counter skill. */
 export function sparFriend(
   prev: GameState,
-  friend: { id: string; name: string },
+  /** Their pet's name: one string (the owner's own name for it), or the same name in every language (its stage name). */
+  friend: { id: string; name: Parameters<typeof raw>[0] },
   other: FriendPetSnapshot & { defence: SparTactic },
   attack: SparTactic,
   charge: number,
@@ -965,10 +966,12 @@ export function sparFriend(
   const won = result.winner === "a";
   s.friendBattles.unshift({ date: s.today, friendId: friend.id, won, charge, attack });
   s.friendBattles = s.friendBattles.slice(0, 60);
-  s.feed.unshift({ date: s.today, text: msg(won ? "feed.friend.won" : "feed.friend.lost", { name: friend.name }), kind: "info" });
-  s.pendingShort = msg(won ? "short.friend.won" : "short.friend.lost", { name: friend.name });
+  // kept as a message, so the feed says the name in whichever language it's read in
+  const name = raw(friend.name);
+  s.feed.unshift({ date: s.today, text: msg(won ? "feed.friend.won" : "feed.friend.lost", { name }), kind: "info" });
+  s.pendingShort = msg(won ? "short.friend.won" : "short.friend.lost", { name });
   const { guess, ...battle } = result;
-  return { state: s, report: { date: s.today, opponentName: friend.name, opponentType: petTypes(other.pet)[0] ?? null, result: battle, guess } };
+  return { state: s, report: { date: s.today, opponentName: t(name), opponentType: petTypes(other.pet)[0] ?? null, result: battle, guess } };
 }
 
 export const setDefence = (prev: GameState, defence: SparTactic): GameState => ({ ...prev, defence });
@@ -1302,6 +1305,15 @@ export function migrate(s: GameState): GameState {
   for (const m of s.memories) m.text = asMsg(m.text);
   s.pendingLine = asMsgOrNull(s.pendingLine);
   s.pendingShort = asMsgOrNull(s.pendingShort);
+  // Spars before names were kept per language stored an unnamed friend's stage name in Chinese: said in every one now.
+  const sparName = (m: Msg | null) => {
+    const name = m?.p?.name;
+    if (!m || !/^(feed|short)\.friend\.(won|lost)$/.test(m.k) || typeof name !== "string") return;
+    const stage = (["baby", "juvenile", "adult"] as const).find((st) => t(msg(`stage.${st}`), "zh") === name);
+    if (stage) m.p!.name = raw(Object.fromEntries(LOCALES.map((l) => [l, stageAsName(stage, l)])));
+  };
+  for (const f of s.feed) sparName(f.text as Msg);
+  sparName(s.pendingShort as Msg | null);
   const oldSurprise = (x: Surprise) => {
     x.text = asMsg(x.text);
     x.short = asMsg(x.short);

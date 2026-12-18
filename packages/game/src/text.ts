@@ -63,3 +63,10 @@ export function describeSprite(spec: { primary: ElementType; secondary?: Element
   if (act) parts.push(t(msg(act), locale));
   return parts.join(t(msg("$comma"), locale));
 }
+
+/** An unnamed pet called by its stage, as a name (a friend's list, "Sparred with Juvenile"): capitalised where the
+ *  language capitalises names. */
+export function stageAsName(stage: string, locale: Locale): string {
+  const name = t(msg(`stage.${stage}`), locale);
+  return locale === "en" ? name.charAt(0).toUpperCase() + name.slice(1) : name;
+}

@@ -675,7 +675,9 @@ export async function talk(gateway: Gateway | undefined, personality: string, in
     // steadier at it than the same thing folded into a reply)
     const today = input.today ?? "0000-00-00";
     // what it keeps goes through the same rules as what it says (no medical words, no numbers from nowhere)
-    const fit = (m: MemoryOp | null) => (m && m.op !== "forget" && !check("talk", m.text, given, lang) ? null : m);
+    // and, in English, it is kept in English (names it was given, or the owner's own words in another script, may stay)
+    const theirs = [...namesIn(given), ...(input.text.match(/[\u3400-\u9fff\u3040-\u30ff\uac00-\ud7af]+/g) ?? [])];
+    const fit = (m: MemoryOp | null) => (m && m.op !== "forget" && (!check("talk", m.text, given, lang) || (lang === "en" && !inLang(m.text ?? "", lang, theirs))) ? null : m);
     let memory = fit(saneMemory(out.memory, shown, today));
     if (!memory && MEMORABLE.test(input.text)) {
       const second = await extractMemory(gateway, input, lang);

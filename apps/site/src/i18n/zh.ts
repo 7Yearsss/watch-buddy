@@ -20,6 +20,7 @@ export const zh = {
     language: "语言",
     faq: "常见问题",
     privacy: "隐私",
+    appStore: "在 App Store 下载",
   },
   film: {
     label: "开场：你的一天如何变成它",
@@ -164,6 +165,10 @@ export const zh = {
     placeholder: "你的邮箱",
   },
   foot: {
+    legalLabel: "条款与帮助",
+    policy: "隐私政策",
+    terms: "使用条款",
+    support: "帮助与联系",
     tagline: "跟着你的健康长大",
     photos: "生活照片来自 Unsplash：",
     sep: "、",

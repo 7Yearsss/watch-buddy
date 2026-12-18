@@ -14,6 +14,7 @@ import {
   morningCard,
   msg,
   pickLocale,
+  raw,
   status,
   t,
   withConfig,
@@ -70,6 +71,22 @@ describe("game copy", () => {
     }
   });
 
+  it("English copy is all English, and every key reads in English (Japanese and Korean fall back to it)", () => {
+    const CJK = /[\u3000-\u303f\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7af\uf900-\ufaff\uff00-\uffef]/;
+    for (const k of Object.keys(CATALOGS.zh)) {
+      expect(CATALOGS.en[k], `en ${k}`).toBeDefined();
+      expect(CATALOGS.en[k], `en ${k}`).not.toMatch(CJK);
+      // a key missing in Japanese or Korean reads as English, never as Chinese
+      for (const locale of ["ja", "ko"] as Locale[]) if (CATALOGS[locale][k] === undefined) expect(t(msg(k), locale), `${locale} ${k}`).not.toMatch(/[\u4e00-\u9fff]{2}/);
+    }
+    // Japanese has no hangul and Korean no kana; Korean has no Han either (it's written in hangul here)
+    for (const [k, v] of Object.entries(CATALOGS.ja)) expect(v, `ja ${k}`).not.toMatch(/[\uac00-\ud7af]/);
+    for (const [k, v] of Object.entries(CATALOGS.ko)) expect(v, `ko ${k}`).not.toMatch(/[\u3040-\u30ff\u4e00-\u9fff]/);
+    // a line given per language (remote config, events) reads in English when the app is in Japanese or Korean and has none of its own
+    expect(t(raw({ zh: "初雪", en: "First snow" }), "ja")).toBe("First snow");
+    expect(t(raw({ zh: "初雪", en: "First snow" }), "en")).toBe("First snow");
+  });
+
   it("renders everything a long game stores, in both languages, with no gaps", () => {
     for (const id of ["a", "b", "c"]) {
       const s = longGame(id);
@@ -123,7 +140,7 @@ describe("game copy", () => {
     expect(pickLocale("en-US,en;q=0.9,zh;q=0.8")).toBe("en");
     expect(pickLocale("zh-Hans-CN,zh;q=0.9")).toBe("zh");
     expect(pickLocale("fr-FR,en;q=0.5")).toBe("en");
-    expect(pickLocale("fr-FR")).toBe("zh");
+    expect(pickLocale("fr-FR")).toBe("en");
     expect(pickLocale(undefined)).toBe("zh");
     // Chinese: Traditional for a Hant script or a Taiwan / Hong Kong / Macau region, Simplified otherwise.
     for (const tag of ["zh-TW", "zh-HK", "zh-MO", "zh-Hant", "zh-Hant-TW", "zh-hant-hk", "zh-TW,zh;q=0.9,en;q=0.8"]) expect(pickLocale(tag), tag).toBe("zh-Hant");
@@ -159,5 +176,10 @@ describe("game copy", () => {
     expect(m.collection).toEqual({ clover: 2, "golden-acorn": 1 });
     expect(m.surprises[0]!.item).toBe("dewdrop");
     expect(m.tomorrow?.luck).toBe("meteor");
+    // a spar with an unnamed friend kept its stage name in Chinese: now it's said in the reader's language
+    const spar = migrate({ ...JSON.parse(JSON.stringify(s)), feed: [{ date: start, text: msg("feed.friend.won", { name: "成长体" }), kind: "info" }, { date: start, text: msg("feed.friend.lost", { name: "Mochi" }), kind: "info" }] });
+    expect(t(spar.feed[0]!.text, "en")).toBe(t(msg("feed.friend.won", { name: "Juvenile" }), "en"));
+    expect(t(spar.feed[0]!.text, "zh")).toContain("成长体");
+    expect(t(spar.feed[1]!.text, "en")).toContain("Mochi");
   });
 });

@@ -17,6 +17,7 @@ export const ko: Dict = {
     language: "언어",
     faq: "자주 묻는 질문",
     privacy: "개인정보",
+    appStore: "App Store에서 다운로드",
   },
   film: {
     label: "오프닝: 당신의 하루가 펫이 되기까지",
@@ -160,6 +161,10 @@ export const ko: Dict = {
     placeholder: "이메일 주소",
   },
   foot: {
+    legalLabel: "약관 및 지원",
+    policy: "개인정보 처리방침",
+    terms: "이용약관",
+    support: "고객 지원",
     tagline: "건강과 함께 자라요",
     photos: "사진: Unsplash — ",
     sep: ", ",

@@ -17,6 +17,7 @@ export const ja: Dict = {
     language: "言語",
     faq: "よくある質問",
     privacy: "プライバシー",
+    appStore: "App Store でダウンロード",
   },
   film: {
     label: "オープニング：あなたの一日が相棒になるまで",
@@ -160,6 +161,10 @@ export const ja: Dict = {
     placeholder: "メールアドレス",
   },
   foot: {
+    legalLabel: "規約とサポート",
+    policy: "プライバシーポリシー",
+    terms: "利用規約",
+    support: "サポート",
     tagline: "健康とともに育つ",
     photos: "写真：Unsplash / ",
     sep: "、",

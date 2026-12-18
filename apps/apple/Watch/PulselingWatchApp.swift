@@ -331,7 +331,8 @@ final class WatchModel {
         squad = next
     }
 
-    private var language: String { Locale.preferredLanguages.first?.hasPrefix("zh") == true ? "zh" : "en" }
+    /// Same pick as the demo pet (Shared/DemoLanguage.swift), so friends and squad match it in every language.
+    private var language: String { DemoLanguage.current }
 
     func refreshSteps() async {
         guard !demo, HealthReader.isAvailable, let steps = try? await reader.stepsToday() else { return }

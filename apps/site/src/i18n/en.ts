@@ -21,6 +21,7 @@ export const en: Dict = {
     language: "Language",
     faq: "FAQ",
     privacy: "Privacy",
+    appStore: "Download on the App Store",
   },
   film: {
     label: "Opening: how your day becomes your pet",
@@ -144,8 +145,8 @@ export const en: Dict = {
     free: ["Hatching, daily growth, morning reveals", "Every evolution path, three creatures each", "The island: jobs, trips, garden, fishing", "Field guide, battles, weekly boss, friends", "Watch app and complications", "A few chats with it every day"],
     plusPrice: "Price at launch",
     plusTerms: "Monthly or yearly",
-    plus: ["Chat as long as you like", "A letter from it every week", "A monthly report and the story of your year", "Your full history and trends", "A streak freeze every month", "A new piece of furniture every month"],
-    note: "Plus never makes your pet stronger in battle. It only adds commentary.",
+    plus: ["Chat as long as you like", "A letter from it every week", "A monthly report and the story of your year", "Your full history and trends", "A freeze card every month", "A new piece of furniture every month"],
+    note: "Plus never makes your pet stronger in battle. It just adds a little commentary.",
   },
   faq: {
     h2: "Questions",
@@ -164,6 +165,10 @@ export const en: Dict = {
     placeholder: "Your email",
   },
   foot: {
+    legalLabel: "Legal and support",
+    policy: "Privacy Policy",
+    terms: "Terms of Use",
+    support: "Support",
     tagline: "Grows with your health",
     photos: "Photos from Unsplash: ",
     sep: ", ",

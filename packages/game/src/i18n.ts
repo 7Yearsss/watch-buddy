@@ -59,7 +59,8 @@ export function pickLocale(header?: string | null): Locale {
     if (base === "ja") return "ja";
     if (base === "ko") return "ko";
   }
-  return DEFAULT_LOCALE;
+  // asked for, but in a language the game doesn't speak (French, Thai…): English reads for more people than Chinese
+  return "en";
 }
 
 const isMsg = (x: unknown): x is Msg => !!x && typeof x === "object" && !Array.isArray(x) && typeof (x as Msg).k === "string";
@@ -88,7 +89,8 @@ export function t(x: Arg | null | undefined, locale: Locale = DEFAULT_LOCALE): s
   switch (x.k) {
     case "$raw": {
       const by = p as Record<string, string>;
-      return by[locale] ?? by.zh ?? Object.values(by)[0] ?? "";
+      // like the catalogs: Japanese and Korean read a missing line in English before Chinese
+      return by[locale] ?? (locale === "ja" || locale === "ko" ? by.en : undefined) ?? by.zh ?? Object.values(by)[0] ?? "";
     }
     case "$lines":
       return ((p.items as Arg[]) ?? []).map((i) => t(i, locale)).join("\n");

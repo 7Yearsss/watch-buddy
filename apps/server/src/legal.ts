@@ -80,7 +80,7 @@ const en = page(
 <p><a href="?lang=zh">中文</a></p>`,
 );
 
-export const privacyPage = (locale: string) => (locale === "zh" || locale === "zh-hant" ? zh : en);
+export const privacyPage = (locale: string) => (locale === "zh" || locale === "zh-Hant" ? zh : en);
 
 const supportZh = page(
   "zh-Hans",
@@ -106,4 +106,4 @@ const supportEn = page(
 <p><a href="/privacy">Privacy policy</a> · <a href="?lang=zh">中文</a></p>`,
 );
 
-export const supportPage = (locale: string) => (locale === "zh" || locale === "zh-hant" ? supportZh : supportEn);
+export const supportPage = (locale: string) => (locale === "zh" || locale === "zh-Hant" ? supportZh : supportEn);
