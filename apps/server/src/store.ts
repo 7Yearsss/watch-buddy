@@ -92,6 +92,8 @@ export interface Store {
   /** One more light in a week; the first sets the target. */
   addLight(week: string, target: number): Promise<void>;
   /** Anonymous talk counters (docs/design/44 §3.4): one per month and kind, no user, no words. */
+  /** The site's waitlist (docs/design/10): one row per email; a second sign-up leaves the first as it was. */
+  joinWaitlist(email: string, lang: string, now: string): Promise<void>;
   countTalk(month: string, kinds: string[]): Promise<void>;
   talkEvents(month: string): Promise<Record<string, number>>;
   /** The line already written for this day and scene: its text (empty if the try failed), or null if none yet. */
@@ -343,6 +345,9 @@ export function d1Store(db: D1Database): Store {
     async addLight(week, target) {
       await db.prepare("INSERT INTO beacon (week, lights, target) VALUES (?, 1, ?) ON CONFLICT(week) DO UPDATE SET lights = lights + 1").bind(week, target).run();
     },
+    async joinWaitlist(email, lang, now) {
+      await db.prepare("INSERT INTO waitlist (email, lang, created_at) VALUES (?, ?, ?) ON CONFLICT(email) DO NOTHING").bind(email, lang, now).run();
+    },
     async countTalk(month, kinds) {
       if (!kinds.length) return;
       await db.batch(kinds.map((k) => db.prepare("INSERT INTO talk_events (month, kind, n) VALUES (?, ?, 1) ON CONFLICT(month, kind) DO UPDATE SET n = n + 1").bind(month, k)));
@@ -571,6 +576,7 @@ export function memoryStore(): Store {
   const promises = new Map<string, TalkPromise[]>();
   const reports = new Map<string, TalkReport[]>();
   const events = new Map<string, number>(); // month|kind → n
+  const waitlist = new Map<string, { lang: string; createdAt: string }>(); // email → where and when
   const copy = <T>(x: T): T => structuredClone(x);
   return {
     async createUser(id, tokenHash) {
@@ -689,6 +695,9 @@ export function memoryStore(): Store {
     async addLight(week, target) {
       const b = beacons.get(week);
       beacons.set(week, b ? { ...b, lights: b.lights + 1 } : { lights: 1, target });
+    },
+    async joinWaitlist(email, lang, now) {
+      if (!waitlist.has(email)) waitlist.set(email, { lang, createdAt: now });
     },
     async countTalk(month, kinds) {
       for (const k of kinds) events.set(`${month}|${k}`, (events.get(`${month}|${k}`) ?? 0) + 1);

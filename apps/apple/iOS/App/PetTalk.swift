@@ -175,8 +175,19 @@ final class PetTalk {
     static func checked(_ raw: String, facts: String, name: String? = nil) -> String? {
         let line = raw.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: "\n", with: " ")
         guard !line.isEmpty, line.count <= (language.hasPrefix("zh") ? 60 : 160), inLanguage(line, name: name) else { return nil }
-        let banned = ["病", "医", "诊断", "药", "减肥", "胖", "懒", "你应该", "你太", "焦虑"]
-        guard !banned.contains(where: { line.contains($0) }) else { return nil }
+        // every language the answer can be in (the server's list in apps/server/src/ai.ts, in short): an English line must
+        // not slip past a Chinese-only list
+        let banned = ["病", "医", "诊断", "药", "减肥", "胖", "懒", "你应该", "你太", "焦虑",
+                      "病気", "医者", "病院", "診断", "薬", "ダイエット", "太っ", "太る", "怠け", "べき", "不安", "人工知能",
+                      "병원", "의사", "진단", "질병", "다이어트", "뚱뚱", "게으", "해야", "불안", "인공지능",
+                      "you should", "you must", "you need to"]
+        let lower = line.lowercased()
+        guard !banned.contains(where: { lower.contains($0) }) else { return nil }
+        // English by whole word or word start, so "will" and "still" don't trip "ill"
+        let words = lower.split(whereSeparator: { !$0.isLetter }).map(String.init)
+        let exact: Set = ["ill", "sick", "fat", "lazy", "diet", "pills", "pill", "ai", "chatbot"]
+        let starts = ["doctor", "hospital", "diagnos", "medic", "disease", "weight", "anxi", "overweight", "symptom", "therap", "depress", "assistant"]
+        guard !words.contains(where: { w in exact.contains(w) || starts.contains { w.hasPrefix($0) } }) else { return nil }
         let numbers = line.split(whereSeparator: { !$0.isNumber }).map(String.init)
         guard numbers.allSatisfy({ facts.contains($0) }) else { return nil }
         return line

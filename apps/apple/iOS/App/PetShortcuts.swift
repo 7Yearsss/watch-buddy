@@ -50,13 +50,15 @@ struct PulselingShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
         AppShortcut(
             intent: PetStatusIntent(),
-            phrases: ["\(.applicationName) 今天怎么样", "How is my \(.applicationName)"],
+            phrases: ["\(.applicationName) 今天怎么样", "\(.applicationName) 今天怎麼樣", "How is my \(.applicationName)", "How is \(.applicationName) today",
+                      "\(.applicationName) は今日どう", "\(.applicationName) 오늘 어때"],
             shortTitle: "它今天怎么样",
             systemImageName: "pawprint.fill"
         )
         AppShortcut(
             intent: GoodnightIntent(),
-            phrases: ["跟\(.applicationName)说晚安", "\(.applicationName) 晚安", "Say goodnight to \(.applicationName)"],
+            phrases: ["跟\(.applicationName)说晚安", "跟\(.applicationName)說晚安", "\(.applicationName) 晚安", "Say goodnight to \(.applicationName)",
+                      "\(.applicationName) におやすみ", "\(.applicationName) 잘 자"],
             shortTitle: "晚安",
             systemImageName: "moon.zzz.fill"
         )
