@@ -366,7 +366,7 @@ export const en: Record<string, string> = {
   "feed.capture": "Caught {name}!",
   "feed.treasure": "The chest opened: “{item}”, growth +{n}",
   "feed.boss.arrived": "This week's {type} boss is here!",
-  "feed.boss.won": "Beat the {type} weekly boss!",
+  "feed.boss.won": "Beat the {type} weekly boss! +{n} beans",
   "feed.boss.lost": "Lost to the {type} weekly boss, next week we'll try again",
   "feed.letter": "A letter arrived",
   "feed.friend.won": "Won a sparring match with {name}!",

@@ -365,7 +365,7 @@ export const zhHant: Record<string, string> = {
   "feed.capture": "收服了 {name}！",
   "feed.treasure": "寶箱打開了：「{item}」，成長值 +{n}",
   "feed.boss.arrived": "這週的 Boss 來了：{type}系！",
-  "feed.boss.won": "打贏了{type}系周 Boss！",
+  "feed.boss.won": "打贏了{type}系周 Boss！+{n} 豆子",
   "feed.boss.lost": "{type}系周 Boss 沒打過，下週再來",
   "feed.letter": "收到了一封來信",
   "feed.friend.won": "切磋贏了{name}！",
