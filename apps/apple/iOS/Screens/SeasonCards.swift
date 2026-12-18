@@ -57,7 +57,7 @@ struct YearCard: View {
         [
             ("\(activeDays)", "活跃天"),
             (steps.formatted(.number.notation(.compactName)), "步数"),
-            ("\(goalWeeks)", "达标周"),
+            ("\(goalWeeks)", "坚持周"),
             ("\(caught)", "新伙伴"),
             ("\(litDays)", "地标亮"),
             (month, "最勤的月"),
@@ -193,7 +193,7 @@ struct MonthCard: View {
             ("\(sleep / 60):\(String(format: "%02d", sleep % 60))", "睡眠"),
             ("\(workoutDays)", "运动天"),
             ("\(activeDays)", "活跃天"),
-            ("\(goalWeeks)", "达标周"),
+            ("\(goalWeeks)", "坚持周"),
         ]
     }
 

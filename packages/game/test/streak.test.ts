@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createGame, liveDay, worldAct, guideStreak, FREEZE_PRICE, setRest, REST_BACK_BEANS, REST_MAX_DAYS, type GameState } from "../src";
+import { KEEP_DAYS } from "@pulseling/engine";
 
 // A day that closes every ring over a week: 30 vigorous minutes, strength, 9,000 steps, a long night.
 const full = { worn: true, steps: 9000, highIntensityMinutes: 30, highHrZoneMinutes: 0, strengthMinutes: 20, sleepMinutes: 480 };
@@ -31,6 +32,33 @@ describe("weeks in a row and freezes (docs/design/39 §2.1)", () => {
     const ids = s.milestones!.map((m) => m.id);
     expect(new Set(ids).size).toBe(ids.length);
     expect(ids).toContain("day-7");
+  });
+});
+
+describe("a kept week is showing up, not hitting every guideline (39 §2.1, revised)", () => {
+  // Three days of 8,000 steps: three lit dots, but the minutes, strength and night rings stay open.
+  const walk = { worn: true, steps: 8000, sleepMinutes: 360 };
+  const keep = (s: GameState, lit: number) => {
+    for (let i = 0; i < 7; i++) s = liveDay(s, (i < lit ? walk : lazy) as never);
+    return s;
+  };
+  it("keeps the run on KEEP_DAYS lit days, with the beans only for all four rings", () => {
+    let s: GameState = createGame({ userId: "keep-1", starter: "grass", installDate: "2026-03-02", history: [] });
+    s = keep(s, KEEP_DAYS);
+    s = keep(s, KEEP_DAYS);
+    expect(guideStreak(s)).toBe(2);
+    expect(s.guideMet ?? 0).toBe(0);
+    expect(s.milestones?.some((m) => m.id === "guide-week")).toBe(false);
+    expect(s.feed.some((f) => JSON.stringify(f.text).includes("feed.guide"))).toBe(false);
+    s = keep(s, KEEP_DAYS - 1);
+    expect(guideStreak(s)).toBe(0);
+  });
+
+  it("reaches the four-week milestone for someone who only walks", () => {
+    let s: GameState = createGame({ userId: "keep-2", starter: "fire", installDate: "2026-03-02", history: [] });
+    for (let w = 0; w < 5; w++) s = keep(s, 4);
+    expect(guideStreak(s)).toBeGreaterThanOrEqual(4);
+    expect(s.milestones?.some((m) => m.id === "streak-4")).toBe(true);
   });
 });
 
