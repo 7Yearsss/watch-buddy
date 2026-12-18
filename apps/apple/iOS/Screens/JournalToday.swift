@@ -665,11 +665,7 @@ struct JournalToday: View {
         let cal = Calendar(identifier: .iso8601)
         guard let monday = cal.dateInterval(of: .weekOfYear, for: today)?.start else { return [] }
         let lit = Dictionary(s.days.map { ($0.date, $0.lit) }, uniquingKeysWith: { a, _ in a })
-        let t = view.fitness?.targets
-        let row = model.todayRow
-        let todayLit = ((row?.highIntensityMinutes ?? 0) + (row?.highHrZoneMinutes ?? 0)) >= 10
-            || (row?.strengthMinutes ?? 0) >= Double(t?.strengthAt ?? 10)
-            || (row?.steps ?? model.stepsSoFar ?? 0) >= Double(t?.stepsAt ?? 7000)
+        let todayLit = model.todayLit
         return (0..<7).map { i -> Bool? in
             guard let d = cal.date(byAdding: .day, value: i, to: monday) else { return nil }
             if cal.isDate(d, inSameDayAs: today) { return todayLit ? true : nil }

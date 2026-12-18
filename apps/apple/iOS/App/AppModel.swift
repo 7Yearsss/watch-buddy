@@ -28,6 +28,10 @@ final class AppModel {
             if view.display.evolution.eta?.days != oldValue?.display.evolution.eta?.days {
                 Task { await EvolutionNudge.update(view) }
             }
+            if view.fitness?.streak != oldValue?.fitness?.streak || view.today != oldValue?.today {
+                let lit = todayLit
+                Task { await RunNudge.update(view, todayLit: lit) }
+            }
             // Its rarity went up with this answer: play it (unless a bigger moment is already on screen).
             if let before = oldValue?.display.rarityStars, view.display.rarityStars > before, ceremony == nil {
                 ceremony = .rarity(look: .init(view.display), from: before, to: view.display.rarityStars)
@@ -119,6 +123,11 @@ final class AppModel {
     var stepsSoFar: Double?
     /// Today so far as a row (the rules' own reading), for the week's guideline rings. Local only.
     var todayRow: DailyHealth?
+    /// Today helped a ring, as the phone reads it now (the week's dots, the Sunday nudge).
+    var todayLit: Bool {
+        let t = view?.fitness?.targets
+        return TodayDot.lit(todayRow, steps: stepsSoFar, strengthAt: t?.strengthAt, stepsAt: t?.stepsAt)
+    }
     /// Workout minutes so far today (cardio, strength, high intensity), for the today page's tile.
     var moveSoFar: Double?
     /// Today so far against your usual, one echo per type (-1…1), worked out on the phone by the engine itself
@@ -1051,6 +1060,8 @@ final class AppModel {
         let day = DayRules.day(input)
         let before = todayRow
         todayRow = day
+        // Today lit since the last look: the Sunday nudge has nothing left to say.
+        if let view, !demo { let lit = todayLit; Task { await RunNudge.update(view, todayLit: lit) } }
         // The stimulus widget follows today's training without waiting for the server.
         if let view, before?.trimp != day.trimp || before?.highIntensityMinutes != day.highIntensityMinutes || before?.highHrZoneMinutes != day.highHrZoneMinutes {
             shareGlance(view)
