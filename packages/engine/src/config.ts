@@ -197,8 +197,8 @@ export const defaultConfig: EngineConfig = {
     bossStrength: { bossAdvantage: 0.92, neutral: 1.05, petAdvantage: 1.25 },
   },
   evolution: {
-    juvenile: { threshold: 200, minDays: 10 },
-    adult: { threshold: 850, minDays: 40 },
+    juvenile: { threshold: 150, minDays: 7 },
+    adult: { threshold: 450, minDays: 24 },
     windowDays: 21,
     minAffinity: 0.6,
     juvenileUpgrade: { types: ["fire", "fighting", "flying", "electric"], windowDays: 14 },
