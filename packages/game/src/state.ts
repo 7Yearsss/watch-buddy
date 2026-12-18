@@ -318,7 +318,8 @@ export function createGame(input: { userId: string; starter: Starter; installDat
     qualities: [],
     dex: {},
     learned: [],
-    daysSinceEncounter: 0,
+    // The first morning after hatching always meets a wild creature (decision 70).
+    daysSinceEncounter: E().encounter.pityDays,
     lastEchoes: {},
     morning: null,
     boss: null,
@@ -874,6 +875,9 @@ export function fightBoss(prev: GameState, charge: number): GameState {
 /** The three charges for a boss on `date` (board ㊿), from the worn days before it. */
 export const bossPrep = (s: GameState, date: string) => prepCharges(s.results.filter((r) => r.worn && r.date < date).map((r) => r.echoes));
 
+/** Beans every weekly boss win brings (about a day and a half of walking, docs/design/18). */
+export const BOSS_BEANS = 30;
+
 function resolveBoss(s: GameState, charge: number) {
   const pending = s.bossPending;
   if (!pending) return;
@@ -888,7 +892,9 @@ function resolveBoss(s: GameState, charge: number) {
   // The gold cup (it brings dragons, docs/design/18) is only ever won from a weekly boss: one, if there isn't one yet.
   const cups = (s.world.pocket.cup ?? 0) + Object.values(s.world.spots).flat().filter((i) => i === "cup").length + s.world.placed.filter((p) => p.item === "cup").length;
   if (won && cups === 0) s.world.pocket.cup = 1;
-  s.feed.unshift({ date, text: msg(won ? "feed.boss.won" : "feed.boss.lost", { type: typeMsg(type) }), kind: "boss" });
+  // Every win pays, not just the first: the beans go to the island (furniture, landmarks).
+  if (won) s.world.beans += BOSS_BEANS;
+  s.feed.unshift({ date, text: won ? msg("feed.boss.won", { type: typeMsg(type), n: BOSS_BEANS }) : msg("feed.boss.lost", { type: typeMsg(type) }), kind: "boss" });
   if (s.today === date) s.pendingShort = msg(won ? "short.boss.won" : "short.boss.lost");
   const weekStart = addDays(date, -7);
   const counter = s.learned.find((id) => effectiveness(getSkill(id).type, [type]) >= SUPER);

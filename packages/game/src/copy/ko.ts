@@ -581,7 +581,7 @@ export const ko: Record<string, string> = {
   "feed.capture": "{name}을(를) 잡았어요!",
   "feed.treasure": "보물상자가 열렸어요: 「{item}」, 성장 +{n}",
   "feed.boss.arrived": "이번 주 {type} 보스가 왔어요!",
-  "feed.boss.won": "{type} 주간 보스를 쓰러뜨렸어요!",
+  "feed.boss.won": "{type} 주간 보스를 쓰러뜨렸어요! +{n} 콩",
   "feed.boss.lost": "{type} 주간 보스에게 졌어요. 다음 주에 다시 도전해요",
   "feed.letter": "편지가 도착했어요",
   "feed.friend.won": "{name}님과의 스파링에서 이겼어요!",

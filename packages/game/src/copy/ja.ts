@@ -581,7 +581,7 @@ export const ja: Record<string, string> = {
   "feed.capture": "{name}をつかまえた！",
   "feed.treasure": "宝箱が開いた：「{item}」、成長+{n}",
   "feed.boss.arrived": "今週の{type}ボスが来たよ！",
-  "feed.boss.won": "{type}の週替わりボスをたおした！",
+  "feed.boss.won": "{type}の週替わりボスをたおした！+{n} 豆",
   "feed.boss.lost": "{type}の週替わりボスに負けた。来週また挑戦しよう",
   "feed.letter": "手紙がとどいたよ",
   "feed.friend.won": "{name}とのスパーリングに勝った！",

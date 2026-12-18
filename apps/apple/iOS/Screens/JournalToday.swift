@@ -39,6 +39,9 @@ struct JournalToday: View {
     @State private var chatShown = false
     struct Moment: Identifiable { let id: String; let n: Int }
     @State private var visitWords: String?
+    /// The soft Plus invitation: the day it was last put away, and the store sheet it opens.
+    @AppStorage(PlusInviteRest.key) private var inviteAway = ""
+    @State private var plusShown = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.requestReview) private var requestReview
     /// The app version the system's rating prompt was last asked for (once per version, after the first evolution).
@@ -70,6 +73,17 @@ struct JournalToday: View {
                 }
                 rings
                 todo
+                if let kind = invite {
+                    PlusInvite(kind: kind) {
+                        Analytics.event("plus_invite_opened", ["kind": kind])
+                        plusShown = true
+                    } putAway: {
+                        Analytics.event("plus_invite_put_away", ["kind": kind])
+                        inviteAway = DayKey.string(.now)
+                    }
+                    .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.96)))
+                    .onAppear { Analytics.event("plus_invite_shown", ["kind": kind]) }
+                }
                 if let rings = guideRings {
                     VStack(alignment: .leading, spacing: 10) {
                         SectionHeader(title: "本周")
@@ -86,6 +100,7 @@ struct JournalToday: View {
             .padding(.bottom, 24)
             .animation(Motion.base, value: view.rest?.days)
             .animation(Motion.base, value: needy)
+            .animation(reduceMotion ? Motion.fast : Motion.base, value: invite)  // reduced motion: a plain fade
         }
         .scrollIndicators(.hidden)
         .task(id: view.world?.visits?.first?.date) {
@@ -130,6 +145,7 @@ struct JournalToday: View {
             .presentationBackground(Paper.sheet)
             .environment(\.colorScheme, .light)
         }
+        .sheet(isPresented: $plusShown) { PlusSheet(model: model) }
         .sheet(isPresented: $boardShown) {
             OutingSheet(model: model, view: model.view ?? view)
                 .presentationDetents([.large])
@@ -661,6 +677,12 @@ struct JournalToday: View {
         }
     }
 
+    /// Which soft Plus invitation to show today, if any: the server's pick, never to a Plus player, and not within three
+    /// days of the last one put away.
+    private var invite: String? {
+        guard model.account?.plus != true, let kind = view.invite?.rawValue, PlusInviteRest.showing(putAway: inviteAway) else { return nil }
+        return kind
+    }
     private var hasUnread: Bool { view.letters.contains { !$0.read } }
 
     private var letters: some View {
