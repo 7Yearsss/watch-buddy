@@ -1,7 +1,7 @@
 ---
 /**
  * The landing page, in either language. Copy lives in src/i18n; this file only holds structure, art and timing.
- * src/pages/index.astro renders it in English, src/pages/zh/index.astro in Chinese.
+ * src/pages/index.astro renders it in English, src/pages/[lang]/index.astro in every other language.
  */
 import "../styles/site.css";
 import { existsSync } from "node:fs";
@@ -10,7 +10,8 @@ import Watch from "./Watch.astro";
 import Icon from "./Icon.astro";
 import { PHOTOS, src, srcset } from "../data/photos";
 import { STEPS, SLEEP, HR_LINE, HR_RUN, HR_RUN_AREA, HRV, HRV_USUAL, hrvTop, TAG_AT } from "../data/day";
-import { DICTS, LANGS, PATHS, HREFLANG, langOf } from "../i18n";
+import { DICTS, LANGS, PATHS, HREFLANG, OG_LOCALE, langOf } from "../i18n";
+import { APP_STORE_URL, TERMS_URL, privacyUrl, supportUrl } from "../data/links";
 import { heartbeat } from "../data/heartbeat";
 
 const lang = langOf(Astro.currentLocale);
@@ -68,6 +69,22 @@ const play = t.play.cards.map((c, i) => ({ ...c, vig: playVigs[i]! }));
 const guide = (["water", "fire", "grass", "flying", "fighting", "ground", "dragon", "egg"] as const).map((kind) => ({ kind, found: kind === "grass" || kind === "flying" || kind === "water" }));
 const raw = t.privacy.raw;
 
+// Before launch every call to action goes to the waitlist; once APP_STORE_URL is set, to the App Store.
+const cta = APP_STORE_URL ? { href: APP_STORE_URL, label: t.ui.appStore } : { href: "#join", label: t.ui.join };
+const jsonLd = {
+  "@context": "https://schema.org",
+  "@type": "MobileApplication",
+  name: "Pulseling",
+  description: t.meta.description,
+  operatingSystem: "iOS, watchOS",
+  applicationCategory: "HealthApplication",
+  inLanguage: t.htmlLang,
+  image: abs("/og.jpg") ?? undefined,
+  url: abs(PATHS[lang]) ?? undefined,
+  ...(APP_STORE_URL ? { downloadUrl: APP_STORE_URL } : {}),
+  offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+};
+
 const chapterIds = ["#top", "#day", "#app", "#mirror", "#privacy", "#join"];
 const chapters = chapterIds.map((href, i) => ({ href, label: t.ui.chapters[i]! }));
 ---
@@ -79,6 +96,21 @@ const chapters = chapterIds.map((href, i) => ({ href, label: t.ui.chapters[i]! }
   <title>{t.meta.title}</title>
   <meta name="description" content={t.meta.description} />
   <meta name="theme-color" content="#060607" />
+  <link rel="icon" type="image/png" href="/favicon.png" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Pulseling" />
+  <meta property="og:title" content={t.meta.title} />
+  <meta property="og:description" content={t.meta.description} />
+  <meta property="og:locale" content={OG_LOCALE[lang]} />
+  {LANGS.filter((l) => l !== lang).map((l) => <meta property="og:locale:alternate" content={OG_LOCALE[l]} />)}
+  {abs(PATHS[lang]) && <meta property="og:url" content={abs(PATHS[lang])} />}
+  {abs("/og.jpg") && <meta property="og:image" content={abs("/og.jpg")} />}
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="Pulseling" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <script type="application/ld+json" set:html={JSON.stringify(jsonLd).replace(/</g, "\\u003c")} />
   <script is:inline>document.documentElement.classList.add("js");</script>
   {abs(PATHS[lang]) && <link rel="canonical" href={abs(PATHS[lang])} />}
   {LANGS.map((l) => abs(PATHS[l]) && <link rel="alternate" hreflang={HREFLANG[l]} href={abs(PATHS[l])} />)}
@@ -129,7 +161,7 @@ const chapters = chapterIds.map((href, i) => ({ href, label: t.ui.chapters[i]! }
           ))}
         </ul>
       </div>
-      <a class="btn btn-small" href="#join">{t.ui.join}</a>
+      <a class="btn btn-small" href={cta.href}>{cta.label}</a>
     </div>
   </header>
 
@@ -151,7 +183,7 @@ const chapters = chapterIds.map((href, i) => ({ href, label: t.ui.chapters[i]! }
           <h1 class="hero-title" set:html={t.film.h1} />
           <p class="hero-lede" style="--n:1" set:html={ledeHtml} />
           <div class="hero-cta" style="--n:2">
-            <a class="btn btn-primary btn-large" href="#join">{t.ui.join}</a>
+            <a class="btn btn-primary btn-large" href={cta.href}>{cta.label}</a>
             <p class="hero-note"><span>{t.film.ctaNote[0]}</span><span>{t.film.ctaNote[1]}</span></p>
           </div>
         </div>
@@ -214,7 +246,7 @@ const chapters = chapterIds.map((href, i) => ({ href, label: t.ui.chapters[i]! }
           <h2 class="display" set:html={t.film.outro} />
           <p class="lede" set:html={t.film.outroLede} />
           <div class="cta-row">
-            <a class="btn btn-primary" href="#join">{t.ui.join}</a>
+            <a class="btn btn-primary" href={cta.href}>{cta.label}</a>
             <a class="btn btn-ghost" href="#day">{t.film.seeDay}</a>
           </div>
         </div>
@@ -504,13 +536,19 @@ const chapters = chapterIds.map((href, i) => ({ href, label: t.ui.chapters[i]! }
       <div class="join-line" data-view data-scrub="d:0.08,0.5" aria-hidden="true"><svg viewBox="0 0 1000 100" preserveAspectRatio="none"><path d={mainline} pathLength="100" /></svg></div>
       <div class="wrap narrow center" data-reveal>
         <h2 id="join-title" class="h2" set:html={t.join.h2} />
-        <p class="lede">{t.join.lede}</p>
-        <form class="join-form" data-join novalidate>
-          <label class="sr" for="email">{t.join.label}</label>
-          <input id="email" name="email" type="email" inputmode="email" autocomplete="email" placeholder={t.join.placeholder} required />
-          <button class="btn btn-primary" type="submit">{t.ui.join}</button>
-        </form>
-        <p class="join-msg" data-join-msg role="status" aria-live="polite"></p>
+        {!APP_STORE_URL && <p class="lede">{t.join.lede}</p>}
+        {APP_STORE_URL ? (
+          <a class="btn btn-primary btn-large" href={APP_STORE_URL}>{t.ui.appStore}</a>
+        ) : (
+          <>
+            <form class="join-form" data-join novalidate>
+              <label class="sr" for="email">{t.join.label}</label>
+              <input id="email" name="email" type="email" inputmode="email" autocomplete="email" placeholder={t.join.placeholder} required />
+              <button class="btn btn-primary" type="submit">{t.ui.join}</button>
+            </form>
+            <p class="join-msg" data-join-msg role="status" aria-live="polite"></p>
+          </>
+        )}
       </div>
     </section>
   </main>
@@ -519,10 +557,11 @@ const chapters = chapterIds.map((href, i) => ({ href, label: t.ui.chapters[i]! }
     <div class="wrap">
       <div class="foot-top">
         <a class="brand" href="#top" aria-label={t.ui.home}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l2-5 4 10 2-5h6" /></svg>Pulseling</a>
-        <nav class="foot-links" aria-label="Pulseling">
+        <nav class="foot-links" aria-label={t.foot.legalLabel}>
           <a href="#faq">{t.ui.faq}</a>
-          <a href="#privacy">{t.ui.privacy}</a>
-          <a href="#join">{t.ui.join}</a>
+          <a href={privacyUrl(lang)} rel="noopener">{t.foot.policy}</a>
+          <a href={TERMS_URL} rel="noopener">{t.foot.terms}</a>
+          <a href={supportUrl(lang)} rel="noopener">{t.foot.support}</a>
         </nav>
       </div>
       <div class="foot-row">

@@ -21,4 +21,7 @@ export const PATHS = Object.fromEntries(LANGS.map((l) => [l, l === "en" ? "/" : 
 /** BCP 47 tags for hreflang. */
 export const HREFLANG: Record<Lang, string> = { en: "en", zh: "zh-Hans", "zh-hant": "zh-Hant", ja: "ja", ko: "ko", de: "de", fr: "fr", es: "es" };
 
+/** Open Graph locales (language_TERRITORY). */
+export const OG_LOCALE: Record<Lang, string> = { en: "en_US", zh: "zh_CN", "zh-hant": "zh_TW", ja: "ja_JP", ko: "ko_KR", de: "de_DE", fr: "fr_FR", es: "es_ES" };
+
 export const langOf = (locale: string | undefined): Lang => (LANGS as readonly string[]).includes(locale ?? "") ? (locale as Lang) : "en";

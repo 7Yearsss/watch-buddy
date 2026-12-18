@@ -17,6 +17,7 @@ export const de: Dict = {
     language: "Sprache",
     faq: "FAQ",
     privacy: "Datenschutz",
+    appStore: "Laden im App Store",
   },
   film: {
     label: "Intro: wie dein Tag zu deinem Haustier wird",
@@ -160,6 +161,10 @@ export const de: Dict = {
     placeholder: "Deine E-Mail-Adresse",
   },
   foot: {
+    legalLabel: "Rechtliches und Support",
+    policy: "Datenschutzerklärung",
+    terms: "Nutzungsbedingungen",
+    support: "Support",
     tagline: "Wächst mit deiner Gesundheit",
     photos: "Fotos von Unsplash: ",
     sep: ", ",

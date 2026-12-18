@@ -17,6 +17,7 @@ export const zhHant: Dict = {
     language: "語言",
     faq: "常見問題",
     privacy: "隱私",
+    appStore: "在 App Store 下載",
   },
   film: {
     label: "開場：你的一天如何變成牠",
@@ -160,6 +161,10 @@ export const zhHant: Dict = {
     placeholder: "你的 Email",
   },
   foot: {
+    legalLabel: "條款與說明",
+    policy: "隱私權政策",
+    terms: "使用條款",
+    support: "說明與聯絡",
     tagline: "跟著你的健康長大",
     photos: "生活照片來自 Unsplash：",
     sep: "、",

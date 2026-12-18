@@ -21,6 +21,7 @@ export const fr: Dict = {
     language: "Langue",
     faq: "FAQ",
     privacy: "Confidentialité",
+    appStore: "Télécharger dans l’App Store",
   },
   film: {
     label: "Ouverture : comment votre journée devient votre compagnon",
@@ -164,6 +165,10 @@ export const fr: Dict = {
     placeholder: "Votre e-mail",
   },
   foot: {
+    legalLabel: "Mentions et assistance",
+    policy: "Politique de confidentialité",
+    terms: "Conditions d’utilisation",
+    support: "Assistance",
     tagline: "Grandit avec votre santé",
     photos: "Photos Unsplash : ",
     sep: ", ",

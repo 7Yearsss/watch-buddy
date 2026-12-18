@@ -1,0 +1,39 @@
+---
+// Cloudflare Pages serves this for any path that doesn't exist (without it, every unknown URL would show the home page).
+import { DICTS, LANGS, PATHS, HREFLANG } from "../i18n";
+---
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex" />
+  <meta name="theme-color" content="#060607" />
+  <title>Page not found · Pulseling</title>
+  <link rel="icon" type="image/png" href="/favicon.png" />
+  <style>
+    :root { color-scheme: dark; }
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #060607; color: #f1f2ee;
+      font: 17px/1.5 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif; text-align: center; padding: 24px; box-sizing: border-box; }
+    img { width: 96px; height: 96px; image-rendering: pixelated; border-radius: 22px; }
+    h1 { font: 500 clamp(30px, 6vw, 44px)/1.15 "Iowan Old Style", Georgia, serif; margin: 20px 0 8px; }
+    p { margin: 0 0 24px; color: rgba(241, 242, 238, .64); }
+    .home { display: inline-block; padding: 12px 22px; border-radius: 999px; background: #f1f2ee; color: #060607; text-decoration: none; font-weight: 600; }
+    .home:focus-visible, nav a:focus-visible { outline: 2px solid #6ee7a0; outline-offset: 3px; }
+    nav { margin-top: 28px; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 18px; font-size: 14px; }
+    nav a { color: rgba(241, 242, 238, .56); text-decoration: none; }
+    nav a:hover { color: #f1f2ee; }
+  </style>
+</head>
+<body>
+  <main>
+    <img src="/apple-touch-icon.png" alt="" width="96" height="96" />
+    <h1>This page wandered off.</h1>
+    <p>It isn’t here, but your pet is.</p>
+    <a class="home" href="/">Go to Pulseling</a>
+    <nav aria-label="Language">
+      {LANGS.filter((l) => l !== "en").map((l) => <a href={PATHS[l]} hreflang={HREFLANG[l]} lang={DICTS[l].htmlLang}>{DICTS[l].langName}</a>)}
+    </nav>
+  </main>
+</body>
+</html>

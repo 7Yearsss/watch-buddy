@@ -20,6 +20,7 @@ export const es: Dict = {
     language: "Idioma",
     faq: "Preguntas",
     privacy: "Privacidad",
+    appStore: "Descargar en el App Store",
   },
   film: {
     label: "Apertura: cómo tu día se convierte en tu mascota",
@@ -163,6 +164,10 @@ export const es: Dict = {
     placeholder: "Tu correo",
   },
   foot: {
+    legalLabel: "Legal y soporte",
+    policy: "Política de privacidad",
+    terms: "Términos de uso",
+    support: "Soporte",
     tagline: "Crece con tu salud",
     photos: "Fotos de Unsplash: ",
     sep: ", ",
