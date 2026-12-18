@@ -3,7 +3,8 @@
 <!-- Privacy manifest (App Store): no tracking. What reaches our server is tied to an anonymous account (no name,
      email or phone): daily health summaries (steps, sleep, heart rate, workouts) to grow the pet. Real weather sends
      only the kind of sky, never a location. On the phone, which screens are opened and which things are done (product
-     interaction) go to PostHog for our own analytics, under the same anonymous id; never health numbers. Required-reason APIs: UserDefaults for the app's own settings; elapsed
+     interaction) go to PostHog for our own analytics, under the same anonymous id; never health numbers. The save
+     (gameplay content) and the App Store's signed subscription records (purchase history) are kept for the game and Plus. Required-reason APIs: UserDefaults for the app's own settings; elapsed
      time (ContinuousClock) for animation and timing. -->
 <plist version="1.0">
 <dict>
@@ -47,6 +48,7 @@
 			<key>NSPrivacyCollectedDataTypePurposes</key>
 			<array>
 				<string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
+				<string>NSPrivacyCollectedDataTypePurposeAnalytics</string>
 			</array>
 		</dict>
 		<dict>
@@ -71,6 +73,30 @@
 			<key>NSPrivacyCollectedDataTypePurposes</key>
 			<array>
 				<string>NSPrivacyCollectedDataTypePurposeAnalytics</string>
+			</array>
+		</dict>
+		<dict>
+			<key>NSPrivacyCollectedDataType</key>
+			<string>NSPrivacyCollectedDataTypePurchaseHistory</string>
+			<key>NSPrivacyCollectedDataTypeLinked</key>
+			<true/>
+			<key>NSPrivacyCollectedDataTypeTracking</key>
+			<false/>
+			<key>NSPrivacyCollectedDataTypePurposes</key>
+			<array>
+				<string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
+			</array>
+		</dict>
+		<dict>
+			<key>NSPrivacyCollectedDataType</key>
+			<string>NSPrivacyCollectedDataTypeGameplayContent</string>
+			<key>NSPrivacyCollectedDataTypeLinked</key>
+			<true/>
+			<key>NSPrivacyCollectedDataTypeTracking</key>
+			<false/>
+			<key>NSPrivacyCollectedDataTypePurposes</key>
+			<array>
+				<string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
 			</array>
 		</dict>
 	</array>
