@@ -198,11 +198,7 @@ final class PetTalk {
 
     // MARK: Today's lines, kept on the phone
 
-    private static var today: String {
-        let f = DateFormatter()
-        f.dateFormat = "yyyy-MM-dd"
-        return f.string(from: .now)
-    }
+    private static var today: String { DayKey.string(.now) }
 
     private func load() {
         let d = Self.today

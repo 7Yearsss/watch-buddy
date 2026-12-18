@@ -1474,9 +1474,7 @@ extension ChatSection {
         guard !loadingEarlier else { return }
         loadingEarlier = true
         defer { loadingEarlier = false }
-        let f = DateFormatter()
-        f.dateFormat = "yyyy-MM-dd"
-        guard let r = await model.talkHistory(before: before ?? f.string(from: .now)) else { return }
+        guard let r = await model.talkHistory(before: before ?? DayKey.string(.now)) else { return }
         withAnimation(reduceMotion ? nil : Motion.base) {
             earlier = r.days + earlier
             earlierMore = r.more
@@ -1485,9 +1483,7 @@ extension ChatSection {
 
     /// "昨天", "12月7日 周一": the day in the app's language.
     private static func dayName(_ day: String) -> String {
-        let f = DateFormatter()
-        f.dateFormat = "yyyy-MM-dd"
-        guard let d = f.date(from: day) else { return day }
+        guard let d = DayKey.date(day) else { return day }
         if Calendar.current.isDateInYesterday(d) { return String(localized: "昨天") }
         let sameYear = Calendar.current.isDate(d, equalTo: .now, toGranularity: .year)
         return d.formatted(sameYear ? .dateTime.month().day().weekday(.abbreviated) : .dateTime.year().month().day())
@@ -2049,9 +2045,7 @@ struct EventCard: View {
     @State private var shown = false
 
     private var progress: Double {
-        let f = DateFormatter()
-        f.dateFormat = "yyyy-MM-dd"
-        guard let a = f.date(from: event.start), let b = f.date(from: event.end) else { return 0 }
+        guard let a = DayKey.date(event.start), let b = DayKey.date(event.end) else { return 0 }
         let total = b.timeIntervalSince(a) + 86400
         return min(1, max(0, (Date.now.timeIntervalSince(a)) / total))
     }

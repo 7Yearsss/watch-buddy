@@ -69,20 +69,12 @@ struct GlanceProvider: TimelineProvider {
         if glance.evolveIn == 1 || glance.evolveIn == 0 {
             out.append(WidgetRelevanceAttribute(context: .date(from: today, to: today.addingTimeInterval(86400))))
         }
-        if let short = glance.stim?.first, glance.stimulus(on: Self.day.string(from: .now)) < Double(short),
+        if let short = glance.stim?.first, glance.stimulus(on: DayKey.string(.now)) < Double(short),
            let from = cal.date(bySettingHour: 18, minute: 0, second: 0, of: .now), let to = cal.date(bySettingHour: 21, minute: 0, second: 0, of: .now) {
             out.append(WidgetRelevanceAttribute(context: .date(from: from, to: to)))
         }
         return WidgetRelevance(out)
     }
-
-    private static let day: DateFormatter = {
-        let f = DateFormatter()
-        f.calendar = Calendar(identifier: .gregorian)
-        f.locale = Locale(identifier: "en_US_POSIX")
-        f.dateFormat = "yyyy-MM-dd"
-        return f
-    }()
     #endif
 
     private func entry(at date: Date, glance: Glance) -> GlanceEntry {
@@ -101,9 +93,7 @@ struct GlanceProvider: TimelineProvider {
 
     private func bossDay(_ g: Glance, _ date: Date) -> Bool {
         guard let d = g.bossDate else { return false }
-        let f = DateFormatter()
-        f.dateFormat = "yyyy-MM-dd"
-        return f.string(from: date) == d
+        return DayKey.string(date) == d
     }
 
     private func load() -> Glance {

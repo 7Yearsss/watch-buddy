@@ -165,18 +165,10 @@ struct JournalBattle: View {
     private var daysLeft: Int? {
         guard let p = view.bossPending, let data = try? JSONEncoder().encode(p),
               let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let text = json["date"] as? String, let date = Self.day.date(from: text) else { return nil }
+              let text = json["date"] as? String, let date = DayKey.date(text) else { return nil }
         let cal = Calendar.current
         return max(0, cal.dateComponents([.day], from: cal.startOfDay(for: .now), to: cal.startOfDay(for: date)).day ?? 0)
     }
-
-    private static let day: DateFormatter = {
-        let f = DateFormatter()
-        f.calendar = Calendar(identifier: .gregorian)
-        f.locale = Locale(identifier: "en_US_POSIX")
-        f.dateFormat = "yyyy-MM-dd"
-        return f
-    }()
 
     // MARK: Loadout
 
@@ -398,16 +390,8 @@ struct PrepStrip: View {
         .accessibilityElement(children: .combine)
     }
 
-    private static let parser: DateFormatter = {
-        let f = DateFormatter()
-        f.calendar = Calendar(identifier: .gregorian)
-        f.locale = Locale(identifier: "en_US_POSIX")
-        f.dateFormat = "yyyy-MM-dd"
-        return f
-    }()
-
     private static func weekday(_ date: String) -> String {
-        guard let d = parser.date(from: date) else { return "" }
+        guard let d = DayKey.date(date) else { return "" }
         let symbols = Calendar.current.veryShortWeekdaySymbols
         return symbols[Calendar.current.component(.weekday, from: d) - 1]
     }

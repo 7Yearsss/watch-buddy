@@ -1124,14 +1124,7 @@ final class AppModel {
 
     // MARK: Helpers
 
-    static func dayString(_ date: Date) -> String {
-        let f = DateFormatter()
-        f.calendar = Calendar(identifier: .gregorian)
-        f.locale = Locale(identifier: "en_US_POSIX")
-        f.timeZone = .current
-        f.dateFormat = "yyyy-MM-dd"
-        return f.string(from: date)
-    }
+    static func dayString(_ date: Date) -> String { DayKey.string(date) }
 
     static func demoView(_ language: String) -> PetView? {
         guard let url = Bundle.main.url(forResource: "pet-\(language)", withExtension: "json"),

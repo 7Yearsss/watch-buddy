@@ -460,21 +460,9 @@ struct QualityCalendar: View {
     }()
 
     /// yyyy-MM-dd for a date (the server's day keys).
-    static func key(_ d: Date) -> String {
-        let f = DateFormatter()
-        f.calendar = Calendar(identifier: .gregorian)
-        f.locale = Locale(identifier: "en_US_POSIX")
-        f.dateFormat = "yyyy-MM-dd"
-        return f.string(from: d)
-    }
+    static func key(_ d: Date) -> String { DayKey.string(d) }
 
-    static func parse(_ s: String) -> Date? {
-        let f = DateFormatter()
-        f.calendar = Calendar(identifier: .gregorian)
-        f.locale = Locale(identifier: "en_US_POSIX")
-        f.dateFormat = "yyyy-MM-dd"
-        return f.date(from: s)
-    }
+    static func parse(_ s: String) -> Date? { DayKey.date(s) }
 }
 
 /// This week against last, one row per measure: an icon, two bars (this week bold, last week faint) and the change as

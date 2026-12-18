@@ -24,11 +24,7 @@ final class CheckModel {
     private let service = PulselingService(tokens: KeychainTokenStore())
 
     static var yesterday: String {
-        let f = DateFormatter()
-        f.calendar = Calendar(identifier: .gregorian)
-        f.locale = Locale(identifier: "en_US_POSIX")
-        f.dateFormat = "yyyy-MM-dd"
-        return f.string(from: Calendar.current.date(byAdding: .day, value: -1, to: .now)!)
+        DayKey.string(Calendar.current.date(byAdding: .day, value: -1, to: .now)!)
     }
 
     func readYesterday() async {

@@ -341,12 +341,8 @@ final class WatchModel {
     /// Today so far and last night (the night belongs to yesterday's row: 18:00 to noon).
     func refreshDay() async {
         guard !demo, HealthReader.isAvailable else { return }
-        let f = DateFormatter()
-        f.calendar = Calendar(identifier: .gregorian)
-        f.locale = Locale(identifier: "en_US_POSIX")
-        f.dateFormat = "yyyy-MM-dd"
         let now = Date.now
-        if let d = try? await reader.day(f.string(from: now)) {
+        if let d = try? await reader.day(DayKey.string(now)) {
             today = d
             // The stimulus complication follows today's training as the watch reads it.
             let load = glance.stimLoad, date = glance.stimDate
@@ -356,7 +352,7 @@ final class WatchModel {
                 WidgetCenter.shared.reloadAllTimelines()
             }
         }
-        if let y = Calendar.current.date(byAdding: .day, value: -1, to: now), let n = try? await reader.day(f.string(from: y)) {
+        if let y = Calendar.current.date(byAdding: .day, value: -1, to: now), let n = try? await reader.day(DayKey.string(y)) {
             lastNight = n.sleepMinutes == nil ? nil : n
         }
     }
