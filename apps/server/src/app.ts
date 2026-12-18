@@ -230,6 +230,20 @@ export function createApp(deps: Deps) {
   app.get("/privacy", (c) => c.html(privacyPage(c.get("locale"))));
   app.get("/support", (c) => c.html(supportPage(c.get("locale"))));
 
+  // The site's waitlist (docs/design/10): the landing page posts an email here; it is kept only to say the app is out.
+  // Only the site's own pages may post (production and its preview deploys), a few tries a minute per network.
+  const siteOrigin = (o: string) => (/^https:\/\/([a-z0-9-]+\.)?pulseling\.pages\.dev$/.test(o) || (dev && /^http:\/\/localhost(:\d+)?$/.test(o)) ? o : null);
+  app.use("/waitlist", cors({ origin: (o) => siteOrigin(o), allowHeaders: ["content-type"], allowMethods: ["POST"], maxAge: 86400 }));
+  app.post("/waitlist", async (c) => {
+    const body = await c.req.json().catch(() => null);
+    const parsed = z.object({ email: z.string().trim().toLowerCase().max(254).email(), lang: z.string().max(10).regex(/^[a-zA-Z-]+$/).optional() }).safeParse(body);
+    if (!parsed.success) throw new ApiFailure(422, "invalid", "A valid email, please");
+    const caller = c.req.header("cf-connecting-ip") ?? "local";
+    if (deps.allowNewAccount && !(await deps.allowNewAccount(`waitlist:${caller}`))) throw new ApiFailure(429, "slow_down", "Too many tries; wait a minute");
+    await store.joinWaitlist(parsed.data.email, parsed.data.lang ?? c.get("locale"), now().toISOString());
+    return c.json({ ok: true });
+  });
+
   // Every /v1 route except creating an account needs the bearer token.
   app.use("/v1/*", async (c, next) => {
     if (c.req.method === "POST" && c.req.path === "/v1/accounts") return next();
