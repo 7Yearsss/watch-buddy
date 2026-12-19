@@ -28,6 +28,7 @@ struct JournalToday: View {
     /// The professional views (docs/design/42 §5) and the training ring's card.
     @State private var bodyShown = false
     @State private var stepsShown = false
+    @AppStorage(StepGoal.key) private var stepGoal = 0
     @State private var trainShown = false
     /// Folded rows under "更多" that are open; last night starts open in the morning, while the tally prints.
     @State private var opened: Set<String> = Calendar.current.component(.hour, from: .now) < 12 ? ["night"] : []
@@ -494,7 +495,6 @@ struct JournalToday: View {
         return Text("建议 · 练 \(lo)–\(hi) 分")
     }
 
-    /// Today's goal for steps: the walking wish, else the guideline's day.
     /// Talk asked for the steps (docs/design/45): open the sheet once.
     private func takeStepsAsk() {
         guard model.showSteps else { return }
@@ -502,7 +502,8 @@ struct JournalToday: View {
         stepsShown = true
     }
 
-    private var stepTarget: Double { walkTarget ?? Double(view.fitness?.targets.stepsAt ?? 7000) }
+    /// The walking wish, else your own goal, else the guideline's day.
+    private var stepTarget: Double { walkTarget ?? Double(stepGoal > 0 ? stepGoal : view.fitness?.targets.stepsAt ?? 7000) }
 
     /// Steps, training and last night (§3.4), each as a ring towards its goal with a word against your usual.
     private var rings: some View {
