@@ -140,23 +140,6 @@ struct HeartBurst: View {
     #endif
 }
 
-/// Fireflies drifting up: night scenes.
-struct Fireflies: View {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        #if canImport(Vortex)
-        if !reduceMotion {
-            VortexView(.fireflies.makeUniqueCopy()) {
-                Circle().fill(.white).frame(width: 24).blur(radius: 3).blendMode(.plusLighter).tag("circle")
-            }
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
-        }
-        #endif
-    }
-}
-
 /// A ring of sparkles flying outwards: something is ready (evolution ready, a rare find).
 struct MagicRing: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion

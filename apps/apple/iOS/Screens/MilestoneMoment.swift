@@ -17,6 +17,7 @@ struct MilestoneMoment: View {
     static func word(_ id: String) -> LocalizedStringKey {
         if id.hasPrefix("day-") { return "天" }
         if id.hasPrefix("streak-") { return "连续周" }
+        if id.hasPrefix("bond-") { return "默契" }
         switch id {
         case "guide-week": return "达标周"
         case "vo2": return "心肺纪录"
@@ -29,7 +30,7 @@ struct MilestoneMoment: View {
     static func tint(_ id: String) -> Color {
         if id.hasPrefix("day-") { return Color(red: 0.93, green: 0.36, blue: 0.45) }
         if id.hasPrefix("streak-") || id == "guide-week" { return Paper.fire }
-        if id == "vo2" { return Paper.night }
+        if id == "vo2" || id.hasPrefix("bond-") { return Paper.night }
         return Paper.good
     }
 

@@ -390,6 +390,26 @@ const PetDisplay = z
       .object({ value: z.number().int(), into: z.number().int(), need: z.number().int().openapi({ description: "Growth this level takes; 0 at the top" }) })
       .optional()
       .openapi({ description: "Lv 1–100: total growth read as a level (docs/design/49 §A)" }),
+    bond: z
+      .object({
+        level: z.number().int().openapi({ description: "Bond reached so far (0 until the first; one a morning at most)" }),
+        into: z.number().int(),
+        need: z.number().int().openapi({ description: "Growth the next level takes (60 for the first, then 100); into = need when it's due tomorrow" }),
+        next: z
+          .object({
+            kind: z.enum(["form", "stars", "rarity", "title", "beans"]),
+            n: z.number().int().openapi({ description: "Which look (2, 3), the new star cap, or beans; 1 otherwise" }),
+            name: z.string().openapi({ description: "What it gives, said in the locale" }),
+          })
+          .nullable(),
+        etaDays: z.number().int().nullable().openapi({ description: "About how many days to the next level, from the last 7 worn days; null when there's nothing to go by" }),
+        forms: z
+          .array(z.object({ id: z.string(), name: z.string(), open: z.boolean(), at: z.number().int().openapi({ description: "The Bond level that opens it (0: the one it grew up as)" }), worn: z.boolean() }))
+          .openapi({ description: "The path's looks in the order they open (PUT /v1/form wears an open one)" }),
+      })
+      .nullable()
+      .optional()
+      .openapi({ description: "默契 / Bond (docs/design/55): growth after it grew up as a ladder; null before adult" }),
     power: z
       .object({ value: z.number().int(), gain: z.number().int().openapi({ description: "Added this week (Monday on)" }), parts: z.array(z.object({ id: z.string().openapi({ description: "A stat id, evolve or skill" }), n: z.number().int() })) })
       .optional()
@@ -509,7 +529,8 @@ export const PetView = z
     tactic: z.string(),
     knownSkills: z.array(z.string()).openapi({ description: "Skills it can take into a fight (PUT /v1/loadout)" }),
     skillNames: z.record(z.string(), z.string()).openapi({ description: "Skill id → name, for every known skill" }),
-    skillStars: z.record(z.string(), z.number().int()).optional().openapi({ description: "Stars (0–5) of the known skills that can gain them (the eight type skills); others are missing" }),
+    skillStars: z.record(z.string(), z.number().int()).optional().openapi({ description: "Stars (0–starCap) of the known skills that can gain them (the eight type skills); others are missing" }),
+    starCap: z.number().int().optional().openapi({ description: "Stars a skill can reach now: 5, then 6, 7, 8 with Bond (docs/design/55)" }),
     ownTypeSkills: z.array(z.string()).openapi({ description: "Known skills of the pet's own type; a loadout needs at least 2" }),
     tacticNames: z.record(z.string(), z.string()).openapi({ description: "aggressive / balanced / cautious → name" }),
     challenge: z
@@ -952,6 +973,7 @@ export const SquadView = z
 // Nullable fields are optional too: the Swift client leaves a nil out rather than sending null.
 export const TitleBody = z.object({ id: z.string().nullable().optional() }).openapi("Title");
 export const TopperBody = z.object({ id: z.string().nullable().optional() }).openapi("Topper");
+export const FormBody = z.object({ form: z.string().openapi({ description: "One of display.bond.forms that is open" }) }).openapi("Form");
 export const Beacon = z
   .object({
     week: z.string().openapi({ description: "Monday of this week" }),

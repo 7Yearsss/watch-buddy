@@ -18,6 +18,7 @@ struct SettingsScreen: View {
     @AppStorage("notify.trip") private var trip = true
     @AppStorage(BedtimeNudge.enabledKey) private var bedtime = true
     @AppStorage(RunNudge.enabledKey) private var run = true
+    @AppStorage(Unlocks.newbieKey) private var newbie = false
     @AppStorage(Sound.enabledKey) private var sound = true
     @AppStorage(Babble.enabledKey) private var voice = true
     @AppStorage(SkyReader.enabledKey) private var sky = false
@@ -61,6 +62,20 @@ struct SettingsScreen: View {
                             HStack(spacing: 8) {
                                 PixelIcon(name: "Arrow", size: 20)
                                 Text("导出我的数据")
+                            }
+                            .frame(maxWidth: .infinity)
+                        }
+                        .otherButtonSmall()
+                    }
+                    // The first week opens a thing a day (docs/design/54); someone who'd rather see it all can.
+                    if newbie, (model.view?.dayNumber ?? 99) < Unlocks.allDay {
+                        Button {
+                            newbie = false
+                            Analytics.event("unlock_all", ["day": model.view?.dayNumber ?? 0])
+                        } label: {
+                            HStack(spacing: 8) {
+                                PixelIcon(name: "Upgrade", size: 20)
+                                Text("现在全部打开")
                             }
                             .frame(maxWidth: .infinity)
                         }

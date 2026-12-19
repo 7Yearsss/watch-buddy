@@ -88,7 +88,10 @@ struct WorldHome: View {
                     Task { await model.world(deed) }
                 },
                 onEngine: { engine = $0 },
-                onSign: { if model.friends?.friends.isEmpty == false { picking = true } else { show(.friends) } },
+                onSign: {
+                    if !Unlocks.open(.friends, view: view, model: model) { engine?.murmur(String(localized: "那边是朋友的岛，过几天再去")); return }
+                    if model.friends?.friends.isEmpty == false { picking = true } else { show(.friends) }
+                },
                 onSpot: { lureSpot = LureSpotID(id: $0) },
                 active: visit == nil && stage != .open,  // hidden under the open book: let it rest
                 onBoard: { boardShown = true },
@@ -140,6 +143,7 @@ struct WorldHome: View {
         .overlay(alignment: .bottom) { if visit == nil { talkButton } }
         .overlay(alignment: .bottom) { if visit == nil { askCard } }
         .task(id: view.world?.board?.pick?.id) { await offerPick() }
+        .task(id: "\(view.today)|\(stage == .shut)") { await announceUnlock() }
         .sheet(isPresented: $talkShown) {
             TalkSheet(model: model, view: model.view ?? view)
         }
@@ -226,14 +230,15 @@ struct WorldHome: View {
                 Task { await model.setAi(on) }
             }
         }
-        .task(id: view.aiOk == nil) {
-            guard view.aiOk == nil, !model.demo, !model.tour else { return }
+        .task(id: "\(view.aiOk == nil)|\(Unlocks.open(.talk, view: view, model: model))") {
+            // Asked when talking opens (day 3 for a new player), not in the middle of the first day's steps.
+            guard view.aiOk == nil, !model.demo, !model.tour, Unlocks.open(.talk, view: view, model: model) else { return }
             try? await Task.sleep(for: .seconds(3))
             if !Task.isCancelled, view.aiOk == nil, !pocketShown { aiAsk = true }
         }
         .sheet(isPresented: $pocketShown) {
             PocketSheet(items: pocketItems, canEat: (view.world?.bitesLeft ?? 0) > 0,
-                        spots: (view.world?.spots ?? []).filter(\.open).map { .init(id: $0.spot, room: $0.items.count < 2) },
+                        spots: Unlocks.open(.lure, view: view, model: model) ? (view.world?.spots ?? []).filter(\.open).map { .init(id: $0.spot, room: $0.items.count < 2) } : [],
                         locked: PocketSheet.locked(view.world)) { action in
                 pocketShown = false
                 switch action {
@@ -262,7 +267,7 @@ struct WorldHome: View {
                     // Built while the book opens (hidden, from the first frame of the opening), so that when the page has
                     // grown its writing is already there and the swap is invisible, not a blank page that then fills in.
                     if stage == .turning || stage == .spreading || stage == .open {
-                        JournalBook(model: model, view: view, check: check, page: $bookPage) { closeBook() }
+                        JournalBook(model: model, view: view, check: check, page: $bookPage, pages: Unlocks.pages(view: view, model: model)) { closeBook() }
                             .opacity(stage == .open ? 1 : stage == .spreading ? reveal : 0)
                             .allowsHitTesting(stage == .open)
                             .accessibilityHidden(stage != .open)
@@ -369,7 +374,7 @@ struct WorldHome: View {
             grown: w.grown,
             stageSteps: w.stageSteps,
             lure: Dictionary((w.spots ?? []).map { ($0.spot, $0.items) }, uniquingKeysWith: { a, _ in a }),
-            lureOpen: Set((w.spots ?? []).filter(\.open).map(\.spot)),
+            lureOpen: Unlocks.open(.lure, view: view, model: model) ? Set((w.spots ?? []).filter(\.open).map(\.spot)) : [],
             visitors: Dictionary(grouping: model.visitorsToday, by: \.spot).flatMap { spot, list in
                 list.enumerated().map { i, v in WorldEngine.Visitor(species: v.species, spot: spot, shiny: v.shiny, index: i) }
             },
@@ -453,7 +458,7 @@ struct WorldHome: View {
     /// Between the book and the pocket: talk with it.
     @ViewBuilder
     private var talkButton: some View {
-        if view.world != nil {
+        if view.world != nil, Unlocks.open(.talk, view: view, model: model) {
             HoldToTalk(
                 canHold: VoiceInput.available && model.talk.available && model.talk.left > 0 && !model.talk.thinking,
                 onTap: { talkShown = true },
@@ -581,6 +586,17 @@ struct WorldHome: View {
         withAnimation(reduceMotion ? Motion.base : Motion.pop) { ask = .init(tool: p.kind.rawValue, arg: id) }
     }
 
+    /// The first week (docs/design/54): the newest thing that opened, said over its head once, when the island is just
+    /// being looked at (after the morning's own moments and the day's idea).
+    private func announceUnlock() async {
+        try? await Task.sleep(for: .seconds(7))
+        guard !Task.isCancelled, stage == .shut, !talkShown, !roomShown, visit == nil, ask == nil,
+              FirstDay.next(firstDay) == nil || firstDay == FirstDay.over,
+              let u = Unlocks.announce(view: view, model: model) else { return }
+        Analytics.event("unlock_shown", ["feature": u.rawValue, "day": Int(view.dayNumber)])
+        if let line = u.line { engine?.murmur(String(localized: line)) }
+    }
+
     private func openPage(_ page: String) {
         switch page {
         case "today": show(.today)
@@ -679,6 +695,8 @@ struct WorldHome: View {
     /// Opens the journal at a page (nil: where it was left); already open, turns to it.
     private func show(_ p: JournalPage?) {
         model.showSettings = false
+        // A page asked for (a notification, the pet, a link) opens for good, even before its day.
+        if let p, let u = Unlock.allCases.first(where: { $0.page == p }), !Unlocks.open(u, view: view, model: model) { Unlocks.force(u) }
         if let p { bookPage = p }
         if stage == .shut { openBook() }
     }

@@ -35,6 +35,8 @@ export function badges(s: GameState): Badge[] {
   add("squad", s.raidClaims.length, 3);
   add("active", s.pet.activeDays, 100);
   add("adult", s.pet.stage === "adult" ? 1 : 0, 1);
+  // Bond 6 (docs/design/55): the title "Old Partner".
+  add("bond", s.bond?.seen ?? 0, 6);
   add("keepsakes", Object.values(s.collection).filter((n) => n > 0).length, 20);
 
   // Secret ones, found by doing them.

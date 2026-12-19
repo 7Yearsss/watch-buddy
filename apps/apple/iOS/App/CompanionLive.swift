@@ -16,8 +16,8 @@ enum CompanionLive {
     static var on: Bool { UserDefaults.standard.bool(forKey: key) }
 
     static func goal(_ view: PetView) -> Int {
-        // the same number Today's steps ring shows: the walking wish, else the day's step target
-        Int(view.wish.flatMap { $0.kind == "walk" ? $0.target : nil } ?? Double(view.fitness?.targets.stepsAt ?? 7000))
+        // the same number Today's steps ring shows: the walking wish, else your own goal, else the guideline's day
+        Int(view.wish.flatMap { $0.kind == "walk" ? $0.target : nil } ?? Double(StepGoal.goal(guideline: view.fitness?.targets.stepsAt)))
     }
 
     /// From the app: start today's if there's none, then move it to `steps`.

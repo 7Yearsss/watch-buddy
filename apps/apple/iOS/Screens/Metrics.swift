@@ -142,7 +142,7 @@ struct MetricSeries: Hashable {
         let f = view.fitness
         switch kind {
         case .steps:
-            self.init(kind: kind, days: days, band: JournalToday.band(f?.usualRange.steps), goal: Double(f?.targets.stepsAt ?? 7000))
+            self.init(kind: kind, days: days, band: JournalToday.band(f?.usualRange.steps), goal: Double(StepGoal.goal(guideline: f?.targets.stepsAt)))
         case .move:
             self.init(kind: kind, days: days, band: JournalToday.band(f?.usualRange.moveMinutes), goal: view.beanRules.map { Double($0.workoutAt) })
         case .sleep:

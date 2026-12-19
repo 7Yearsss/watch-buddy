@@ -68,10 +68,12 @@ describe("growth steps and gifts (docs/design/33)", () => {
     for (const x of giftSkills(ranking, all, { [TYPE_SKILL.flying]: STAR_MAX })) expect(x.skill).not.toBe(TYPE_SKILL.flying);
   });
 
-  it("stars add 2% power each, five at most, and only to a pet's own skills in a fight", () => {
+  it("stars add 2% power each up to five, 1% each for the three Bond opens, and only to a pet's own skills in a fight", () => {
     expect(starMultiplier(0)).toBe(1);
     expect(starMultiplier(5)).toBeCloseTo(1.1);
-    expect(starMultiplier(9)).toBeCloseTo(1.1);
+    expect(starMultiplier(6)).toBeCloseTo(1.11);
+    expect(starMultiplier(8)).toBeCloseTo(1.13);
+    expect(starMultiplier(9)).toBeCloseTo(1.13);
     const pet = hatch({ id: "pet-fire", starter: "fire", date: "2026-03-01", history: [] }, cfg).pet;
     const plain = petCombatant(pet, { loadout: ["tackle"] }, cfg).skills[0]!.power;
     const starred = petCombatant({ ...pet, skillStars: { tackle: 5 } }, { loadout: ["tackle"] }, cfg).skills[0]!.power;

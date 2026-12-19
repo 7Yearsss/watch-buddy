@@ -20,10 +20,15 @@ struct JournalToday: View {
     /// The notice board, opened from the care card.
     @State private var boardShown = false
     @State private var showStory = false
+    /// This morning's growth-step gifts (docs/design/33), opened once after the morning story; a two-option skill gift
+    /// left unpicked comes back until it's picked or the next morning takes it.
+    @State private var openingGifts: [GiftLook] = []
+    @AppStorage("giftsOpenedFor") private var giftsOpenedFor = ""
     @State private var openLetter: String?
     /// The professional views (docs/design/42 §5) and the training ring's card.
     @State private var bodyShown = false
     @State private var stepsShown = false
+    @AppStorage(StepGoal.key) private var stepGoal = 0
     @State private var trainShown = false
     /// Folded rows under "更多" that are open; last night starts open in the morning, while the tally prints.
     @State private var opened: Set<String> = Calendar.current.component(.hour, from: .now) < 12 ? ["night"] : []
@@ -67,7 +72,11 @@ struct JournalToday: View {
             VStack(alignment: .leading, spacing: 14) {
                 header
                 scene
-                if firstDay != FirstDay.over { FirstDayStamps(done: FirstDay.done(firstDay)) }
+                if firstDay != FirstDay.over {
+                    FirstDayStamps(done: FirstDay.done(firstDay))
+                } else if UserDefaults.standard.bool(forKey: Unlocks.newbieKey), (1...7).contains(Int(view.dayNumber)) {
+                    FirstWeekPath(day: Int(view.dayNumber))
+                }
                 if let r = view.fitness?.readiness {
                     ReadinessSummary(score: r.score, grade: r.grade.rawValue, parts: bodyParts, advice: advice) { bodyShown = true }
                 }
@@ -161,6 +170,18 @@ struct JournalToday: View {
                     .onAppear { Analytics.event("morning_story") }
             }
         }
+        .fullScreenCover(isPresented: Binding(get: { !openingGifts.isEmpty }, set: { if !$0 { openingGifts = [] } })) {
+            GiftSheet(gifts: openingGifts, display: view.display, pick: { skill in Task { await model.pickGift(skill) } }) { openingGifts = [] }
+                .onAppear { Analytics.event("step_gifts", ["n": openingGifts.count]) }
+        }
+        // The gifts open right after the morning's draw, before the milestone balloon and the week's report.
+        .task(id: "\(showStory)|\(view.today)|\(view.steps.gifts.count)") {
+            guard !showStory, moment == nil, weekReport == nil else { return }
+            if let card = view.card, storySeen != card.date { return }
+            try? await Task.sleep(for: .milliseconds(400))
+            guard !Task.isCancelled, !showStory else { return }
+            openGifts()
+        }
         .sheet(item: $openLetter) { date in
             if let letter = view.letters.first(where: { $0.date == date }) {
                 LetterSheet(date: letter.date, text: letter.text, look: .init(view.display), plus: model.account?.plus == true,
@@ -176,8 +197,8 @@ struct JournalToday: View {
         }
         .task { await model.loadMorningLine() }
         // A new week opens on last week's report, once the morning's own moments have played.
-        .task(id: "\(showStory)|\(moment == nil)|\(view.today)") {
-            guard !showStory, moment == nil, weekReport == nil, model.fixedScreen == nil, !model.tour else { return }
+        .task(id: "\(showStory)|\(moment == nil)|\(openingGifts.isEmpty)|\(view.today)") {
+            guard !showStory, moment == nil, weekReport == nil, openingGifts.isEmpty, model.fixedScreen == nil, !model.tour else { return }
             if let card = view.card, storySeen != card.date { return }
             guard pendingMilestone == nil, let report = WeekReport.last(view), weekReportSeen != report.id else { return }
             try? await Task.sleep(for: .milliseconds(900))
@@ -217,12 +238,12 @@ struct JournalToday: View {
         }
         .padding(.top, 8)
         // A milestone that came this morning (or yesterday) gets its balloon once, after the morning's draw.
-        .task(id: "\(showStory)|\(view.today)") {
-            guard !showStory, moment == nil, model.fixedScreen == nil else { return }
+        .task(id: "\(showStory)|\(openingGifts.isEmpty)|\(view.today)") {
+            guard !showStory, moment == nil, openingGifts.isEmpty, model.fixedScreen == nil else { return }
             if let card = view.card, storySeen != card.date { return }
             guard let m = pendingMilestone else { return }
             try? await Task.sleep(for: .milliseconds(600))
-            guard !showStory else { return }
+            guard !showStory, openingGifts.isEmpty else { return }
             milestonesSeen = (milestonesSeen.split(separator: ",").map(String.init) + [m.id]).suffix(40).joined(separator: ",")
             moment = Moment(id: m.id, n: m.n)
         }
@@ -478,7 +499,6 @@ struct JournalToday: View {
         return Text("建议 · 练 \(lo)–\(hi) 分")
     }
 
-    /// Today's goal for steps: the walking wish, else the guideline's day.
     /// Talk asked for the steps (docs/design/45): open the sheet once.
     private func takeStepsAsk() {
         guard model.showSteps else { return }
@@ -486,7 +506,8 @@ struct JournalToday: View {
         stepsShown = true
     }
 
-    private var stepTarget: Double { walkTarget ?? Double(view.fitness?.targets.stepsAt ?? 7000) }
+    /// The walking wish, else your own goal, else the guideline's day.
+    private var stepTarget: Double { walkTarget ?? Double(stepGoal > 0 ? stepGoal : view.fitness?.targets.stepsAt ?? 7000) }
 
     /// Steps, training and last night (§3.4), each as a ring towards its goal with a word against your usual.
     private var rings: some View {
@@ -657,6 +678,23 @@ struct JournalToday: View {
             .init(key: "steps", done: f.week.stepDays + steps, target: t.stepDays),
             .init(key: "nights", done: f.week.nights, target: t.nights),
         ]
+    }
+
+    /// This morning's gifts, once, and not on top of the morning story.
+    private func openGifts() {
+        // A choice left open (the app closed on it) comes back on its own until it's made or the next morning takes it.
+        let waiting = view.steps.gifts.contains { ($0.options?.count ?? 0) > 1 }
+        guard openingGifts.isEmpty, !view.steps.gifts.isEmpty, giftsOpenedFor != view.today || waiting, model.fixedScreen == nil, !model.tour else { return }
+        let again = giftsOpenedFor == view.today
+        giftsOpenedFor = view.today
+        openingGifts = view.steps.gifts.enumerated().compactMap { i, g in
+            let options = (g.options ?? []).map {
+                GiftOption(skill: $0.skill, name: $0.skillName, echo: $0.echo, learn: $0.learn, stars: Int($0.stars))
+            }
+            if again && options.count < 2 { return nil }
+            return GiftLook(date: g.date, index: i, kind: g.kind.rawValue, echo: g.echo, skill: g.skill, skillName: g.skillName, stars: g.stars,
+                            learned: g.learned, item: g.item, itemName: g.itemName, beans: g.beans, options: options)
+        }
     }
 
     /// Monday to Sunday: the server's settled days, today as the phone reads it (it helped a ring), the rest not yet.

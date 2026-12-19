@@ -507,6 +507,8 @@ struct StepsSheet: View {
     @State private var hours: [Double] = []
     @State private var usual: [ClosedRange<Double>] = []
     @State private var loaded = false
+    @AppStorage(StepGoal.key) private var stepGoal = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var running: [Double] {
         var total = 0.0
@@ -558,6 +560,8 @@ struct StepsSheet: View {
                     .accessibilityLabel(Text("关闭"))
                 }
 
+                goalCard
+
                 SectionHeader(title: "到现在", trailing: usualNow.map { String(localized: "平常这时 \(JournalToday.short($0.lowerBound))–\(JournalToday.short($0.upperBound))") })
                 runningChart.paperCard(padding: 12)
 
@@ -588,6 +592,69 @@ struct StepsSheet: View {
             let (hh, uu) = await (h, u)
             withAnimation(Motion.slow) { hours = hh; usual = uu; loaded = true }
         }
+    }
+
+    /// Your own daily goal: minus and plus by 500, and two one-tap choices when they differ from it (your usual's top,
+    /// and the guideline). Changing it moves the ring, the charts' dashed line and the Dynamic Island at once.
+    private var goalCard: some View {
+        let guideline = view.fitness?.targets.stepsAt ?? 7000
+        let goal = stepGoal > 0 ? stepGoal : guideline
+        let suggested = StepGoal.suggested(usual: view.fitness?.usualRange.steps)
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 12) {
+                Text("每天目标").font(.subheadline.weight(.bold))
+                Spacer()
+                goalButton("minus", enabled: goal - StepGoal.step >= StepGoal.range.lowerBound, label: "少 500 步") { setGoal(goal - StepGoal.step) }
+                Text(verbatim: goal.formatted()).font(PixelFont.font(18).monospacedDigit())
+                    .contentTransition(.numericText(value: Double(goal)))
+                    .frame(minWidth: 64)
+                goalButton("plus", enabled: goal + StepGoal.step <= StepGoal.range.upperBound, label: "多 500 步") { setGoal(goal + StepGoal.step) }
+            }
+            if (suggested != nil && suggested != goal) || goal != guideline {
+                HStack(spacing: 8) {
+                    if let suggested, suggested != goal {
+                        goalChip(Text("按你平常 \(suggested.formatted())")) { setGoal(suggested) }
+                    }
+                    if goal != guideline {
+                        goalChip(Text("健康指南 \(guideline.formatted())")) { setGoal(guideline, guideline: guideline) }
+                    }
+                }
+                .transition(.opacity)
+            }
+        }
+        .paperCard(padding: 12)
+        .sensoryFeedback(.selection, trigger: stepGoal)
+        .animation(reduceMotion ? Motion.fast : Motion.base, value: stepGoal)
+    }
+
+    private func setGoal(_ n: Int, guideline: Int? = nil) {
+        let v = min(StepGoal.range.upperBound, max(StepGoal.range.lowerBound, n))
+        // Back on the guideline: unset, so it follows the guideline if that ever changes.
+        stepGoal = v == (guideline ?? view.fitness?.targets.stepsAt ?? 7000) ? 0 : v
+        Analytics.event("step_goal", ["goal": v])
+        Task { await model.refreshToday() }
+    }
+
+    private func goalButton(_ icon: String, enabled: Bool, label: LocalizedStringKey, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: icon).font(.subheadline.weight(.bold))
+                .frame(width: 36, height: 36)
+                .background(Circle().fill(Paper.well))
+        }
+        .buttonStyle(PressScale())
+        .disabled(!enabled)
+        .opacity(enabled ? 1 : 0.35)
+        .accessibilityLabel(Text(label))
+    }
+
+    private func goalChip(_ text: Text, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            text.font(.caption.weight(.bold).monospacedDigit())
+                .padding(.horizontal, 10).padding(.vertical, 6)
+                .background(Capsule().strokeBorder(Paper.walk.opacity(0.5)))
+                .foregroundStyle(Paper.walk)
+        }
+        .buttonStyle(PressScale())
     }
 
     private func stat(_ value: String?, _ name: LocalizedStringKey) -> some View {
@@ -669,7 +736,7 @@ struct StepsSheet: View {
                     .lineStyle(StrokeStyle(lineWidth: 1.5, dash: [4, 4]))
                 ForEach(Array(lastWeek.enumerated()), id: \.offset) { i, d in
                     BarMark(x: .value("d", "\(i)"), y: .value("steps", d.steps), width: .ratio(0.6))
-                        .foregroundStyle(Paper.walk.opacity(d.steps >= Double(view.fitness?.targets.stepsAt ?? 7000) || d.today ? 1 : 0.5))
+                        .foregroundStyle(Paper.walk.opacity(d.steps >= target || d.today ? 1 : 0.5))
                         .cornerRadius(4)
                 }
             }

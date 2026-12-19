@@ -180,10 +180,6 @@ struct LivePet: View {
     var greet = false
     /// Idle moves it has learned (stretch, hop, spin, wave, dance): now and then, left alone, it does one.
     var moves: [String] = []
-    /// Bumped from outside (the phone shaken): it spins itself dizzy.
-    var shaken = 0
-    /// Bumped from outside (a screenshot taken): it beams and waves for the camera.
-    var posed = 0
     /// Held a while, the purring turns into a heartbeat at this rate (yours, resting): the phone thumps lub-dub
     /// and it swells in time. Nil: it just purrs.
     var heartRate: Double?
@@ -235,15 +231,6 @@ struct LivePet: View {
             }
         }
         .sensoryFeedback(.warning, trigger: dizzy)
-        .onChange(of: shaken) { spinDizzy() }
-        .onChange(of: posed) {
-            withAnimation(.spring(duration: 0.3, bounce: 0.4)) { happy = true }
-            Task {
-                if !reduceMotion { await perform("wave") }
-                try? await Task.sleep(for: .seconds(1))
-                withAnimation(.smooth) { happy = false }
-            }
-        }
         .contentShape(.rect)
         .onTapGesture { tap() }
         .onLongPressGesture(minimumDuration: 0.35, maximumDistance: 60) {

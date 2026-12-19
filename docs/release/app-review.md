@@ -50,6 +50,8 @@
 >
 > Account deletion: Settings › hold "Delete all data". Data export: Settings › Export my data. Privacy policy, terms and help are linked at the bottom of Settings.
 >
+> First week: a new player's features open one a day over the first eight days (the collection book, set-out spots, talking, keepsakes, classes, friends, travel), so the first day isn't crowded. To see everything at once: open the journal (bottom-left book) › Settings › "Open everything now".
+>
 > Plus (auto-renewable subscription) unlocks: chat without the free daily limit, a weekly letter written by the pet, a monthly report and a year's story (Pet page), the month and three-month views and trends on the Data page (free shows the week), one streak-freeze card and one piece of furniture each month. Restore purchases is on the subscription sheet.
 
 ## 提交前还要做的

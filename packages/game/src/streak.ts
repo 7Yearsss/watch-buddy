@@ -43,6 +43,8 @@ function reached(s: GameState): { id: string; n: number }[] {
   for (const n of STREAKS) if (streak >= n) out.push({ id: `streak-${n}`, n });
   if (s.pet.stage !== "baby") out.push({ id: "juvenile", n: s.pet.activeDays });
   if (s.pet.stage === "adult") out.push({ id: "adult", n: s.pet.activeDays });
+  // Each Bond level (docs/design/55): the balloon shows the level.
+  for (let n = 1; n <= (s.bond?.seen ?? 0); n++) out.push({ id: `bond-${n}`, n });
   return out;
 }
 

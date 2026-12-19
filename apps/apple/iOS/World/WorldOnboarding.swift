@@ -151,6 +151,7 @@ struct WorldOnboarding: View {
         Task {
             if !chosen.isEmpty { await model.setPetName(chosen) }
             UserDefaults.standard.set("", forKey: FirstDay.key)  // the first day starts
+            UserDefaults.standard.set(true, forKey: Unlocks.newbieKey)  // the first week opens a thing a day (docs/design/54)
             model.phase = .ready
         }
     }

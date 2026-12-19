@@ -135,9 +135,9 @@ struct OutingSheet: View {
                 } else if let w, w.board != nil {
                     if let p = w.board?.pick { pickCard(kind: p.kind.rawValue, id: p.id, hours: p.hours, why: p.why.rawValue).transition(.opacity) }
                     work(w).guideAnchor("work")
-                    study(w).guideAnchor("study")
+                    if Unlocks.open(.study, view: view, model: model) { study(w).guideAnchor("study") }
                     stall(w)
-                    if let places = w.places, !places.isEmpty {
+                    if Unlocks.open(.trip, view: view, model: model), let places = w.places, !places.isEmpty {
                         TripPicker(model: model, places: places.map { (id: $0.id, goal: $0.goal, souvenir: $0.souvenir, beans: $0.beans) }) { dismiss() }
                     }
                     if let lands = w.lands?.filter(\.open), !lands.isEmpty {
@@ -155,10 +155,9 @@ struct OutingSheet: View {
         }
         .walkthrough([
             GuideStep(id: "meters", line: "饱、干净、心情都过六成：出门捡到东西翻倍"),
-            GuideStep(id: "beans", line: "心跳豆：打工赚，商店里花"),
+            GuideStep(id: "beans", line: "心跳豆：打工赚，摆东西、买东西用"),
             GuideStep(id: "work", line: "打工：它出门时你走路，走越多豆越多"),
-            GuideStep(id: "study", line: "上课：练属性，打架更强"),
-        ], key: "board", look: .init(view.display), replay: $guideAgain)
+        ] + (Unlocks.open(.study, view: view, model: model) ? [GuideStep(id: "study", line: "上课：练属性，打架更强")] : []), key: "board", look: .init(view.display), replay: $guideAgain)
         .islandPanel()
         .task(id: pickKey) { await loadPickLine() }
         .onAppear {

@@ -99,8 +99,10 @@ import {
   FREEZE_MAX,
   FREEZE_PRICE,
   power,
+  bondRewardFor,
+  bondRewardMsg,
 } from "@pulseling/game";
-import { adultForm, levelProgress, ADULT_FORMS, computeBaseline, ECHO_TYPES, STEP_GROWTH, TYPE_SKILL, WEAKNESS_BONUS, addDays, getSkill, stageThreshold, knownSkills, petStats, petTypes, RARITIES, ALL_WILD, LIKES, LURE_SPOTS, SPOT_STAGE, weeklyEnergy, weeklyEnergyFraction, prepEffects, PREP, chargeOf, WEAK_CHARGE, usualSleep, dayBeans, BEAN_RULES, goodNightAt, workoutMinutes, GUIDE, GUIDE_BEANS, guideOf, readiness, REST_BELOW, bedtimeSpread, trainingLoad, weekStart, sleepMix, VO2_STEP, VO2_BEANS, stimulusLines, grewFrom, formLine, usualRange, STIM_PER_MIN, evolutionEta, dayCounts, KEEP_DAYS, daysBetween, bodyWeather, afterTraining } from "@pulseling/engine";
+import { BOND_FIRST, BOND_STEP, bondLevel, bondProgress, formOpensAt, openLooks, pathForms, starCap, adultForm, levelProgress, ADULT_FORMS, computeBaseline, ECHO_TYPES, STEP_GROWTH, TYPE_SKILL, WEAKNESS_BONUS, addDays, getSkill, stageThreshold, knownSkills, petStats, petTypes, RARITIES, ALL_WILD, LIKES, LURE_SPOTS, SPOT_STAGE, weeklyEnergy, weeklyEnergyFraction, prepEffects, PREP, chargeOf, WEAK_CHARGE, usualSleep, dayBeans, BEAN_RULES, goodNightAt, workoutMinutes, GUIDE, GUIDE_BEANS, guideOf, readiness, REST_BELOW, bedtimeSpread, trainingLoad, weekStart, sleepMix, VO2_STEP, VO2_BEANS, stimulusLines, grewFrom, formLine, usualRange, STIM_PER_MIN, evolutionEta, dayCounts, KEEP_DAYS, daysBetween, bodyWeather, afterTraining } from "@pulseling/engine";
 
 const REPLY_IDS: ReplyId[] = ["pet", "cheer", "sleep-early", "move", "tired"];
 const STAT_IDS = ["hp", "recovery", "attack", "speed", "defense"] as const;
@@ -306,6 +308,34 @@ function adultEta(st: ReturnType<typeof status>, s: GameState): number | null {
   return eta.days + Math.max(Math.ceil(a.threshold / Math.max(1, eta.avgGain)), a.minDays);
 }
 
+/**
+ * Bond after it grows up (docs/design/55), null before: the level reached, the bar to the next one, what the next one
+ * gives and about when (from the last seven worn days, like evolutionEta), and the path's looks in the order they open.
+ * A level already earned but not yet reached (one a morning) shows as a full bar due tomorrow.
+ */
+function bondView(s: GameState, T: (x: Parameters<typeof t>[0]) => string) {
+  const b = s.bond;
+  if (!b || s.pet.stage !== "adult") return null;
+  const since = s.pet.totalGrowth - b.from;
+  const owed = bondLevel(since) > b.seen;
+  const p = bondProgress(since);
+  const need = owed ? (b.seen === 0 ? BOND_FIRST : BOND_STEP) : p.need;
+  const into = owed ? need : p.into;
+  const gains = s.results.filter((r) => r.worn).slice(-7).map((r) => r.gain);
+  const avg = gains.length ? gains.reduce((a, g) => a + g, 0) / gains.length : 0;
+  const etaDays = owed ? 1 : avg > 0 ? Math.max(1, Math.ceil((need - into) / avg)) : null;
+  const next = bondRewardFor(s, b.seen + 1);
+  const worn = adultForm(s.pet);
+  return {
+    level: b.seen,
+    into: Math.round(into),
+    need,
+    next: { kind: next.kind, n: next.n, name: T(bondRewardMsg(next)) },
+    etaDays,
+    forms: pathForms(s.pet.adultVariant ?? "pure", b.look).map((id, i) => ({ id, name: T(msg(`form.${id}`)), open: i < openLooks(b.seen), at: formOpensAt(i), worn: id === worn })),
+  };
+}
+
 /** Everything the pet page shows, typed and already in `locale` (the raw `pet` and `evolution` stay for debugging). */
 function display(s: GameState, T: (x: Parameters<typeof t>[0]) => string) {
   const p = s.pet;
@@ -332,6 +362,7 @@ function display(s: GameState, T: (x: Parameters<typeof t>[0]) => string) {
     activeDays: p.activeDays,
     stats: STAT_IDS.map((id) => ({ id, name: T(msg(`stat.${id}`)), value: Math.round(stats[id]) })),
     level: (({ level, into, need }) => ({ value: level, into, need }))(levelProgress(p.totalGrowth)),
+    bond: bondView(s, T),
     power: power(s),
     evolution: {
       nextStage: st.nextStage,
@@ -405,6 +436,7 @@ export function petView(s: GameState, locale: Locale = "zh") {
     tactic: s.tactic as string,
     knownSkills: knownSkills(s.pet, s.learned) as string[],
     skillNames: Object.fromEntries(knownSkills(s.pet, s.learned).map((id) => [id, T(skillMsg(id))])),
+    starCap: starCap(s.bond?.seen ?? 0),
     skillStars: Object.fromEntries(knownSkills(s.pet, s.learned).filter((id) => (ECHO_TYPES.map((t) => TYPE_SKILL[t]) as string[]).includes(id)).map((id) => [id, s.pet.skillStars?.[id] ?? 0])),
     ownTypeSkills: knownSkills(s.pet, s.learned).filter((id) => { const t = getSkill(id).type; return t !== null && (petTypes(s.pet) as string[]).includes(t); }) as string[],
     tacticNames: Object.fromEntries(TACTICS.map((x) => [x, T(msg(`tactic.${x}`))])),
