@@ -89,6 +89,18 @@ struct PaperButtonStyle: ButtonStyle {
     }
 }
 
+extension View {
+    /// The plain small button outside the journal: glass on iOS 26, bordered before.
+    @ViewBuilder
+    func secondaryButtonSmall() -> some View {
+        if #available(iOS 26, *) {
+            buttonStyle(.glass).controlSize(.regular)
+        } else {
+            buttonStyle(.bordered).controlSize(.regular)
+        }
+    }
+}
+
 private struct JournalButton: ViewModifier {
     let prominent: Bool
     let large: Bool

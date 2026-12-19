@@ -185,20 +185,6 @@ struct ProgressBar: View {
     }
 }
 
-/// Glass shapes that sit together blend and morph as one (GlassEffectContainer on iOS 26+).
-struct GlassGroup<Content: View>: View {
-    var spacing: CGFloat = 8
-    @ViewBuilder let content: Content
-
-    var body: some View {
-        if #available(iOS 26, watchOS 26, *) {
-            GlassEffectContainer(spacing: spacing) { content }
-        } else {
-            content
-        }
-    }
-}
-
 #if os(iOS)
 /// The journal's paper as a chip (docs/design/21): cream paper, an inked rim, a hard shadow a pixel or two down, like
 /// the kit's parts. In dark mode too: it's paper.
