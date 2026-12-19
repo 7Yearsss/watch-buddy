@@ -31,6 +31,12 @@ import {
   weeklyEnergy,
   weeklyEnergyFraction,
   addDays,
+  bondLevel,
+  bondReward,
+  levelOf,
+  starCap,
+  upgradeRarity,
+  TYPICAL_DAY_GROWTH,
   type AdultVariant,
   type DayResult,
   type EchoScores,
@@ -64,7 +70,10 @@ export interface Outcome {
   captures: Map<string, number>;
   encounters: number;
   wild: { rarity: Rarity; won: boolean }[];
-  bosses: { matchup: Matchup; won: boolean; countered: boolean; fill: number }[];
+  /** dayNo: days from install; the boss stands at the game's bossLevel for that day (OLD_BOSS=1: at the pet's own stats). */
+  bosses: { matchup: Matchup; won: boolean; countered: boolean; fill: number; dayNo: number }[];
+  /** Bond (docs/design/55): days after adult each level came (index 0 = Bond 1), one a morning at most. */
+  bondDays: number[];
   /** Pet as of selected days (for friend-battle checks). */
   snapshots: Map<number, { pet: PetState; qualities: number[]; learned: SkillId[] }>;
 }
@@ -103,8 +112,10 @@ export function simulateUser(user: SimUser, days: number, seed: string, cfg: Eng
     encounters: 0,
     wild: [],
     bosses: [],
+    bondDays: [],
     snapshots: new Map(),
   };
+  let bondFrom: number | null = null;
 
   const results: DayResult[] = [];
   const qualities: number[] = [];
@@ -132,7 +143,7 @@ export function simulateUser(user: SimUser, days: number, seed: string, cfg: Eng
         const roll = createRng(`${user.id}:step:${steps + g}`)();
         let kind = giftKind(roll, pity);
         if (kind === "skill") {
-          const pick = giftSkill(echoRanking(days), knownSkills(pet, learned), pet.skillStars ?? {});
+          const pick = giftSkill(echoRanking(days), knownSkills(pet, learned), pet.skillStars ?? {}, starCap(out.bondDays.length));
           if (!pick) kind = "item";
           else if (pick.learn) learned.push(pick.skill);
           else pet = { ...pet, skillStars: { ...pet.skillStars, [pick.skill]: (pet.skillStars?.[pick.skill] ?? 0) + 1 } };
@@ -160,6 +171,13 @@ export function simulateUser(user: SimUser, days: number, seed: string, cfg: Eng
       out.adultDay = dayNo;
       out.adultVariant = pet.adultVariant ?? null;
       out.hitTarget = user.persona.target ? pet.adultVariant === user.persona.target : null;
+      // NO_BOND=1: adults as they were before Bond (stars stop at five), for comparing.
+      if (!process.env.NO_BOND) bondFrom = pet.totalGrowth;
+    }
+    // Bond: one level a morning at most; only rarity changes the pet here (looks and the title don't fight).
+    if (bondFrom !== null && bondLevel(pet.totalGrowth - bondFrom) > out.bondDays.length) {
+      out.bondDays.push(dayNo - out.adultDay!);
+      if (bondReward(out.bondDays.length).kind === "rarity") pet = upgradeRarity(pet, "bond");
     }
 
     const aff7 = lifestyleAffinity(history.slice(Math.max(0, i - 6), i + 1), cfg);
@@ -199,10 +217,10 @@ export function simulateUser(user: SimUser, days: number, seed: string, cfg: Eng
       const fill = process.env.NO_WEAK ? 0 : weaknessFill(echo, week);
       const { result } = runWeeklyBoss(
         pet,
-        { userId: user.id, date: day.date, type, recentQualities: qualities.slice(-3), loadout, weakness: fill, ...(process.env.OLD_PREP ? {} : { prep: prepCharges(results.filter((r) => r.worn).map((r) => r.echoes)), weak: chargeOf(echo) }) },
+        { userId: user.id, date: day.date, type, recentQualities: qualities.slice(-3), loadout, weakness: fill, ...(process.env.OLD_BOSS ? {} : { foeLevel: levelOf(TYPICAL_DAY_GROWTH * dayNo) }), ...(process.env.OLD_PREP ? {} : { prep: prepCharges(results.filter((r) => r.worn).map((r) => r.echoes)), weak: chargeOf(echo) }) },
         cfg,
       );
-      out.bosses.push({ matchup: bossMatchup(type, petTypes(pet)), won: result.winner === "a", countered, fill });
+      out.bosses.push({ matchup: bossMatchup(type, petTypes(pet)), won: result.winner === "a", countered, fill, dayNo });
     }
     if (snapshotDays.includes(dayNo)) out.snapshots.set(dayNo, { pet, qualities: qualities.slice(-3), learned: [...learned] });
   }

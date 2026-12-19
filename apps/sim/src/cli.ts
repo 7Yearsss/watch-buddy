@@ -131,6 +131,31 @@ w();
 w(`Weakness gauge at the boss: mean ${(allBosses.reduce((s, b) => s + b.fill, 0) / Math.max(1, allBosses.length)).toFixed(2)}, full (≥0.9) in ${share(allBosses.filter((b) => b.fill >= 0.9).length, allBosses.length)}, empty (<0.05) in ${share(allBosses.filter((b) => b.fill < 0.05).length, allBosses.length)} of fights.`);
 w();
 
+w(`### Boss after growing up (docs/design/55)`);
+w();
+w(`Win rate by months since it became adult (OLD_BOSS=1: the boss at the pet's own stats, as before).`);
+w();
+w(`| Months after adult | Fights | Win rate |`);
+w(`|---|---|---|`);
+for (const [label, lo, hi] of [["before adult", -Infinity, 0], ["0–1", 0, 30], ["1–2", 30, 60], ["2–3", 60, 90], ["3–6", 90, 180], ["6+", 180, Infinity]] as const) {
+  const fights = outcomes.flatMap((o) => (o.adultDay === null ? (lo < 0 ? o.bosses : []) : o.bosses.filter((b) => b.dayNo - o.adultDay! >= lo && b.dayNo - o.adultDay! < hi)));
+  w(`| ${label} | ${fights.length} | ${share(fights.filter((b) => b.won).length, fights.length)} |`);
+}
+w();
+
+w(`## Bond (docs/design/55)`);
+w();
+w(`Days after adult each Bond level came (median), and who got there within the run.`);
+w();
+w(`| Persona | Adults | 1 | 2 | 3 | 4 | 5 | 6 | 7 | All 7 |`);
+w(`|---|---|---|---|---|---|---|---|---|---|`);
+for (const p of [...PERSONAS.map((x) => x.id), "all"] as (PersonaId | "all")[]) {
+  const os = outcomes.filter((o) => (p === "all" || o.user.persona.id === p) && o.adultDay !== null);
+  const at = (l: number) => fmt(pct(os.map((o) => o.bondDays[l - 1]).filter((d): d is number => d !== undefined), 50));
+  w(`| ${p} | ${os.length} | ${[1, 2, 3, 4, 5, 6, 7].map(at).join(" | ")} | ${share(os.filter((o) => o.bondDays.length >= 7).length, os.length)} |`);
+}
+w();
+
 const report = lines.join("\n");
 console.log(report);
 const outDir = join(dirname(fileURLToPath(import.meta.url)), "..", "out");

@@ -55,7 +55,14 @@ import {
   echoRanking,
   giftKind,
   giftSkills,
-  STAR_MAX,
+  adultForm,
+  bondLevel,
+  bondReward,
+  openForms,
+  starCap,
+  upgradeRarity,
+  nextEarnedRarity,
+  type BondReward,
   stepsOf,
   type GiftKind,
   pickWeakness,
@@ -225,6 +232,10 @@ export interface GameState {
   title: string | null;
   /** The little pixel thing it wears on its head (null: nothing). */
   topper: string | null;
+  /** Bond (docs/design/55) of the pet out front: null before it grows up. */
+  bond: Bond | null;
+  /** The Bond of the companion behind (swapped with `bond` when they change places). */
+  partnerBond?: Bond | null;
   /** Each form it has had and the day it got there, oldest first (the pet page's album). */
   album: { stage: string; variant: string | null; form?: string | null; date: string }[];
   /** Fruit saved from the watch game, to feed on the phone; and today's feeds. */
@@ -299,6 +310,17 @@ export interface GameState {
 
 export type DayInput = Omit<DailyHealth, "date">;
 
+/**
+ * Bond (默契, docs/design/55): growth after it grew up, read as a ladder (engine bond.ts). `from` is its total growth
+ * when it became adult; `seen` the levels reached so far (one a morning at most, so a big day or an old save still
+ * celebrates them one by one); `look` the look picked when it grew up, which opens first.
+ */
+export interface Bond {
+  from: number;
+  seen: number;
+  look: string;
+}
+
 /** The engine numbers of the config this call runs under (see withConfig). */
 const E = () => activeConfig().engine;
 
@@ -358,6 +380,8 @@ export function createGame(input: { userId: string; starter: Starter; installDat
     fed: { date: installDate, n: 0 },
     album: [{ stage: "baby", variant: null, date: installDate }],
     topper: null,
+    bond: null,
+    partnerBond: null,
     bossPending: null,
     steps: { done: 0, pity: false },
     gifts: [],
@@ -386,6 +410,7 @@ export function currentLoadout(s: GameState): SkillId[] {
 export const condition = (s: GameState) => conditionMultiplier(s.qualities.slice(-3), E());
 
 function bump(s: GameState, before: PetState) {
+  if (s.pet.stage === "adult" && before.stage !== "adult") s.bond = { from: s.pet.totalGrowth, seen: 0, look: adultForm(s.pet)! };
   if (s.pet.stage !== before.stage) s.album = [...(s.album ?? []), { stage: s.pet.stage, variant: s.pet.adultVariant ?? null, form: s.pet.adultForm ?? null, date: s.today }];
   if (s.pet.stage !== before.stage)
     s.feed.unshift({ date: s.today, text: s.pet.stage === "juvenile" ? msg("feed.evolve.juvenile") : msg("feed.evolve.adult", { variant: msg(`variant.${s.pet.adultVariant ?? "pure"}`) }), kind: "evolve" });
@@ -534,6 +559,7 @@ export function liveDay(prev: GameState, input: DayInput): GameState {
     beaconDay(s, day, date, usualSleep(s.history, date));
   }
   plusMonth(s, worldStage(s), roomOf(s.world));
+  settleBond(s);
   checkMilestones(s);
   // Last night's rod: one left unreeled is brought in now, and tonight's goes down.
   if (s.world.rod && !s.world.rod.reeled) reelIn(s);
@@ -677,7 +703,7 @@ function settleSteps(s: GameState, date: string) {
     const echo = ranking[0]!;
     const gift: GiftReport = { date, kind, echo };
     if (kind === "skill") {
-      const options = giftSkills(ranking, knownSkills(s.pet, s.learned), s.pet.skillStars ?? {});
+      const options = giftSkills(ranking, knownSkills(s.pet, s.learned), s.pet.skillStars ?? {}, starCap(s.bond?.seen ?? 0));
       if (!options.length) {
         kind = "item";
         gift.kind = "item";
@@ -716,11 +742,51 @@ function applySkill(s: GameState, gift: GiftReport, pick: { skill: SkillId; echo
     gift.learned = true;
     gift.stars = 0;
   } else {
-    const stars = Math.min(STAR_MAX, (s.pet.skillStars?.[pick.skill] ?? 0) + 1);
+    const stars = Math.min(starCap(s.bond?.seen ?? 0), (s.pet.skillStars?.[pick.skill] ?? 0) + 1);
     s.pet = { ...s.pet, skillStars: { ...s.pet.skillStars, [pick.skill]: stars } };
     gift.learned = false;
     gift.stars = stars;
   }
+}
+
+/** Beans a Bond rarity step gives instead when rarity can't go any higher. */
+export const BOND_TOP_BEANS = 30;
+
+/** What reaching Bond `level` gives this pet: a rarity step that can't happen (at the top, or had) is beans instead. */
+export function bondRewardFor(s: Pick<GameState, "pet">, level: number): BondReward {
+  const reward = bondReward(level);
+  if (reward.kind !== "rarity") return reward;
+  const p = s.pet;
+  return p.rarityUpgrades.includes("bond") || !nextEarnedRarity(p.rarity, p.hatchRarity) ? { kind: "beans", n: BOND_TOP_BEANS } : reward;
+}
+
+/** What a Bond reward is called (bond.reward.*). */
+export function bondRewardMsg(r: BondReward): Msg {
+  return r.kind === "rarity" || r.kind === "title" ? msg(`bond.reward.${r.kind}`) : msg(`bond.reward.${r.kind}`, { n: r.n });
+}
+
+/**
+ * Bond (docs/design/55): one level a morning at most, each giving what bondReward says. Looks and stars are read from
+ * `seen` (formsOpen, starCap) and the title from the badge, so only rarity and beans change anything here.
+ */
+function settleBond(s: GameState) {
+  const b = s.bond;
+  if (!b || s.pet.stage !== "adult" || bondLevel(s.pet.totalGrowth - b.from) <= b.seen) return;
+  const level = ++b.seen;
+  const reward = bondRewardFor(s, level);
+  if (reward.kind === "rarity") s.pet = upgradeRarity(s.pet, "bond");
+  if (reward.kind === "beans") s.world.beans += reward.n;
+  s.feed.unshift({ date: s.today, text: msg("feed.bond", { n: level, reward: bondRewardMsg(reward) }), kind: "evolve" });
+}
+
+/** The adult looks it can wear now (the one it wears among them), in the order they opened; empty before adult. */
+export const formsOpen = (s: GameState): string[] =>
+  s.bond && s.pet.stage === "adult" ? openForms(s.pet.adultVariant ?? "pure", s.bond.look, s.bond.seen) : [];
+
+/** Wear another of its open looks (docs/design/55). Anything not open changes nothing. */
+export function setForm(prev: GameState, form: string): GameState {
+  if (!formsOpen(prev).includes(form) || prev.pet.adultForm === form) return prev;
+  return { ...prev, pet: { ...prev.pet, adultForm: form } };
 }
 
 /** Choose one of this morning's skill gift options. Anything else (no such option, already chosen) changes nothing. */
@@ -1024,6 +1090,7 @@ export function swapPartner(prev: GameState): GameState {
   if (!prev.partner) return prev;
   const s: GameState = structuredClone(prev);
   [s.pet, s.partner] = [s.partner!, s.pet];
+  [s.bond, s.partnerBond] = [s.partnerBond ?? null, s.bond];
   s.loadout = null;
   s.powerMark = powerMark(s);
   return s;
@@ -1247,6 +1314,15 @@ export function setPetName(prev: GameState, name: string): GameState {
 /** Fill fields added after a save was written, so old saves keep loading. */
 export function migrate(s: GameState): GameState {
   s.world ??= newWorld();
+  // Bond (docs/design/55): an adult from before it counts from the day it grew up (the growth of the days since), not
+  // from zero; the levels it is owed then come one a morning.
+  const bondOf = (pet: PetState | null): Bond | null => {
+    if (pet?.stage !== "adult") return null;
+    const since = s.results.filter((r) => r.date > pet.stageStartedOn).reduce((a, r) => a + r.gain, 0);
+    return { from: pet.totalGrowth - since, seen: 0, look: adultForm(pet)! };
+  };
+  if (s.bond === undefined) s.bond = bondOf(s.pet);
+  if (s.partnerBond === undefined) s.partnerBond = bondOf(s.partner ?? null);
   markPower(s);
   if (!s.world.spots) {
     // The picnic blanket is there from the start, by the pond.

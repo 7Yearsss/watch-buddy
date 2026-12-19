@@ -31,7 +31,7 @@ export interface Cosmetics {
   aura?: string;
 }
 
-export type RarityUpgrade = "juvenile" | "adult" | "activeDays";
+export type RarityUpgrade = "juvenile" | "adult" | "activeDays" | "bond";
 
 export type Stage = "baby" | "juvenile" | "adult";
 export type AdultVariant = "pure" | "flying" | "fighting" | "electric" | "ground" | "shadow" | "dragon";

@@ -27,6 +27,8 @@ import {
   playCatch,
   feedSnack,
   setTopper,
+  setForm,
+  formsOpen,
   goodnight,
   setRest,
   feedsLeft,
@@ -88,7 +90,7 @@ import { squadView, SQUAD_MAX } from "./squads";
 import { privacyPage, supportPage } from "./legal";
 import { AccountInfo, AppleNoticeBody, AppleSignInBody, PlusSyncBody, WorldActionBody } from "./schema";
 import { FriendIsland } from "./schema";
-import { RestBody, TopperBody, SkyBody, CatchBody, CatchOutcome, GiftOpened, PartnerBody, SquadInviteBody, SquadJoinBody, SquadView, TitleBody } from "./schema";
+import { RestBody, TopperBody, FormBody, SkyBody, CatchBody, CatchOutcome, GiftOpened, PartnerBody, SquadInviteBody, SquadJoinBody, SquadView, TitleBody } from "./schema";
 import type { DayRow, Store, TalkNote, TalkTurn } from "./store";
 import { islandView, petView, weeks } from "./view";
 import { moments as momentLines, say, talk, replyLang, inLang, MEMORABLE, namedDay, profile as profileOf, isHeavy, heavyReply, type Facts, type Gateway, type Lang, type Promise_ } from "./ai";
@@ -1283,6 +1285,20 @@ export function createApp(deps: Deps) {
   app.openapi(
     createRoute({ method: "put", path: "/v1/topper", operationId: "setTopper", summary: "Wear an unlocked head topper (null: none)", ...authed, request: body(TopperBody), responses: { 200: json(PetView, "Saved"), 401: errors[401], 404: errors[404] } }),
     async (c) => c.json(await viewAfter(c.get("locale"), c.get("userId"), (s) => setTopper(s, c.req.valid("json").id ?? null)), 200),
+  );
+
+  app.openapi(
+    createRoute({ method: "put", path: "/v1/form", operationId: "setForm", summary: "Wear another of the adult's looks that Bond has opened (docs/design/55)", ...authed, request: body(FormBody), responses: { 200: json(PetView, "Saved"), 401: errors[401], 404: errors[404], 409: err("Not a look it can wear yet") } }),
+    async (c) => {
+      const { form } = c.req.valid("json");
+      return c.json(
+        await viewAfter(c.get("locale"), c.get("userId"), (s) => {
+          if (!formsOpen(s).includes(form)) throw new ApiFailure(409, "form_locked", "That look isn't open yet");
+          return setForm(s, form);
+        }),
+        200,
+      );
+    },
   );
 
   // ───── real weather (docs/design/12, 真实天气) ─────

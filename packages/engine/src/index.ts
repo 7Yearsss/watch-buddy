@@ -25,3 +25,4 @@ export * from "./prep";
 export * from "./night";
 export * from "./fitness";
 export * from "./level";
+export * from "./bond";
