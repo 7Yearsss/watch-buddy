@@ -665,6 +665,8 @@ struct PetScreen: View {
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(Text("\(Int((e.progress * 100).rounded()))%，\(e.daysInStage)/\(e.minDays) 天"))
                 .accessibilityValue(Text(verbatim: goal?.name ?? ""))
+            } else if let b = d.bond {
+                bondCard(b)
             } else {
                 PixelBar(value: statsShown ? 1 : 0, color: ItemLook.gold, segments: 20, height: 14)
                     .surface()
@@ -694,6 +696,63 @@ struct PetScreen: View {
                 futures(e.paths.map { p in (name: p.name, forms: p.forms.map(\.id)) })
             }
         }
+    }
+
+    /// After it grows up (docs/design/55): Bond, its bar, what the next level gives and about when, and its looks (the
+    /// open ones tap to wear; the rest wait as shadows with the level that opens them).
+    private func bondCard(_ b: PetDisplay.bondPayload) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 10) {
+                Text("默契 \(b.level)")
+                    .font(PixelFont.font(18)).monospacedDigit()
+                    .contentTransition(.numericText(value: Double(b.level)))
+                PixelBar(value: statsShown ? (b.need > 0 ? min(1, Double(b.into) / Double(b.need)) : 1) : 0, color: Paper.good, segments: 10, height: 10)
+                Text(verbatim: "\(b.into) / \(b.need)")
+                    .font(PixelFont.font(12)).monospacedDigit()
+                    .foregroundStyle(Paper.soft)
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text("默契 \(b.level)"))
+            .accessibilityValue(Text(verbatim: "\(b.into) / \(b.need)"))
+            if let next = b.next {
+                HStack(spacing: 6) {
+                    PixelGlyph(kind: .arrow, color: Paper.soft, size: 10)
+                    if let days = b.etaDays {
+                        Text("下一级 · \(next.name) · 约 \(days) 天")
+                    } else {
+                        Text("下一级 · \(next.name)")
+                    }
+                }
+                .font(.caption.weight(.semibold)).foregroundStyle(Paper.soft)
+            }
+            if b.forms.count > 1 {
+                HStack(spacing: 10) {
+                    ForEach(b.forms, id: \.id) { f in
+                        Button {
+                            guard f.open, !f.worn else { return }
+                            Task { await model.setForm(f.id) }
+                        } label: {
+                            VStack(spacing: 4) {
+                                PetFigure(look: .pet(starter: d.starter.rawValue, stage: "adult", variant: f.id, shiny: d.shiny), size: 44, dim: !f.open)
+                                    .frame(width: 56, height: 56)
+                                    .pixelBox(fill: f.worn ? Paper.good.opacity(0.22) : Paper.well.opacity(0.4), border: f.worn ? Paper.ink : Paper.soft.opacity(0.5), notch: 6)
+                                Group { if f.open { Text(verbatim: f.name) } else { Text("默契 \(f.at)") } }
+                                    .font(.caption2.weight(.bold)).foregroundStyle(f.worn ? Paper.ink : Paper.soft)
+                                    .lineLimit(1).minimumScaleFactor(0.7)
+                            }
+                        }
+                        .buttonStyle(PressScale())
+                        .disabled(!f.open || model.busy != nil)
+                        .accessibilityLabel(f.open ? Text(verbatim: f.name) : Text("默契 \(f.at)"))
+                        .accessibilityAddTraits(f.worn ? .isSelected : [])
+                    }
+                    Spacer(minLength: 0)
+                }
+                .sensoryFeedback(.selection, trigger: d.adultForm)
+                .animation(reduceMotion ? Motion.fast : Motion.base, value: d.adultForm)
+            }
+        }
+        .surface()
     }
 
     /// Before it can choose: every path it may take, and the three it could become on each, as shadows.

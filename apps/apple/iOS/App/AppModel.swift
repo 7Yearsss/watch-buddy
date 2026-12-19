@@ -658,6 +658,13 @@ final class AppModel {
         await act("topper") { try await self.service.setTopper(id) }
     }
 
+    /// Wear another adult look Bond has opened (docs/design/55): it changes at once, the server follows.
+    func setForm(_ form: String) async {
+        view?.display.adultForm = form
+        if demo { return }
+        await act("form") { try await self.service.setForm(form) }
+    }
+
     func setTitle(_ id: String?) async {
         if demo { view?.title = id; return }
         await act("title") { try await self.service.setTitle(id) }

@@ -601,6 +601,16 @@ public struct PulselingService: Sendable {
         }
     }
 
+    /// Wear another adult look that Bond has opened (docs/design/55); 409 when it isn't open.
+    public func setForm(_ form: String) async throws -> PetView {
+        let body = Components.Schemas.Form(form: form)
+        switch try await client.setForm(body: .json(body)) {
+        case .ok(let r): return try r.body.json
+        case .undocumented(let status, _): throw PulselingError.server(status: status)
+        case let other: throw PulselingError.rejected("\(other)")
+        }
+    }
+
     public func setTitle(_ id: String?) async throws -> PetView {
         let json = id.map { #"{"id":"\#($0)"}"# } ?? "{}"
         let body: Components.Schemas.Title = try Self.decode(Data(json.utf8))
