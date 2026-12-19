@@ -44,7 +44,8 @@ async function call(method, path, body) {
     });
     if (res.status === 429 && attempt < 5) { await new Promise((r) => setTimeout(r, 5000 * (attempt + 1))); continue; }
     const text = await res.text();
-    if (!res.ok) throw new AscError(`${method} ${path} → ${res.status} ${text.slice(0, 600)}`);
+    // one line, so a run's annotations show the whole reason
+    if (!res.ok) throw new AscError(`${method} ${path} → ${res.status} ${text.replace(/\s+/g, " ").slice(0, 900)}`);
     return text ? JSON.parse(text) : {};
   }
 }
@@ -111,8 +112,19 @@ if (info) {
   }
   await step("age rating", async () => {
     const decl = (await get(`/v1/appInfos/${info.id}/ageRatingDeclaration`)).data;
-    await patch("ageRatingDeclarations", decl.id, L.ageRating);
-    note("Age rating answers set (docs/AppStore-上架文案.md)");
+    try {
+      await patch("ageRatingDeclarations", decl.id, L.ageRating);
+      note("Age rating answers set (docs/AppStore-上架文案.md)");
+    } catch (e) {
+      // All at once was refused: one answer at a time, so the ones it takes are set and the rest are named.
+      console.log(`::warning::age rating all at once: ${e.message}`);
+      const refused = [];
+      for (const [k, v] of Object.entries(L.ageRating)) {
+        try { await patch("ageRatingDeclarations", decl.id, { [k]: v }); } catch (e2) { refused.push(k); console.log(`::warning::age rating ${k}: ${e2.message}`); }
+      }
+      if (refused.length) throw new Error(`refused: ${refused.join(", ")}`);
+      note("Age rating answers set one by one");
+    }
   });
 }
 
@@ -145,7 +157,11 @@ if (shotsDir && existsSync(shotsDir)) {
       let set = sets.find((s) => s.attributes.screenshotDisplayType === "APP_IPHONE_67");
       if (set) {
         const have = await all(`/v1/appScreenshotSets/${set.id}/appScreenshots?limit=50`);
-        if (have.length) { note(`Screenshots ${locale}: ${have.length} already there, left alone`); return; }
+        if (have.length) {
+          const states = have.map((x) => `${x.attributes.fileName}:${x.attributes.assetDeliveryState?.state}${x.attributes.assetDeliveryState?.errors?.length ? `(${x.attributes.assetDeliveryState.errors.map((er) => er.code).join("/")})` : ""}`);
+          note(`Screenshots ${locale}: ${have.length} already there, left alone; ${states.join(" ")}`);
+          return;
+        }
       } else {
         set = (await post("appScreenshotSets", { screenshotDisplayType: "APP_IPHONE_67" }, { appStoreVersionLocalization: rel("appStoreVersionLocalizations", locId) })).data;
       }
@@ -164,6 +180,10 @@ if (shotsDir && existsSync(shotsDir)) {
         n++;
       }
       note(`Screenshots ${locale}: ${n} uploaded`);
+      // Apple checks each picture after the upload (size, format): say which it didn't take.
+      await new Promise((r) => setTimeout(r, 20000));
+      const states = (await all(`/v1/appScreenshotSets/${set.id}/appScreenshots?limit=50`)).map((x) => `${x.attributes.fileName}:${x.attributes.assetDeliveryState?.state}${x.attributes.assetDeliveryState?.errors?.length ? `(${x.attributes.assetDeliveryState.errors.map((er) => er.code).join("/")})` : ""}`);
+      note(`Screenshots ${locale} state: ${states.join(" ")}`);
     });
   }
 } else note("No screenshot folder: screenshots skipped");
