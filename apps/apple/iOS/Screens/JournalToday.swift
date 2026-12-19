@@ -72,7 +72,11 @@ struct JournalToday: View {
             VStack(alignment: .leading, spacing: 14) {
                 header
                 scene
-                if firstDay != FirstDay.over { FirstDayStamps(done: FirstDay.done(firstDay)) }
+                if firstDay != FirstDay.over {
+                    FirstDayStamps(done: FirstDay.done(firstDay))
+                } else if UserDefaults.standard.bool(forKey: Unlocks.newbieKey), (1...7).contains(Int(view.dayNumber)) {
+                    FirstWeekPath(day: Int(view.dayNumber))
+                }
                 if let r = view.fitness?.readiness {
                     ReadinessSummary(score: r.score, grade: r.grade.rawValue, parts: bodyParts, advice: advice) { bodyShown = true }
                 }

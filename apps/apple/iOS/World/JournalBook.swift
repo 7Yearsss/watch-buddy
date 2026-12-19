@@ -108,6 +108,8 @@ struct JournalBook: View {
     let view: PetView
     let check: CheckModel
     @Binding var page: JournalPage
+    /// The pages that are open (docs/design/54: a new player's book fills up over the first week), in book order.
+    var pages: [JournalPage] = JournalPage.allCases
     let close: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Pages are hosted by UIKit (the page curl), which doesn't pass SwiftUI's environment on: what they read goes by hand.
@@ -117,8 +119,8 @@ struct JournalBook: View {
     @AppStorage("journal.handTurns") private var handTurns = 0
     private static let handTurnsToLearn = 3
     private var nextPage: JournalPage? {
-        guard let i = JournalPage.allCases.firstIndex(of: page), JournalPage.allCases.indices.contains(i + 1) else { return nil }
-        return JournalPage.allCases[i + 1]
+        guard let i = pages.firstIndex(of: page), pages.indices.contains(i + 1) else { return nil }
+        return pages[i + 1]
     }
 
     /// How much of the chosen bookmark shows past the page (the rest is tucked under the page's edge).
@@ -132,7 +134,7 @@ struct JournalBook: View {
             ZStack(alignment: .topLeading) {
                 JournalLeather()
                 tabs(front: false, x: pageWidth)
-                PageCurl(pages: JournalPage.allCases, current: $page, instant: reduceMotion, onHandTurn: { handTurns += 1 }, onPastStart: close) { p in
+                PageCurl(pages: pages, current: $page, instant: reduceMotion, onHandTurn: { handTurns += 1 }, onPastStart: close) { p in
                     sheet(p)
                 }
                 .frame(width: pageWidth, height: geo.size.height)
@@ -149,7 +151,8 @@ struct JournalBook: View {
         }
         .ignoresSafeArea()
         .sensoryFeedback(.selection, trigger: page)
-        .onChange(of: page) { JournalSound.page() }
+        .onChange(of: page) { JournalSound.page(); Unlocks.visit(page) }
+        .onAppear { Unlocks.visit(page) }
     }
 
     /// One page: the paper, and the page's screen inside its frame.
@@ -172,7 +175,7 @@ struct JournalBook: View {
     /// rest tuck behind it. The back layer holds the buttons for all of them, so VoiceOver reads one list.
     private func tabs(front: Bool, x: CGFloat) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            ForEach(JournalPage.marked) { p in
+            ForEach(JournalPage.marked.filter(pages.contains)) { p in
                 let on = p == page
                 if front {
                     tab(p, on: true).opacity(on ? 1 : 0)
@@ -218,6 +221,16 @@ struct JournalBook: View {
             }
             .frame(width: shows, height: 48)
             .offset(x: Self.tabTuck - 1)
+        }
+        // A bookmark that appeared this first week and hasn't been opened yet: a small gold dot (docs/design/54).
+        .overlay(alignment: .topLeading) {
+            if !on, Unlocks.isNew(p) {
+                Circle().fill(ItemLook.gold).frame(width: 7, height: 7)
+                    .overlay(Circle().strokeBorder(Color(red: 0.36, green: 0.22, blue: 0.12).opacity(0.6), lineWidth: 1))
+                    .offset(x: width - 6, y: 3)
+                    .transition(.scale.combined(with: .opacity))
+                    .accessibilityHidden(true)
+            }
         }
         // The whole strip past the page answers a tap, even beside the shorter tabs.
         .frame(width: Self.tabReach + Self.tabTuck, height: 48, alignment: .leading)
