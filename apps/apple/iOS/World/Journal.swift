@@ -39,6 +39,8 @@ struct WorldHome: View {
     @State private var talkShown = false
     /// What it would like to go and do, waiting for a yes (docs/design/45 §5), and the day it last offered its own idea.
     @State private var ask: AskCard.Ask?
+    /// Today's choice of two (docs/design/56 §3), in place of the single ask when the server offers it.
+    @State private var choices: [ChoiceCard.Look]?
     @State private var askBusy = false
     @AppStorage("ask.offered") private var askOffered = ""
     /// Asked once, a moment after the island is up: may a third-party AI write the pet's words.
@@ -144,6 +146,8 @@ struct WorldHome: View {
         .overlay(alignment: .bottom) { if visit == nil { askCard } }
         .task(id: view.world?.board?.pick?.id) { await offerPick() }
         .task(id: "\(view.today)|\(stage == .shut)") { await announceUnlock() }
+        // What today's walk picked up (every 1,000 steps): it goes and gets it while you look, and says how much.
+        .task(id: "\(model.dropsReady)|\(stage == .shut)") { await gatherWalk() }
         .sheet(isPresented: $talkShown) {
             TalkSheet(model: model, view: model.view ?? view)
         }
@@ -534,19 +538,27 @@ struct WorldHome: View {
                 AskCard(ask: ask, busy: askBusy, yes: { Task { await doAsk(ask) } }, no: { dropAsk() })
                     .transition(.move(edge: .bottom).combined(with: .opacity).combined(with: .scale(scale: 0.9, anchor: .bottom)))
             }
+            if let choices, ask == nil, !roomShown, stage == .shut {
+                ChoiceCard(options: choices, busy: askBusy, go: { o in Task { await doAsk(.init(tool: o.kind, arg: o.id)) } }, no: { dropAsk() })
+                    .padding(.horizontal, 16)
+                    .transition(.move(edge: .bottom).combined(with: .opacity).combined(with: .scale(scale: 0.9, anchor: .bottom)))
+            }
         }
         .padding(.bottom, 76)
         .animation(reduceMotion ? Motion.base : Motion.pop, value: ask)
-        .task(id: ask) {
-            guard ask != nil else { return }
-            try? await Task.sleep(for: .seconds(25))
+        .animation(reduceMotion ? Motion.base : Motion.pop, value: choices)
+        .task(id: "\(ask.hashValue)|\(choices?.hashValue ?? 0)") {
+            guard ask != nil || choices != nil else { return }
+            // two to read takes longer than one
+            try? await Task.sleep(for: .seconds(choices != nil ? 40 : 25))
             if !Task.isCancelled, !askBusy { dropAsk() }
         }
         .sensoryFeedback(.selection, trigger: ask) { _, new in new != nil }
+        .sensoryFeedback(.selection, trigger: choices) { _, new in new != nil }
     }
 
     private func dropAsk() {
-        withAnimation(reduceMotion ? Motion.base : Motion.pop) { ask = nil }
+        withAnimation(reduceMotion ? Motion.base : Motion.pop) { ask = nil; choices = nil }
     }
 
     /// Yes: it sets off, the same way the board or the trip sheet sends it.
@@ -576,21 +588,40 @@ struct WorldHome: View {
         try? await Task.sleep(for: .seconds(4))
         guard !Task.isCancelled else { return }
         let today = AppModel.dayString(.now)
-        guard askOffered != today, ask == nil, stage == .shut, !talkShown, !roomShown, visit == nil,
+        guard askOffered != today, ask == nil, choices == nil, stage == .shut, !talkShown, !roomShown, visit == nil,
               view.world?.outing == nil, view.world?.trip == nil,
               let p = view.world?.board?.pick, let id = p.id, ["work", "study"].contains(p.kind.rawValue) else { return }
         askOffered = today
         let stock = OutingSheet.stockLine(kind: p.kind.rawValue, why: p.why.rawValue)
         let line = view.aiOk == true ? await model.line("pick", key: "\(today):\(p.kind.rawValue):\(id)") : nil
         engine?.murmur(line ?? stock)
-        withAnimation(reduceMotion ? Motion.base : Motion.pop) { ask = .init(tool: p.kind.rawValue, arg: id) }
+        // Newer servers lay the class and the shift side by side, each with what it gets; older ones, the one ask.
+        let two = (view.world?.board?.choices ?? []).map {
+            ChoiceCard.Look(kind: $0.kind.rawValue, id: $0.id, gain: $0.gain, grade: $0.grade?.rawValue,
+                            beansMin: $0.beans?.min, beansMax: $0.beans?.max, opensJob: $0.opens?.job, opensLeft: $0.opens?.left,
+                            full: $0.cost.full, suggested: $0.suggested)
+        }
+        withAnimation(reduceMotion ? Motion.base : Motion.pop) {
+            if two.count == 2 { choices = two } else { ask = .init(tool: p.kind.rawValue, arg: id) }
+        }
+        Analytics.event("pick_offered", ["two": two.count == 2, "kind": p.kind.rawValue])
+    }
+
+    /// Walking drops on the phone (docs/design/53, 56): once the island is just being looked at, what today's steps
+    /// earned goes into the pocket (it bounces) and the pet says how much, so a walk shows the same day.
+    private func gatherWalk() async {
+        guard model.dropsReady > 0 else { return }
+        try? await Task.sleep(for: .seconds(2))
+        guard !Task.isCancelled, stage == .shut, !talkShown, !roomShown, visit == nil, model.dropsReady > 0 else { return }
+        let n = await model.forageWalk()
+        if n > 0 { engine?.murmur(String(localized: "路上捡到 \(n) 样东西，放口袋里了")) }
     }
 
     /// The first week (docs/design/54): the newest thing that opened, said over its head once, when the island is just
     /// being looked at (after the morning's own moments and the day's idea).
     private func announceUnlock() async {
         try? await Task.sleep(for: .seconds(7))
-        guard !Task.isCancelled, stage == .shut, !talkShown, !roomShown, visit == nil, ask == nil,
+        guard !Task.isCancelled, stage == .shut, !talkShown, !roomShown, visit == nil, ask == nil, choices == nil,
               FirstDay.next(firstDay) == nil || firstDay == FirstDay.over,
               let u = Unlocks.announce(view: view, model: model) else { return }
         Analytics.event("unlock_shown", ["feature": u.rawValue, "day": Int(view.dayNumber)])
@@ -823,10 +854,11 @@ struct WorldHome: View {
         return b
     }
 
-    /// How far up the path today's flowers have opened: today's steps against the walking wish (or 8,000).
+    /// How far up the path today's flowers have opened: today's steps against the walking wish (or your goal).
     private var bloom: Double {
         guard let steps = model.stepsSoFar else { return 0 }
-        let target = view.wish.flatMap { $0.kind == "walk" ? $0.target : nil } ?? 8000
+        // the same target as Today's steps ring: the walking wish, else your own goal, else the guideline
+        let target = view.wish.flatMap { $0.kind == "walk" ? $0.target : nil } ?? Double(StepGoal.goal(guideline: view.fitness?.targets.stepsAt))
         return min(1, steps / max(1, target))
     }
 

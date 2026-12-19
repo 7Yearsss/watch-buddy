@@ -291,6 +291,23 @@ export const WorldView = z
           .nullable()
           .optional()
           .openapi({ description: "Where it would like to go today, and why (docs/design/48): a suggestion, null while it's out" }),
+        choices: z
+          .array(
+            z.object({
+              kind: z.enum(["study", "work"]),
+              id: z.string(),
+              hours: z.number().int(),
+              gain: z.number().int().openapi({ description: "Study: points on the stat. Work: beans per thousand steps walked while out" }),
+              grade: z.enum(["A", "B", "C"]).nullable(),
+              beans: z.object({ min: z.number().int(), max: z.number().int() }).nullable(),
+              opens: z.object({ job: z.string(), left: z.number().int() }).nullable().openapi({ description: "Study: the job it leads to and the classes still short after this one (0: it opens)" }),
+              cost: z.object({ full: z.number().int(), mood: z.number().int() }),
+              suggested: z.boolean(),
+            }),
+          )
+          .nullable()
+          .optional()
+          .openapi({ description: "Newer servers only. Today's two ways to spend the day with what each gets (docs/design/56 §3); null while out, too low, or once one is done" }),
         order: z
           .object({ need: z.number().int(), beans: z.number().int(), done: z.boolean() })
           .nullable()
