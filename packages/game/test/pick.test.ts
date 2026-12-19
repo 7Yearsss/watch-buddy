@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createGame, liveDay, todayPick, worldAct, type GameState } from "../src";
+import { createGame, liveDay, todayChoices, todayPick, worldAct, type GameState } from "../src";
 
 const H = 3_600_000;
 const T0 = Date.UTC(2026, 2, 2, 8);
@@ -41,5 +41,22 @@ describe("where it goes today (docs/design/48)", () => {
     const s = game();
     s.world.needs = { full: 20, clean: 80, mood: 80, at: T0, petted: 0 };
     expect(todayPick(s, T0)).toMatchObject({ kind: "home", why: "low" });
+  });
+});
+
+describe("today's choice of two (docs/design/56 §3)", () => {
+  it("puts the class and the shift side by side, with what each gets, and marks the rules' pick", () => {
+    const c = todayChoices(slept(game(), 540), T0)!;
+    expect(c.map((x) => x.kind)).toEqual(["study", "work"]);
+    expect(c[0]).toMatchObject({ id: "defense", grade: "A", gain: 6, opens: { job: "shop", left: 1 }, suggested: true });
+    expect(c[1]).toMatchObject({ id: "courier", gain: 1, beans: { min: 4, max: 15 }, suggested: false });
+    const short = todayChoices(slept(game(), 300), T0)!;
+    expect(short[0]).toMatchObject({ grade: "C", gain: 2, suggested: false });
+    expect(short[1]!.suggested).toBe(true);
+  });
+
+  it("is gone once either is done today", () => {
+    const s = worldAct(slept(game(), 540), { action: "go", kind: "study", id: "defense", hours: 4, todaySteps: 0 }, T0);
+    expect(todayChoices(s, T0)).toBeNull();
   });
 });

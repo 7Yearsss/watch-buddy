@@ -110,6 +110,11 @@ import { asMsg, asMsgOrNull, LOCALES, lines, msg, raw, t, type Msg } from "./i18
 import { markPower, powerMark, type PowerMark } from "./power";
 
 
+/** Two quiet mornings, then the third has something (docs/design/56 §2). */
+export const QUIET_MORNINGS = 2;
+/** Surprises that change tomorrow (or are a first), so they count as news on their own. */
+const TOMORROW_KINDS = new Set<Surprise["kind"]>(["guest", "treasure", "meteor", "weather", "move"]);
+
 export interface BattleReport {
   date: string;
   opponentName: string;
@@ -196,6 +201,8 @@ export interface GameState {
   dex: Record<string, DexEntry>;
   learned: SkillId[];
   daysSinceEncounter: number;
+  /** Mornings in a row with nothing new and nothing that changes tomorrow (docs/design/56 §2): at two, the next surprise is a guest or a chest. */
+  quietMornings?: number;
   lastEchoes: EchoScores;
   morning: MorningReport | null;
   boss: BossReport | null;
@@ -503,7 +510,7 @@ export function liveDay(prev: GameState, input: DayInput): GameState {
       : E();
   const affinity = { ...aff7 };
   for (const t of [fx?.weather, ...events.map((e) => e.effect.weather)]) if (t) affinity[t] = (affinity[t] ?? 0) + 1.5;
-  const encounter = guest
+  const rolled = guest
     ? { species: guest, shiny: false }
     : rollEncounter(
         {
@@ -517,6 +524,8 @@ export function liveDay(prev: GameState, input: DayInput): GameState {
         },
         rollCfg,
       );
+  // The morning guarantee (docs/design/56 §2): after two quiet mornings an old face steps aside for a surprise.
+  const encounter = rolled && !guest && (s.quietMornings ?? 0) >= QUIET_MORNINGS && s.dex[rolled.species.id]?.seen && !rolled.shiny ? null : rolled;
   if (guest) boosts.push(msg("boost.guest"));
   else if (fx?.luck) boosts.push(msg("boost.luck", { why: msg(`luck.${fx.luck}`) }));
   if (!guest && fx?.weather) boosts.push(msg("boost.weather", { type: typeMsg(fx.weather) }));
@@ -566,10 +575,12 @@ export function liveDay(prev: GameState, input: DayInput): GameState {
   s.world.rod = { date: morning, ...nightCatch(s.userId, morning, day, s.history.filter((d) => d.date < date)) };
 
   let surprise: Surprise | undefined;
+  let newItem = false;
   if (!encounter) {
     const uncapturedTypes = [...new Set(WILD_ROSTER.filter((sp) => !s.dex[sp.id]?.captured).map((sp) => sp.type as EchoType))].filter((t) => t !== ("dragon" as string));
     const guestCandidates = WILD_ROSTER.filter((sp) => sp.type !== "dragon" && !s.dex[sp.id]?.captured).map((sp) => sp.id);
-    surprise = pickSurprise({ userId: s.userId, date: morning, pet: s.pet, echoes: settled.result.echoes, history: s.history, uncapturedTypes, recent: s.surprises.slice(0, 3), moves: s.moves, lastMoveDate: s.surprises.find((x) => x.kind === "move")?.date, guestCandidates, treasurePending: s.treasures.length > 0 });
+    surprise = pickSurprise({ userId: s.userId, date: morning, pet: s.pet, echoes: settled.result.echoes, history: s.history, uncapturedTypes, recent: s.surprises.slice(0, 3), moves: s.moves, lastMoveDate: s.surprises.find((x) => x.kind === "move")?.date, guestCandidates, treasurePending: s.treasures.length > 0, due: (s.quietMornings ?? 0) >= QUIET_MORNINGS });
+    newItem = !!surprise.item && !s.collection[surprise.item];
     s.surprises.unshift(surprise);
     s.surprises = s.surprises.slice(0, 30);
     if (surprise.item) s.collection[surprise.item] = (s.collection[surprise.item] ?? 0) + 1;
@@ -649,6 +660,10 @@ export function liveDay(prev: GameState, input: DayInput): GameState {
     });
     if (letter) addLetter(s, morning, letter);
   }
+
+  // The morning guarantee (docs/design/56 §2): something you've never seen, or something that changes tomorrow.
+  const somethingNew = newSpecies || (!!encounter && s.dex[encounter.species.id]?.seen === morning) || newItem || !!treasure || !!challengeChest || s.bossPending?.date === morning || (!!surprise && TOMORROW_KINDS.has(surprise.kind));
+  s.quietMornings = somethingNew ? 0 : (s.quietMornings ?? 0) + 1;
 
   s.morning = {
     surprise,

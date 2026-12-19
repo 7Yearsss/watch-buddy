@@ -4117,6 +4117,113 @@
                 ],
                 "description": "Where it would like to go today, and why (docs/design/48): a suggestion, null while it's out"
               },
+              "choices": {
+                "type": [
+                  "array",
+                  "null"
+                ],
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "study",
+                        "work"
+                      ]
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "hours": {
+                      "type": "integer"
+                    },
+                    "gain": {
+                      "type": "integer",
+                      "description": "Study: points on the stat. Work: beans per thousand steps walked while out"
+                    },
+                    "grade": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "A",
+                        "B",
+                        "C",
+                        null
+                      ]
+                    },
+                    "beans": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "min": {
+                          "type": "integer"
+                        },
+                        "max": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "min",
+                        "max"
+                      ]
+                    },
+                    "opens": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "job": {
+                          "type": "string"
+                        },
+                        "left": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "job",
+                        "left"
+                      ],
+                      "description": "Study: the job it leads to and the classes still short after this one (0: it opens)"
+                    },
+                    "cost": {
+                      "type": "object",
+                      "properties": {
+                        "full": {
+                          "type": "integer"
+                        },
+                        "mood": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "full",
+                        "mood"
+                      ]
+                    },
+                    "suggested": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "id",
+                    "hours",
+                    "gain",
+                    "grade",
+                    "beans",
+                    "opens",
+                    "cost",
+                    "suggested"
+                  ]
+                },
+                "description": "Newer servers only. Today's two ways to spend the day with what each gets (docs/design/56 §3); null while out, too low, or once one is done"
+              },
               "order": {
                 "type": [
                   "object",

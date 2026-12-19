@@ -63,6 +63,7 @@ import {
   foragedToday,
   CUPS_MAX,
   todayPick,
+  todayChoices,
   freshNeeds,
   gradeFor,
   JOBS,
@@ -632,6 +633,7 @@ function board(s: GameState, T: (x: Parameters<typeof t>[0]) => string) {
       gain: { ...COURSE_GAIN },
       moodToGo: 0,
       pick: todayPick(s, now),
+      choices: todayChoices(s, now),
       order: cropOrder(s),
     },
   };

@@ -17,7 +17,7 @@ struct AskCard: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            art.frame(width: 30, height: 30)
+            Art(tool: ask.tool, arg: ask.arg).frame(width: 30, height: 30)
             label
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(Paper.ink)
@@ -53,14 +53,19 @@ struct AskCard: View {
         }
     }
 
-    @ViewBuilder private var art: some View {
-        switch ask.tool {
-        case "work":
-            if let ui = UIImage(named: Board.jobArt(ask.arg)) {
-                Image(uiImage: ui).interpolation(.none).resizable().scaledToFit()
+    /// The little picture for a job, a class or a trip (also on today's choice of two).
+    struct Art: View {
+        let tool: String
+        let arg: String
+        var body: some View {
+            switch tool {
+            case "work":
+                if let ui = UIImage(named: Board.jobArt(arg)) {
+                    Image(uiImage: ui).interpolation(.none).resizable().scaledToFit()
+                }
+            case "study": PixelIcon(name: Board.coursePixel(arg), size: 26)
+            default: PixelIcon(name: Trips.pixel(arg), size: 26)
             }
-        case "study": PixelIcon(name: Board.coursePixel(ask.arg), size: 26)
-        default: PixelIcon(name: Trips.pixel(ask.arg), size: 26)
         }
     }
 }

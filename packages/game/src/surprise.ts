@@ -113,6 +113,8 @@ export interface SurpriseInput {
   guestCandidates?: string[];
   /** A treasure map is already waiting to open. */
   treasurePending?: boolean;
+  /** Two quiet mornings in a row: this one brings a guest (or a chest, or at least something for tomorrow). */
+  due?: boolean;
 }
 
 export function pickSurprise(x: SurpriseInput): Surprise {
@@ -135,7 +137,10 @@ export function pickSurprise(x: SurpriseInput): Surprise {
     { kind: "treasure", w: x.treasurePending ? 0 : 1 },
     { kind: "weather", w: 1.5 },
   ];
-  const pool = all.filter((p) => p.w > 0 && !recentKinds.has(p.kind));
+  // The guarantee: a guest who'll come to stay, else a treasure map, else something for tomorrow's sky.
+  const owed = x.due ? all.filter((p) => p.w > 0 && (p.kind === "guest" || p.kind === "treasure")) : [];
+  const fallback = x.due ? all.filter((p) => p.kind === "meteor" || p.kind === "weather") : [];
+  const pool = owed.length ? owed : fallback.length ? fallback : all.filter((p) => p.w > 0 && !recentKinds.has(p.kind));
   const choices = pool.length ? pool : [{ kind: "item" as SurpriseKind, w: 1 }];
   const total = choices.reduce((a, p) => a + p.w, 0);
   let r = (hash(`${x.userId}:${x.date}:surprise`) % 1000) / 1000 * total;

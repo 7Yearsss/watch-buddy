@@ -1028,6 +1028,25 @@ final class AppModel {
         await act("goodnight") { try await self.service.goodnight() }
     }
 
+    /// Walking drops (docs/design/53) on the phone too: what today's steps have earned past what's been picked up.
+    var dropsReady: Int {
+        guard let f = view?.world?.forage, let steps = stepsSoFar, f.every > 0 else { return 0 }
+        return max(0, min(f.max, Int(steps) / f.every) - f.finds.count)
+    }
+    private var foraging = false
+
+    /// Pick up what today's walk has earned, into the pocket; how many things came (0: nothing, or it failed).
+    func forageWalk() async -> Int {
+        guard !demo, dropsReady > 0, !foraging, let steps = stepsSoFar else { return 0 }
+        foraging = true
+        defer { foraging = false }
+        let before = view?.world?.forage?.finds.count ?? 0
+        guard let next = try? await service.world(.forage(todaySteps: steps)) else { return 0 }
+        view = next
+        Analytics.event("world", ["deed": "forage", "where": "phone"])
+        return (next.world?.forage?.finds ?? []).dropFirst(before).reduce(0) { $0 + Int($1.n) }
+    }
+
     /// Feed one snack; the count drops at once.
     func feedSnack() async {
         guard let v = view, v.feedsLeft > 0 else { return }
