@@ -142,7 +142,7 @@ var PulselingEngine = (() => {
       bossStrength: { bossAdvantage: 0.92, neutral: 1.05, petAdvantage: 1.25 }
     },
     evolution: {
-      juvenile: { threshold: 150, minDays: 7 },
+      juvenile: { threshold: 70, minDays: 4 },
       adult: { threshold: 450, minDays: 24 },
       windowDays: 21,
       minAffinity: 0.6,

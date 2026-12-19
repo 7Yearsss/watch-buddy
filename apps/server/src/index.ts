@@ -1,6 +1,6 @@
 import { createApp } from "./app";
 import { d1Store } from "./store";
-import { openAiGateway, withFallback, workersAiGateway } from "./ai";
+import { openAiGateway } from "./ai";
 import { vectorRecall } from "./recall";
 import { vectorKnowledge } from "./knowledge";
 
@@ -33,11 +33,9 @@ export default {
       store: d1Store(env.DB),
       dev: env.DEV === "1",
       appleBundleIds: (env.APPLE_BUNDLE_IDS ?? "").split(",").map((s) => s.trim()).filter(Boolean),
-      // the main gateway gets 5 s when Workers AI can step in, so a stuck request still leaves time for the fallback
-      gateway: withFallback(
-        env.AI_URL && env.AI_KEY && env.AI_MODEL ? openAiGateway(env.AI_URL, env.AI_KEY, env.AI_MODEL, fetch, env.AI ? 5000 : 8000) : undefined,
-        env.AI ? workersAiGateway(env.AI) : undefined,
-      ),
+      // Only the main gateway writes (the privacy policy names that one service, 2026-12-18): when it gives nothing, the
+      // pet says its built-in lines. Workers AI stays for recall's embeddings only.
+      gateway: env.AI_URL && env.AI_KEY && env.AI_MODEL ? openAiGateway(env.AI_URL, env.AI_KEY, env.AI_MODEL, fetch, 8000) : undefined,
       recall: env.AI && env.VEC ? vectorRecall(env.AI, env.VEC) : undefined,
       knowledge: env.AI && env.VEC ? vectorKnowledge(env.AI, env.VEC) : undefined,
       healthTalk: env.HEALTH_TALK === "numbers" ? "numbers" : "full",
