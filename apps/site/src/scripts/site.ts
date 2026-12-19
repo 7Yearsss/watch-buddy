@@ -434,8 +434,8 @@ tryBtn?.addEventListener("click", () => {
   );
 });
 
-// Waitlist. Not connected yet: apps/server will own POST /api/waitlist (docs/design/10). Until then it previews the flow.
-const WAITLIST_ENDPOINT: string | null = null;
+// Waitlist: the server's POST /waitlist keeps the email and the page's language until launch (privacy policy).
+const WAITLIST_ENDPOINT: string | null = "https://api.pulseling.workers.dev/waitlist";
 const form = document.querySelector<HTMLFormElement>("[data-join]");
 const msg = document.querySelector<HTMLElement>("[data-join-msg]");
 form?.addEventListener("submit", async (ev) => {
@@ -455,7 +455,7 @@ form?.addEventListener("submit", async (ev) => {
   btn.textContent = T.joining;
   try {
     if (WAITLIST_ENDPOINT) {
-      const r = await fetch(WAITLIST_ENDPOINT, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email }) });
+      const r = await fetch(WAITLIST_ENDPOINT, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email, lang: document.documentElement.lang || undefined }) });
       if (!r.ok) throw new Error(String(r.status));
     }
     form.hidden = true;
