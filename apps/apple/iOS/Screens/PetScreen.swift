@@ -666,7 +666,8 @@ struct PetScreen: View {
                 .accessibilityLabel(Text("\(Int((e.progress * 100).rounded()))%，\(e.daysInStage)/\(e.minDays) 天"))
                 .accessibilityValue(Text(verbatim: goal?.name ?? ""))
             } else if let b = d.bond {
-                bondCard(b)
+                bondCard(BondLook(level: b.level, into: b.into, need: b.need, next: b.next?.name, etaDays: b.etaDays,
+                                  forms: b.forms.map { .init(id: $0.id, name: $0.name, open: $0.open, at: $0.at, worn: $0.worn) }))
             } else {
                 PixelBar(value: statsShown ? 1 : 0, color: ItemLook.gold, segments: 20, height: 14)
                     .surface()
@@ -700,7 +701,18 @@ struct PetScreen: View {
 
     /// After it grows up (docs/design/55): Bond, its bar, what the next level gives and about when, and its looks (the
     /// open ones tap to wear; the rest wait as shadows with the level that opens them).
-    private func bondCard(_ b: PetDisplay.bondPayload) -> some View {
+    /// What the Bond card shows, in plain values (the generated type's name isn't one to lean on).
+    struct BondLook {
+        struct Form { let id: String; let name: String; let open: Bool; let at: Int; let worn: Bool }
+        let level: Int
+        let into: Int
+        let need: Int
+        let next: String?
+        let etaDays: Int?
+        let forms: [Form]
+    }
+
+    private func bondCard(_ b: BondLook) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 10) {
                 Text("默契 \(b.level)")
@@ -718,9 +730,9 @@ struct PetScreen: View {
                 HStack(spacing: 6) {
                     PixelGlyph(kind: .arrow, color: Paper.soft, size: 10)
                     if let days = b.etaDays {
-                        Text("下一级 · \(next.name) · 约 \(days) 天")
+                        Text("下一级 · \(next) · 约 \(days) 天")
                     } else {
-                        Text("下一级 · \(next.name)")
+                        Text("下一级 · \(next)")
                     }
                 }
                 .font(.caption.weight(.semibold)).foregroundStyle(Paper.soft)

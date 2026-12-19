@@ -1,0 +1,51 @@
+# Fills the App Store listing in App Store Connect (apps/apple/scripts/asc-listing.mjs): text, subtitle, review notes,
+# age rating answers and the [storeshots] screenshots. Runs when the script or its data changes, or by hand. Submits
+# nothing. Same App Store Connect API key as apple.yml (ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8_BASE64) and BUNDLE_PREFIX;
+# the review contact only from the optional REVIEW_FIRST_NAME, REVIEW_LAST_NAME, REVIEW_PHONE, REVIEW_EMAIL secrets.
+name: asc-listing
+
+on:
+  push:
+    paths: ["apps/apple/scripts/asc-listing.mjs", "apps/apple/scripts/asc-listing.json", ".github/workflows/asc-listing.yml"]
+  workflow_dispatch:
+
+concurrency:
+  group: asc-listing
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  listing:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      BUNDLE_PREFIX: ${{ secrets.BUNDLE_PREFIX }}
+      REVIEW_FIRST_NAME: ${{ secrets.REVIEW_FIRST_NAME }}
+      REVIEW_LAST_NAME: ${{ secrets.REVIEW_LAST_NAME }}
+      REVIEW_PHONE: ${{ secrets.REVIEW_PHONE }}
+      REVIEW_EMAIL: ${{ secrets.REVIEW_EMAIL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Which screenshot run
+        id: run
+        run: echo "id=$(node -e 'console.log(require("./apps/apple/scripts/asc-listing.json").screenshotRun)')" >> "$GITHUB_OUTPUT"
+      - name: Screenshots from that run
+        uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: phone
+          path: ${{ runner.temp }}/shots
+          run-id: ${{ steps.run.outputs.id }}
+          github-token: ${{ github.token }}
+      - name: Write the API key
+        run: echo "${{ secrets.ASC_KEY_P8_BASE64 }}" | base64 --decode > "$RUNNER_TEMP/asc.p8"
+      - name: Listing
+        run: node apps/apple/scripts/asc-listing.mjs "$RUNNER_TEMP/asc.p8" "$RUNNER_TEMP/shots"
