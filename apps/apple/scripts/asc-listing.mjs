@@ -128,6 +128,8 @@ await step("review details", async () => {
   const attributes = { notes: L.reviewNotes, demoAccountRequired: false, ...contact };
   let detail = null;
   try { detail = (await get(`/v1/appStoreVersions/${version.id}/appStoreReviewDetail`)).data; } catch (e) { if (!(e instanceof AscError) || !/ 404 /.test(e.message)) throw e; }
+  // Once it exists, Apple takes no change without the contact: with nothing new to say, leave it.
+  if (detail && !Object.keys(contact).length && detail.attributes.notes === L.reviewNotes) { note("Review notes already set; contact name and phone still to fill in App Store Connect"); return; }
   if (detail) await patch("appStoreReviewDetails", detail.id, attributes);
   else await post("appStoreReviewDetails", attributes, { appStoreVersion: rel("appStoreVersions", version.id) });
   note(`Review notes set${Object.keys(contact).length ? ", contact from secrets" : "; contact name and phone still to fill in App Store Connect"}`);
