@@ -112,19 +112,8 @@ if (info) {
   }
   await step("age rating", async () => {
     const decl = (await get(`/v1/appInfos/${info.id}/ageRatingDeclaration`)).data;
-    try {
-      await patch("ageRatingDeclarations", decl.id, L.ageRating);
-      note("Age rating answers set (docs/AppStore-上架文案.md)");
-    } catch (e) {
-      // All at once was refused: one answer at a time, so the ones it takes are set and the rest are named.
-      console.log(`::warning::age rating all at once: ${e.message}`);
-      const refused = [];
-      for (const [k, v] of Object.entries(L.ageRating)) {
-        try { await patch("ageRatingDeclarations", decl.id, { [k]: v }); } catch (e2) { refused.push(k); console.log(`::warning::age rating ${k}: ${e2.message}`); }
-      }
-      if (refused.length) throw new Error(`refused: ${refused.join(", ")}`);
-      note("Age rating answers set one by one");
-    }
+    await patch("ageRatingDeclarations", decl.id, L.ageRating);
+    note("Age rating answers set (docs/AppStore-上架文案.md)");
   });
 }
 
