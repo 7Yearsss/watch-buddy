@@ -267,15 +267,15 @@ addEventListener("resize", measureLane);
 document.fonts?.ready.then(measureLane); // the label column is measured in em
 
 // ───── the four lines wind into the egg ─────
-// Two clear moves. First each lane's line (where its baseline sits once the data has faded) draws in, shortening and
-// tilting onto one side of a diamond around the egg: the chord of its quarter. Then each side bows out into that
-// quarter of the egg's outline: steps the top right, sleep the bottom right, workouts the bottom left, recovery the top
-// left, exactly the arcs the egg is then drawn with. Lines never flip end for end: a quarter that runs right to left is
-// fed from the line's other end. Everything is measured from the page, so it holds on any screen.
+// Two moves that never cross a line over another. First the four lanes' lines (where their baselines sit once the data
+// has faded) close up, the split played backwards, and join end to end into one line: recovery, workouts, sleep, steps
+// from left to right. Then that line curls up like a drawstring: its middle sinks to the bottom of the egg and its two
+// ends rise and meet at the top. Each lane ends as its quarter of the egg's outline, the very arcs the egg is then drawn
+// with (steps top right, sleep bottom right, workouts bottom left, recovery top left). Measured from the page.
 class Wind {
   private paths: SVGPathElement[];
   private src: { x: number; y: number }[][] = [];
-  private chord: { x: number; y: number }[][] = [];
+  private seg: { x: number; y: number }[][] = [];
   private arc: { x: number; y: number }[][] = [];
   private w0 = 1.5; private w1 = 4;
   private measured = false;
@@ -293,18 +293,20 @@ class Wind {
     if (!eggSvg || !arcEl || lanes.length !== 4) return;
     const e = eggSvg.getBoundingClientRect(), k = e.width / 200; // the egg's viewBox is 200 × 240
     const len = arcEl.getTotalLength(), N = Wind.N;
-    this.src = lanes.map((l) => {
-      const r = l.getBoundingClientRect(), y = r.bottom - stage.top - 0.75;
+    const lr = lanes.map((l) => l.getBoundingClientRect());
+    this.src = lr.map((r) => {
+      const y = r.bottom - stage.top - 0.75;
       return Array.from({ length: N + 1 }, (_, j) => ({ x: r.left - stage.left + (r.width * j) / N, y }));
     });
-    this.arc = [0, 1, 2, 3].map((i) => {
-      const pts = Array.from({ length: N + 1 }, (_, j) => {
-        const p = arcEl.getPointAtLength((len * (i + j / N)) / 4);
-        return { x: e.left - stage.left + p.x * k, y: e.top - stage.top + p.y * k };
-      });
-      return pts[N]!.x < pts[0]!.x ? pts.reverse() : pts; // keep left on the left
-    });
-    this.chord = this.arc.map((a) => a.map((_, j) => ({ x: a[0]!.x + ((a[N]!.x - a[0]!.x) * j) / N, y: a[0]!.y + ((a[N]!.y - a[0]!.y) * j) / N })));
+    // the joined line: the lanes' span, at the egg's middle; lane i takes the stretch s0..s0+¼ of it
+    const L = lr[0]!.left - stage.left, W = lr[0]!.width, y0 = e.top - stage.top + e.height / 2;
+    const S0 = [0.75, 0.5, 0.25, 0];
+    this.seg = S0.map((s0) => Array.from({ length: N + 1 }, (_, j) => ({ x: L + W * (s0 + j / N / 4), y: y0 })));
+    // the egg's outline runs clockwise from the top, so the line, read left to right, is that outline read backwards
+    this.arc = S0.map((s0) => Array.from({ length: N + 1 }, (_, j) => {
+      const p = arcEl.getPointAtLength(len * (1 - (s0 + j / N / 4)) % len || 0);
+      return { x: e.left - stage.left + p.x * k, y: e.top - stage.top + p.y * k };
+    }));
     this.w1 = 4 * k;
     this.measured = true;
   }
@@ -315,18 +317,19 @@ class Wind {
     if (!this.measured) this.measure();
     if (!this.measured) return;
     const ease = (x: number) => { const c = Math.min(1, Math.max(0, x)); return c * c * (3 - 2 * c); };
+    // the two moves overlap a little so the line never stops; both done by 0.96, before the egg takes over
+    const a = ease(w / 0.5), b = ease((w - 0.42) / 0.54);
+    const N = Wind.N;
     this.paths.forEach((path, i) => {
-      const lag = i * 0.04; // top line a beat first, so the four do not move as one block
-      const a = ease((w - lag) / 0.5), b = ease((w - 0.42 - lag * 0.5) / 0.48); // all four are arcs by 0.96, before the egg takes over
-      const S = this.src[i]!, C = this.chord[i]!, A = this.arc[i]!;
+      const S = this.src[i]!, G = this.seg[i]!, A = this.arc[i]!;
       let d = "";
-      for (let j = 0; j <= Wind.N; j++) {
-        const x1 = S[j]!.x + (C[j]!.x - S[j]!.x) * a, y1 = S[j]!.y + (C[j]!.y - S[j]!.y) * a;
+      for (let j = 0; j <= N; j++) {
+        const x1 = S[j]!.x + (G[j]!.x - S[j]!.x) * a, y1 = S[j]!.y + (G[j]!.y - S[j]!.y) * a;
         const x = x1 + (A[j]!.x - x1) * b, y = y1 + (A[j]!.y - y1) * b;
         d += (j ? "L" : "M") + x.toFixed(1) + " " + y.toFixed(1);
       }
       path.setAttribute("d", d);
-      path.setAttribute("stroke-width", (this.w0 + (this.w1 - this.w0) * a).toFixed(2));
+      path.setAttribute("stroke-width", (this.w0 + (this.w1 - this.w0) * ease(w / 0.96)).toFixed(2));
     });
   }
 }
