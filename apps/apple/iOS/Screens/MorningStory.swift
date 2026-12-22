@@ -4,7 +4,7 @@ import SwiftUI
 
 /// This morning, told as four full-screen beats (docs/design/07 §1): last night → yesterday → growth → the surprise.
 /// Like a story: bars at the top fill as it plays, tap the right side to go on, the left to go back, swipe down or
-/// tap ✕ to close. Each beat has its own sky; text arrives with a soft blur, the growth number rolls up.
+/// tap ✕ to close. Each beat has its own sky, and the growth number rolls up.
 struct MorningStory: View {
     let card: MorningCard
     let display: PetDisplay
@@ -41,8 +41,8 @@ struct MorningStory: View {
                     Text("今天早上").font(.subheadline.weight(.semibold)).foregroundStyle(.white.opacity(0.85))
                     Spacer()
                     Button(action: close) {
-                        Image(systemName: "xmark").font(.body.weight(.bold)).frame(width: 36, height: 36)
-                            .symbolEffect(.bounce, options: .nonRepeating, value: finished)
+                        Image(systemName: "xmark").font(.body.weight(.bold)).frame(width: 44, height: 44)
+                            .symbolEffect(.bounce, options: .nonRepeating, value: reduceMotion ? 0 : finished)
                     }
                     .buttonStyle(.plain)
                     .glassCircle()
@@ -53,7 +53,7 @@ struct MorningStory: View {
                 Spacer(minLength: 0)
                 content
                     .id(page)
-                    .transition(reduceMotion ? AnyTransition.opacity : AnyTransition(.blurReplace).combined(with: .scale(scale: 0.96)))
+                    .transition(.opacity)
                     .padding(.horizontal, 28)
                 Spacer(minLength: 0)
             }
@@ -72,8 +72,8 @@ struct MorningStory: View {
                     if value.translation.height > 140 { close() } else { withAnimation(.snappy) { drag = 0 } }
                 }
         )
-        .offset(y: drag)
-        .scaleEffect(1 - drag / 2400)
+        .offset(y: reduceMotion ? 0 : drag)
+        .scaleEffect(reduceMotion ? 1 : 1 - min(drag, 200) / 2400)
         .sensoryFeedback(.impact(weight: .light), trigger: page)
         .onChange(of: page) { _, _ in JournalSound.page() }
         .sensoryFeedback(.selection, trigger: tick)
@@ -96,8 +96,21 @@ struct MorningStory: View {
             beatView(symbol: "figure.walk.motion", action: .happy, title: "昨天") {
                 VStack(spacing: 14) {
                     ForEach(Array(card.highlights.enumerated()), id: \.offset) { i, line in
-                        Text(line).font(i == 0 ? .title.weight(.bold) : .title3.weight(.semibold))
+                        let parts = line.components(separatedBy: " → ")
+                        if i == 0, parts.count == 2 {
+                            VStack(spacing: 8) {
+                                Text(parts[0]).font(.title3.weight(.semibold))
+                                Text(parts[1])
+                                    .font(.title.weight(.heavy))
+                                    .padding(.horizontal, 14).padding(.vertical, 8)
+                                    .background(.white.opacity(0.17), in: RoundedRectangle(cornerRadius: 10))
+                            }
                             .multilineTextAlignment(.center)
+                            .accessibilityElement(children: .combine)
+                        } else {
+                            Text(line).font(i == 0 ? .title.weight(.bold) : .title3.weight(.semibold))
+                                .multilineTextAlignment(.center)
+                        }
                     }
                 }
             }
@@ -112,8 +125,8 @@ struct MorningStory: View {
                         Text("+\(gain)").font(.system(size: 64, weight: .heavy, design: .rounded).monospacedDigit())
                             .contentTransition(.numericText(value: Double(gain)))
                             // Lands with a pop: a quick swell and a springy settle.
-                            .keyframeAnimator(initialValue: 1.0, trigger: landed) { content, s in
-                                content.scaleEffect(s)
+                            .keyframeAnimator(initialValue: 1.0, trigger: landed) { [reduceMotion] content, s in
+                                content.scaleEffect(reduceMotion ? 1 : s)
                             } keyframes: { _ in
                                 KeyframeTrack {
                                     CubicKeyframe(1.18, duration: 0.12)
@@ -381,7 +394,7 @@ struct MorningStory: View {
         guard next < pages else { close(); return }
         timer?.cancel()
         counting?.cancel()
-        withAnimation(first ? nil : .smooth(duration: 0.45)) { page = next }
+        withAnimation(first || reduceMotion ? nil : Motion.fast) { page = next }
         fill = 0
         if next != 2 { gain = 0; ring = card.from }
         guard autoplay else { fill = 0.4; if next == 2 { gain = Int(card.gain); ring = card.to }; return }

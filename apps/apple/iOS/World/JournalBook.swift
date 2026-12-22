@@ -83,6 +83,12 @@ struct PaperPage: View {
     var body: some View {
         if let page = JournalArt.page {
             Image(uiImage: page).interpolation(.none).resizable(capInsets: JournalArt.pageInsets, resizingMode: .tile)
+                .overlay {
+                    Paper.sheet.opacity(0.7)
+                        .padding(JournalArt.pageInsets)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
         } else {
             Palette.bg
         }
@@ -192,7 +198,7 @@ struct JournalBook: View {
         .offset(x: x - Self.tabTuck, y: 120)
         .allowsHitTesting(!front)
         .accessibilityHidden(front)
-        .animation(Motion.fast, value: page)
+        .animation(reduceMotion ? nil : Motion.fast, value: page)
     }
 
     /// A bookmark: the kit's gold tab, upright, at the page's two points a pixel (its file is the kit's 2x part, so

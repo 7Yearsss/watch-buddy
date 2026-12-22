@@ -155,51 +155,60 @@ struct TodayRing: View {
     let icon: String
     let tint: Color
     let progress: Double
-    let value: String
+    let value: String?
     let name: LocalizedStringKey
     let goal: String?
     let word: LocalizedStringKey?
     var wordColor: Color = Paper.soft
     var kept = false
+    var enabled = true
     let open: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var shown = false
 
     var body: some View {
-        Button(action: open) {
-            VStack(spacing: 4) {
-                ZStack {
-                    Circle().stroke(tint.opacity(0.18), lineWidth: 7)
+        if enabled {
+            Button(action: open) { metric }
+                .buttonStyle(PressScale())
+                .accessibilityElement(children: .combine)
+        } else {
+            metric.accessibilityElement(children: .combine)
+        }
+    }
+
+    private var metric: some View {
+        VStack(spacing: 4) {
+            ZStack {
+                if value != nil {
+                    Circle().stroke(tint.opacity(0.2), lineWidth: 3)
                     Circle().trim(from: 0, to: shown ? min(1, max(0, progress)) : 0)
-                        .stroke(tint, style: StrokeStyle(lineWidth: 7, lineCap: .round))
+                        .stroke(tint, style: StrokeStyle(lineWidth: 3, lineCap: .round))
                         .rotationEffect(.degrees(-90))
-                    if kept {
-                        WaxSeal(size: 30).transition(.scale(scale: 1.6).combined(with: .opacity))
-                    } else {
-                        PixelIcon(name: icon, size: 22)
-                    }
                 }
-                .frame(width: 64, height: 64)
-                .padding(.bottom, 4)
-                // the number first and large, then what it is, then how far and how it compares, quieter
-                Text(verbatim: value).font(PixelFont.font(20).monospacedDigit()).lineLimit(1).minimumScaleFactor(0.6)
-                    .contentTransition(.numericText())
-                Text(name).font(.caption.weight(.bold)).foregroundStyle(Paper.soft).lineLimit(1).minimumScaleFactor(0.7)
-                if let goal { Text(verbatim: goal).font(.caption2.weight(.semibold).monospacedDigit()).foregroundStyle(Paper.soft.opacity(0.85)).lineLimit(1).minimumScaleFactor(0.7) }
-                Spacer(minLength: 0)
-                if let word {
-                    Text(word).font(.caption2.weight(.heavy)).foregroundStyle(wordColor).lineLimit(1).minimumScaleFactor(0.7)
-                        .padding(.horizontal, 7).padding(.vertical, 2)
-                        .background(Capsule().fill(wordColor.opacity(0.14)))
-                        .transition(.opacity)
+                if kept {
+                    WaxSeal(size: 20).transition(reduceMotion ? .identity : .opacity)
+                } else {
+                    PixelIcon(name: icon, size: 16)
                 }
             }
-            .padding(.vertical, 10).padding(.horizontal, 4)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            .paperCard(padding: 0)
+            .frame(width: 32, height: 32)
+            .accessibilityHidden(true)
+            Text(name).font(.caption.weight(.bold)).foregroundStyle(Paper.soft).lineLimit(1).minimumScaleFactor(0.7)
+            if let value {
+                Text(verbatim: value).font(.headline.monospacedDigit()).lineLimit(1).minimumScaleFactor(0.75)
+                    .contentTransition(reduceMotion ? .identity : .numericText())
+            } else {
+                Text("无记录").font(.caption.weight(.semibold)).foregroundStyle(Paper.soft)
+                    .lineLimit(1).minimumScaleFactor(0.75)
+            }
+            if let goal { Text(verbatim: goal).font(.caption2.monospacedDigit()).foregroundStyle(Paper.soft).lineLimit(1).minimumScaleFactor(0.75) }
+            if let word {
+                Text(word).font(.caption2.weight(.semibold)).foregroundStyle(wordColor).lineLimit(1).minimumScaleFactor(0.7)
+            }
         }
-        .buttonStyle(PressScale())
-        .accessibilityElement(children: .combine)
+        .padding(.vertical, 7).padding(.horizontal, 4)
+        .frame(maxWidth: .infinity, minHeight: 44, alignment: .top)
+        .contentShape(Rectangle())
         .animation(reduceMotion ? nil : .spring(duration: 0.4, bounce: 0.35), value: kept)
         .sensoryFeedback(.success, trigger: kept) { old, new in !old && new }
         .task { if reduceMotion { shown = true } else { withAnimation(Motion.slow) { shown = true } } }

@@ -2440,13 +2440,14 @@ final class WorldEngine {
             case 1: c.draw(WorldArt.tile("world-nature", 8, 10), b.x - 8 + sx, b.y - 14)
             case 2: c.draw(WorldArt.tile("world-nature", 9, 10), b.x - 8 + sx, b.y - 15)
             case 3:
+                // A ripe crop gets two warm corners on the soil. The cue stays visible without motion.
+                let ripe = CGColor.hex("#fff0ac")
+                c.rect(b.x - 10, b.y - 8, 1, 5, ripe)
+                c.rect(b.x - 10, b.y - 4, 4, 1, ripe)
+                c.rect(b.x + 9, b.y - 8, 1, 5, ripe)
+                c.rect(b.x + 6, b.y - 4, 4, 1, ripe)
                 if let crop = beds[i].crop, let im = WorldArt.sheet("world-i-\(crop)") {
-                    let bob = reduceMotion ? 0 : (sin(t * 3 + b.x) * 0.8).rounded()
-                    c.draw(im, b.x - Double(im.width / 2) + sx, b.y - Double(im.height) - 1 + bob)
-                }
-                if Int(t * 2 + b.x) % 3 == 0 {
-                    c.rect(b.x + 4, b.y - 16, 1, 3, .hex("#fff6c8"))
-                    c.rect(b.x + 3, b.y - 15, 3, 1, .hex("#fff6c8"))
+                    c.draw(im, b.x - Double(im.width / 2) + sx, b.y - Double(im.height) - 2)
                 }
             default:
                 c.rect(b.x - 3, b.y - 5, 2, 1, .hex("#9a5326"))

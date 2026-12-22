@@ -14,6 +14,7 @@ struct BattleScreen: View {
 
     enum Stage: Equatable { case prep, fight, result }
     @State private var stage: Stage
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(model: AppModel, view: PetView, close: @escaping () -> Void) {
         self.model = model
@@ -30,21 +31,23 @@ struct BattleScreen: View {
             switch stage {
             case .prep:
                 BattlePrep(model: model, view: view, boss: boss, close: close) {
-                    withAnimation(Motion.base) { stage = .fight }
+                    move(to: .fight)
                 }
                 .transition(.opacity)
             case .fight:
                 if let replay = view.battle {
-                    BattleReplayView(replay: replay, display: view.display, foe: .wild(id: boss.id, caught: true), startAt: model.fixedScreen == "battle" ? 7 : nil, close: close) {
-                        withAnimation(Motion.base) { stage = .result }
+                    BattleReplayView(replay: replay, display: view.display, foe: .wild(id: "boss-\(replay.opponentType)", caught: true),
+                                     startAt: model.fixedScreen == "battle" ? 7 : nil, petName: view.petName, close: close) {
+                        move(to: .result)
                     }
                     .transition(.opacity)
                 }
             case .result:
                 if let replay = view.battle {
-                    BattleResult(replay: replay, display: view.display, foe: .wild(id: boss.id, caught: true), replayAgain: {
-                        withAnimation(Motion.base) { stage = .fight }
-                    }, close: close, share: view, line: model.account?.plus == true ? { await model.line("battle", key: replay.date) } : nil)
+                    BattleResult(replay: replay, display: view.display, foe: .wild(id: "boss-\(replay.opponentType)", caught: true),
+                                 replayAgain: { move(to: .fight) }, close: close, share: view,
+                                 line: model.account?.plus == true ? { await model.line("battle", key: replay.date) } : nil,
+                                 prepare: { move(to: .prep) }, showsField: false)
                     .transition(.opacity)
                 }
             }
@@ -58,7 +61,7 @@ struct BattleScreen: View {
                 }
                 .task {
                     try? await Task.sleep(for: .seconds(1.5))
-                    if view.battle == nil { withAnimation(Motion.base) { stage = .prep } }
+                    if !Task.isCancelled, view.battle == nil { move(to: .prep) }
                 }
             }
         }
@@ -71,6 +74,10 @@ struct BattleScreen: View {
         }
         .animation(Motion.base, value: model.error)
         .statusBarHidden()
+    }
+
+    private func move(to next: Stage) {
+        withAnimation(reduceMotion ? nil : Motion.base) { stage = next }
     }
 
     /// The boss is its type's own creature (board ㉞, scripts/sprites/adult_forms.py BOSSES).
@@ -95,7 +102,7 @@ struct BattleScreen: View {
                 center: .init(x: 0.5, y: 0.3), startRadius: 20, endRadius: 640
             )
         } else {
-            BattleField(dim: stage == .result, type: boss.type)
+            BattleField(dim: stage == .result, type: view.battle?.opponentType ?? boss.type)
         }
     }
 }
@@ -290,7 +297,7 @@ private struct BattlePrep: View {
                     .offset(x: squaredUp || reduceMotion ? 0 : -160)
                     .opacity(squaredUp ? 1 : 0)
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(view.display.stageName).font(.headline.weight(.heavy))
+                    Text(view.petName ?? view.display.stageName).font(.headline.weight(.heavy))
                     Text(statsLine).font(.footnote.weight(.semibold)).opacity(0.75)
                 }
                 .padding(.bottom, 14)
@@ -712,6 +719,7 @@ struct BattleReplayView: View {
     let foe: PetFigure.Look
     /// Screenshots: stop on this beat instead of playing.
     let startAt: Int?
+    var petName: String? = nil
     let close: () -> Void
     let finished: () -> Void
 
@@ -720,6 +728,8 @@ struct BattleReplayView: View {
     @State private var lunge: Bool? = nil
     @State private var petHit = 0
     @State private var bossHit = 0
+    @State private var petDodge = 0
+    @State private var bossDodge = 0
     /// The numbers in flight. Each one keeps the beat it was born on, so a quick next turn can't rewrite it mid-air.
     @State private var pops: [DamagePop.Item] = []
     @State private var popSerial = 0
@@ -762,6 +772,7 @@ struct BattleReplayView: View {
     }
 
     private var current: Beat? { index >= 0 && index < beats.count ? beats[index] : nil }
+    private var fighterName: String { petName ?? display.stageName }
 
     /// What the week's weakness adds to this fight, in percent (0: none).
     private var weakBonus: Int { replay.weakness?.bonus ?? 0 }
@@ -818,7 +829,7 @@ struct BattleReplayView: View {
                     .offset(x: entered || reduceMotion ? 0 : -geo.size.width * 0.6)
                     .opacity(entered ? 1 : 0)
                     .position(x: geo.size.width * 0.3, y: geo.size.height * 0.66)
-                hpCard(name: display.stageName, value: petHP, lag: petLag, max: replay.maxHp.first ?? 1, color: Paper.good, hits: petHit)
+                hpCard(name: fighterName, value: petHP, lag: petLag, max: replay.maxHp.first ?? 1, color: Paper.good, hits: petHit)
                     .offset(y: cardsIn || reduceMotion ? 0 : 16)
                     .opacity(cardsIn ? 1 : 0)
                     .position(x: geo.size.width * 0.7, y: geo.size.height * 0.77)
@@ -907,6 +918,14 @@ struct BattleReplayView: View {
                             y: attacking ? (boss ? 1 : -1) * (shooting ? -8 : 50) : 0)
                     .scaleEffect(attacking ? (shooting ? 1.1 : 1.06) : 1)
                     .animation(.spring(duration: fast ? 0.18 : 0.3, bounce: 0.25), value: lunge)
+                    .keyframeAnimator(initialValue: CGFloat(0), trigger: boss ? bossDodge : petDodge) { [reduceMotion] content, offset in
+                        content.offset(x: reduceMotion ? 0 : offset * (boss ? 1 : -1), y: reduceMotion ? 0 : offset * 0.22)
+                    } keyframes: { _ in
+                        KeyframeTrack {
+                            CubicKeyframe(22, duration: 0.1)
+                            CubicKeyframe(0, duration: 0.22)
+                        }
+                    }
                     // Knocked back, away from the one who hit it, then it springs back to its spot.
                     .keyframeAnimator(initialValue: CGFloat(0), trigger: hitCount) { [reduceMotion, knock] content, k in
                         content.offset(x: reduceMotion ? 0 : (boss ? 1 : -1) * k * 22 * knock,
@@ -1066,7 +1085,7 @@ struct BattleReplayView: View {
     }
 
     private func describe(_ b: Beat) -> String {
-        let who = b.pet ? display.stageName : replay.opponentName
+        let who = b.pet ? fighterName : replay.opponentName
         if b.dodged { return String(localized: "\(who)用了\(b.skillName)，被闪开了") }
         if b.heal > 0 { return String(localized: "\(who)用了\(b.skillName)，回了 \(b.heal)") }
         if b.damage > 0 { return String(localized: "\(who)用了\(b.skillName) → −\(b.damage)") }
@@ -1156,6 +1175,7 @@ struct BattleReplayView: View {
             popNumber(onBoss: b.pet, b)
             (b.crit || b.kind == "ultimate" || bossKO || petKO ? Sound.crit : Sound.hit).play(volume: b.pet ? 0.6 : 0.45)
         } else if b.dodged {
+            if b.pet { bossDodge += 1 } else { petDodge += 1 }
             popNumber(onBoss: b.pet, b)
             Sound.dodge.play(volume: 0.4)
         } else if b.heal > 0 {
@@ -1352,77 +1372,93 @@ struct BattleResult: View {
     var share: PetView?
     /// Plus: the pet's one line about this fight (written by the server once, kept); nothing shows until it arrives.
     var line: (() async -> String?)?
-    @State private var shown = 0
+    var prepare: (() -> Void)?
+    var showsField = true
     @State private var words: String?
+    @State private var arrived = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         ZStack {
-            BattleField(dim: true, type: foe.bossType).ignoresSafeArea()
-            if replay.won {
+            if showsField { BattleField(dim: true, type: foe.bossType).ignoresSafeArea() }
+            if replay.won && !reduceMotion {
                 Fireworks().ignoresSafeArea()
                 ConfettiBurst().ignoresSafeArea()
             }
 
-            VStack(spacing: 18) {
-                Spacer(minLength: 20)
-                if shown > 0 {
-                    LivePet(look: .init(display), size: 190, mood: replay.won ? .happy : .sleepy)
-                        .transition(.movingParts.boing)
+            GeometryReader { geo in
+                ScrollView {
+                    result
+                        .frame(minHeight: geo.size.height)
                 }
-                Spacer(minLength: 8)
-                Text(replay.won ? "赢了！" : "差一点！")
-                    .font(PixelFont.font(40))
-                    .foregroundStyle(replay.won ? ItemLook.gold : .white)
-                    .shadow(color: Paper.ink, radius: 0, x: 3, y: 3)
-                VStack(spacing: 10) {
-                    if replay.won {
-                        if shown > 1 { row(icon: "Turns", Text("\(Int(replay.turns)) 回合")) }
-                        if shown > 2, let best = bestHit { row(icon: "Explosion", Text("\(best.name) −\(best.damage)")) }
-                    } else {
-                        if shown > 1 { damageRow }
-                    }
-                    if shown > 1, let w = replay.weakness, w.bonus > 0 { row(icon: EchoLook.pixel(w.echo), Text("弱点 +\(w.bonus)%")) }
-                }
-                .padding(.horizontal, 20)
-                if let words {
-                    Text("“\(words)”")
-                        .font(.system(.body, design: .serif).italic())
-                        .multilineTextAlignment(.center)
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 32)
-                        .transition(.opacity.combined(with: .offset(y: 6)))
-                }
-                HStack(spacing: 10) {
-                    if let share, replay.won {
-                        ShareCardButton(view: share, kind: .boss(replay))
-                            .frame(width: 52, height: 52)
-                            .pixelBox(fill: Paper.card, border: Paper.ink, notch: 4)
-                    }
-                    Button(action: replayAgain) {
-                        HStack(spacing: 8) {
-                            PixelIcon(name: "Turns", size: 22)
-                            Text("再看一遍").font(.subheadline.weight(.heavy))
-                        }
-                        .foregroundStyle(Paper.ink)
-                        .frame(maxWidth: .infinity, minHeight: 42)
-                        .pixelBox(fill: Paper.card, border: Paper.ink, notch: 4)
-                    }
-                    .buttonStyle(PressScale())
-                    Button(action: close) { LeatherLabel(text: Text("好")) }
-                        .buttonStyle(PressScale())
-                }
-                .padding(.horizontal, 24)
-                .padding(.bottom, 12)
+                .scrollBounceBehavior(.basedOnSize)
             }
         }
-        .sensoryFeedback(replay.won ? .success : .warning, trigger: shown == 1)
-        .sound(replay.won ? .win : .soft, trigger: shown == 1)
+        .sensoryFeedback(replay.won ? .success : .warning, trigger: arrived)
+        .sound(replay.won ? .win : .soft, trigger: arrived)
         .task {
-            for k in 1...3 {
-                try? await Task.sleep(for: .milliseconds(k == 1 ? 200 : 260))
-                withAnimation(.spring(duration: 0.5, bounce: 0.35)) { shown = k }
+            arrived = true
+            if let text = await line?(), !Task.isCancelled {
+                withAnimation(reduceMotion ? nil : Motion.base) { words = text }
             }
-            if let text = await line?() { withAnimation(Motion.base) { words = text } }
+        }
+    }
+
+    private var result: some View {
+        VStack(spacing: 18) {
+            HStack {
+                Spacer()
+                CloseButton(action: close)
+            }
+            .padding(.horizontal, 20)
+            Spacer(minLength: 0)
+            LivePet(look: .init(display), size: 128, mood: replay.won ? .happy : .sleepy)
+            Spacer(minLength: 0)
+            Text(replay.won ? "赢了！" : "差一点！")
+                .font(PixelFont.font(40))
+                .foregroundStyle(replay.won ? ItemLook.gold : .white)
+                .shadow(color: Paper.ink, radius: 0, x: 3, y: 3)
+            VStack(spacing: 10) {
+                if replay.won {
+                    row(icon: "Turns", Text("\(Int(replay.turns)) 回合"))
+                    if let best = bestHit { row(icon: "Explosion", Text("\(best.name) −\(best.damage)")) }
+                } else if let hp = replay.log.last?.hp.last, let maxHp = replay.maxHp.last, maxHp > 0 {
+                    damageRow(hp: hp, maxHP: maxHp)
+                }
+                if let w = replay.weakness, w.bonus > 0 { row(icon: EchoLook.pixel(w.echo), Text("弱点 +\(w.bonus)%")) }
+            }
+            .padding(.horizontal, 20)
+            if let words {
+                Text("“\(words)”")
+                    .font(.system(.body, design: .serif).italic())
+                    .multilineTextAlignment(.center)
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 32)
+                    .transition(.opacity.combined(with: .offset(y: 6)))
+            }
+            HStack(spacing: 10) {
+                if let share, replay.won {
+                    ShareCardButton(view: share, kind: .boss(replay))
+                        .frame(width: 52, height: 52)
+                        .pixelBox(fill: Paper.card, border: Paper.ink, notch: 4)
+                }
+                Button(action: replayAgain) {
+                    HStack(spacing: 8) {
+                        PixelIcon(name: "Turns", size: 22)
+                        Text("再看一遍").font(.subheadline.weight(.heavy))
+                    }
+                    .foregroundStyle(Paper.ink)
+                    .frame(maxWidth: .infinity, minHeight: 42)
+                    .pixelBox(fill: Paper.card, border: Paper.ink, notch: 4)
+                }
+                .buttonStyle(PressScale())
+                Button(action: prepare ?? close) {
+                    LeatherLabel(text: prepare == nil ? Text("好") : Text("调整战术"))
+                }
+                    .buttonStyle(PressScale())
+            }
+            .padding(.horizontal, 24)
+            .padding(.bottom, 12)
         }
     }
 
@@ -1438,16 +1474,24 @@ struct BattleResult: View {
         .transition(.scale(scale: 0.92).combined(with: .opacity))
     }
 
-    private var damageRow: some View {
-        let dealt = 1 - (replay.log.last?.hp.last ?? 0) / max(1, replay.maxHp.last ?? 1)
+    private func damageRow(hp: Double, maxHP: Double) -> some View {
+        let remaining = min(maxHP, max(0, hp))
         return VStack(alignment: .leading, spacing: 10) {
-            HStack {
+            HStack(spacing: 8) {
                 PetFigure(look: foe, size: 34).scaleEffect(x: -1)
-                Spacer()
-                Text(dealt, format: .percent.precision(.fractionLength(0))).font(PixelFont.font(18)).monospacedDigit()
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(replay.opponentName).font(.subheadline.weight(.heavy))
+                    Text("剩余体力").font(.caption).foregroundStyle(Paper.soft)
+                }
+                Spacer(minLength: 0)
+                Text("\(Int(remaining.rounded()))/\(Int(maxHP.rounded()))")
+                    .font(.headline.monospacedDigit())
             }
-            PixelBar(value: dealt, color: Paper.fire, segments: 20, height: 10)
+            PixelBar(value: remaining / maxHP, color: Paper.fire, segments: 20, height: 10)
+                .accessibilityHidden(true)
         }
+        .accessibilityElement(children: .combine)
         .foregroundStyle(Paper.ink)
         .padding(14)
         .pixelBox(fill: Paper.card, border: Paper.ink, notch: 6)
