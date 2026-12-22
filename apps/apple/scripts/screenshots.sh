@@ -174,6 +174,7 @@ do_phone() {
   # Dark mode, English and larger text on the busiest screen every time.
   for screen in today friends; do shot "$out" zh-Hans dark "$screen"; done
   shot "$out" en light today
+  shot "$out" en light dex
   limit 60 xcrun simctl ui "$udid" content_size accessibility-large || true
   suffix="-largetext" shot "$out" zh-Hans light today
   limit 60 xcrun simctl ui "$udid" content_size large || true

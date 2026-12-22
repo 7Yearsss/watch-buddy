@@ -13,6 +13,7 @@ struct PulselingApp: App {
     var body: some Scene {
         WindowGroup {
             RootView(model: model, check: check)
+                .environment(\.locale, AppLanguage.locale)
                 .onAppear {
                     delegate.onToken = { check.pushToken = $0 }
                     delegate.onOpen = { model.openNotification($0) }

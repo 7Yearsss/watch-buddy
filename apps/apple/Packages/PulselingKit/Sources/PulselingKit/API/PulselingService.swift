@@ -148,7 +148,7 @@ public struct PulselingService: Sendable {
     let client: Client
     let tokens: TokenStore
 
-    public init(serverURL: URL = PulselingServer.production, tokens: TokenStore, languages: [String] = Locale.preferredLanguages) {
+    public init(serverURL: URL = PulselingServer.production, tokens: TokenStore, languages: [String] = Bundle.main.preferredLocalizations.filter { $0 != "Base" } + Locale.preferredLanguages) {
         self.tokens = tokens
         self.client = Client(
             serverURL: serverURL,

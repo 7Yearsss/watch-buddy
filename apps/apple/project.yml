@@ -68,6 +68,7 @@ targets:
       properties:
         # A language the app has no words for (French, German…) falls back to English, not the source Chinese.
         CFBundleDevelopmentRegion: en
+        CFBundleLocalizations: [en, zh-Hans, zh-Hant, ja, ko]
         # XcodeGen writes a fixed "1" otherwise; App Store Connect needs a higher build number every upload.
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleShortVersionString: $(MARKETING_VERSION)
@@ -138,6 +139,7 @@ targets:
       properties:
         # A language the app has no words for (French, German…) falls back to English, not the source Chinese.
         CFBundleDevelopmentRegion: en
+        CFBundleLocalizations: [en, zh-Hans, zh-Hant, ja, ko]
         # XcodeGen writes a fixed "1" otherwise; App Store Connect needs a higher build number every upload.
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleShortVersionString: $(MARKETING_VERSION)

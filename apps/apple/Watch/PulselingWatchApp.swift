@@ -32,6 +32,7 @@ struct PulselingWatchApp: App {
                     .transition(.opacity.combined(with: .scale(scale: 0.92)))
                 }
             }
+            .environment(\.locale, AppLanguage.locale)
             .task { await model.start() }
         }
         .onChange(of: scenePhase) { _, phase in
@@ -97,7 +98,7 @@ final class WatchModel {
         screen = defaults.string(forKey: "screen")
         demo = defaults.bool(forKey: "demo")
         page = ["morning": 1, "wish": 2, "boss": 3, "friends": 4, "squad": 5, "night": 6, "today": 7][defaults.string(forKey: "screen") ?? ""] ?? 0
-        let language = DemoLanguage.current
+        let language = AppLanguage.demoFileSuffix
         if demo,
            let url = Bundle.main.url(forResource: "pet-\(language)", withExtension: "json"),
            let data = try? Data(contentsOf: url),
@@ -332,7 +333,7 @@ final class WatchModel {
     }
 
     /// Same pick as the demo pet (Shared/DemoLanguage.swift), so friends and squad match it in every language.
-    private var language: String { DemoLanguage.current }
+    private var language: String { AppLanguage.demoFileSuffix }
 
     func refreshSteps() async {
         guard !demo, HealthReader.isAvailable, let steps = try? await reader.stepsToday() else { return }

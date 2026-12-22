@@ -173,7 +173,7 @@ final class AppModel {
     }
 
     /// The demo files' language (Shared/Demo/<kind>-<language>.json): the one the app is showing.
-    var language: String { DemoLanguage.current }
+    var language: String { AppLanguage.demoFileSuffix }
 
     func start() async {
         if demo {
