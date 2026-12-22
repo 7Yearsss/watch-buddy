@@ -87,6 +87,7 @@ struct JournalToday: View {
                     ReadinessSummary(score: r.score, grade: r.grade.rawValue, parts: bodyParts, advice: advice) { bodyShown = true }
                 }
                 todo
+                if hasUnread { letters }
                 if let kind = invite {
                     PlusInvite(kind: kind) {
                         Analytics.event("plus_invite_opened", ["kind": kind])
@@ -582,11 +583,11 @@ struct JournalToday: View {
     }
 
     /// What there's something to do about (§3.5), and only then: resting, a heavy body, a wish that isn't steps, an
-    /// unread letter, a need.
+    /// or a care need.
     @ViewBuilder private var todo: some View {
         let otherWish = view.wish.flatMap { $0.kind == "walk" ? nil : $0 }
         let bad = (view.fitness?.weather?.level ?? 0) > 0
-        if view.rest != nil || bad || otherWish != nil || hasUnread || needy {
+        if view.rest != nil || bad || otherWish != nil || needy {
             VStack(alignment: .leading, spacing: 10) {
                 SectionHeader(title: "要做的")
                 if let r = view.rest {
@@ -595,7 +596,6 @@ struct JournalToday: View {
                 }
                 weather
                 if let wish = otherWish { wishCard(kind: wish.kind, target: wish.target, text: wish.text, kept: wish.kept) }
-                if hasUnread { letters }
                 if needy { CareCard(model: model, view: view) { boardShown = true } }
             }
             .transition(.opacity)

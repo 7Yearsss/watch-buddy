@@ -218,7 +218,8 @@ struct DexScreen: View {
         }
         .padding(.vertical, 12)
         .frame(maxWidth: .infinity)
-        .pixelBox(fill: caught ? Palette.type(element).opacity(0.22) : Paper.well.opacity(0.22), border: caught ? Paper.ink : Paper.soft.opacity(0.35), notch: 6)
+        .pixelBox(fill: caught ? Paper.card.mix(with: Palette.type(element), by: 0.2) : Paper.sheet.mix(with: Paper.well, by: 0.35),
+                  border: caught ? Paper.ink : Paper.soft.opacity(0.35), notch: 6)
         // Caught: its name; seen: met; never seen: question marks. Then its stars (and shiny).
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(caught ? Text(name ?? "") : seen ? Text("遇见") : Text(verbatim: "？？？"))
