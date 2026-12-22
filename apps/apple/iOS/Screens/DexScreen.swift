@@ -30,11 +30,11 @@ struct DexScreen: View {
                 if page == 0 { monsters.transition(.opacity) } else { CollectionBook(view: view).transition(.opacity) }
             }
             .padding(16)
-            .animation(Motion.base, value: page)
+            .animation(reduceMotion ? nil : Motion.base, value: page)
         }
         .background(Tone.bg)
         .navigationTitle("图鉴")
-        .onAppear { withAnimation(.smooth(duration: 0.9).delay(0.1)) { filled = true } }
+        .onAppear { withAnimation(reduceMotion ? nil : Motion.slow) { filled = true } }
     }
 
     /// Monsters / collection: two pixel icons in one paper strip; the lit one sits in a raised box.
@@ -42,7 +42,14 @@ struct DexScreen: View {
         HStack(spacing: 6) {
             ForEach([(0, "journal-tab-pet"), (1, "pi-Bag")], id: \.0) { i, icon in
                 Button { page = i } label: {
-                    PixelIcon(name: icon, size: 28, prefix: "")
+                    Label {
+                        (i == 0 ? Text("野怪") : Text("收藏"))
+                            .font(.subheadline.weight(.semibold))
+                            .multilineTextAlignment(.center)
+                    } icon: {
+                        PixelIcon(name: icon, size: 20, prefix: "").accessibilityHidden(true)
+                    }
+                        .padding(.horizontal, 4)
                         .opacity(page == i ? 1 : 0.55)
                         .frame(maxWidth: .infinity, minHeight: 44)
                         .background {
@@ -59,7 +66,7 @@ struct DexScreen: View {
         }
         .padding(4)
         .background(NotchRect(notch: 4).fill(Paper.well.opacity(0.4)))
-        .animation(Motion.pop, value: page)
+        .animation(reduceMotion ? nil : Motion.pop, value: page)
         .sensoryFeedback(.selection, trigger: page)
     }
 
@@ -68,7 +75,12 @@ struct DexScreen: View {
         let captured = view.roster.filter(\.captured).count
         let types = self.types
         let active: String? = only.flatMap { t in types.contains(t) ? t : nil }
-        let shown = active.map { t in view.roster.filter { $0.element == t } } ?? view.roster
+        let shown = Array(view.roster.enumerated()).filter { active == nil || $0.element.element == active }
+        let next = shown.filter {
+            $0.element.seen && !$0.element.captured && (1...2).contains($0.element.hearts ?? 0)
+        }.max {
+            ($0.element.hearts ?? 0) < ($1.element.hearts ?? 0)
+        }
         VStack(alignment: .leading, spacing: 16) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text("\(filled ? captured : 0)").font(PixelFont.font(32)).foregroundStyle(Paper.ink)
@@ -94,23 +106,58 @@ struct DexScreen: View {
                 if types.count > 1 {
                     typeChips(types, active: active)
                 }
+                if let next {
+                    entry(at: next.offset, featured: true)
+                }
                 LazyVGrid(columns: columns, spacing: 12) {
-                    ForEach(shown, id: \.id) { sp in
-                        NavigationLink {
-                            DexDetail(id: sp.id, name: sp.name, element: sp.element, typeName: sp.typeName, stars: sp.rarityStars, seen: sp.seen, caught: sp.captured, shiny: sp.shiny, seenOn: sp.seenOn, caughtOn: sp.caughtOn,
-                                      how: (sp.how ?? nil)?.rawValue, hearts: sp.hearts ?? 0,
-                                      bio: sp.bio, likeItems: sp.likes?.items ?? [], likeSpot: sp.likes?.spot, likeWhen: sp.likes?.when, land: sp.land ?? nil)
-                                .navigationTransition(.zoom(sourceID: sp.id, in: zoom))
-                        } label: {
-                            tile(sp.id, name: sp.name, element: sp.element, stars: sp.rarityStars, seen: sp.seen, caught: sp.captured, shiny: sp.shiny)
-                        }
-                        .buttonStyle(PressScale())
-                        .disabled(!sp.seen)
-                        .matchedTransitionSource(id: sp.id, in: zoom)
-                        .transition(.scale(scale: 0.85).combined(with: .opacity))
+                    ForEach(shown, id: \.element.id) { index, _ in
+                        entry(at: index, featured: false)
                     }
                 }
         }
+    }
+
+    private func entry(at index: Int, featured: Bool) -> some View {
+        let sp = view.roster[index]
+        let source = featured ? "featured-\(sp.id)" : sp.id
+        return NavigationLink {
+            DexDetail(id: sp.id, name: sp.name, element: sp.element, typeName: sp.typeName, stars: sp.rarityStars,
+                      seen: sp.seen, caught: sp.captured, shiny: sp.shiny, seenOn: sp.seenOn, caughtOn: sp.caughtOn,
+                      how: (sp.how ?? nil)?.rawValue, hearts: sp.hearts ?? 0,
+                      bio: sp.bio, likeItems: sp.likes?.items ?? [], likeSpot: sp.likes?.spot,
+                      likeWhen: sp.likes?.when, land: sp.land ?? nil)
+                .navigationTransition(.zoom(sourceID: source, in: zoom))
+        } label: {
+            if featured {
+                HStack(spacing: 12) {
+                    PetFigure(look: .wild(id: sp.id, caught: false), size: 44)
+                        .frame(width: 58, height: 58)
+                        .background(Palette.type(sp.element).opacity(0.15), in: RoundedRectangle(cornerRadius: 7))
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text("快成朋友了").font(.subheadline.weight(.heavy)).foregroundStyle(Paper.ink)
+                        HStack(spacing: 6) {
+                            PixelGlyph(kind: .heart, color: Paper.fire, size: 14).accessibilityHidden(true)
+                            Text("\(sp.hearts ?? 0)/3").font(.caption.weight(.semibold).monospacedDigit())
+                        }
+                        .foregroundStyle(Paper.soft)
+                        .accessibilityLabel(Text("好感"))
+                        .accessibilityValue(Text(verbatim: "\(sp.hearts ?? 0)/3"))
+                    }
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(Paper.soft)
+                        .accessibilityHidden(true)
+                }
+                .padding(9)
+                .background(Paper.card, in: RoundedRectangle(cornerRadius: 8))
+                .accessibilityElement(children: .combine)
+            } else {
+                tile(sp.id, name: sp.name, element: sp.element, stars: sp.rarityStars, seen: sp.seen, caught: sp.captured, shiny: sp.shiny)
+            }
+        }
+        .buttonStyle(PressScale())
+        .disabled(!sp.seen)
+        .matchedTransitionSource(id: source, in: zoom)
     }
 
     /// One dot per element type in its colour, plus "all"; tapping the lit one again shows everyone.
@@ -152,7 +199,7 @@ struct DexScreen: View {
         VStack(spacing: 6) {
             if seen {
                 PetFigure(look: .wild(id: id, caught: caught), size: 68)
-                    .shimmer((caught && stars >= 3) || shiny)
+                    .shimmer(!reduceMotion && ((caught && stars >= 3) || shiny))
                     .overlay(alignment: .topTrailing) {
                         if shiny { PixelGlyph(kind: .star, color: ItemLook.gold, size: 14) }
                     }
@@ -176,9 +223,6 @@ struct DexScreen: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(caught ? Text(name ?? "") : seen ? Text("遇见") : Text(verbatim: "？？？"))
         .accessibilityValue(shiny ? Text("\(stars) 星") + Text(verbatim: ", ") + Text("闪光") : Text("\(stars) 星"))
-        .scrollTransition(.interactive, axis: .vertical) { content, phase in
-            content.opacity(phase.isIdentity ? 1 : 0.5).scaleEffect(phase.isIdentity ? 1 : 0.92)
-        }
     }
 }
 
@@ -239,31 +283,50 @@ struct DexDetail: View {
     }
 
     private var likes: some View {
-        HStack(spacing: 8) {
-            ForEach(likeItems, id: \.self) { item in
-                if let ui = UIImage(named: "world-i-\(item)") {
-                    Image(uiImage: ui).interpolation(.none).resizable().scaledToFit()
-                        .frame(width: 30, height: 30)
-                        .frame(width: 52, height: 52)
-                        .pixelBox(fill: tint.opacity(0.22), notch: 4)
-                        .transition(.scale(scale: 0.6).combined(with: .opacity))
+        VStack(alignment: .leading, spacing: 10) {
+            Text("喜欢").font(.subheadline.weight(.heavy))
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 76), spacing: 8)], spacing: 8) {
+                ForEach(likeItems, id: \.self) { item in
+                    if let ui = UIImage(named: "world-i-\(item)") {
+                        VStack(spacing: 4) {
+                            Image(uiImage: ui).interpolation(.none).resizable().scaledToFit()
+                                .frame(width: 26, height: 26)
+                                .accessibilityHidden(true)
+                            Text(PocketSheet.name(item)).font(.caption.weight(.semibold))
+                                .multilineTextAlignment(.center)
+                        }
+                        .frame(maxWidth: .infinity, minHeight: 58)
+                        .background(Palette.type(element).opacity(0.12), in: RoundedRectangle(cornerRadius: 6))
+                    }
                 }
             }
-            if let spot = likeSpot, let symbol = Self.spotSymbols[spot] { likeChip(symbol) }
-            if let when = likeWhen, let symbol = Self.whenSymbols[when] { likeChip(symbol) }
+            if let spot = likeSpot, let icon = Self.spotSymbols[spot] {
+                Label {
+                    Text(LureSheet.title(spot))
+                } icon: {
+                    PixelIcon(name: icon, size: 19).accessibilityHidden(true)
+                }
+                .font(.subheadline.weight(.semibold))
+            }
+            if let when = likeWhen, let icon = Self.whenSymbols[when], let word = Self.whenNames[when] {
+                Label { Text(word) } icon: { PixelIcon(name: icon, size: 19).accessibilityHidden(true) }
+                    .font(.subheadline.weight(.semibold))
+            }
         }
-        .accessibilityHidden(true)
-    }
-
-    private func likeChip(_ icon: String) -> some View {
-        PixelIcon(name: icon, size: 30)
-            .frame(width: 52, height: 52)
-            .pixelBox(fill: tint.opacity(0.22), notch: 4)
+        .foregroundStyle(Paper.ink)
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Paper.card, in: RoundedRectangle(cornerRadius: 8))
+        .padding(.horizontal, 20)
     }
 
     private static let spotSymbols = ["fire": "Fireball", "pond": "Water", "garden": "Plant", "rock": "Mine"]
     /// "any" has no picture: it comes whenever.
     private static let whenSymbols = ["morning": "Mist", "day": "Sun", "evening": "OrbFire", "night": "Moon"]
+
+    private static let whenNames: [String: LocalizedStringKey] = [
+        "morning": "早上", "day": "白天", "evening": "傍晚", "night": "夜里",
+    ]
 
     private func short(_ d: String) -> String { d.dropFirst(5).replacingOccurrences(of: "-", with: "/") }
 
@@ -303,7 +366,7 @@ struct DexDetail: View {
                     .padding(.top, 4)
                 if !caught, hearts > 0 { heartRow }
                 // Not caught yet: what to set out, where, and when, as pictures; then what to do more of to meet it.
-                if !caught, !likeItems.isEmpty { likes }
+                if !caught, land == nil, !likeItems.isEmpty { likes }
                 if !caught, land == nil {   // a resident is met by boat, not lured
                     PixelIcon(name: lure, size: 36)
                         .frame(width: 64, height: 64)
