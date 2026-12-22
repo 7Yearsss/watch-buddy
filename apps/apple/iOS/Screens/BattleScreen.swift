@@ -900,6 +900,7 @@ struct BattleReplayView: View {
     @ViewBuilder
     private func fighter(boss: Bool) -> some View {
         let attacking = lunge == !boss
+        let movingAttack = attacking && !reduceMotion
         let hitCount = boss ? bossHit : petHit
         let won = bossDown && !boss
         let action: PetFigure.Action = attacking ? .attack : petDown ? .sleepy : won ? .happy : petWasHit ? .hit : .idle
@@ -914,9 +915,9 @@ struct BattleReplayView: View {
             if !(boss && bossDown) {
                 figure
                     // a dash closes in on the other; a shot leans back as it lets go
-                    .offset(x: attacking ? (boss ? -1 : 1) * (shooting ? -14 : 70) : 0,
-                            y: attacking ? (boss ? 1 : -1) * (shooting ? -8 : 50) : 0)
-                    .scaleEffect(attacking ? (shooting ? 1.1 : 1.06) : 1)
+                    .offset(x: movingAttack ? (boss ? -1 : 1) * (shooting ? -14 : 70) : 0,
+                            y: movingAttack ? (boss ? 1 : -1) * (shooting ? -8 : 50) : 0)
+                    .scaleEffect(movingAttack ? (shooting ? 1.1 : 1.06) : 1)
                     .animation(.spring(duration: fast ? 0.18 : 0.3, bounce: 0.25), value: lunge)
                     .keyframeAnimator(initialValue: CGFloat(0), trigger: boss ? bossDodge : petDodge) { [reduceMotion] content, offset in
                         content.offset(x: reduceMotion ? 0 : offset * (boss ? 1 : -1), y: reduceMotion ? 0 : offset * 0.22)
@@ -1099,29 +1100,45 @@ struct BattleReplayView: View {
     // MARK: Playback
 
     private func play() {
-        if let startAt {
+        player?.cancel()
+        let frames = beats
+        if let startAt, !frames.isEmpty {
             entered = true
             cardsIn = true
             // A frozen beat for screenshots.
-            let i = min(startAt, beats.count - 1)
+            let i = min(max(0, startAt), frames.count - 1)
             apply(upTo: i)
             index = i
-            lunge = beats[i].pet
+            lunge = frames[i].pet
             return
         }
         player = Task {
-            try? await Task.sleep(for: .milliseconds(120))
-            withAnimation(.spring(duration: 0.6, bounce: 0.18)) { entered = true }
-            Sound.reveal.play(volume: 0.35)
-            try? await Task.sleep(for: .milliseconds(450))
-            withAnimation(.smooth(duration: 0.3)) { cardsIn = true }
-            try? await Task.sleep(for: .milliseconds(550))
-            for i in beats.indices {
-                if Task.isCancelled { return }
-                await step(i)
+            do {
+                try Task.checkCancellation()
+                guard !frames.isEmpty else {
+                    finished()
+                    return
+                }
+                if reduceMotion {
+                    entered = true
+                    cardsIn = true
+                } else {
+                    try await Task.sleep(for: .milliseconds(120))
+                    withAnimation(.spring(duration: 0.6, bounce: 0.18)) { entered = true }
+                    Sound.reveal.play(volume: 0.35)
+                    try await Task.sleep(for: .milliseconds(450))
+                    withAnimation(.smooth(duration: 0.3)) { cardsIn = true }
+                    try await Task.sleep(for: .milliseconds(550))
+                }
+                for i in frames.indices {
+                    try Task.checkCancellation()
+                    try await step(i)
+                }
+                try await Task.sleep(for: .milliseconds(fast || reduceMotion ? 200 : 430))
+                finished()
+            } catch {
+                // Skipping or closing cancels the current turn, including its queued sounds and effects.
             }
-            try? await Task.sleep(for: .milliseconds(fast ? 400 : 800))
-            if !Task.isCancelled { finished() }
         }
     }
 
@@ -1129,7 +1146,7 @@ struct BattleReplayView: View {
     /// shot flies and the hit lands (its effect and sound, a white flash and knock-back, sparks, the number), the bar drops
     /// and its lag follows.
     /// A heavy blow also jolts and lights the stage and holds the lunge a beat (hit-stop); the finishing blow plays the KO.
-    private func step(_ i: Int) async {
+    private func step(_ i: Int) async throws {
         let b = beats[i]
         let pace = fast ? 0.5 : 1.0
         let bossKO = (b.hp.last ?? 1) <= 0
@@ -1145,13 +1162,13 @@ struct BattleReplayView: View {
             withAnimation(.smooth(duration: 0.3 * pace)) { ultimateBy = b.pet }
             withAnimation(.snappy(duration: 0.28 * pace)) { sweep = b.skillName }
             Sound.reveal.play(volume: 0.5)
-            try? await Task.sleep(for: .seconds(0.55 * pace))
+            try await Task.sleep(for: .seconds(0.55 * pace))
             withAnimation(.snappy(duration: 0.24 * pace)) { sweep = nil }
-            try? await Task.sleep(for: .seconds(0.12 * pace))
+            try await Task.sleep(for: .seconds(0.12 * pace))
         }
         shooting = move.way != .dash
         if strikes, move.way != .onSelf { lunge = b.pet }
-        try? await Task.sleep(for: .seconds((shooting ? 0.12 : 0.22) * pace))
+        try await Task.sleep(for: .seconds((shooting ? 0.12 : 0.22) * pace))
         // the shot flies (or drops) and the hit waits for it to land
         if strikes, let shot = move.shot, move.way == .shoot || move.way == .drop {
             let flight = (move.way == .drop ? 0.34 : 0.3) * pace
@@ -1159,9 +1176,9 @@ struct BattleReplayView: View {
             for lane in 0..<move.count {
                 addFx(.flight(fromPet: b.pet, drop: move.way == .drop, lane: lane - move.count / 2, duration: flight),
                       shot, height: shot.frames == 9 || shot.name == "icespear" ? 64 : 56)
-                if move.count > 1 { try? await Task.sleep(for: .seconds(0.07 * pace)) }
+                if move.count > 1 { try await Task.sleep(for: .seconds(0.07 * pace)) }
             }
-            try? await Task.sleep(for: .seconds(flight))
+            try await Task.sleep(for: .seconds(flight))
         }
         // what blooms: on the target when it lands, on itself for a guard or a rest
         if move.way == .onSelf || b.damage > 0 { move.hitSound?.play(volume: 0.42) }
@@ -1188,48 +1205,45 @@ struct BattleReplayView: View {
         }
         withAnimation(.snappy(duration: 0.3)) { setBars(b) }
         // Hit-stop: the attacker stays in the lunge for a breath (the heavy ones longer), and the flash ends.
-        try? await Task.sleep(for: .seconds(heavy ? 0.12 : 0.06))
+        try await Task.sleep(for: .seconds(heavy ? 0.12 : 0.06))
         struck = nil
         lunge = nil
         if ultimateBy != nil { withAnimation(.smooth(duration: 0.4)) { ultimateBy = nil } }
         withAnimation(.easeOut(duration: 0.6).delay(0.35 * pace)) { petLag = petHP; bossLag = bossHP }
         if bossKO || petKO {
             // The finish keeps full speed even at 2×: it's the one beat worth watching.
-            await knockOut(boss: bossKO)
+            try await knockOut(boss: bossKO)
         } else {
-            try? await Task.sleep(for: .seconds((b.kind == "ultimate" ? 1.3 : 0.95) * pace))
+            try await Task.sleep(for: .seconds((b.kind == "ultimate" ? 1.3 : 0.95) * pace))
         }
     }
 
     /// The KO, in slow motion: a held breath, the fallen one flickers white three times, then goes (the foe bursts
     /// into smoke; the pet slumps grey). If the pet won, it hops twice.
-    private func knockOut(boss: Bool) async {
+    private func knockOut(boss: Bool) async throws {
         falling = boss
-        try? await Task.sleep(for: .seconds(0.4))
-        if !reduceMotion {
-            for _ in 0..<3 {
-                if Task.isCancelled { return }
-                blink = true
-                try? await Task.sleep(for: .seconds(0.06))
-                blink = false
-                try? await Task.sleep(for: .seconds(0.11))
-            }
+        if reduceMotion {
+            if boss { bossDown = true } else { petDown = true }
+            return
         }
-        withAnimation(.smooth(duration: 0.7)) {
+        try await Task.sleep(for: .seconds(0.35))
+        for _ in 0..<3 {
+            blink = true
+            try await Task.sleep(for: .seconds(0.06))
+            blink = false
+            try await Task.sleep(for: .seconds(0.11))
+        }
+        withAnimation(.smooth(duration: 0.5)) {
             if boss { bossDown = true } else { petDown = true }
         }
-        try? await Task.sleep(for: .seconds(0.75))
+        try await Task.sleep(for: .seconds(0.55))
         if boss {
-            // sparkles burst round the winner as it hops
             addFx(.bloom(onPet: true), .sparks, height: 170)
             Sound.star.play(volume: 0.45)
             for _ in 0..<2 {
-                if Task.isCancelled { return }
                 cheer += 1
-                try? await Task.sleep(for: .seconds(0.45))
+                try await Task.sleep(for: .seconds(0.35))
             }
-        } else {
-            try? await Task.sleep(for: .seconds(0.5))
         }
     }
 
