@@ -95,12 +95,13 @@ struct WorldHome: View {
                     if model.friends?.friends.isEmpty == false { picking = true } else { show(.friends) }
                 },
                 onSpot: { lureSpot = LureSpotID(id: $0) },
-                active: visit == nil && stage != .open,  // hidden under the open book: let it rest
+                active: visit == nil && stage != .open && !roomShown,
                 onBoard: { boardShown = true },
                 onTent: { roomShown = true },
                 health: health,
                 landmarks: Dictionary((view.world?.landmarks ?? []).filter(\.built).map { ($0.id.rawValue, model.landmarkLit($0.id.rawValue) || $0.litYesterday) }, uniquingKeysWith: { a, _ in a })
             )
+            .accessibilityHidden(roomShown)
             if let visit {
                 WorldView(
                     look: PetFigure.Look(view.display), goalMet: bloom >= 1,
@@ -279,7 +280,11 @@ struct WorldHome: View {
                 }
             }
             .modifier(Moments(model: model, view: view, active: true))
-            .onAppear { follow(model.tab); if model.showSettings { show(.settings) } }
+            .onAppear {
+                follow(model.tab)
+                if model.showSettings { show(.settings) }
+                if model.demo && model.fixedScreen == "room" { roomShown = true }
+            }
             .onChange(of: model.tab) { _, t in follow(t) }
             .onChange(of: firstDay, initial: true) { _, d in engine?.guide = FirstDay.guide(d) }
             .onChange(of: engine == nil) { _, _ in engine?.guide = FirstDay.guide(firstDay) }

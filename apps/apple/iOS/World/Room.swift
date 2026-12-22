@@ -66,22 +66,6 @@ struct Room: View {
             if editing { tray.transition(.move(edge: .bottom).combined(with: .opacity)) }
             editButton
         }
-        .overlay(alignment: .topLeading) {
-            // The fish it has caught at night (board ㊽), in a tank by the wall; out of the way while moving furniture.
-            if let tank = world?.tank, !tank.isEmpty, !editing {
-                VStack(alignment: .leading, spacing: 3) {
-                    FishTank(fish: tank)
-                    // Its name and how many kinds so far.
-                    Text("鱼缸 \(tank.count)/\(Fish.all.count)")
-                        .font(.caption2.weight(.bold).monospacedDigit())
-                        .foregroundStyle(.white.opacity(0.85))
-                        .accessibilityHidden(true)
-                }
-                    .padding(.top, chrome.top + 10).padding(.leading, 14)
-                    .transition(.opacity)
-                    .allowsHitTesting(false)
-            }
-        }
         .animation(reduceMotion ? nil : Motion.base, value: editing)
         .sheet(isPresented: $shopShown) { RoomShop(world: world, act: act) }
         .sensoryFeedback(.impact(weight: .light), trigger: dropTick)
@@ -100,7 +84,8 @@ struct Room: View {
 
     private var stage: some View {
         GeometryReader { g in
-            let s = max(2, min(g.size.width / RoomPlan.width, g.size.height / RoomPlan.height).rounded(.down))
+            let fit = min(g.size.width / RoomPlan.width, g.size.height / RoomPlan.height)
+            let s = fit >= 1 ? fit.rounded(.down) : fit
             ZStack {
                 // The room is drawn at a whole-pixel scale, so on a tall phone there's room left above and below:
                 // the wall carries on up in shadow and the floor down, instead of black bands.
@@ -182,6 +167,11 @@ struct Room: View {
         return ZStack(alignment: .topLeading) {
             ForEach(RoomPlan.Piece.allCases, id: \.self) { p in piece(p, s) }
             ForEach(pieces) { p in placed(p, s, now) }
+            if let fish = world?.tank, !fish.isEmpty, !editing {
+                FishTank(fish: fish, scale: s)
+                    .position(x: 103 * s, y: 30 * s)
+                    .allowsHitTesting(false)
+            }
             if !away {
                 let z = RoomPlan.bedZone.contains(pet) ? 131 : Double(pet.y)
                 Ellipse().fill(Color.black.opacity(0.16))
@@ -946,6 +936,7 @@ struct RoomOverlay: ViewModifier {
     let kitchen: () -> Void
     let post: () -> Void
     var chrome = EdgeInsets()
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
         content
@@ -954,9 +945,9 @@ struct RoomOverlay: ViewModifier {
                     Room(look: look, away: away, mail: mail, slept: slept, keepsakes: keepsakes, fed: fed, world: world, act: act,
                          onBoard: board, onShelf: shelf, onKitchen: kitchen, onPost: post,
                          onLeave: { shown = false }, chrome: chrome)
-                        .transition(.opacity.combined(with: .scale(scale: 0.97)))
+                        .transition(.opacity)
                 }
             }
-            .animation(Motion.base, value: shown)
+            .animation(reduceMotion ? nil : Motion.base, value: shown)
     }
 }

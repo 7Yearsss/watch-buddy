@@ -90,27 +90,37 @@ struct FishCatchSheet: View {
 /// The room's tank: the fish caught so far, one of each, swimming slowly back and forth.
 struct FishTank: View {
     let fish: [String]
+    let scale: CGFloat
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1 / 30, paused: reduceMotion)) { tl in
+        TimelineView(.animation(minimumInterval: 1 / 24, paused: reduceMotion)) { tl in
             let t = tl.date.timeIntervalSinceReferenceDate
             ZStack {
-                RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Color(red: 0.55, green: 0.8, blue: 0.9).opacity(0.55))
-                RoundedRectangle(cornerRadius: 6, style: .continuous).stroke(Color.white.opacity(0.7), lineWidth: 2)
                 ForEach(Array(fish.enumerated()), id: \.element) { i, f in
                     let phase = Double(i) * 1.7
-                    let x = reduceMotion ? 0 : sin(t * 0.5 + phase) * 26
+                    let swim = reduceMotion ? sin(phase) : sin(t * 0.5 + phase)
+                    let x = (swim * 10).rounded() * scale
                     let dir: CGFloat = reduceMotion || cos(t * 0.5 + phase) >= 0 ? -1 : 1
                     if let ui = Fish.image(f) {
-                        Image(uiImage: ui).interpolation(.none).resizable().frame(width: 22, height: 22)
-                            .scaleEffect(x: dir, y: 1)
-                            .offset(x: x, y: Double(i % 4) * 9 - 13 + (reduceMotion ? 0 : sin(t * 1.3 + phase) * 1.5))
+                        Image(uiImage: ui).interpolation(.none).resizable()
+                            .frame(width: 8 * scale, height: 8 * scale)
+                            .scaleEffect(x: dir)
+                            .offset(x: x, y: (Double(i % 3) * 2 - 4) * scale)
                     }
                 }
             }
+            .frame(width: 32 * scale, height: 18 * scale)
+            .pixelBox(fill: Color(red: 0.49, green: 0.70, blue: 0.74), border: Color(red: 0.31, green: 0.26, blue: 0.19), notch: scale)
+            .overlay(alignment: .bottomLeading) {
+                Text(verbatim: "\(fish.count)/\(Fish.all.count)")
+                    .font(.system(size: 3.5 * scale, weight: .bold, design: .monospaced))
+                    .foregroundStyle(Paper.card)
+                    .padding(.horizontal, scale)
+                    .background(Paper.ink)
+                    .padding(scale)
+            }
         }
-        .frame(width: 86, height: 58)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("鱼缸"))
         .accessibilityValue(Text(verbatim: "\(fish.count)/\(Fish.all.count)"))

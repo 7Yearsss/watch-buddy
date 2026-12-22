@@ -159,13 +159,13 @@ do_phone() {
     echo "Saved $(ls "$out" | wc -l | tr -d ' ') App Store screenshots"
     return
   fi
-  for screen in today today-cake today-hide pet dex friends data settings friends-add friends-gift friends-profile; do shot "$out" zh-Hans light "$screen"; done
+  for screen in today today-cake today-hide room pet dex battle-result friends data settings friends-add friends-gift friends-profile; do shot "$out" zh-Hans light "$screen"; done
   # The rest (onboarding, the morning story, a battle, more dark mode) only with ALLSHOTS: they change less often.
   if [ "${ALLSHOTS:-true}" = "true" ]; then
     shot "$out" zh-Hans light dex-items
     for step in egg health reading hatch name; do suffix="-$step" shot "$out" zh-Hans light onboarding -onboardingStep "$step"; done
     for p in 0 1 2 3 4; do suffix="-$p" shot "$out" zh-Hans light story -storyPage "$p"; done
-    for screen in battle-prep battle-skills battle battle-result friends-spar; do shot "$out" zh-Hans light "$screen"; done
+    for screen in battle-prep battle-skills battle friends-spar; do shot "$out" zh-Hans light "$screen"; done
     suffix="-decor" shot "$out" zh-Hans light today -decor "shell,rainbow-shell,kite-string"
     for screen in pet dex; do shot "$out" zh-Hans dark "$screen"; done
     suffix="-2" shot "$out" zh-Hans dark story -storyPage 2
