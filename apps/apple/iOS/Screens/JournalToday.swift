@@ -540,7 +540,7 @@ struct JournalToday: View {
     /// What there's something to do about (§3.5), and only then: resting, a heavy body, a wish that isn't steps, an
     /// unread letter, a need.
     @ViewBuilder private var todo: some View {
-        let otherWish = view.wish.flatMap { $0.kind == "walk" ? nil : $0 }
+        let otherWish = view.world?.pond?.plan == nil && view.rest == nil ? view.wish.flatMap { $0.kind == "walk" ? nil : $0 } : nil
         let bad = (view.fitness?.weather?.level ?? 0) > 0
         if view.rest != nil || bad || otherWish != nil || hasUnread || needy {
             VStack(alignment: .leading, spacing: 10) {
@@ -744,6 +744,11 @@ struct JournalToday: View {
     }
 
     private var walkTarget: Double? {
+        if let plan = view.world?.pond?.plan {
+            guard plan.kind == "steps", plan.weekdays.contains(PondProgress.weekday(.now)),
+                  view.rest == nil, view.world?.pond?.skip != PondMove.localDay else { return nil }
+            return Double(plan.target)
+        }
         guard let w = view.wish, w.kind == "walk" else { return nil }
         return w.target
     }

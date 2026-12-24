@@ -56,13 +56,17 @@ import UserNotifications
 enum PondReminder {
     static let key = "pond.reminder"
     private static var generation = 0
+    private static let ids = (0..<7).map { "pond.\($0)" }
+
+    static func clear() {
+        generation += 1
+        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ids)
+    }
 
     static func update(_ view: PetView) async {
-        generation += 1
+        clear()
         let token = generation
         let center = UNUserNotificationCenter.current()
-        let ids = (0..<7).map { "pond.\($0)" }
-        center.removePendingNotificationRequests(withIdentifiers: ids)
         guard UserDefaults.standard.bool(forKey: key), view.rest == nil,
               let pond = view.world?.pond, let plan = pond.plan else { return }
         let calendar = Calendar.current

@@ -19,6 +19,22 @@ async function hatched() {
 }
 
 describe("the small world's things", () => {
+  it("shares the pond between devices and rejects stale actions without double credit", async () => {
+    const t = await hatched();
+    const date = t.view.today;
+    const plan = { kind: "walk", minimum: 5, target: 10, weekdays: [1, 3, 5], hour: 12 };
+    const pond = (revision: number, op: string, extra = {}) =>
+      t.act({ action: "pond", command: { date, revision, op, ...extra } });
+    expect((await pond(0, "plan", { plan })).body.world.pond.plan).toEqual(plan);
+    const activity = { choice: "walk", amount: 7 };
+    const replies = await Promise.all([pond(1, "health", activity), pond(1, "manual", activity)]);
+    expect(replies.map(r => r.status).sort()).toEqual([200, 409]);
+    expect((await pond(2, "leaf", { choice: "curl" })).status).toBe(200);
+    const saved = (await t.call("GET", "/v1/game")).body.world.pond;
+    expect(saved).toMatchObject({ revision: 3, leaf: "curl", outings: 1, records: [{ date, amount: 7, short: true }] });
+    expect((await pond(3, "dock", { choice: "reeds" })).status).toBe(409);
+  });
+
   it("digs each of today's mounds once, into the pocket", async () => {
     const t = await hatched();
     const digs = t.view.world.digs as { spot: number; item: string; u: number }[];

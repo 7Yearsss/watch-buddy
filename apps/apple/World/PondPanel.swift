@@ -42,13 +42,24 @@ struct PondPanel: View {
     private var canFinish: Bool { pond.outings >= 3 && pond.rope != nil }
     private var goal: String { pond.deliveries.isMultiple(of: 2) ? "reeds" : "inlet" }
     private var today: String { PondMove.localDay }
-    private var done: Bool { pond.records.contains { $0.date == today } }
+    private var nextVisit: String? {
+        guard let plan = pond.plan, view.rest == nil else { return nil }
+        let calendar = Calendar.current
+        for offset in 1...7 {
+            guard let date = calendar.date(byAdding: .day, value: offset, to: .now),
+                  plan.weekdays.contains(PondProgress.weekday(date)) else { continue }
+            return calendar.weekdaySymbols[calendar.component(.weekday, from: date) - 1] + " " + String(format: "%02d:00", plan.hour)
+        }
+        return nil
+    }
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 14) {
+            VStack(spacing: panelSpacing) {
+                #if os(iOS)
                 Text(pond.boat ?? String(localized: "池塘摆渡"))
-                    .font(.headline)
+                    .font(.title2.bold())
+                #endif
                 PondScene(pond: pond, look: .init(view.display), personality: view.display.personality,
                           course: crossing, sailing: sailing)
                 if !feedback.isEmpty {
@@ -69,7 +80,7 @@ struct PondPanel: View {
             .buttonStyle(.bordered)
             .tint(Color(red: 0.07, green: 0.55, blue: 0.49))
             .padding(.horizontal, 12)
-            .padding(.vertical, 14)
+            .padding(.vertical, panelSpacing)
             .disabled(saving)
             .animation(reduced ? nil : .easeOut(duration: 0.18), value: sailing)
         }
@@ -85,9 +96,18 @@ struct PondPanel: View {
             }
         }
         #if os(iOS)
+        .background(Color(uiColor: .secondarySystemBackground))
         .toolbar {
             ToolbarItem(placement: .cancellationAction) { Button("关闭") { dismiss() } }
         }
+        #endif
+    }
+
+    private var panelSpacing: CGFloat {
+        #if os(watchOS)
+        6
+        #else
+        14
         #endif
     }
 
@@ -111,11 +131,13 @@ struct PondPanel: View {
                     Button("绑树枝 · 见居民，借力横渡一次") { submit("rope", choice: "branch") }
                 }
             } else if pond.dock == nil {
+                #if os(iOS)
                 if canFinish {
                     Text("第三趟 · 带它回家，选一边建码头")
                 } else {
                     Text(pond.rope == "stern" ? "捞到一面小旗！下次带它回家。" : "它在芦苇后面！下次带它回家。")
                 }
+                #endif
             } else {
                 Text(pond.dock == "reeds" ? "芦苇码头" : "宝箱湾码头").font(.headline)
                 Text("已送达 \(pond.deliveries) 次")
@@ -128,9 +150,12 @@ struct PondPanel: View {
             } label: {
                 Text(canFinish ? (pond.dock == nil ? "送它回家" : "接下委托") : "试航")
                     .frame(maxWidth: .infinity)
-            }.buttonStyle(.borderedProminent)
+            }.buttonStyle(.borderedProminent).controlSize(.large)
             if pond.boat == nil {
                 TextField("给小船起名", text: $boatName)
+                    #if os(iOS)
+                    .textFieldStyle(.roundedBorder)
+                    #endif
                 if !boatName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                     Button("写在船上") { submit("boat", choice: boatName) }
                         .disabled(boatName.utf16.count > 24)
@@ -144,14 +169,17 @@ struct PondPanel: View {
             Text("在休息 · 小船会等你")
         } else if let plan = pond.plan {
             let scheduled = plan.weekdays.contains(PondProgress.weekday(.now))
-            Text(PondProgress.activity(plan.kind) + " · " + PondProgress.quantity(plan.target, plan.kind))
-                .font(.headline.monospacedDigit())
             if let record = pond.records.first(where: { $0.date == today }) {
                 Label(record.short ? "短版完成" : "约定完成", systemImage: "checkmark.seal.fill")
-                Text(PondProgress.quantity(record.amount, record.kind))
+                Text(PondProgress.activity(record.kind) + " · " + PondProgress.quantity(record.amount, record.kind))
             } else if pond.skip == today {
                 Button("恢复今天的约定") { submit("resume") }
             } else if scheduled {
+                Text(PondProgress.activity(plan.kind) + " · " + PondProgress.quantity(plan.target, plan.kind))
+                    .font(.headline.monospacedDigit())
+                if plan.minimum < plan.target {
+                    Text("短版 \(PondProgress.quantity(plan.minimum, plan.kind)) 也算一次").font(.footnote)
+                }
                 if let amount = PondProgress.amount(day, kind: plan.kind) {
                     ProgressView(value: min(1, Double(amount) / Double(max(1, plan.target))))
                     Text("已记录 " + PondProgress.quantity(amount, plan.kind))
@@ -162,6 +190,9 @@ struct PondPanel: View {
                 Button("自己记录") { logging = true }
                 Button("今天休息") { submit("skip") }
             } else { Text("今天自由活动") }
+            if let nextVisit {
+                Text("下次 · \(nextVisit) · \(PondProgress.activity(plan.kind))").font(.footnote).foregroundStyle(.secondary)
+            }
             Button("调整约定") { editing = true }
             #if os(iOS)
             if !demo {
@@ -209,7 +240,9 @@ struct PondPanel: View {
                 } else { Text("送错岸啦，再试一次？") }
             }
             Button("重新出发") { crossing = Crossing() }
-        } else if pilot == nil {
+        } else if pilot != nil {
+            Button("接过船桨") { stopPilot() }
+        } else {
             if crossing.grounded { Text("搁浅了，换个方向试试") }
             let drift = crossing.drift(pond)
             Text(drift == 0 ? "水面平静" : drift > 0 ? "水流向右 →" : "← 水流向左")
@@ -227,8 +260,11 @@ struct PondPanel: View {
             if pond.rope == "branch" && !crossing.swung {
                 Button("拉绳横渡") { crossing = crossing.next(crossing.lane == 0 ? 2 : -2, pond: pond) }
             }
-            Button("你来划 · 左岸") { steer("reeds") }
-            Button("你来划 · 右岸") { steer("inlet") }
+            HStack {
+                Button("你来划 · 左岸") { steer("reeds") }
+                Button("你来划 · 右岸") { steer("inlet") }
+            }
+            .font(.footnote.bold())
         }
         Button("回岸边") { stopPilot(); sailing = false; crossing = Crossing() }
     }
@@ -239,9 +275,10 @@ struct PondPanel: View {
     }
 
     private func steer(_ end: String) {
-        crossing = Crossing()
         let boat = pond
-        guard let path = crossing.route(to: end, pond: boat) else { return }
+        let start = crossing.route(to: end, pond: boat) == nil ? Crossing() : crossing
+        guard let path = start.route(to: end, pond: boat) else { return }
+        crossing = start
         pilot = Task { @MainActor in
             for stroke in path {
                 do { try await Task.sleep(for: .milliseconds(reduced ? 90 : 410)) } catch { return }

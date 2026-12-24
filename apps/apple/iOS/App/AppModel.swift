@@ -278,7 +278,11 @@ final class AppModel {
         guard !demo, phase == .ready else { return }
         // Opened offline on the saved copy: the network may be back, so load the game the way a launch does.
         if startedOffline { await start(); return }
-        if let synced = await DaySync.shared.run() { view = synced }
+        if let synced = await DaySync.shared.run() {
+            view = synced
+        } else if let fresh = try? await service.pet() {
+            view = fresh
+        }
         await refreshToday()
         await loadBeacon()
     }
@@ -1009,6 +1013,8 @@ final class AppModel {
             return nil
         }
         if error == nil {
+            PondReminder.clear()
+            UserDefaults.standard.removeObject(forKey: PondReminder.key)
             if let url = Self.cacheURL { try? FileManager.default.removeItem(at: url) }
             view = nil
             account = nil  // the next egg's purchases carry the new account's id, not this one's

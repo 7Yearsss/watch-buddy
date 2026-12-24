@@ -1,6 +1,16 @@
 import SwiftUI
 import PulselingKit
 
+struct PondArt: View {
+    let name: String
+    var body: some View {
+        if let sheet = WorldArt.sheet(name) {
+            Image(decorative: sheet, scale: 1)
+                .interpolation(.none).resizable().scaledToFit()
+        }
+    }
+}
+
 /// Rows run from the near shore to the far shore. Lanes 0 and 2 have landings.
 struct Crossing: Equatable {
     var lane = 1
@@ -83,7 +93,7 @@ struct PondScene: View {
             let h = geo.size.height
             let unit = min(w, h)
             let x = w * (0.22 + 0.28 * CGFloat(course.lane))
-            let y = h * (0.81 - 0.153 * CGFloat(course.row))
+            let y = h * (0.81 - 0.134 * CGFloat(course.row))
             ZStack {
                 Canvas { context, size in
                     let dx = size.width / 96, dy = size.height / 72
@@ -97,15 +107,16 @@ struct PondScene: View {
                         block((i * 43) % 95, 9 + (i * 31) % 54, 2 + i % 4, 1, .white.opacity(i % 3 == 0 ? 0.45 : 0.2))
                     }
                     for i in 0..<24 {
-                        let edge = 5 + (i*7 % 5)
+                        let edge = [7,8,8,7,6,6,5,5,6,7,8,8][i % 12]
                         for shore in [0, 72-edge] {
                             block(i*4, shore, 4, edge, Color(red: 0.49, green: 0.31, blue: 0.21))
-                            block(i*4, shore == 0 ? 0 : shore+2, 4, edge-2, dark ? .teal : Color(red: 0.58, green: 0.76, blue: 0.28))
+                            block(i*4, shore == 0 ? 0 : shore+2, 4, edge-2, dark ? Color(red: 0.16, green: 0.38, blue: 0.27) : Color(red: 0.58, green: 0.76, blue: 0.28))
+                            block(i*4, shore == 0 ? edge-3 : shore+2, 4, 1, .yellow.opacity(0.38))
                         }
                     }
                     for lane in 0...2 {
                         for row in 0...4 {
-                            let px = [21,48,75][lane], py = 58 - row*11
+                            let px = [21,48,75][lane], py = 58 - row*10
                             if lane == 1 && (row == 2 || row == 4) {
                                 block(px-5, py-1, 10, 3, .brown)
                                 block(px-3, py-3, 6, 3, .gray)
@@ -123,23 +134,23 @@ struct PondScene: View {
                         }
                     }
                 }
-                Image("world-lily").interpolation(.none).resizable().scaledToFit()
+                PondArt(name: "world-lily")
                     .frame(width: unit * 0.16).position(x: w*0.09, y: h*0.37)
-                Image("world-lily").interpolation(.none).resizable().scaledToFit()
+                PondArt(name: "world-lily")
                     .frame(width: unit * 0.11).position(x: w*0.91, y: h*0.69)
                 PetFigure(look: .wild(id: "leafcat", caught: true), size: unit * 0.21, action: pond.rope == "branch" ? .happy : .idle)
                     .position(x: w*0.22, y: h*0.12)
-                Image(pond.rope == "stern" ? "world-i-star" : "world-i-crate")
-                    .interpolation(.none).resizable().scaledToFit().frame(width: unit * 0.14)
+                PondArt(name: pond.rope == "stern" ? "world-i-star" : "world-i-crate")
+                    .frame(width: unit * 0.14)
                     .position(x: w*0.78, y: h*0.12)
                 ZStack {
                     if pond.leaf != nil {
-                        Image("world-boat").interpolation(.none).resizable().scaledToFit()
+                        PondArt(name: "world-boat")
                             .frame(width: unit * (pond.leaf == "wide" ? 0.34 : 0.26))
                             .offset(y: unit*0.042)
                     }
-                    PetFigure(look: look, size: unit * 0.235, action: action)
-                        .offset(y: -unit*0.055)
+                    PetFigure(look: look, size: unit * 0.26, action: action)
+                        .offset(y: -unit*0.042)
                     if pond.rope == "stern" {
                         Image(systemName: "flag.fill").foregroundStyle(.orange)
                             .offset(x: unit*0.13, y: -unit*0.085)
@@ -150,7 +161,11 @@ struct PondScene: View {
                 .animation(reduced ? nil : .spring(duration: 0.35, bounce: 0.16), value: course)
             }
         }
+        #if os(watchOS)
+        .aspectRatio(2.05, contentMode: .fit)
+        #else
         .aspectRatio(1.38, contentMode: .fit)
+        #endif
         .clipShape(RoundedRectangle(cornerRadius: 16))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("左岸是居民，右岸有宝箱，中间有浅滩"))

@@ -541,7 +541,7 @@ struct WorldHome: View {
             } else if !roomShown && stage == .shut && !talkShown && (view.world?.pond != nil || model.demo) {
                 Button { pondShown = true } label: {
                     HStack {
-                        Image("world-boat").interpolation(.none).resizable().scaledToFit().frame(width: 32)
+                        PondArt(name: "world-boat").frame(width: 32)
                         Text(view.rest != nil ? String(localized: "去池塘看看") : PondProgress.title(view.world?.pond))
                             .font(.subheadline.bold()).lineLimit(1).minimumScaleFactor(0.8)
                     }
