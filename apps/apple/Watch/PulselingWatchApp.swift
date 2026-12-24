@@ -26,7 +26,7 @@ struct PulselingWatchApp: App {
             }
             .overlay {
                 if let cheer = model.cheer {
-                    WorkoutCheer(info: cheer, look: .pet(starter: model.glance.starter, stage: model.glance.stage, variant: model.glance.variant, shiny: false)) {
+                    WorkoutCheer(info: cheer, look: .pet(starter: model.glance.starter, stage: model.glance.stage, variant: model.glance.variant, shiny: false), pondTitle: model.pondTitle) {
                         withAnimation(.smooth) { model.cheer = nil }
                     }
                     .transition(.opacity.combined(with: .scale(scale: 0.92)))
@@ -63,6 +63,10 @@ final class WatchModel {
     var page: Int
     /// A workout just ended: the pet cheers once.
     var cheer: WorkoutCheer.Info?
+    var pondTitle: String? {
+        guard let pond = view?.world?.pond, pond.records.contains(where: { $0.date == PondMove.localDay }) else { return nil }
+        return PondProgress.title(pond)
+    }
     /// Friends to spar with (GET /v1/friends).
     var friends: FriendsView?
     /// The squad and this week's big boss (GET /v1/squad).

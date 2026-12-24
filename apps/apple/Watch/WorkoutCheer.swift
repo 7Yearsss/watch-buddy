@@ -100,6 +100,7 @@ struct WorkoutCheer: View {
 
     let info: Info
     let look: PetFigure.Look
+    let pondTitle: String?
     let done: () -> Void
     @State private var shown = false
 
@@ -109,7 +110,7 @@ struct WorkoutCheer: View {
             CheerBurst(look: look)
             VStack(spacing: 2) {
                 Spacer()
-                Text(info.title).font(.headline.weight(.heavy))
+                Text(pondTitle ?? info.title).font(.headline.weight(.heavy)).lineLimit(1).minimumScaleFactor(0.75)
                 Text("\(info.minutes) 分钟").font(.footnote.weight(.semibold).monospacedDigit()).opacity(0.8)
             }
             .padding(.bottom, 6)

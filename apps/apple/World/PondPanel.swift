@@ -218,6 +218,16 @@ struct PondPanel: View {
     @ViewBuilder private var history: some View {
         if !pond.records.isEmpty {
             Divider()
+            let start = Calendar.current.date(byAdding: .day, value: 1 - PondProgress.weekday(.now), to: .now) ?? .now
+            let monday = PondMove.dateKey(start)
+            let week = pond.records.filter { $0.date >= monday && $0.date <= today }
+            let shortCount = week.filter { $0.short }.count
+            let manualCount = week.filter { $0.source == "manual" }.count
+            Text("本周 · 完整 \(week.count - shortCount) 次 · 短版 \(shortCount) 次")
+                .font(.subheadline.bold())
+            if manualCount > 0 {
+                Text("其中自己记录 \(manualCount) 次").font(.caption).foregroundStyle(.secondary)
+            }
             Text("一起出门 \(pond.outings) 次").font(.headline)
             ForEach(pond.records.prefix(7), id: \.date) { r in
                 VStack(spacing: 3) {
@@ -230,6 +240,9 @@ struct PondPanel: View {
     }
 
     @ViewBuilder private var controls: some View {
+        if pond.dock != nil && crossing.destination == nil {
+            Text(goal == "reeds" ? "小家伙要去左岸" : "包裹要送到右岸").font(.subheadline.bold())
+        }
         if let end = crossing.destination {
             Text(end == "reeds" ? "抵达左岸 · 芦苇丛" : "抵达右岸 · 宝箱湾")
             if canFinish && pond.dock == nil {

@@ -72,6 +72,14 @@ struct PondScene: View {
     @Environment(\.accessibilityReduceMotion) private var reduced
     @Environment(\.colorScheme) private var scheme
 
+    private var passenger: Bool {
+        sailing && pond.rope != nil && pond.outings >= 3 && pond.deliveries.isMultiple(of: 2)
+    }
+
+    private var cargo: Bool {
+        sailing && pond.dock != nil && !pond.deliveries.isMultiple(of: 2)
+    }
+
     private var action: PetFigure.Action {
         if course.grounded { return .hit }
         if course.destination != nil { return .happy }
@@ -138,19 +146,30 @@ struct PondScene: View {
                     .frame(width: unit * 0.16).position(x: w*0.09, y: h*0.37)
                 PondArt(name: "world-lily")
                     .frame(width: unit * 0.11).position(x: w*0.91, y: h*0.69)
-                PetFigure(look: .wild(id: "leafcat", caught: true), size: unit * 0.21, action: pond.rope == "branch" ? .happy : .idle)
-                    .position(x: w*0.22, y: h*0.12)
-                PondArt(name: pond.rope == "stern" ? "world-i-star" : "world-i-crate")
-                    .frame(width: unit * 0.14)
-                    .position(x: w*0.78, y: h*0.12)
+                if !passenger {
+                    PetFigure(look: .wild(id: "leafcat", caught: true), size: unit * 0.21, action: pond.rope == "branch" ? .happy : .idle)
+                        .position(x: w*0.22, y: h*0.12)
+                }
+                if !cargo {
+                    PondArt(name: pond.rope == "stern" ? "world-i-star" : "world-i-crate")
+                        .frame(width: unit * 0.14)
+                        .position(x: w*0.78, y: h*0.12)
+                }
                 ZStack {
                     if pond.leaf != nil {
                         PondArt(name: "world-boat")
-                            .frame(width: unit * (pond.leaf == "wide" ? 0.34 : 0.26))
+                            .frame(width: unit * (pond.leaf == "wide" ? 0.36 : 0.31))
                             .offset(y: unit*0.042)
                     }
                     PetFigure(look: look, size: unit * 0.26, action: action)
-                        .offset(y: -unit*0.042)
+                        .offset(x: passenger || cargo ? -unit*0.066 : 0, y: -unit*0.042)
+                    if passenger {
+                        PetFigure(look: .wild(id: "leafcat", caught: true), size: unit * 0.19, action: course.destination == nil ? .idle : .happy)
+                            .offset(x: unit*0.073, y: -unit*0.035)
+                    } else if cargo {
+                        PondArt(name: "world-i-crate").frame(width: unit*0.11)
+                            .offset(x: unit*0.076, y: -unit*0.02)
+                    }
                     if pond.rope == "stern" {
                         Image(systemName: "flag.fill").foregroundStyle(.orange)
                             .offset(x: unit*0.13, y: -unit*0.085)
@@ -168,7 +187,7 @@ struct PondScene: View {
         #endif
         .clipShape(RoundedRectangle(cornerRadius: 16))
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text("左岸是居民，右岸有宝箱，中间有浅滩"))
+        .accessibilityLabel(Text(passenger ? "载着小家伙，中间有浅滩" : cargo ? "载着包裹，中间有浅滩" : "左岸是居民，右岸有宝箱，中间有浅滩"))
         .accessibilityValue(Text("第 \(course.row + 1) 排，第 \(course.lane + 1) 道"))
     }
 }

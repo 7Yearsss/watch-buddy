@@ -25,12 +25,14 @@ public struct PondMove: Encodable, Equatable, Sendable {
         self.plan = plan
     }
 
-    public static var localDay: String {
+    public static var localDay: String { dateKey(.now) }
+
+    public static func dateKey(_ date: Date) -> String {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.calendar = Calendar(identifier: .gregorian)
         formatter.dateFormat = "yyyy-MM-dd"
-        return formatter.string(from: Date())
+        return formatter.string(from: date)
     }
 }
 public typealias DayResponse = Components.Schemas.DayResponse
