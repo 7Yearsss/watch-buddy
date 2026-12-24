@@ -232,7 +232,7 @@ struct WatchBossPage: View {
                     .foregroundStyle(b.crit ? Color(red: 1, green: 0.85, blue: 0.35) : .white)
                     .id(beat)
                     .transition(.asymmetric(insertion: .scale(scale: 0.5).combined(with: .opacity), removal: .move(edge: .top).combined(with: .opacity)))
-                    .position(x: b.pet ? 128 : 54, y: b.pet ? 34 : 82)
+                    .position(x: b.targetPet ? 54 : 128, y: b.targetPet ? 82 : 34)
             }
             // A hit lands: the whole screen flashes for an instant (gold on a crit, cold when the pet is hit).
             flashTint
@@ -265,6 +265,7 @@ struct WatchBossPage: View {
     /// Winding up the pet stands ready; in the fight it attacks on its own beats and flinches on the boss's.
     private var petAction: PetFigure.Action {
         guard stage == .fight, let b = beats[safe: beat] else { return .idle }
+        if b.support { return b.pet ? .happy : .idle }
         if b.pet { return .attack }
         return b.dodged ? .idle : .hit
     }
@@ -346,14 +347,21 @@ struct WatchBossPage: View {
         let dodged: Bool
         let hp: [Double]
         let skill: String
-        var label: String { dodged ? String(localized: "闪开了") : "-\(damage)" }
+        let heal: Int
+        var support: Bool { !dodged && damage == 0 }
+        var targetPet: Bool { support ? pet : !pet }
+        var label: String {
+            if dodged { return String(localized: "闪开了") }
+            if heal > 0 && support { return "+\(heal)" }
+            return support ? String(localized: "防守") : "-\(damage)"
+        }
     }
 
     /// The pet's best hit, the boss's best hit and the last blow, in fight order.
     private var beats: [Moment] {
         guard let b = shown.battle else { return [] }
         let all = b.log.enumerated().map { i, e in
-            (i, Moment(pet: e.side.rawValue == "pet", damage: Int(e.damage.rounded()), crit: e.crit, dodged: e.dodged, hp: e.hp, skill: e.skill))
+            (i, Moment(pet: e.side.rawValue == "pet", damage: Int(e.damage.rounded()), crit: e.crit, dodged: e.dodged, hp: e.hp, skill: e.skill, heal: Int(e.heal.rounded())))
         }
         let best = all.filter { $0.1.pet }.max { $0.1.damage < $1.1.damage }?.0
         let worst = all.filter { !$0.1.pet }.max { $0.1.damage < $1.1.damage }?.0
@@ -393,20 +401,22 @@ struct WatchBossPage: View {
         try? await Task.sleep(for: .milliseconds(500))
         let maxHp = shown.battle?.maxHp ?? [1, 1]
         for (i, m) in beats.enumerated() {
+            guard !Task.isCancelled else { return }
             effects.removeAll()
             // the move's own effect: a shot flies first (or drops), and the hit waits for it
             let move = MoveFx.of(m.skill)
-            let from = m.pet ? Self.petSpot : Self.bossSpot, at = m.pet ? Self.bossSpot : Self.petSpot
+            let from = m.pet ? Self.petSpot : Self.bossSpot, at = m.targetPet ? Self.petSpot : Self.bossSpot
             if let shot = move.shot, move.way == .shoot || move.way == .drop, !reduceMotion {
                 addEffect(.init(id: 0, sheet: shot, from: move.way == .drop ? CGPoint(x: at.x, y: -20) : from, to: at, height: 26))
                 try? await Task.sleep(for: .milliseconds(250))
             }
+            guard !Task.isCancelled else { return }
             if let bloom = move.hit, !m.dodged {
                 addEffect(.init(id: 0, sheet: bloom, from: at, height: move.big ? 72 : 58))
             }
-            struck = m.dodged ? nil : m.pet
+            struck = m.dodged || m.support ? nil : m.pet
             withAnimation(.spring(duration: 0.35, bounce: 0.3)) { beat = i }
-            if m.dodged {
+            if m.dodged || m.support {
                 WKInterfaceDevice.current().play(.click)
             } else if m.pet {
                 bossHit += 1
@@ -425,6 +435,7 @@ struct WatchBossPage: View {
             struck = nil
             try? await Task.sleep(for: .seconds(1.1))
         }
+        guard !Task.isCancelled else { return }
         effects.removeAll()
         let won = shown.battle?.won ?? false
         withAnimation(.spring(duration: 0.5, bounce: 0.3)) { stage = .result }

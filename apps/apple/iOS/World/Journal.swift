@@ -17,6 +17,7 @@ struct WorldHome: View {
     /// The morning whose "grew stronger" the island has already played.
     @AppStorage("grewSeen") private var grewSeen = ""
     @State private var stage: JournalStage.Stage = .shut
+    @State private var pondShown = false
     /// The little book in the corner, where the book rises from and goes back to.
     @State private var corner: CGRect = .zero
     @State private var lift: CGFloat = 0
@@ -87,7 +88,7 @@ struct WorldHome: View {
                     if deed == .bathe { firstDay = FirstDay.mark(firstDay, .bathe) }
                     Task { await model.world(deed) }
                 },
-                onEngine: { engine = $0 },
+                onEngine: { engine = $0; $0.pondLanding = view.world?.pond?.dock },
                 onSign: { if model.friends?.friends.isEmpty == false { picking = true } else { show(.friends) } },
                 onSpot: { lureSpot = LureSpotID(id: $0) },
                 active: visit == nil && stage != .open,  // hidden under the open book: let it rest
@@ -139,7 +140,16 @@ struct WorldHome: View {
         .overlay(alignment: .bottomTrailing) { if visit == nil { waterButton } }
         .overlay(alignment: .bottom) { if visit == nil { talkButton } }
         .overlay(alignment: .bottom) { if visit == nil { askCard } }
-        .task(id: view.world?.board?.pick?.id) { await offerPick() }
+        .onChange(of: view.world?.pond?.dock) { _, landing in engine?.pondLanding = landing }
+        .task(id: view.world?.board?.pick?.id) {
+            if model.demo && model.fixedScreen == "pond" { pondShown = true }
+            if view.world?.pond == nil && !model.demo { await offerPick() }
+        }
+        .sheet(isPresented: $pondShown) {
+            NavigationStack {
+                PondPanel(view: model.view ?? view, day: model.todayRow, demo: model.demo, send: model.sendPond)
+            }
+        }
         .sheet(isPresented: $talkShown) {
             TalkSheet(model: model, view: model.view ?? view)
         }
@@ -528,6 +538,17 @@ struct WorldHome: View {
             if let ask, !roomShown, stage == .shut {
                 AskCard(ask: ask, busy: askBusy, yes: { Task { await doAsk(ask) } }, no: { dropAsk() })
                     .transition(.move(edge: .bottom).combined(with: .opacity).combined(with: .scale(scale: 0.9, anchor: .bottom)))
+            } else if !roomShown && stage == .shut && !talkShown && (view.world?.pond != nil || model.demo) {
+                Button { pondShown = true } label: {
+                    HStack {
+                        Image("world-boat").interpolation(.none).resizable().scaledToFit().frame(width: 32)
+                        Text(view.rest != nil ? String(localized: "去池塘看看") : PondProgress.title(view.world?.pond))
+                            .font(.subheadline.bold()).lineLimit(1).minimumScaleFactor(0.8)
+                    }
+                    .foregroundStyle(Paper.ink).padding(.horizontal, 14).frame(minHeight: 44)
+                    .background(Paper.card, in: Capsule())
+                    .overlay(Capsule().strokeBorder(ChipPaper.rim, lineWidth: 2))
+                }.buttonStyle(PressScale()).padding(.horizontal)
             }
         }
         .padding(.bottom, 76)

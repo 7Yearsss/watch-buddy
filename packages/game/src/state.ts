@@ -92,7 +92,8 @@ import { CHALLENGE_GROWTH, CHALLENGE_ITEMS, stepChallenge, type Challenge } from
 import { badges } from "./badges";
 import { landmarkOf, LANDMARKS, LANDMARK_BEANS, lit as landmarkLit, vaneGain, VANE_BEANS } from "./landmarks";
 import { checkMilestones, FREEZE_MAX, FREEZE_PRICE, seedMilestones, type Milestone } from "./streak";
-import { restDay, restingOn, restTouches, type Rest } from "./rest";
+import { restingOn, restTouches, type Rest } from "./rest";
+import { newPond, settlePond, updatePond, type Pond, type PondCommand } from "./pond";
 import { beaconDay, snowDay } from "./season";
 import { plusMonth } from "./plus";
 import { fits, furnitureOf, FURNITURE_EACH_MAX, roomCare, roomSlots, STARTER_ROOM } from "./room";
@@ -420,6 +421,7 @@ export function liveDay(prev: GameState, input: DayInput): GameState {
   if (s.partner) s.partner = processDay(s.partner, day, s.history, { active: true }, E()).pet;
   const step = stepChallenge(s.challenge, day, s.history);
   s.challenge = step.challenge;
+  if (s.world.pond && !restingOn(s, date)) settlePond(s.world.pond, day);
   s.history.push(day);
   shakeFruit(s, day, addDays(date, 1));
   s.pendingLine = null;
@@ -522,7 +524,7 @@ export function liveDay(prev: GameState, input: DayInput): GameState {
   // A low-readiness morning (engine fitness.ts): resting that day earns the workout beans too.
   const ready = readiness(s.history.filter((d) => d.date < date));
   s.world.beans += dayBeans(day, usualSleep(s.history, date), !!ready && ready.score < REST_BELOW);
-  restDay(s);
+
   closeGuideWeeks(s, date);
   vo2Record(s, day.vo2Max);
   landmarkDay(s, day);
@@ -1129,7 +1131,8 @@ export const TOGETHER_GROWTH = 10;
 export function claimTogether(prev: GameState, key: string, friendName: Parameters<typeof raw>[0]): GameState {
   if (prev.togetherClaims.includes(key)) return prev;
   const s: GameState = structuredClone(prev);
-  s.togetherClaims = [key, ...s.togetherClaims].slice(0, 60);
+  const earliest = addDays(weekStart(s.today), -7);
+  s.togetherClaims = [key, ...s.togetherClaims.filter(k => k.slice(-10) >= earliest)];
   s.collection[TOGETHER_ITEM] = (s.collection[TOGETHER_ITEM] ?? 0) + 1;
   addGrowth(s, TOGETHER_GROWTH);
   s.feed.unshift({ date: s.today, text: msg("feed.together", { name: raw(friendName) }), kind: "info" });
@@ -1323,6 +1326,7 @@ export function migrate(s: GameState): GameState {
 // ───── the small world's things (docs/design/14, "捡和摆", "菜园") ─────
 
 export interface WorldState {
+  pond?: Pond;
   /** Item id → how many. */
   pocket: Record<string, number>;
   /** Things put down in the world, in world pixels. */
@@ -1649,8 +1653,9 @@ export type WorldAction =
   | { action: "bathe" }
   | { action: "drink" }
   | { action: "go"; kind: "work" | "study"; id: string; hours: number; todaySteps: number; lunch?: string | null }
-  | { action: "recall"; todaySteps: number }
-  | { action: "claim"; todaySteps: number }
+  | { action: "pond"; command: PondCommand }
+  | { action: "recall"; todaySteps: number; shiftSteps?: number }
+  | { action: "claim"; todaySteps: number; shiftSteps?: number }
   | { action: "travel"; dest: string; todaySteps: number }
   | { action: "mail"; todaySteps: number }
   | { action: "home" }
@@ -1672,6 +1677,14 @@ export function worldAct(prev: GameState, a: WorldAction, now = Date.now()): Gam
   };
   const give = (item: string) => void (w.pocket[item] = (w.pocket[item] ?? 0) + 1);
   switch (a.action) {
+    case "pond": {
+      const pond = w.pond ??= newPond();
+      // Yesterday's sleep may still be settling after today's workout.
+      const date = a.command.date;
+      if (date !== s.today && date !== addDays(s.today, 1)) throw new WorldRefusal("pond_stale");
+      if (!updatePond(pond, a.command, date, !!s.rest)) throw new WorldRefusal("pond_changed");
+      break;
+    }
     case "dig": {
       const spot = digSpots(s).find((d) => d.i === a.spot);
       if (!spot || spot.dug) throw new WorldRefusal("nothing_there");
@@ -1782,7 +1795,7 @@ export function worldAct(prev: GameState, a: WorldAction, now = Date.now()): Gam
           if (a.lunch && !w.outing) take(a.lunch);
           goOut(s, now, a.kind, a.id, a.hours, a.todaySteps, a.lunch ?? null);
         }
-        else comeHome(s, now, a.todaySteps, a.action === "recall");
+        else comeHome(s, now, a.todaySteps, a.action === "recall", a.shiftSteps);
       } catch (e) {
         if (e instanceof OutingRefusal) throw new WorldRefusal(e.code);
         throw e;

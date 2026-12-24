@@ -299,7 +299,7 @@ struct OutingSheet: View {
             Group {
                 if confirmRecall {
                     VStack(alignment: .leading, spacing: 12) {
-                        Text(kind == "work" ? "只拿到已经干满的小时，没有加班费。" : "这节课白上了，今天还能再上一节。")
+                        Text(kind == "work" ? "只结算出门后走的步数，拿不到到期的 4 颗豆。" : "这节课白上了，今天还能再上一节。")
                             .font(.subheadline)
                             .foregroundStyle(Paper.soft)
                             .fixedSize(horizontal: false, vertical: true)

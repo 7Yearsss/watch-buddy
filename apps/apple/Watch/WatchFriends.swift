@@ -75,7 +75,7 @@ struct WatchFriendsPage: View {
                     .sensoryFeedback(.success, trigger: friend.togetherClaimed) { _, claimed in claimed }
                     .swipeActions(edge: .trailing) {
                         // This week's walk together closed: take it (the ring turns to a check).
-                        if friend.togetherSteps >= friend.togetherGoal && !friend.togetherClaimed {
+                        if friend.previousReward == true || (friend.togetherSteps >= friend.togetherGoal && !friend.togetherClaimed) {
                             Button { Task { await model.claimTogether(friend.id) } } label: { Image(systemName: "figure.walk") }
                                 .tint(.yellow)
                         }
@@ -268,12 +268,19 @@ struct WatchFight: View {
         let crit: Bool
         let dodged: Bool
         let hp: [Double]
-        var label: String { dodged ? String(localized: "闪开了") : "-\(damage)" }
+        let heal: Int
+        var support: Bool { !dodged && damage == 0 }
+        var targetPet: Bool { support ? pet : !pet }
+        var label: String {
+            if dodged { return String(localized: "闪开了") }
+            if heal > 0 && support { return "+\(heal)" }
+            return support ? String(localized: "防守") : "-\(damage)"
+        }
     }
 
     private var beats: [Moment] {
         let all = replay.log.enumerated().map { i, e in
-            (i, Moment(pet: e.side.rawValue == "pet", damage: Int(e.damage.rounded()), crit: e.crit, dodged: e.dodged, hp: e.hp))
+            (i, Moment(pet: e.side.rawValue == "pet", damage: Int(e.damage.rounded()), crit: e.crit, dodged: e.dodged, hp: e.hp, heal: Int(e.heal.rounded())))
         }
         let best = all.filter { $0.1.pet }.max { $0.1.damage < $1.1.damage }?.0
         let worst = all.filter { !$0.1.pet }.max { $0.1.damage < $1.1.damage }?.0
@@ -305,7 +312,7 @@ struct WatchFight: View {
                     .foregroundStyle(b.crit ? Color(red: 1, green: 0.85, blue: 0.35) : .white)
                     .id(beat)
                     .transition(.asymmetric(insertion: .scale(scale: 0.5).combined(with: .opacity), removal: .move(edge: .top).combined(with: .opacity)))
-                    .position(x: b.pet ? 128 : 54, y: b.pet ? 28 : 82)
+                    .position(x: b.targetPet ? 54 : 128, y: b.targetPet ? 82 : 28)
             }
         }
         .sensoryFeedback(.impact(weight: .heavy), trigger: foeHit)
@@ -329,13 +336,14 @@ struct WatchFight: View {
         try? await Task.sleep(for: .milliseconds(400))
         let maxHp = replay.maxHp
         for (i, m) in beats.enumerated() {
+            guard !Task.isCancelled else { return }
             withAnimation(.spring(duration: 0.35, bounce: 0.3)) { beat = i }
-            if !m.dodged { if m.pet { foeHit += 1 } else { petHit += 1 } }
+            if !m.dodged && !m.support { if m.pet { foeHit += 1 } else { petHit += 1 } }
             petHP = max(0, (m.hp.first ?? 0) / max(1, maxHp.first ?? 1))
             foeHP = max(0, (m.hp.last ?? 0) / max(1, maxHp.last ?? 1))
             try? await Task.sleep(for: .seconds(1.2))
         }
-        done()
+        if !Task.isCancelled { done() }
     }
 }
 

@@ -118,7 +118,7 @@ struct PetScreen: View {
     /// Resting (docs/design/39 §5.1): ill or away, the run and the boss wait. One tap each way.
     private var restRow: some View {
         VStack(alignment: .leading, spacing: 14) {
-            PixelHead(icon: "Bedtime", title: Text("休息"), right: view.rest.map { String(localized: "第 \($0.days) 天 / \($0.maxDays)") })
+            PixelHead(icon: "Bedtime", title: Text("休息"), right: view.rest.map { String(localized: "第 \($0.days) 天") })
             HStack(spacing: 10) {
                 if view.rest != nil {
                     Button { Task { await model.setRest(nil) } } label: { Text("回来").frame(maxWidth: .infinity) }

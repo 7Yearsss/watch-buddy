@@ -182,7 +182,7 @@ export function goOut(s: GameState, now: number, kind: "work" | "study", id: str
  * Home: back at its time (claim), or called back early (recall). Work pays its rate for each whole hour out, and
  * overtime for the walking you did meanwhile (only when it came home on its own); a class raises its stat by grade.
  */
-export function comeHome(s: GameState, now: number, todaySteps: number, early: boolean) {
+export function comeHome(s: GameState, now: number, todaySteps: number, early: boolean, shiftSteps?: number) {
   const o = s.world.outing;
   if (!o) throw new OutingRefusal("not_out");
   const done = now >= o.end;
@@ -194,7 +194,7 @@ export function comeHome(s: GameState, now: number, todaySteps: number, early: b
   if (o.kind === "work") {
     const job = JOBS.find((j) => j.id === o.id)!;
     // Steps since it left: the same day's count went up by them; past midnight, today's count is all new.
-    const walked = o.day === s.today ? Math.max(0, todaySteps - o.stepsAt) : Math.max(0, todaySteps);
+    const walked = shiftSteps ?? (o.day === s.today ? Math.max(0, todaySteps - o.stepsAt) : Math.max(0, todaySteps));
     beans = Math.min(WORK_MAX, job.rate * Math.floor(walked / 1000) + (recalled ? 0 : WORK_BASE));
     s.world.beans += beans;
   } else if (!recalled) {

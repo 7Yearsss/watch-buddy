@@ -69,10 +69,12 @@ describe("resting (docs/design/39 §5.1)", () => {
     expect(guideStreak(s)).toBeGreaterThanOrEqual(3);
   });
 
-  it("ends by itself after the most days", () => {
+  it("waits for explicit return even after three weeks", () => {
     let s: GameState = createGame({ userId: "rest-2", starter: "fire", installDate: "2026-03-02", history: [] });
     s = setRest(s, "away");
     for (let i = 0; i < REST_MAX_DAYS + 1; i++) s = liveDay(s, lazy as never);
+    expect(s.rest?.why).toBe("away");
+    s = setRest(s, null);
     expect(s.rest).toBeNull();
     expect(s.restSpans?.length).toBe(1);
   });

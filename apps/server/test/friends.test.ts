@@ -146,6 +146,28 @@ describe("gifts", () => {
 });
 
 describe("walk together", () => {
+  it("lets Sunday close last week's walk once, without borrowing this week's steps", async () => {
+    const t = setup();
+    const a = await t.player("water");
+    const b = await t.player("fire");
+    const code = (await t.call("GET", "/v1/friends")).body.code;
+    t.as(0);
+    await t.call("POST", "/v1/friends", { code });
+    for (const id of [a, b]) {
+      const g = (await t.store.getGame(id))!;
+      g.state.today = "2026-01-12";
+      g.state.history = Array.from({ length: 7 }, (_, i) => ({
+        date: "2026-01-" + String(i + 5).padStart(2, "0"), worn: true, steps: 9000,
+      }));
+      await t.store.saveGame(id, g.state, g.rev, new Date().toISOString());
+    }
+    expect((await t.call("GET", "/v1/friends")).body.friends[0]).toMatchObject({ previousReward: true, togetherSteps: 0 });
+    for (let i = 0; i < 2; i++) {
+      const result = await t.call("POST", `/v1/friends/${b}/together`);
+      expect(result.body.friends[0]).toMatchObject({ previousReward: false, togetherClaimed: false });
+    }
+    expect((await t.store.getGame(a))!.state.collection["friend-band"]).toBe(1);
+  });
   it("once both players' steps close the ring, each takes a band once", async () => {
     const t = setup();
     const a = await t.player("water");

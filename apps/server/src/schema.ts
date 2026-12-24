@@ -148,8 +148,23 @@ export const Account = z.object({ userId: z.string(), token: z.string() }).opena
 /** The small world's things (docs/design/14): the pocket, what's put down, the garden, today's mounds. */
 /** A friend's island as a guest sees it: what they've built and planted, and how far it has grown. */
 export const friendIslandFields = { placed: true, plots: true, walked: true, grown: true, stageSteps: true, growSteps: true, spots: true } as const;
+const PondPlan = z.object({
+  kind: z.string().max(16), target: z.number().int().positive(), minimum: z.number().int().positive(),
+  weekdays: z.array(z.number().int().min(1).max(7)).min(1).max(7), hour: z.number().int().min(0).max(23),
+}).openapi("PondPlan");
+
+const PondState = z.object({
+  revision: z.number().int(), plan: PondPlan.optional(), skip: z.string().optional(),
+  records: z.array(z.object({
+    date: z.string(), kind: z.string(), target: z.number().int(), amount: z.number().int(), source: z.string(), short: z.boolean(),
+  })),
+  outings: z.number().int(), leaf: z.string().optional(), rope: z.string().optional(),
+  dock: z.string().optional(), boat: z.string().optional(), deliveries: z.number().int(),
+}).openapi("PondState");
+
 export const WorldView = z
   .object({
+    pond: PondState.optional(),
     pocket: z.array(z.object({ item: z.string(), count: z.number().int() })),
     placed: z.array(z.object({ id: z.number().int(), item: z.string(), x: z.number(), y: z.number() })),
     plots: z
@@ -304,7 +319,13 @@ export const WorldView = z
 
 export const WorldActionBody = z
   .object({
-    action: z.enum(["dig", "place", "pickup", "plant", "harvest", "eat", "set", "unset", "buy", "furnish", "move", "stow", "pet", "bathe", "drink", "go", "recall", "claim", "travel", "mail", "home", "greet", "gather", "reel", "sell", "sow", "forage"]),
+    action: z.enum(["dig", "place", "pickup", "plant", "harvest", "eat", "set", "unset", "buy", "furnish", "move", "stow", "pet", "bathe", "drink", "go", "recall", "claim", "travel", "mail", "home", "greet", "gather", "reel", "sell", "sow", "forage", "pond"]),
+    shiftSteps: z.number().min(0).max(100000).optional(),
+    command: z.object({
+      revision: z.number().int(), date: z.string().max(10), op: z.string().max(16),
+      choice: z.string().max(24).optional(), amount: z.number().int().min(0).max(100000).optional(),
+      plan: PondPlan.optional(),
+    }).optional(),
     kind: z.enum(["work", "study"]).optional().openapi({ description: "Going out to work or to a class (go)" }),
     job: z.string().max(20).optional().openapi({ description: "The job or the class (go)" }),
     hours: z.number().int().optional().openapi({ description: "How long a job (go)" }),
@@ -857,6 +878,7 @@ export const Friend = z
     togetherSteps: z.number().int().openapi({ description: "Your steps and theirs this week (settled days since Monday), added up" }),
     togetherGoal: z.number().int(),
     weekGrowth: z.number().int().openapi({ description: "Growth their pet gained since Monday" }),
+    previousReward: z.boolean().optional(),
     togetherClaimed: z.boolean().openapi({ description: "You took this week's reward for the ring with them" }),
   })
   .openapi("Friend");

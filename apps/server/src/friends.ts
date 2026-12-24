@@ -129,7 +129,13 @@ export const weekGrowth = (s: GameState, monday = weekStart(s.today)) =>
 export const togetherKey = (friendId: string, today: string) => `${friendId}:${weekStart(today)}`;
 
 export const weekSteps = (s: GameState, monday = weekStart(s.today)) =>
-  s.history.filter((d) => d.date >= monday && d.worn).reduce((a, d) => a + (d.steps ?? 0), 0);
+  s.history.filter((d) => d.date >= monday && d.date < addDays(monday, 7) && d.worn).reduce((a, d) => a + (d.steps ?? 0), 0);
+
+export function closedWeeks(me: GameState, other: GameState) {
+  const monday = weekStart(me.today);
+  return [addDays(monday, -7), monday].filter(start =>
+    weekSteps(me, start) + weekSteps(other, start) >= TOGETHER_GOAL);
+}
 
 /** Everything the friends page shows. */
 export async function friendsView(store: Store, userId: string, me: GameState, locale: Locale) {
@@ -153,6 +159,7 @@ export async function friendsView(store: Store, userId: string, me: GameState, l
     }
     const between = await store.sparsBetween(userId, id, 60);
     const defenceHistory = between.filter((r) => r.defender === id).slice(0, 5).map((r) => r.defence as SparTactic);
+    const previous = addDays(weekStart(today), -7);
     friends.push({
       id,
       name,
@@ -173,6 +180,7 @@ export async function friendsView(store: Store, userId: string, me: GameState, l
       topper: s.topper ?? null,
       togetherSteps: Math.round(weekSteps(me) + weekSteps(s, weekStart(today))),
       togetherGoal: TOGETHER_GOAL,
+      previousReward: closedWeeks(me, s).includes(previous) && !me.togetherClaims.includes(togetherKey(id, previous)),
       weekGrowth: weekGrowth(s, weekStart(today)),
       togetherClaimed: me.togetherClaims?.includes(togetherKey(id, today)) ?? false,
     });

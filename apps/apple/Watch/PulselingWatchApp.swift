@@ -96,7 +96,7 @@ final class WatchModel {
     init(defaults: UserDefaults = .standard) {
         screen = defaults.string(forKey: "screen")
         demo = defaults.bool(forKey: "demo")
-        page = ["morning": 1, "wish": 2, "boss": 3, "friends": 4, "squad": 5, "night": 6, "today": 7][defaults.string(forKey: "screen") ?? ""] ?? 0
+        page = ["morning": 1, "wish": 2, "pond": 9, "boss": 3, "friends": 4, "squad": 5, "night": 6, "today": 7][defaults.string(forKey: "screen") ?? ""] ?? 0
         let language = DemoLanguage.current
         if demo,
            let url = Bundle.main.url(forResource: "pet-\(language)", withExtension: "json"),
@@ -138,6 +138,7 @@ final class WatchModel {
             // No pet yet: nobody to cheer.
             guard self?.unhatched == false else { return }
             withAnimation(.smooth) { self?.cheer = info }
+            Task { await self?.refreshDay(); await self?.matchPond() }
         }
         await WorkoutWatcher.shared.requestAccess()
         await refresh()
@@ -152,6 +153,7 @@ final class WatchModel {
         await refreshStand()
         await refreshDay()
         await fetchGame()
+        await matchPond()
         if cheer == nil, !unhatched, let info = await WorkoutWatcher.shared.recentlyFinished() {
             withAnimation(.smooth) { cheer = info }
         }
@@ -296,7 +298,8 @@ final class WatchModel {
 
     /// Take this week's walk-together reward with a friend; the ring settles at once, back if it didn't go through.
     func claimTogether(_ friendID: String) async {
-        guard let i = friends?.friends.firstIndex(where: { $0.id == friendID }), friends?.friends[i].togetherClaimed == false else { return }
+        guard let i = friends?.friends.firstIndex(where: { $0.id == friendID }),
+              friends?.friends[i].togetherClaimed == false || friends?.friends[i].previousReward == true else { return }
         friends?.friends[i].togetherClaimed = true
         if demo { return }
         if let next = try? await service.claimTogether(with: friendID) {
@@ -369,6 +372,20 @@ final class WatchModel {
         return next
     }
 
+    func matchPond() async {
+        if let view, let today, let move = PondProgress.match(view, today) { _ = await sendPond(move) }
+    }
+
+    func sendPond(_ move: PondMove) async -> Bool {
+        guard !demo else { return false }
+        guard let next = try? await service.world(.pond(move)) else {
+            await fetchGame()
+            return false
+        }
+        apply(next)
+        return true
+    }
+
     private func apply(_ next: PetView) {
         view = next
         WalkDrops.remember(next)
@@ -406,13 +423,17 @@ struct WatchHome: View {
             }
             .animation(.smooth(duration: 0.5), value: model.unhatched)
             .tag(0)
+            if let view = model.view, view.world?.pond != nil || model.demo {
+                PondPanel(view: view, day: model.today, demo: model.demo, send: model.sendPond)
+                    .tag(9)
+            }
             if let card = model.view?.card {
                 MorningPage(card: card).tag(1)
             }
             if let usual = model.view?.usual, model.lastNight != nil {
                 LastNightPage(habits: WatchHabit.night(model.lastNight, usual: usual), look: model.petLook).tag(6)
             }
-            if let wish = model.view?.wish {
+            if model.view?.world?.pond?.plan == nil, let wish = model.view?.wish {
                 WishPage(label: wish.label, short: wish.short, target: wish.target, soFar: model.stepsSoFar ?? 0, week: model.view?.challenge?.week ?? [], look: model.petLook)
                     .task { await model.refreshSteps() }
                     .tag(2)

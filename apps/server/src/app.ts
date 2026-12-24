@@ -83,7 +83,7 @@ import {
 import { hashToken, newToken } from "./auth";
 import { AppleProofError, verifyIdentityToken, verifyNotice, verifyTransaction, type AppleKeys, type AppStoreNotice, type AppStoreTransaction } from "./apple";
 import { AiBody, Beacon, LineBody, LineView, MomentsView, NoteBody, ProfileBody, ReportBody, ReportView, TalkBody, TalkView, TalkNotes, TalkHistory, Account, ApiError, ConfigBody, PublicConfig, Charge, ChatBody, DayResponse, DayUpload, EvolveBody, LoadoutBody, NewGame, PetView, TargetBody, AddFriendBody, DefenceBody, GiftQuery, GiftPickBody, FriendsView, NameBody, ReactBody, SparBody, SparOutcome } from "./schema";
-import { friendsView, nameOf, namesOf, TOGETHER_GOAL, togetherKey, weekSteps, record, sparSummary, type StoredSpar } from "./friends";
+import { friendsView, nameOf, namesOf, closedWeeks, togetherKey, record, sparSummary, type StoredSpar } from "./friends";
 import { squadView, SQUAD_MAX } from "./squads";
 import { privacyPage, supportPage } from "./legal";
 import { AccountInfo, AppleNoticeBody, AppleSignInBody, PlusSyncBody, WorldActionBody } from "./schema";
@@ -478,8 +478,9 @@ export function createApp(deps: Deps) {
         : b.action === "bathe" ? { action: "bathe" }
         : b.action === "drink" ? { action: "drink" }
         : b.action === "go" ? { action: "go", kind: need(b.kind), id: need(b.job), hours: b.hours ?? 0, todaySteps: steps, lunch: b.lunch ?? null }
-        : b.action === "recall" ? { action: "recall", todaySteps: steps }
-        : b.action === "claim" ? { action: "claim", todaySteps: steps }
+        : b.action === "pond" ? { action: "pond", command: need(b.command) }
+        : b.action === "recall" ? { action: "recall", todaySteps: steps, shiftSteps: b.shiftSteps }
+        : b.action === "claim" ? { action: "claim", todaySteps: steps, shiftSteps: b.shiftSteps }
         : b.action === "travel" ? { action: "travel", dest: need(b.dest), todaySteps: steps }
         : b.action === "mail" ? { action: "mail", todaySteps: steps }
         : b.action === "home" ? { action: "home" }
@@ -1551,8 +1552,10 @@ export function createApp(deps: Deps) {
       if (!theirs) throw new ApiFailure(404, "no_game", "They have no pet");
       const other = migrate(theirs.state);
       await mutate(userId, (s) => {
-        if (weekSteps(s) + weekSteps(other, weekStart(s.today)) < TOGETHER_GOAL) throw new ApiFailure(409, "not_closed", "The ring isn't closed yet");
-        return { state: claimTogether(s, togetherKey(friendId, s.today), namesOf(other)), result: null };
+        const weeks = closedWeeks(s, other);
+        if (!weeks.length) throw new ApiFailure(409, "not_closed", "The ring isn't closed yet");
+        const state = weeks.reduce((save, week) => claimTogether(save, togetherKey(friendId, week), namesOf(other)), s);
+        return { state, result: null };
       });
       return c.json(await friendsFor(userId, c.get("locale")), 200);
     },

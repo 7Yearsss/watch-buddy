@@ -2952,6 +2952,9 @@
       "WorldView": {
         "type": "object",
         "properties": {
+          "pond": {
+            "$ref": "#/components/schemas/PondState"
+          },
           "pocket": {
             "type": "array",
             "items": {
@@ -4062,6 +4065,117 @@
         ],
         "description": "Always sent; optional so apps keep decoding older servers"
       },
+      "PondState": {
+        "type": "object",
+        "properties": {
+          "revision": {
+            "type": "integer"
+          },
+          "plan": {
+            "$ref": "#/components/schemas/PondPlan"
+          },
+          "skip": {
+            "type": "string"
+          },
+          "records": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "date": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "target": {
+                  "type": "integer"
+                },
+                "amount": {
+                  "type": "integer"
+                },
+                "source": {
+                  "type": "string"
+                },
+                "short": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "date",
+                "kind",
+                "target",
+                "amount",
+                "source",
+                "short"
+              ]
+            }
+          },
+          "outings": {
+            "type": "integer"
+          },
+          "leaf": {
+            "type": "string"
+          },
+          "rope": {
+            "type": "string"
+          },
+          "dock": {
+            "type": "string"
+          },
+          "boat": {
+            "type": "string"
+          },
+          "deliveries": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "revision",
+          "records",
+          "outings",
+          "deliveries"
+        ]
+      },
+      "PondPlan": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "maxLength": 16
+          },
+          "target": {
+            "type": "integer",
+            "exclusiveMinimum": 0
+          },
+          "minimum": {
+            "type": "integer",
+            "exclusiveMinimum": 0
+          },
+          "weekdays": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 7
+            },
+            "minItems": 1,
+            "maxItems": 7
+          },
+          "hour": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 23
+          }
+        },
+        "required": [
+          "kind",
+          "target",
+          "minimum",
+          "weekdays",
+          "hour"
+        ]
+      },
       "SparTactic": {
         "type": "string",
         "enum": [
@@ -4133,7 +4247,46 @@
               "reel",
               "sell",
               "sow",
-              "forage"
+              "forage",
+              "pond"
+            ]
+          },
+          "shiftSteps": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100000
+          },
+          "command": {
+            "type": "object",
+            "properties": {
+              "revision": {
+                "type": "integer"
+              },
+              "date": {
+                "type": "string",
+                "maxLength": 10
+              },
+              "op": {
+                "type": "string",
+                "maxLength": 16
+              },
+              "choice": {
+                "type": "string",
+                "maxLength": 24
+              },
+              "amount": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100000
+              },
+              "plan": {
+                "$ref": "#/components/schemas/PondPlan"
+              }
+            },
+            "required": [
+              "revision",
+              "date",
+              "op"
             ]
           },
           "kind": {
@@ -5449,6 +5602,9 @@
           "weekGrowth": {
             "type": "integer",
             "description": "Growth their pet gained since Monday"
+          },
+          "previousReward": {
+            "type": "boolean"
           },
           "togetherClaimed": {
             "type": "boolean",

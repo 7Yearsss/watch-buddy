@@ -337,6 +337,7 @@ final class WorldEngine {
     var onSnack: (() -> Void)?
     /// The watch's window: things put down and the garden are looked at, not handled (that stays on the phone).
     var lookOnly = false
+    var pondLanding: String?
     /// The pet has reached the sign: at home it leads to a friend's island, on a visit back home.
     var onSign: (() -> Void)?
     /// The notice board was tapped (the pet has walked up to it).
@@ -1985,7 +1986,15 @@ final class WorldEngine {
         // what lies on the water: lily pads, the dock, the boat (flat, so under everything that stands)
         for e in extras where e.kind == .lily { drawExtra(e, c) }
         drawDock(c)
-        for e in extras where e.kind == .boat { drawExtra(e, c) }
+        if let pondLanding, !visiting {
+            let x = map.pond.cx + (pondLanding == "reeds" ? -20 : 20)
+            let y = map.pond.cy
+            for row in 0..<2 { c.draw(WorldArt.tile(map.waterSheet, 0, 12 + row), x - 8, y - 24 + Double(row * 16)) }
+            c.draw(WorldArt.sheet("world-boat"), x - 16, y + 4)
+            c.draw(WorldArt.sheet(pondLanding == "reeds" ? "world-lily" : "world-i-star"), x - 8, y - 18)
+        } else {
+            for e in extras where e.kind == .boat { drawExtra(e, c) }
+        }
         if bloom < 0.995 && !pet.unborn {
             let p = map.pathAt(bloom)
             c.draw(WorldArt.frame("world-spark", Int(t * 8), width: 10), p.x - 5, p.y - 8 - sin(t * 4).rounded())

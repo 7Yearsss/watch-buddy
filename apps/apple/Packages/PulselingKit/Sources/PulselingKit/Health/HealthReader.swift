@@ -123,6 +123,12 @@ public final class HealthReader: @unchecked Sendable { // HKHealthStore is docum
         return try await sum(.stepCount, .count(), p) ?? 0
     }
 
+    public func stepsDuringShift(from start: Date, until end: Date) async throws -> Double {
+        guard end > start else { return 0 }
+        let interval = HKQuery.predicateForSamples(withStart: start, end: end, options: .strictStartDate)
+        return try await sum(.stepCount, .count(), interval) ?? 0
+    }
+
     /// Steps in each hour since midnight (index 0 = 00:00–01:00), for the day's chart. Local only.
     public func stepsByHourToday() async throws -> [Double] {
         let midnight = calendar.startOfDay(for: .now)

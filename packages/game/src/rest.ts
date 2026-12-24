@@ -1,11 +1,10 @@
-import { addDays, daysBetween } from "@pulseling/engine";
+import { addDays } from "@pulseling/engine";
 import { msg } from "./i18n";
 import type { GameState } from "./state";
 
 /**
  * Resting (docs/design/39 §5.1): ill, or away. While it lasts the week's guideline rings don't count against the run
- * (the week is skipped, neither kept nor broken) and the weekly boss stays away. It ends by itself after REST_MAX_DAYS,
- * or when the player comes back; coming back is welcomed with REST_BACK_BEANS.
+ * (the week is skipped, neither kept nor broken) and the weekly boss stays away until the player returns.
  */
 export type RestWhy = "sick" | "away";
 export interface Rest {
@@ -48,9 +47,4 @@ export function endRest(s: GameState) {
   s.restBack = s.today;
   s.world.beans += REST_BACK_BEANS;
   s.feed.unshift({ date: s.today, text: msg("feed.rest.back", { n: REST_BACK_BEANS }), kind: "info" });
-}
-
-/** At the morning's settle: a rest that has run its course ends by itself. */
-export function restDay(s: GameState) {
-  if (s.rest && daysBetween(s.rest.since, s.today) >= REST_MAX_DAYS) endRest(s);
 }

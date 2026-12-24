@@ -1415,11 +1415,13 @@ struct BattleResult: View {
                 .padding(.bottom, 12)
             }
         }
-        .sensoryFeedback(replay.won ? .success : .warning, trigger: shown == 1)
-        .sound(replay.won ? .win : .soft, trigger: shown == 1)
+        .sensoryFeedback(replay.won ? .success : .warning, trigger: shown) { _, next in next == 1 }
+        .onChange(of: shown) { _, next in
+            if next == 1 { (replay.won ? Sound.win : Sound.soft).play() }
+        }
         .task {
             for k in 1...3 {
-                try? await Task.sleep(for: .milliseconds(k == 1 ? 200 : 260))
+                do { try await Task.sleep(for: .milliseconds(k == 1 ? 200 : 260)) } catch { return }
                 withAnimation(.spring(duration: 0.5, bounce: 0.35)) { shown = k }
             }
             if let text = await line?() { withAnimation(Motion.base) { words = text } }

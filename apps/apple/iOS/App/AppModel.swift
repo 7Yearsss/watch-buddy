@@ -22,6 +22,7 @@ final class AppModel {
             // Every answer from the server goes on to the watch too (its face, and the token so it can fight).
             guard !demo, let view, view != oldValue else { return }
             Self.cache(view)
+            Task { await PondReminder.update(view) }
             if view.usualBedtime != oldValue?.usualBedtime || view.petName != oldValue?.petName {
                 Task { await BedtimeNudge.update(view) }
             }
@@ -554,7 +555,8 @@ final class AppModel {
 
     /// Take the walk-together reward with a friend; the ring settles at once, back if it didn't go through.
     func claimTogether(_ friendID: String) async {
-        guard let i = friends?.friends.firstIndex(where: { $0.id == friendID }), friends?.friends[i].togetherClaimed == false else { return }
+        guard let i = friends?.friends.firstIndex(where: { $0.id == friendID }),
+              friends?.friends[i].togetherClaimed == false || friends?.friends[i].previousReward == true else { return }
         friends?.friends[i].togetherClaimed = true
         if demo { return }
         if let next = try? await service.claimTogether(with: friendID) {
@@ -827,7 +829,18 @@ final class AppModel {
         busy = "outing"
         defer { busy = nil }
         do {
-            view = try await service.world(action)
+            var request = action
+            if let shift = view?.world?.outing, shift.kind.rawValue == "work" {
+                let start = Date(timeIntervalSince1970: shift.start / 1000)
+                let end = min(Date.now, Date(timeIntervalSince1970: shift.end / 1000))
+                let count = (try? await reader.stepsDuringShift(from: start, until: end)) ?? 0
+                switch action {
+                case .recall(let steps, _): request = .recall(todaySteps: steps, shift: count)
+                case .claim(let steps, _): request = .claim(todaySteps: steps, shift: count)
+                default: break
+                }
+            }
+            view = try await service.world(request)
             // off it goes, or back it comes (a touch higher)
             if case .recall = action { JournalSound.world("swoosh", volume: 0.35, rate: 1.15) } else { JournalSound.world("swoosh") }
             await noticeReturn()
@@ -1051,12 +1064,24 @@ final class AppModel {
         let day = DayRules.day(input)
         let before = todayRow
         todayRow = day
+        if let view, let move = PondProgress.match(view, day) { _ = await sendPond(move) }
         // The stimulus widget follows today's training without waiting for the server.
         if let view, before?.trimp != day.trimp || before?.highIntensityMinutes != day.highIntensityMinutes || before?.highHrZoneMinutes != day.highHrZoneMinutes {
             shareGlance(view)
         }
         moveSoFar = (day.cardioMinutes ?? 0) + (day.strengthMinutes ?? 0)
         await refreshEchoes(today: day)
+    }
+
+    func sendPond(_ move: PondMove) async -> Bool {
+        guard !demo else { return false }
+        do {
+            view = try await service.world(.pond(move))
+            return true
+        } catch {
+            if let fresh = try? await service.pet() { view = fresh }
+            return false
+        }
     }
 
     /// The four weeks before today (the engine's baseline window), then today's echoes from them.

@@ -61,6 +61,7 @@ import {
   FORAGE_EVERY,
   FORAGE_MAX,
   foragedToday,
+  newPond,
   CUPS_MAX,
   todayPick,
   freshNeeds,
@@ -464,6 +465,7 @@ export function petView(s: GameState, locale: Locale = "zh") {
     album: s.album ?? [],
     feedsLeft: feedsLeft(s),
     world: {
+      pond: s.world.pond ?? newPond(),
       pocket: Object.entries(s.world.pocket).map(([item, count]) => ({ item, count })),
       placed: s.world.placed,
       plots: s.world.plots.map((p) => ({ crop: p?.crop ?? null, at: p?.at ?? 0, seed: !!p?.seed })),

@@ -371,7 +371,7 @@ private struct FriendCard: View {
     let together: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var ringShown = false
-    private var ringReady: Bool { friend.togetherSteps >= friend.togetherGoal && !friend.togetherClaimed }
+    private var ringReady: Bool { friend.previousReward == true || (friend.togetherSteps >= friend.togetherGoal && !friend.togetherClaimed) }
     private var canSpar: Bool { !friend.sparredToday && sparsLeft > 0 }
 
     private var walked: Double { min(1, Double(friend.togetherSteps) / Double(max(1, friend.togetherGoal))) }
@@ -407,6 +407,9 @@ private struct FriendCard: View {
                         PixelBar(value: ringShown ? walked : 0, color: walked >= 1 ? ItemLook.gold : Paper.good, segments: 10, height: 6)
                     }
                     .accessibilityHidden(true)
+                    if friend.previousReward == true {
+                        Button("领取上周同行奖励", action: together).font(.caption.bold())
+                    }
                     // Their last defences, newest first: the read on what they'll do.
                     if !friend.defenceHistory.isEmpty {
                         HStack(spacing: 4) {

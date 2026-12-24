@@ -170,6 +170,7 @@ struct WatchWorldPage: View {
     /// Today's flowers and fire, and the world's things as the server keeps them.
     private func apply() {
         guard let engine else { return }
+        engine.pondLanding = model.view?.world?.pond?.dock
         engine.bloom = bloom
         engine.goalMet = bloom >= 1
         // yesterday's motes round the pet, as on the phone (docs/design/49 §C1, 51 W1)

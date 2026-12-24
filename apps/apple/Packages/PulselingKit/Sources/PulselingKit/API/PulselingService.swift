@@ -5,6 +5,34 @@ import OpenAPIURLSession
 import PulselingAPI
 
 public typealias PetView = Components.Schemas.PetView
+public typealias PondState = Components.Schemas.PondState
+public typealias PondPlan = Components.Schemas.PondPlan
+
+public struct PondMove: Encodable, Equatable, Sendable {
+    public let revision: Int
+    public let date: String
+    public let op: String
+    public let choice: String?
+    public let amount: Int?
+    public let plan: PondPlan?
+
+    public init(_ view: PetView, _ op: String, choice: String? = nil, amount: Int? = nil, plan: PondPlan? = nil) {
+        revision = view.world?.pond?.revision ?? 0
+        date = Self.localDay
+        self.op = op
+        self.choice = choice
+        self.amount = amount
+        self.plan = plan
+    }
+
+    public static var localDay: String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.calendar = Calendar(identifier: .gregorian)
+        formatter.dateFormat = "yyyy-MM-dd"
+        return formatter.string(from: Date())
+    }
+}
 public typealias DayResponse = Components.Schemas.DayResponse
 public typealias PetDisplay = Components.Schemas.PetDisplay
 public typealias MorningCard = Components.Schemas.MorningCard
@@ -46,10 +74,11 @@ public enum WorldAction: Equatable, Sendable {
     case drink
     /// Walking drops (docs/design/53): pick up everything today's steps have earned so far.
     case forage(todaySteps: Double)
+    case pond(PondMove)
     /// Out from the notice board to work or to a class, called back early, or home at its time.
     case goOut(kind: String, job: String, hours: Int, todaySteps: Double, lunch: String? = nil)
-    case recall(todaySteps: Double)
-    case claim(todaySteps: Double)
+    case recall(todaySteps: Double, shift: Double? = nil)
+    case claim(todaySteps: Double, shift: Double? = nil)
     /// A trip (docs/design/25): set out for a place, collect the next card from the road, or be called home.
     case travel(dest: String, todaySteps: Double)
     case mail(todaySteps: Double)
@@ -70,6 +99,7 @@ public enum WorldAction: Equatable, Sendable {
         case .bathe: "bathe"
         case .drink: "drink"
         case .forage: "forage"
+        case .pond: "pond"
         case .goOut: "go"
         case .recall: "recall"
         case .claim: "claim"
@@ -703,7 +733,12 @@ public struct PulselingService: Sendable {
         case .goOut(let kind, let job, let hours, let steps, let lunch):
             json["kind"] = kind; json["job"] = job; json["hours"] = hours; json["todaySteps"] = max(0, steps)
             if let lunch { json["lunch"] = lunch }
-        case .recall(let steps), .claim(let steps), .mail(let steps), .forage(let steps): json["todaySteps"] = max(0, steps)
+        case .pond(let move):
+            json["command"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode(move))
+        case .recall(let steps, let shift), .claim(let steps, let shift):
+            json["todaySteps"] = max(0, steps)
+            if let shift { json["shiftSteps"] = min(100000, max(0, shift)) }
+        case .mail(let steps), .forage(let steps): json["todaySteps"] = max(0, steps)
         case .travel(let dest, let steps): json["dest"] = dest; json["todaySteps"] = max(0, steps)
         case .home, .reel, .sell: break
         case .greet(let land, let species): json["dest"] = land; json["item"] = species
