@@ -83,6 +83,7 @@ final class WatchModel {
     var stepsSoFar: Double?
     /// Today so far and last night, read on the watch to draw against the usual day (never uploaded from here).
     var today: DailyHealth?
+    var healthReadAt: Date?
     var lastNight: DailyHealth?
     /// The server says there's no game on this account (the phone hasn't hatched one, or it was deleted).
     private(set) var noGame = false
@@ -100,7 +101,7 @@ final class WatchModel {
     init(defaults: UserDefaults = .standard) {
         screen = defaults.string(forKey: "screen")
         demo = defaults.bool(forKey: "demo")
-        page = ["morning": 1, "wish": 2, "pond": 9, "boss": 3, "friends": 4, "squad": 5, "night": 6, "today": 7][defaults.string(forKey: "screen") ?? ""] ?? 0
+        page = ["morning": 1, "wish": 2, "pond": 9, "companion": 9, "practice": 9, "growth": 9, "boss": 3, "friends": 4, "squad": 5, "night": 6, "today": 7][defaults.string(forKey: "screen") ?? ""] ?? 0
         let language = DemoLanguage.current
         if demo,
            let url = Bundle.main.url(forResource: "pet-\(language)", withExtension: "json"),
@@ -355,6 +356,7 @@ final class WatchModel {
         let now = Date.now
         if let d = try? await reader.day(f.string(from: now)) {
             today = d
+            healthReadAt = now
             // The stimulus complication follows today's training as the watch reads it.
             let load = glance.stimLoad, date = glance.stimDate
             glance.setStimulus(d, date: d.date)
@@ -427,8 +429,8 @@ struct WatchHome: View {
             }
             .animation(.smooth(duration: 0.5), value: model.unhatched)
             .tag(0)
-            if let view = model.view, view.world?.pond != nil || model.demo {
-                PondPanel(view: view, day: model.today, demo: model.demo, send: model.sendPond)
+            if let view = model.view, view.world != nil || model.demo {
+                PondPanel(view: view, day: model.today, demo: model.demo, send: model.sendPond, readAt: model.healthReadAt)
                     .tag(9)
             }
             if let card = model.view?.card {

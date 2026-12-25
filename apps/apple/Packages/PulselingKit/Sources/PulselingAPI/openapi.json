@@ -4068,11 +4068,75 @@
       "PondState": {
         "type": "object",
         "properties": {
+          "equipped": {
+            "type": "string"
+          },
+          "report": {
+            "$ref": "#/components/schemas/PracticeReport"
+          },
+          "lessons": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "style": {
+                  "type": "string"
+                },
+                "first": {
+                  "type": "string"
+                },
+                "learned": {
+                  "type": "string"
+                },
+                "days": {
+                  "type": "integer"
+                },
+                "last": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "style",
+                "first",
+                "days",
+                "last"
+              ]
+            }
+          },
+          "misses": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "date": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": "integer"
+                },
+                "target": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "date",
+                "kind",
+                "amount",
+                "target"
+              ]
+            }
+          },
           "revision": {
             "type": "integer"
           },
           "plan": {
             "$ref": "#/components/schemas/PondPlan"
+          },
+          "since": {
+            "type": "string"
           },
           "skip": {
             "type": "string"
@@ -4135,6 +4199,64 @@
           "records",
           "outings",
           "deliveries"
+        ]
+      },
+      "PracticeReport": {
+        "type": "object",
+        "properties": {
+          "move": {
+            "type": "string"
+          },
+          "foe": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string"
+          },
+          "won": {
+            "type": "boolean"
+          },
+          "turns": {
+            "type": "integer"
+          },
+          "hp": {
+            "type": "integer"
+          },
+          "enemy": {
+            "type": "integer"
+          },
+          "blocked": {
+            "type": "integer"
+          },
+          "bonus": {
+            "type": "integer"
+          },
+          "opening": {
+            "type": "string"
+          },
+          "shields": {
+            "type": "integer"
+          },
+          "borrowed": {
+            "type": "boolean"
+          },
+          "learned": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "move",
+          "foe",
+          "date",
+          "won",
+          "turns",
+          "hp",
+          "enemy",
+          "blocked",
+          "bonus",
+          "opening",
+          "shields",
+          "borrowed"
         ]
       },
       "PondPlan": {

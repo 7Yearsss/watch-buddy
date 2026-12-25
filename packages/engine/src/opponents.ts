@@ -1,7 +1,7 @@
 import { prepEffects, type ChargeKey, type PrepCharges } from "./prep";
 import { BOSS_LEVEL_SHIFT, levelStats, WILD_LEVEL_SHIFT } from "./level";
 import { CHARGE_MAX_BONUS } from "./friends";
-import { simulateBattle, type BattleResult } from "./battle";
+import { simulateBattle, type Signature, type BattleResult } from "./battle";
 import type { EngineConfig } from "./config";
 import type { WildSpecies } from "./encounter";
 import { getSkill, TYPE_SKILL, ULTIMATE, type SkillId } from "./skills";
@@ -73,6 +73,7 @@ export function bossCombatant(type: EchoType, reference: StatBlock, petTypes: El
 }
 
 export interface PetBattleOptions {
+  signature?: Signature;
   loadout?: SkillId[];
   tactic?: Tactic;
   recentQualities?: number[];
@@ -102,7 +103,7 @@ export function runDailyTrial(
   const opts = withPrep(me, input.prep);
   const at = (shift: number) => (input.foeLevel === undefined ? petStats(pet) : levelStats(Math.max(1, input.foeLevel + shift), cfg));
   const opponent = input.wild ? wildCombatant(input.wild, at(WILD_LEVEL_SHIFT[input.wild.rarity]), cfg) : trainingCombatant(at(0), cfg);
-  const result = simulateBattle(me, opponent, `${input.userId}:${input.date}:trial`, opts);
+  const result = simulateBattle(me, opponent, `${input.userId}:${input.date}:trial`, { ...opts, signature: input.signature });
   return { opponent, result, captured: input.wild !== null && result.winner === "a" };
 }
 
@@ -117,6 +118,6 @@ export function runWeeklyBoss(
   const opts = withPrep(me, input.prep, input.weak);
   // With the charges, the weakness is one of them (counted more); the old gauge only without.
   me.damageBonus = (me.damageBonus ?? 1) * (1 + CHARGE_MAX_BONUS * Math.max(0, Math.min(1, input.charge ?? 0))) * (input.prep ? 1 : weaknessMultiplier(input.weakness ?? 0));
-  const result = simulateBattle(me, opponent, `${input.userId}:${input.date}:boss`, opts);
+  const result = simulateBattle(me, opponent, `${input.userId}:${input.date}:boss`, { ...opts, signature: input.signature });
   return { opponent, result };
 }

@@ -36,7 +36,7 @@ import {
   runSpar,
   type SparTactic,
   rollEncounter,
-  runDailyTrial,
+  runDailyTrial, trainingCombatant, petCombatant, simulateBattle, levelStats, type Signature,
   runWeeklyBoss,
   prepCharges,
   usualSleep,
@@ -93,7 +93,7 @@ import { badges } from "./badges";
 import { landmarkOf, LANDMARKS, LANDMARK_BEANS, lit as landmarkLit, vaneGain, VANE_BEANS } from "./landmarks";
 import { checkMilestones, FREEZE_MAX, FREEZE_PRICE, seedMilestones, type Milestone } from "./streak";
 import { restingOn, restTouches, type Rest } from "./rest";
-import { newPond, settlePond, updatePond, type Pond, type PondCommand } from "./pond";
+import { canEquip, learn, newPond, settlePond, updatePond, type Pond, type PondCommand } from "./pond";
 import { beaconDay, snowDay } from "./season";
 import { plusMonth } from "./plus";
 import { fits, furnitureOf, FURNITURE_EACH_MAX, roomCare, roomSlots, STARTER_ROOM } from "./room";
@@ -499,7 +499,8 @@ export function liveDay(prev: GameState, input: DayInput): GameState {
   s.daysSinceEncounter = encounter ? 0 : s.daysSinceEncounter + 1;
   s.lastEchoes = settled.result.echoes;
 
-  const trial = runDailyTrial(s.pet, { userId: s.userId, date: morning, wild: encounter?.species ?? null, foeLevel: foeLevel(s), recentQualities: s.qualities.slice(-3), loadout: currentLoadout(s), tactic: s.tactic, prep: bossPrep(s, morning) }, E());
+  const trial = runDailyTrial(s.pet, { userId: s.userId, date: morning, wild: encounter?.species ?? null, foeLevel: foeLevel(s), recentQualities: s.qualities.slice(-3), loadout: currentLoadout(s), tactic: s.tactic, signature: s.world.pond?.equipped, prep: bossPrep(s, morning) }, E());
+  recap(s.world.pond, morning, "trial", trial.result);
   let newSpecies = false;
   let newSkill: SkillId | undefined;
   if (encounter) {
@@ -874,6 +875,32 @@ export function fightBoss(prev: GameState, charge: number): GameState {
 }
 
 /** The three charges for a boss on `date` (board ㊿), from the worn days before it. */
+function recap(pond: Pond | undefined, date: string, foe: string, result: BattleResult, move = pond?.equipped) {
+  if (!pond || !move) return;
+  const deltas = (actor: "a" | "b") => result.log.filter(e => e.actor === actor).reduce((n, e) => n + (e.moveDelta ?? 0), 0);
+  pond.report = {
+    date, foe, move, won: result.winner === "a", turns: result.turns,
+    hp: Math.round(100 * result.hpLeft[0]), enemy: Math.round(100 * result.hpLeft[1]),
+    blocked: Math.max(0, -deltas("b")), bonus: deltas("a"), opening: result.log.find(e => e.actor === "b")?.kind ?? "none",
+    shields: result.log.filter(e => e.actor === "b" && e.kind === "shield").length,
+    borrowed: !canEquip(pond, move),
+    learned: pond.lessons?.find(l => l.learned && canEquip({ ...pond, lessons: [l] }, move))?.learned,
+  };
+}
+
+function spar(s: GameState, pond: Pond, choice: string, date: string) {
+  const [foe, move] = choice.split("/");
+  if (!move || !foe || choice !== foe + "/" + move) return false;
+  if (!["strike", "shell"].includes(foe) || !["dash", "brake", "break", "brace", "rush", "pace"].includes(move)) return false;
+  const me = petCombatant(s.pet, { loadout: currentLoadout(s), tactic: s.tactic }, E());
+  const rival = trainingCombatant(levelStats(foeLevel(s), E()), E());
+  rival.tactic = foe === "strike" ? "aggressive" : "cautious";
+  const result = simulateBattle(me, rival, s.userId + ":practice:" + foe, { signature: move as Signature });
+  recap(pond, date, foe, result, move as Signature);
+  pond.revision++;
+  return true;
+}
+
 export const bossPrep = (s: GameState, date: string) => prepCharges(s.results.filter((r) => r.worn && r.date < date).map((r) => r.echoes));
 
 function resolveBoss(s: GameState, charge: number) {
@@ -883,7 +910,8 @@ function resolveBoss(s: GameState, charge: number) {
   s.bossPending = null;
   // The weakness is one of the three charges now (counted more against this boss), not a gauge of its own.
   const { echo } = weaknessOn(s, type, date);
-  const { opponent, result } = runWeeklyBoss(s.pet, { userId: s.userId, date, type, foeLevel: bossLevel(s, date), recentQualities: s.qualities.slice(-3), loadout: currentLoadout(s), tactic: s.tactic, charge, prep: bossPrep(s, date), weak: chargeOf(echo) }, E());
+  const { opponent, result } = runWeeklyBoss(s.pet, { userId: s.userId, date, type, foeLevel: bossLevel(s, date), recentQualities: s.qualities.slice(-3), loadout: currentLoadout(s), tactic: s.tactic, charge, signature: s.world.pond?.equipped, prep: bossPrep(s, date), weak: chargeOf(echo) }, E());
+  recap(s.world.pond, date, "boss", result);
   s.boss = { date, opponentName: opponent.name, opponentType: type, result, matchup: bossMatchup(type, petTypes(s.pet)), weakness: { echo, fill: 0 } };
   s.bosses.unshift(s.boss);
   const won = result.winner === "a";
@@ -1682,7 +1710,11 @@ export function worldAct(prev: GameState, a: WorldAction, now = Date.now()): Gam
       // Yesterday's sleep may still be settling after today's workout.
       const date = a.command.date;
       if (date !== s.today && date !== addDays(s.today, 1)) throw new WorldRefusal("pond_stale");
-      if (!updatePond(pond, a.command, date, !!s.rest)) throw new WorldRefusal("pond_changed");
+      learn(pond);
+      if (pond.revision !== a.command.revision) throw new WorldRefusal("pond_changed");
+      if (a.command.op === "spar") {
+        if (!spar(s, pond, a.command.choice ?? "", date)) throw new WorldRefusal("pond_changed");
+      } else if (!updatePond(pond, a.command, date, !!s.rest)) throw new WorldRefusal("pond_changed");
       break;
     }
     case "dig": {

@@ -48,7 +48,7 @@ struct JournalToday: View {
 
     private var morning: Bool { Calendar.current.component(.hour, from: .now) < 12 }
     /// An easy day (§5.4): the phone read a period day today; the stimulus lines ease off as on a low morning.
-    private var easyDay: Bool { model.todayRow?.easyDay == true }
+    private var easyDay: Bool { companion.latest?.easyDay == true }
 
     /// Body weather (§5.2), only when it isn't clear.
     @ViewBuilder private var weather: some View {
@@ -66,11 +66,10 @@ struct JournalToday: View {
             VStack(alignment: .leading, spacing: 14) {
                 header
                 scene
-                if let pond = view.world?.pond {
+                if view.world != nil || model.demo {
                     Button { pondShown = true } label: {
-                        Label(view.rest == nil ? PondProgress.title(pond) : String(localized: "去池塘看看"), systemImage: "sailboat.fill")
-                            .frame(maxWidth: .infinity)
-                    }.buttonStyle(LeatherButtonStyle())
+                        CompanionRibbon(state: CompanionDay(view: view, row: model.todayRow))
+                    }.buttonStyle(.plain)
                 }
                 if let bag = view.world?.forage, let steps = model.stepsSoFar, bag.every > 0,
                    min(bag.max, Int(steps) / bag.every) > bag.finds.count {
@@ -102,7 +101,7 @@ struct JournalToday: View {
         }
         .scrollIndicators(.hidden)
         .sheet(isPresented: $pondShown) {
-            NavigationStack { PondPanel(view: model.view ?? view, day: model.todayRow, demo: model.demo, send: model.sendPond) }
+            NavigationStack { PondPanel(view: model.view ?? view, day: model.todayRow, demo: model.demo, send: model.sendPond) , readAt: model.healthReadAt)
         }
         .alert("睡眠与恢复", isPresented: $sleepMissing) {
             Button("好", role: .cancel) {}
@@ -270,7 +269,7 @@ struct JournalToday: View {
         let home = tallyHome()
         var rows: [AnyView] = []
         // Last night against a good night (docs/design/39 §2.4): a ring round the night's icon, full and green at the line.
-        let slept = view.calendar.last?.sleep.map(Double.init)
+        let slept = view.calendar.first { $0.date == CompanionDay.yesterday() }?.sleep.map(Double.init)
         let need = Double(view.beanRules?.goodNightAt ?? 420)
         rows.append(AnyView(HStack(spacing: 10) {
             ZStack {
@@ -421,6 +420,10 @@ struct JournalToday: View {
     /// The pet on its page, its line for the day over it, and talking to it from its corner.
     private var scene: some View {
         JournalScene(page: .today, pet: .init(view.display))
+            .contentShape(Rectangle())
+            .onTapGesture { pondShown = true }
+            .accessibilityAddTraits(.isButton)
+            .accessibilityLabel(companion.title)
             .overlay(alignment: .top) {
                 if let line = headline {
                     line.font(.subheadline.weight(.heavy))
@@ -444,7 +447,7 @@ struct JournalToday: View {
 
     /// The day in a few words, from rules: resting, an easy day, the body's weather, then readiness.
     private var headline: Text? {
-        if view.rest != nil { return Text("在休息") }
+        if companion.resting { return Text("在休息") }
         if easyDay { return Text("轻松日 · 慢慢来") }
         if let w = view.fitness?.weather, w.level >= 2 { return Text("有点累 · 歇歇吧") }
         switch view.fitness?.readiness?.grade.rawValue {
@@ -466,7 +469,8 @@ struct JournalToday: View {
     /// minutes), done once it's there; resting counts on a low morning.
     private var advice: Text? {
         guard let f = view.fitness else { return nil }
-        if view.rest != nil || view.world?.pond?.plan != nil { return nil }
+        if view.rest != nil || view.world?.pond?.skip == PondMove.localDay { return nil }
+        if f.readiness?.rest != true && view.world?.pond?.plan != nil { return nil }
         if f.readiness?.rest == true { return Text("歇着也算 +\(view.beanRules?.workout ?? 5)") }
         let per = Double(max(1, f.stimulus.perMinute))
         let k = easyDay ? 0.6 : 1.0
@@ -488,15 +492,17 @@ struct JournalToday: View {
         stepsShown = true
     }
 
+    private var companion: CompanionDay { CompanionDay(view: view, row: model.todayRow) }
+
     private var stepTarget: Double { walkTarget ?? Double(view.fitness?.targets.stepsAt ?? 7000) }
 
     /// Steps, training and last night (§3.4), each as a ring towards its goal with a word against your usual.
     private var rings: some View {
-        let steps = model.stepsSoFar ?? 0
+        let steps = Double(companion.steps ?? 0)
         let hour = Calendar.current.component(.hour, from: .now)
         // Against your usual at this hour when the phone has it; else against your usual day once the day is past it.
         let stepWord: (LocalizedStringKey, Color)? = {
-            guard model.stepsSoFar != nil else { return nil }
+            guard companion.steps != nil else { return nil }
             if usualByHour.indices.contains(hour) {
                 let r = usualByHour[hour]
                 return steps > r.upperBound ? ("比平常多", Paper.good) : steps < r.lowerBound ? ("比平常少", Paper.fire) : ("平常", Paper.soft)
@@ -509,11 +515,11 @@ struct JournalToday: View {
         let k = easyDay ? 0.6 : 1.0
         let load = f.map { StimulusCard.load(model.todayRow, trimp: $0.stimulus.unit.rawValue == "trimp", perMinute: per) } ?? 0
         let enough = Double(f?.stimulus.enough ?? 0) * k
-        let slept = view.calendar.last?.sleep.map(Double.init)
+        let slept = view.calendar.first { $0.date == CompanionDay.yesterday() }?.sleep.map(Double.init)
         let need = Double(view.beanRules?.goodNightAt ?? 420)
         let wishKept = view.wish.map { $0.kind == "walk" && ($0.kept == true || steps >= $0.target) } ?? false
         return HStack(alignment: .top, spacing: 8) {
-            TodayRing(icon: "Boot", tint: Paper.walk, progress: steps / max(1, stepTarget), value: model.stepsSoFar == nil ? "—" : Self.short(steps), name: "步数",
+            TodayRing(icon: "Boot", tint: Paper.walk, progress: steps / max(1, stepTarget), value: companion.steps == nil ? "—" : Self.short(steps), name: "步数",
                       goal: walkTarget != nil ? String(localized: "心愿 \(Self.short(stepTarget))") : String(localized: "目标 \(Self.short(stepTarget))"),
                       word: stepWord?.0, wordColor: stepWord?.1 ?? Paper.soft, kept: wishKept) { stepsShown = true }
             TodayRing(icon: "Workout", tint: Paper.fire, progress: enough > 0 ? load / enough : 0,
@@ -523,7 +529,7 @@ struct JournalToday: View {
             TodayRing(icon: "Moon", tint: Paper.night, progress: slept.map { $0 / need } ?? 0, value: slept.map { Self.hours($0) } ?? "—", name: "昨晚睡眠",
                       goal: String(localized: "好觉 \(Self.hours(need))"),
                       word: slept.map { s -> LocalizedStringKey in s >= need ? "睡够了" : "偏少" }, wordColor: (slept ?? 0) >= need ? Paper.good : Paper.fire) {
-                if view.fitness?.readiness != nil { bodyShown = true } else { sleepMissing = true }
+                if view.fitness?.readiness?.date == CompanionDay.yesterday() { bodyShown = true } else { sleepMissing = true }
             }
         }
         .fixedSize(horizontal: false, vertical: true)

@@ -153,8 +153,17 @@ const PondPlan = z.object({
   weekdays: z.array(z.number().int().min(1).max(7)).min(1).max(7), hour: z.number().int().min(0).max(23),
 }).openapi("PondPlan");
 
+const PracticeReport = z.object({
+  move: z.string(), foe: z.string(), date: z.string(), won: z.boolean(), turns: z.number().int(),
+  hp: z.number().int(), enemy: z.number().int(), blocked: z.number().int(), bonus: z.number().int(),
+  opening: z.string(), shields: z.number().int(), borrowed: z.boolean(), learned: z.string().optional(),
+}).openapi("PracticeReport");
+
 const PondState = z.object({
-  revision: z.number().int(), plan: PondPlan.optional(), skip: z.string().optional(),
+  equipped: z.string().optional(), report: PracticeReport.optional(),
+  lessons: z.array(z.object({ style: z.string(), first: z.string(), learned: z.string().optional(), days: z.number().int(), last: z.string() })).optional(),
+  misses: z.array(z.object({ date: z.string(), kind: z.string(), amount: z.number().int(), target: z.number().int() })).optional(),
+  revision: z.number().int(), plan: PondPlan.optional(), since: z.string().optional(), skip: z.string().optional(),
   records: z.array(z.object({
     date: z.string(), kind: z.string(), target: z.number().int(), amount: z.number().int(), source: z.string(), short: z.boolean(),
   })),

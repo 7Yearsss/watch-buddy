@@ -17,7 +17,8 @@ enum PondProgress {
               plan.weekdays.contains(weekday(.now)), pond.skip != day.date,
               let amount = amount(day, kind: plan.kind), amount >= plan.minimum else { return nil }
         if let previous = pond.records.first(where: { $0.date == day.date }),
-           previous.source == "manual" || previous.kind != plan.kind || previous.amount >= amount { return nil }
+           previous.source == "closed" || previous.kind != plan.kind ||
+           (previous.amount >= amount && !(previous.source == "manual" && amount >= previous.target)) { return nil }
         return PondMove(view, "health", choice: plan.kind, amount: amount)
     }
 
@@ -75,7 +76,7 @@ enum PondReminder {
             guard let day = calendar.date(byAdding: .day, value: offset, to: Date()),
                   plan.weekdays.contains(PondProgress.weekday(day)),
                   let time = calendar.date(bySettingHour: plan.hour, minute: 0, second: 0, of: day), time > Date() else { continue }
-            if offset == 0 && (pond.skip == PondMove.localDay || pond.records.contains(where: { $0.date == PondMove.localDay })) { continue }
+            if offset == 0 && (view.fitness?.readiness?.rest == true || (view.fitness?.weather?.level ?? 0) >= 2 || pond.skip == PondMove.localDay || pond.records.contains(where: { $0.date == PondMove.localDay })) { continue }
             let content = UNMutableNotificationContent()
             content.title = String(localized: "今天的约定")
             content.body = PondProgress.activity(plan.kind) + " · " + PondProgress.quantity(plan.target, plan.kind)

@@ -1,0 +1,268 @@
+import SwiftUI
+import PulselingKit
+
+/// The pet stays on the field while a tap changes its stance. Nothing is awarded for taps.
+struct CompanionJournal: View {
+    let state: CompanionDay
+    let pond: PondState
+    let submit: (String, String?) -> Void
+    let edit: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    @Environment(\.colorScheme) private var scheme
+    @State private var reaction = 0
+    @State private var phase = 0
+    @State private var expanded = false
+    @State private var practice = false
+    @State private var photoDay: String?
+
+    private var current: String { PondMove.localDay }
+    private var school: String { pond.equipped.map(MoveBook.school) ?? state.style }
+    private var finished: Bool { pond.records.contains { $0.date == current } }
+    private var active: Bool { state.scheduled && !state.resting && !finished }
+    private var taught: Bool { pond.lessons?.contains { $0.style == school && $0.learned != nil } == true }
+    private var response: PetFigure.Action {
+        if state.resting { return phase > 0 ? .sleepy : .sleep }
+        if phase == 1 { return .happy }
+        if phase == 2 { return school == "force" ? .attack : .talk }
+        if finished { return .happy }
+        return state.gentle ? .sleepy : .idle
+    }
+    private var line: String {
+        if let photoDay, let r = pond.records.first(where: { $0.date == photoDay }) {
+            return r.date + " · " + PondProgress.quantity(r.amount, r.kind)
+        }
+        if phase > 0 { return state.voice }
+        return state.title
+    }
+
+    var body: some View {
+        VStack(spacing: 12) {
+            Button { photoDay = nil; reaction += 1 } label: { field }
+                .buttonStyle(.plain)
+                .accessibilityLabel(String(localized: "摸摸它") + " · " + line)
+                .sensoryFeedback(.selection, trigger: reaction)
+                .task(id: reaction) {
+                    guard reaction > 0 else { return }
+                    phase = 1
+                    do {
+                        try await Task.sleep(for: .milliseconds(380))
+                        phase = 2
+                        try await Task.sleep(for: .milliseconds(860))
+                        phase = 0
+                        photoDay = nil
+                    } catch { return }
+                }
+            if let plan = pond.plan {
+                summary(plan)
+            } else if !state.resting {
+                Button { edit() } label: {
+                    Label(String(localized: "约好第一次出门"), systemImage: "shoeprints.fill")
+                        .frame(maxWidth: .infinity, minHeight: 32)
+                }.buttonStyle(.borderedProminent)
+            }
+            if let plan = pond.plan, active, let amount = PondProgress.amount(state.latest, kind: plan.kind),
+               amount > 0, amount < plan.minimum {
+                Button(String(localized: "今天到这")) { submit("finish", plan.kind) }
+            }
+            Button { expanded.toggle() } label: {
+                HStack {
+                    Label(String(localized: "身体与成长"), systemImage: "heart.text.square.fill")
+                    Spacer(minLength: 2)
+                    Image(systemName: expanded ? "chevron.up" : "chevron.down")
+                }.frame(minHeight: 32).font(.subheadline.bold())
+            }
+            if expanded { readings }
+            Button { practice.toggle() } label: {
+                VStack(spacing: 4) {
+                    Label(pond.equipped.map(MoveBook.name) ?? String(localized: "试招与对战"), systemImage: "bolt.shield.fill")
+                        .font(.subheadline.bold())
+                    if let r = pond.report {
+                        Text(r.date + " · " + MoveBook.name(r.move) + "   \(r.hp)% / \(r.enemy)%").font(.caption.monospacedDigit())
+                    }
+                }.frame(maxWidth: .infinity, minHeight: 36)
+            }
+            if practice { PracticeRoom(pond: pond, look: .init(state.view.display), submit: submit) }
+        }
+        .task {
+            let screen = UserDefaults.standard.string(forKey: "screen")
+            if screen == "growth" { expanded = true }
+            if screen == "companion" && UserDefaults.standard.bool(forKey: "autoTap") {
+                for pause in [1300, 1860, 590, 1700] {
+                    do { try await Task.sleep(for: .milliseconds(pause)) } catch { return }
+                    reaction += 1
+                }
+            }
+        }
+        .animation(reduced ? nil : .easeOut(duration: 0.18), value: expanded)
+        .animation(reduced ? nil : .easeOut(duration: 0.18), value: practice)
+        .onChange(of: pond.report) { _, _ in practice = true }
+        .onChange(of: pond.records.first?.amount) { _, _ in
+            if finished { photoDay = nil; reaction += 1 }
+        }
+    }
+
+    private var field: some View {
+        VStack(spacing: 4) {
+            Text(line).font(.subheadline.bold()).monospacedDigit()
+                .multilineTextAlignment(.center).foregroundStyle(.white)
+                .contentTransition(.opacity).fixedSize(horizontal: false, vertical: true)
+            GeometryReader { box in
+                let width = box.size.width
+                let tall = box.size.height
+                let delta: CGFloat = reduced || state.resting ? 0.0 : (phase == 1 ? (taught ? 0.20 : 0.30) : phase == 2 ? 0.09 : 0)
+                ZStack {
+                    Capsule().fill(Color.black.opacity(0.2)).frame(height: 12)
+                        .padding(.horizontal, 8)
+                    ForEach(0..<9, id: \.self) { i in
+                        Rectangle().fill(i < marks ? Color(red: 1, green: 0.83, blue: 0.4) : Color.white.opacity(0.4))
+                            .frame(width: 5, height: 5).position(x: width * (0.1 + 0.1 * CGFloat(i)), y: tall * 0.5)
+                    }
+                }.offset(y: tall * 0.36)
+                PondArt(name: "world-lily").frame(width: tall * 0.32)
+                    .position(x: width * 0.13, y: tall * 0.71)
+                PondArt(name: state.resting ? "world-lily" : "world-i-star").frame(width: tall * 0.25)
+                    .position(x: width * 0.86, y: tall * 0.58)
+                PetFigure(look: .init(state.view.display), size: tall, action: response)
+                    .scaleEffect(x: phase == 2 && !taught ? -1 : 1, y: 1)
+                    .position(x: width * (0.45 + delta), y: tall * (phase == 1 && !reduced ? 0.39 : 0.5))
+                    .animation(reduced ? nil : .spring(duration: 0.34, bounce: 0.19), value: phase)
+            }
+            .frame(height: fieldHeight)
+            if let plan = pond.plan, !state.resting, state.scheduled, !state.gentle {
+                let reading = pond.records.first(where: { $0.date == current })?.amount ?? PondProgress.amount(state.latest, kind: plan.kind)
+                let value = reading.map { String($0) } ?? "—"
+                Text(PondProgress.activity(plan.kind) + "   " + value + " / " + PondProgress.quantity(plan.target, plan.kind))
+                    .font(.footnote.weight(.semibold)).monospacedDigit().foregroundStyle(.white)
+            }
+        }
+        .padding(12)
+        .background(LinearGradient(colors: [Color(red: 0.09, green: 0.18, blue: 0.28),
+                    Color(red: 0.10, green: scheme == .dark ? 0.32 : 0.42, blue: 0.42)], startPoint: .topLeading, endPoint: .bottomTrailing),
+                    in: RoundedRectangle(cornerRadius: 20))
+        .contentShape(Rectangle())
+    }
+
+    private var fieldHeight: CGFloat {
+        #if os(watchOS)
+        74
+        #else
+        116
+        #endif
+    }
+
+    private var marks: Int {
+        guard let plan = pond.plan else { return 0 }
+        let amount = pond.records.first(where: { $0.date == current })?.amount ?? PondProgress.amount(state.latest, kind: plan.kind) ?? 0
+        return Int(9 * min(1, Double(amount) / Double(max(1, plan.target))))
+    }
+
+    @ViewBuilder private func summary(_ plan: PondPlan) -> some View {
+        if let r = pond.records.first(where: { $0.date == current }) {
+            if r.short {
+                Text(String(localized: "保留了这段练习") + " · " + PondProgress.quantity(r.amount, r.kind)).font(.footnote)
+                if r.source == "health" {
+                    Button(String(localized: "今天到这")) { submit("close", nil) }
+                }
+            }
+            if r.source == "manual" { Text(String(localized: "自己记录")).font(.caption) }
+            if let l = pond.lessons?.first(where: { $0.last == current }) {
+                Text(MoveBook.family(l.style) + " · " + (l.learned == nil ? "1 / 2" : MoveBook.memory(l.style)))
+                    .font(.subheadline.bold())
+            }
+        } else if state.resting {
+            if pond.skip == current && state.view.rest == nil { Button(String(localized: "恢复今天的约定")) { submit("resume", nil) } }
+        } else if active {
+            if state.gentle { Text(state.voice).font(.footnote) }
+            if let amount = PondProgress.amount(state.latest, kind: plan.kind) {
+                if amount >= plan.minimum {
+                    Button(String(localized: "用今天的记录")) { submit("health", plan.kind) }
+                }
+            } else {
+                Text(String(localized: "暂时没有匹配记录")).font(.footnote).foregroundStyle(.secondary)
+            }
+            Button(String(localized: "今天休息")) { submit("skip", nil) }
+        }
+        if let miss = pond.misses?.first, miss.date >= (pond.since ?? ""), miss.date > (pond.records.first?.date ?? ""),
+           miss.kind == plan.kind, !state.resting {
+            Text(miss.date + " · " + PondProgress.quantity(miss.amount, miss.kind) + " / " + PondProgress.quantity(miss.target, miss.kind))
+                .foregroundStyle(.orange).font(.footnote.monospacedDigit())
+            Text(String(localized: "上次差一点，换个时间？")).font(.footnote)
+            Button(String(localized: "换个时间")) { edit() }
+        }
+    }
+
+    private var readings: some View {
+        VStack(alignment: .leading, spacing: 9) {
+            let yesterday = CompanionDay.yesterday()
+            let last = state.view.calendar.first { $0.date == yesterday }
+            let sleep = last?.sleep
+            let steps = state.steps
+            Text(current + " · " + String(localized: "健康记录")).font(.caption).foregroundStyle(.secondary)
+            if let checked = state.readAt, state.latest != nil {
+                Text(checked, style: .time).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+            }
+            if let steps {
+                let sample = state.view.calendar.filter { $0.date < current }.suffix(7).compactMap { $0.steps }
+                if sample.count >= 3 {
+                    let normal = sample.reduce(0,+) / sample.count
+                    Text(String(localized: "最近完整日平均") + " (\(sample.count)) · " + PondProgress.quantity(normal, "steps"))
+                }
+                Text(PondProgress.quantity(steps, "steps")).font(.title3.bold())
+                if !state.resting, !state.gentle, let goal = state.goal {
+                    Text((steps >= goal ? String(localized: "超过目标") : String(localized: "离目标还差")) + "  " + PondProgress.quantity(abs(steps - goal), "steps"))
+                        .foregroundStyle(steps >= goal ? Color.green : Color.primary)
+                }
+                let gain = 2 * min(1, Double(steps) / 10000)
+                if state.latest?.worn == true {
+                    Text(String(localized: "预计积累 · 体力和速度各") + " " + gain.formatted(.number.precision(.fractionLength(1))))
+                }
+            } else { Text(String(localized: "今天暂无步数")) }
+            Divider()
+            Text(yesterday + " · " + String(localized: "睡眠")).font(.caption).foregroundStyle(.secondary)
+            if let sleep {
+                Text("\(sleep / 60)h \(sleep % 60)m").font(.headline)
+                let previous = state.view.calendar.filter { $0.date < yesterday }.suffix(7).compactMap { $0.sleep }
+                if previous.count >= 3 {
+                    let delta = sleep - previous.reduce(0,+) / previous.count
+                    Text(String(localized: "相比前几晚平均") + " (\(previous.count))  " + String(format: "%+d min", delta))
+                        .foregroundStyle(delta < 0 ? Color.orange : Color.primary)
+                }
+                if sleep >= 420 { Text(String(localized: "睡眠基础成长 · 防御与恢复各积累 1.5")) }
+            } else { Text(String(localized: "这晚暂无记录")) }
+            if let prep = state.view.prep, !prep.counted.isEmpty {
+                Divider()
+                Text(String(localized: "首领战备")).font(.subheadline.bold())
+                Text(prep.counted.map { String($0.suffix(5)) }.joined(separator: "  ")).font(.caption)
+                Text(String(localized: "先手回合") + "  \(prep.lead ?? 0)   " + String(localized: "伤害加成") + " +\(prep.bonus)%")
+            }
+            if let training = last?.move {
+                Text(String(localized: "昨天训练") + "  " + PondProgress.quantity(training, "walk"))
+            }
+            if let gain = last?.gain {
+                Text(String(localized: "当天总成长") + "  +\(gain)").font(.headline)
+            }
+            if let pond = state.pond {
+                let misses = (pond.misses ?? []).filter { $0.date >= (pond.since ?? "") }.prefix(7)
+                if !misses.isEmpty {
+                    let kept = pond.records.filter { $0.date >= (misses.last?.date ?? current) }
+                    Text(String(localized: "最近未达最低量") + "  \(misses.count) / \(kept.count + misses.count)")
+                }
+                ForEach(pond.records.prefix(7), id: \.date) { item in
+                    Button {
+                        photoDay = item.date
+                        reaction += 1
+                    } label: {
+                        HStack {
+                            Text(String(item.date.suffix(5)))
+                            Text(PondProgress.activity(item.kind))
+                            Spacer(minLength: 0)
+                            Text(PondProgress.quantity(item.amount, item.kind))
+                        }.font(.footnote.monospacedDigit())
+                    }.buttonStyle(.plain)
+                }
+            }
+        }
+        .font(.footnote).frame(maxWidth: .infinity, alignment: .leading)
+        .multilineTextAlignment(.leading)
+    }
+}

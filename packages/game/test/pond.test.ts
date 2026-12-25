@@ -9,6 +9,84 @@ const move = (s: GameState, op: string, options: Partial<PondCommand> = {}) => w
 const walk = (minutes: number) => ({ worn: true, workouts: [{ kind: "walk" as const, activity: "walking", minutes }] });
 
 describe("pond", () => {
+  it.each([
+    ["strength", "force", "break", "brace"],
+    ["cardio", "rhythm", "rush", "pace"],
+    ["steps", "step", "dash", "brake"],
+  ])("does not lose %s mastery to a changed plan or a missing week", (kind, style, one, two) => {
+    let s = move(initial(), "plan", { plan: { ...plan, kind } });
+    const session = kind === "steps" ? { worn: true, steps: 12 } :
+      { worn: true, workouts: [{ activity: kind, kind: kind as "strength" | "cardio", minutes: 10 }] };
+    s = liveDay(s, session);
+    for (let i = 0; i < 6; i++) s = liveDay(s, { worn: false });
+    s = liveDay(s, session);
+    s = move(s, "plan", { plan });
+    expect(s.world.pond?.lessons).toMatchObject([{ style, days: 2 }]);
+    for (const signature of [one, two]) {
+      s = move(s, "equip", { choice: signature });
+      s = move(s, "spar", { choice: "shell/" + signature });
+      expect(s.world.pond?.report).toMatchObject({ move: signature, borrowed: false, learned: "2026-03-09" });
+      expect(s.world.pond?.report?.turns).toBeGreaterThan(0);
+    }
+    expect(() => move(s, "spar", { choice: "shell/" + two + "/x" })).toThrow();
+    expect(() => move(s, "spar", { choice: "shell/" + two, revision: 1 })).toThrow();
+  });
+
+
+  it("keeps a partial walk below the minimum without awarding a lesson or counting it twice", () => {
+    let s = move(initial(), "plan", { plan });
+    expect(() => move(s, "finish", { choice: "walk", amount: 10 })).toThrow();
+    s = move(s, "finish", { choice: "walk", amount: 3 });
+    expect(s.world.pond?.outings).toBe(0);
+    expect(() => move(s, "health", { choice: "walk", amount: 12 })).toThrow();
+    s = liveDay(s, walk(12));
+    expect(s.world.pond?.records[0]).toMatchObject({ amount: 3, source: "closed", short: true });
+    expect(s.world.pond?.misses ?? []).toEqual([]);
+    expect(s.world.pond?.lessons).toEqual([]);
+  });
+
+  it("remembers two distinct full days and fights real, repeatable bouts", () => {
+    let s = move(initial(), "plan", { plan });
+    expect(() => move(s, "equip", { choice: "brake" })).toThrow();
+    s = move(s, "spar", { choice: "strike/brake" });
+    expect(s.world.pond?.report?.borrowed).toBe(true);
+    s = move(s, "health", { choice: "walk", amount: 8 });
+    s = move(s, "close");
+    s = liveDay(s, walk(12));
+    expect(s.world.pond?.lessons).toEqual([]);
+    s = move(s, "health", { choice: "walk", amount: 7 });
+    s = liveDay(s, walk(12));
+    expect(s.world.pond?.lessons?.[0]?.days).toBe(1);
+    s = liveDay(s, walk(10));
+    expect(s.world.pond?.lessons?.[0]).toMatchObject({ first: "2026-03-03", learned: "2026-03-04", days: 2 });
+    expect(() => move(s, "equip", { choice: "pace" })).toThrow();
+    s = move(s, "equip", { choice: "brake" });
+    const practice = move(s, "spar", { choice: "strike/brake" });
+    const result = practice.world.pond?.report;
+    expect(result).toMatchObject({ borrowed: false, learned: "2026-03-04", opening: "attack" });
+    expect(result!.blocked).toBeGreaterThan(0);
+    expect(move(practice, "spar", { choice: "strike/brake" }).world.pond?.report).toEqual(result);
+    const shell = move(practice, "spar", { choice: "shell/brake" });
+    expect(shell.world.pond?.report).toMatchObject({ opening: "shield", blocked: 0, bonus: 0 });
+    expect(liveDay(shell, walk(2)).world.pond?.report).toMatchObject({ foe: "trial", move: "brake" });
+    expect(move(shell, "unequip").world.pond?.equipped).toBeUndefined();
+  });
+
+  it("does not confuse absent readings with a missed appointment or count a manual day twice", () => {
+    let s = move(initial(), "plan", { plan });
+    s = move(s, "manual", { choice: "walk", amount: 14 });
+    expect(s.world.pond?.lessons).toEqual([]);
+    s = liveDay(s, walk(10));
+    expect(s.world.pond?.lessons?.[0]?.days).toBe(1);
+    s = liveDay(s, { worn: false });
+    s = liveDay(s, { worn: true });
+    s = liveDay(s, walk(3));
+    expect(s.world.pond?.misses?.map(m => m.date)).toEqual(["2026-03-05"]);
+    s = move(s, "skip");
+    s = liveDay(s, walk(3));
+    expect(s.world.pond?.misses).toHaveLength(1);
+  });
+
   it("merges device and nightly results, unlocks consecutive choices and keeps the dock", () => {
     let s = move(initial(), "plan", { plan });
     expect(() => move(s, "dock", { choice: "inlet" })).toThrow();

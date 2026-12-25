@@ -1,5 +1,6 @@
 import CoreGraphics
 import Foundation
+import PulselingKit
 
 /// Runs the small world frame by frame (docs/design/14), a port of design/mockups/world/index.html: the pet walks
 /// where you tap and gets on with its own life when left alone (chases butterflies, watches the fish, naps, dances,
@@ -338,6 +339,9 @@ final class WorldEngine {
     /// The watch's window: things put down and the garden are looked at, not handled (that stays on the phone).
     var lookOnly = false
     var pondLanding: String?
+    var companion: CompanionDay?
+    private var strokeSequence = 0
+    private var greetedDay = ""
     /// The pet has reached the sign: at home it leads to a friend's island, on a visit back home.
     var onSign: (() -> Void)?
     /// The notice board was tapped (the pet has walked up to it).
@@ -702,7 +706,7 @@ final class WorldEngine {
             }
             return
         }
-        if hitsPet(x, y) { petPet(); return }
+        if hitsPet(x, y) { faceToward(x); petPet(); return }
         if let m = openMounds.first(where: { abs(x - $0.x) < 13 && abs(y - $0.y + 3) < 12 }) {
             walk(to: m.x + (pet.x < m.x ? -14 : 14), m.y + 2) { [weak self] in self?.faceToward(m.x); self?.dig(m) }
             return
@@ -1315,8 +1319,32 @@ final class WorldEngine {
     private func petPet() {
         if t - lastStroke > 600 { lastStroke = t; onDeed?(.stroke) }
         pet.taps = pet.taps.filter { t - $0 < 1.2 } + [t]
-        if pet.taps.count >= 3 { pet.taps = []; dance(); return }
-        if Double.random(in: 0..<1) < 0.4 { murmur(Murmurs.touched()) }
+        if pet.taps.count >= 3 && !reduceMotion && companion?.resting != true {
+            strokeSequence += 1
+            pet.taps = []
+            dance()
+            return
+        }
+        strokeSequence += 1
+        let sequence = strokeSequence
+        if let companion {
+            murmur(companion.voice)
+            if companion.resting || reduceMotion {
+                emote("heart", 1.3)
+                return
+            }
+            if let lesson = companion.pond?.lessons?.first(where: { $0.learned != nil }) {
+                let style = companion.pond?.equipped.map(MoveBook.school) ?? lesson.style
+                if style == "force" { pet.dance = 0.5 }
+                after(0.37) { [weak self] in
+                    guard let self, self.strokeSequence == sequence, self.pet.target == nil,
+                          !self.reduceMotion, !self.away, self.pet.mode == .idle else { return }
+                    if style == "step" { self.pet.face *= -1 }
+                    if style == "rhythm" { self.hop(0.72) }
+                    self.emote("star", 0.9)
+                }
+            }
+        } else if Double.random(in: 0..<1) < 0.4 { murmur(Murmurs.touched()) }
         hop(1.2)
         emote(["heart", "note", "star"][min(2, pet.taps.count - 1)])
         burst(pet.x, pet.y - 36, 3, .heart)
@@ -1335,6 +1363,17 @@ final class WorldEngine {
 
     /// Left alone for a bit, it finds something to do.
     private func idleAct() {
+        if let companion, time != .night, !away, !quiet, !low, !pet.unborn,
+           greetedDay != companion.date, speech == nil, speechQueue.isEmpty,
+           let plan = companion.pond?.plan, companion.scheduled, !companion.resting,
+           !companion.gentle, companion.latest != nil, !companion.finished,
+           Calendar.current.component(.hour, from: .now) == plan.hour {
+            greetedDay = companion.date
+            murmur(companion.title)
+            emote("note", 1.4)
+            if !reduceMotion { hop(0.7) }
+            return
+        }
         // low: no dancing or chasing; it mopes about, slowly, and says what's wrong
         if low {
             if Double.random(in: 0..<1) < 0.5 { emote(needs.full < 30 ? "hungry" : "sweat", 1.8); return }

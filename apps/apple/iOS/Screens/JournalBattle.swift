@@ -10,6 +10,7 @@ struct JournalBattle: View {
     let view: PetView
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    @State private var practiceShown = false
     @State private var statsShown = false
     /// 战力 when this page was last looked at: the number counts up from there.
     @AppStorage("power.seen") private var powerSeen = 0
@@ -17,6 +18,17 @@ struct JournalBattle: View {
     var body: some View {
             VStack(alignment: .leading, spacing: 14) {
                 SectionHeader(title: "对战")
+                if let pond = view.world?.pond {
+                    Button { practiceShown = true } label: {
+                        HStack {
+                            Image(systemName: "bolt.shield.fill")
+                            Text(pond.equipped.map(MoveBook.name) ?? String(localized: "试招与对战"))
+                            Spacer()
+                            if let r = pond.report { Text("\(r.hp)% / \(r.enemy)%").monospacedDigit() }
+                            Image(systemName: "chevron.right")
+                        }.font(.subheadline.bold()).padding(12).paperCard()
+                    }.buttonStyle(.plain)
+                }
                 bossCard
                 // The three charges count in every fight; against the boss, the one it's weak to counts half again.
                 if let prep = view.prep { PrepStrip(days: view.calendar.suffix(7).map { (date: $0.date, quality: $0.quality) }, bonus: prep.bonus, most: prep.max, counted: Set(prep.counted),
@@ -31,6 +43,11 @@ struct JournalBattle: View {
             }
         .foregroundStyle(Paper.ink)
         .environment(\.colorScheme, .light)
+        .sheet(isPresented: $practiceShown) {
+            NavigationStack {
+                PondPanel(view: model.view ?? view, day: model.todayRow, demo: model.demo, send: model.sendPond, openPractice: true, readAt: model.healthReadAt)
+            }
+        }
         .task { if model.friends == nil { await model.loadFriends() } }
         .task {
             try? await Task.sleep(for: .milliseconds(250))

@@ -209,7 +209,7 @@ function calendarView(s: GameState) {
       quality: r.worn ? Math.round(Math.max(0, Math.min(1, r.quality)) * 100) : -1,
       ...(d?.worn
         ? {
-            steps: Math.round(d.steps ?? 0),
+            ...(d.steps == null ? {} : { steps: Math.round(d.steps) }),
             ...(typeof d.sleepMinutes === "number" ? { sleep: Math.round(d.sleepMinutes) } : {}),
             move: Math.round(move),
             beans: dayBeans(d, usualSleep(s.history, r.date)),

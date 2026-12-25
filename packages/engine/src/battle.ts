@@ -35,6 +35,7 @@ export interface BattleEvent {
   skill: string;
   kind: Skill["kind"];
   damage?: number;
+  moveDelta?: number;
   heal?: number;
   dodged?: boolean;
   effectiveness?: number;
@@ -107,7 +108,7 @@ function chooseSkill(me: Fighter, foe: Fighter, turn: number): Skill {
   return attacks.reduce((best, s) => (powerAgainst(me, foe, s) > powerAgainst(me, foe, best) ? s : best));
 }
 
-function act(me: Fighter, foe: Fighter, skill: Skill, rng: Rng, turn: number, actor: Side): Omit<BattleEvent, "hp"> {
+function act(me: Fighter, foe: Fighter, skill: Skill, rng: Rng, turn: number, actor: Side, factor: number): Omit<BattleEvent, "hp"> {
   const event: Omit<BattleEvent, "hp"> = { turn, actor, skill: skill.id, kind: skill.kind };
   me.energy += BATTLE.energyPerAction;
 
@@ -139,10 +140,10 @@ function act(me: Fighter, foe: Fighter, skill: Skill, rng: Rng, turn: number, ac
         dmg *= BATTLE.shieldFactor;
         foe.shieldHits--;
       }
-      const damage = Math.max(1, Math.round(dmg));
+      const damage = Math.max(1, Math.round(dmg * factor));
       foe.hp = Math.max(0, foe.hp - damage);
       foe.energy += BATTLE.energyWhenHit;
-      return { ...event, damage, crit, effectiveness: effectiveness(skill.type, foe.c.types) };
+      return { ...event, damage, ...(factor === 1 ? {} : { moveDelta: damage - Math.max(1, Math.round(dmg)) }), crit, effectiveness: effectiveness(skill.type, foe.c.types) };
     }
   }
 }
@@ -151,7 +152,10 @@ function act(me: Fighter, foe: Fighter, skill: Skill, rng: Rng, turn: number, ac
  * Fully automatic 1v1 battle. Deterministic for a given seed, so the server can compute it once and every
  * client replays the same log.
  */
+export type Signature = "dash" | "brake" | "break" | "brace" | "rush" | "pace";
+
 export interface BattleOptions {
+  signature?: Signature;
   /**
    * Softens the type chart: effectiveness^typeScale. Friend battles use a softer chart because two fixed pets meet
    * again and again; at full strength a 1.6× vs 0.625× pairing decides the result before it starts.
@@ -182,14 +186,24 @@ export function simulateBattle(a: Combatant, b: Combatant, seed: string, opts: B
     turn++;
     const sj = opts.speedJitter ?? BATTLE.speedJitter;
     const jitter = () => 1 - sj + 2 * sj * rng();
-    const aFirst = opts.lead && turn <= opts.lead.turns ? opts.lead.side === "a" : speedOf(fa) * jitter() >= speedOf(fb) * jitter();
+    const move = opts.signature;
+    const opening = turn === 1 && (move === "dash" || move === "brake");
+    const aFirst = opening ? move === "dash" : opts.lead && turn <= opts.lead.turns ? opts.lead.side === "a" : speedOf(fa) * jitter() >= speedOf(fb) * jitter();
     const order: [Fighter, Fighter, Side][] = aFirst
       ? [[fa, fb, "a"], [fb, fa, "b"]]
       : [[fb, fa, "b"], [fa, fb, "a"]];
 
     for (const [me, foe, side] of order) {
       if (me.hp <= 0 || foe.hp <= 0) break;
-      const e = act(me, foe, chooseSkill(me, foe, turn), rng, turn, side);
+      const skill = chooseSkill(me, foe, turn);
+      if (side === "a" && move === "break") foe.shieldHits = 0;
+      const counter = move === "brake" && turn === 1 && side === "a" && log[0]?.damage;
+      const factor = side === "b"
+        ? move === "brake" && turn === 1 ? 0.55 : move === "brace" && turn <= 2 ? 0.77 : 1
+        : counter ? 1.5 : move === "break" ? 0.94 : move === "brace" && turn <= 2 ? 0.88
+        : move === "rush" ? turn <= 2 ? 1.3 : turn === 3 ? 0.35 : 1
+        : move === "pace" ? turn <= 2 ? 0.85 : turn === 3 ? 1.85 : 1 : 1;
+      const e = act(me, foe, skill, rng, turn, side, factor);
       log.push({ ...e, hp: [fa.hp, fb.hp] });
       // The rest held back, the moment the hit takes its side low.
       const r = opts.reserve;

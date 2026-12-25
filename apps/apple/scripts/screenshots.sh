@@ -297,7 +297,31 @@ do_clips() {
 # Each phase leaves no simulator running: a booted one kept eating CPU while the next step uploaded.
 trap 'limit 120 xcrun simctl shutdown all >/dev/null 2>&1 || true' EXIT
 
+# Focused pass for the shared pet sheet, including a replay of interrupted strokes.
+do_companion() {
+  out="$here/build/screenshots/companion"
+  mkdir -p "$out"
+  only "$udid"
+  install "$udid" "$app"
+  shot "$out" zh-Hans light companion
+  shot "$out" en dark companion
+  shot "$out" zh-Hans light growth
+  shot "$out" en light practice
+  clip "$out" "$udid" "$bundle" companion 9 -screen companion -autoTap YES
+  if has_watch; then
+    only "$wudid"
+    install "$wudid" "$watchapp"
+    for screen in companion practice; do
+      limit 20 xcrun simctl terminate "$wudid" "$bundle.watchkitapp" 2>/dev/null || true
+      limit 60 xcrun simctl launch "$wudid" "$bundle.watchkitapp" -demo YES -screen "$screen" -AppleLanguages "(zh-Hans)" -AppleLocale zh-Hans
+      sleep 6
+      limit 30 xcrun simctl io "$wudid" screenshot --type=png "$out/watch-$screen.png"
+    done
+  fi
+}
+
 case "$phase" in
+  companion) do_companion ;;
   build) do_build ;;
   phone) do_phone ;;
   watch) do_watch ;;

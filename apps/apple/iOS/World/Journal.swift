@@ -76,6 +76,8 @@ struct WorldHome: View {
         return "world"
     }
 
+    private var dayState: CompanionDay { CompanionDay(view: view, row: model.todayRow) }
+
     var body: some View {
         ZStack {
             WorldView(
@@ -88,7 +90,7 @@ struct WorldHome: View {
                     if deed == .bathe { firstDay = FirstDay.mark(firstDay, .bathe) }
                     Task { await model.world(deed) }
                 },
-                onEngine: { engine = $0; $0.pondLanding = view.world?.pond?.dock },
+                onEngine: { engine = $0; $0.pondLanding = view.world?.pond?.dock; $0.companion = dayState },
                 onSign: { if model.friends?.friends.isEmpty == false { picking = true } else { show(.friends) } },
                 onSpot: { lureSpot = LureSpotID(id: $0) },
                 active: visit == nil && stage != .open,  // hidden under the open book: let it rest
@@ -140,14 +142,16 @@ struct WorldHome: View {
         .overlay(alignment: .bottomTrailing) { if visit == nil { waterButton } }
         .overlay(alignment: .bottom) { if visit == nil { talkButton } }
         .overlay(alignment: .bottom) { if visit == nil { askCard } }
+        .onChange(of: view) { _, _ in engine?.companion = dayState }
+        .onChange(of: model.todayRow) { _, _ in engine?.companion = dayState }
         .onChange(of: view.world?.pond?.dock) { _, landing in engine?.pondLanding = landing }
         .task(id: view.world?.board?.pick?.id) {
-            if model.demo && model.fixedScreen == "pond" { pondShown = true }
+            if model.demo && ["pond","companion","practice","growth"].contains(model.fixedScreen ?? "") { pondShown = true }
             if view.world?.pond == nil && !model.demo { await offerPick() }
         }
         .sheet(isPresented: $pondShown) {
             NavigationStack {
-                PondPanel(view: model.view ?? view, day: model.todayRow, demo: model.demo, send: model.sendPond)
+                PondPanel(view: model.view ?? view, day: model.todayRow, demo: model.demo, send: model.sendPond, openPractice: model.fixedScreen == "practice", readAt: model.healthReadAt)
             }
         }
         .sheet(isPresented: $talkShown) {
@@ -538,12 +542,12 @@ struct WorldHome: View {
             if let ask, !roomShown, stage == .shut {
                 AskCard(ask: ask, busy: askBusy, yes: { Task { await doAsk(ask) } }, no: { dropAsk() })
                     .transition(.move(edge: .bottom).combined(with: .opacity).combined(with: .scale(scale: 0.9, anchor: .bottom)))
-            } else if !roomShown && stage == .shut && !talkShown && (view.world?.pond != nil || model.demo) {
+            } else if !roomShown && stage == .shut && !talkShown && (view.world != nil || model.demo) {
                 Button { pondShown = true } label: {
                     HStack {
-                        PondArt(name: "world-boat").frame(width: 32)
-                        Text(view.rest != nil ? String(localized: "去池塘看看") : PondProgress.title(view.world?.pond))
-                            .font(.subheadline.bold()).lineLimit(1).minimumScaleFactor(0.8)
+                        Image(systemName: dayState.symbol).foregroundStyle(Paper.good)
+                        Text(dayState.title).font(.subheadline.bold()).lineLimit(2).minimumScaleFactor(0.85)
+                        Image(systemName: "chevron.right").font(.caption.bold())
                     }
                     .foregroundStyle(Paper.ink).padding(.horizontal, 14).frame(minHeight: 44)
                     .background(Paper.card, in: Capsule())

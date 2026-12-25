@@ -5,6 +5,7 @@ import OpenAPIURLSession
 import PulselingAPI
 
 public typealias PetView = Components.Schemas.PetView
+public typealias PracticeReport = Components.Schemas.PracticeReport
 public typealias PondState = Components.Schemas.PondState
 public typealias PondPlan = Components.Schemas.PondPlan
 

@@ -120,6 +120,7 @@ final class AppModel {
     var stepsSoFar: Double?
     /// Today so far as a row (the rules' own reading), for the week's guideline rings. Local only.
     var todayRow: DailyHealth?
+    var healthReadAt: Date?
     /// Workout minutes so far today (cardio, strength, high intensity), for the today page's tile.
     var moveSoFar: Double?
     /// Today so far against your usual, one echo per type (-1…1), worked out on the phone by the engine itself
@@ -1063,13 +1064,18 @@ final class AppModel {
         if view?.calendar.contains(where: { $0.steps != nil }) == true, await reader.needsAsking() {
             try? await reader.requestAccess()
         }
-        guard let input = try? await reader.dayInput(for: Self.dayString(.now)) else { return }
+        guard let input = try? await reader.dayInput(for: Self.dayString(.now)) else {
+            todayRow = nil
+            stepsSoFar = nil
+            return
+        }
         stepsSoFar = input.steps
         if let view { CompanionLive.sync(view, steps: input.steps, today: Self.dayString(.now)) }
         if let hr = input.restingHr { restingHr = hr }
         let day = DayRules.day(input)
         let before = todayRow
         todayRow = day
+        healthReadAt = .now
         if let view, let move = PondProgress.match(view, day) { _ = await sendPond(move) }
         // The stimulus widget follows today's training without waiting for the server.
         if let view, before?.trimp != day.trimp || before?.highIntensityMinutes != day.highIntensityMinutes || before?.highHrZoneMinutes != day.highHrZoneMinutes {

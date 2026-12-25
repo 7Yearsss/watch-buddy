@@ -9,9 +9,12 @@ struct PondPanel: View {
     let day: DailyHealth?
     let demo: Bool
     let send: (PondMove) async -> Bool
+    var openPractice = false
+    var readAt: Date? = nil
     @Environment(\.accessibilityReduceMotion) private var reduced
     @Environment(\.dismiss) private var dismiss
     @State private var editing = false
+    @State private var exploring = false
     @State private var logging = false
     @State private var saving = false
     @State private var failed = false
@@ -31,6 +34,23 @@ struct PondPanel: View {
             if let preview { return preview }
             let stage = UserDefaults.standard.integer(forKey: "pondStage")
             var sample = PondState(revision: 0, records: [], outings: stage, deliveries: 0)
+            let screen = UserDefaults.standard.string(forKey: "screen")
+            if ["companion", "practice", "growth"].contains(screen ?? "") {
+                sample.plan = PondPlan(kind: "walk", target: 10, minimum: 5, weekdays: [1,2,3,4,5,6,7], hour: 12)
+                let first = PondMove.dateKey(Calendar.current.date(byAdding: .day, value: -3, to: .now) ?? .now)
+                let second = CompanionDay.yesterday()
+                sample.records = [
+                    .init(date: today, kind: "walk", target: 10, amount: 8, source: "health", short: true),
+                    .init(date: second, kind: "walk", target: 10, amount: 10, source: "health", short: false),
+                    .init(date: first, kind: "walk", target: 10, amount: 12, source: "health", short: false)
+                ]
+                sample.lessons = [.init(style: "step", first: first, learned: second, days: 2, last: second)]
+                sample.equipped = "brake"
+                sample.outings = 3
+                sample.report = PracticeReport(move: "brake", foe: "strike", date: today, won: true,
+                    turns: 5, hp: 29, enemy: 0, blocked: 8, bonus: 7, opening: "attack",
+                    shields: 0, borrowed: false, learned: second)
+            }
             if stage > 1 { sample.leaf = "wide" }
             if stage > 2 { sample.rope = "branch" }
             if stage > 3 { sample.dock = "reeds" }
@@ -56,35 +76,57 @@ struct PondPanel: View {
     var body: some View {
         ScrollView {
             VStack(spacing: panelSpacing) {
-                #if os(iOS)
-                Text(pond.boat ?? String(localized: "池塘摆渡"))
-                    .font(.title2.bold())
-                #endif
-                PondScene(pond: pond, look: .init(view.display), personality: view.display.personality,
-                          course: crossing, sailing: sailing)
-                if !feedback.isEmpty {
-                    Text(feedback).font(.subheadline.bold()).foregroundStyle(.secondary)
+                if !sailing {
+                    if openPractice || (demo && UserDefaults.standard.string(forKey: "screen") == "practice") {
+                        PracticeRoom(pond: pond, look: .init(view.display), submit: { op, choice in submit(op, choice: choice) })
+                    } else {
+                        CompanionJournal(state: CompanionDay(view: view, row: day, sample: pond, readAt: readAt), pond: pond, submit: { op, choice in
+                            let amount = ["health","finish"].contains(op) ? choice.flatMap { PondProgress.amount(day, kind: $0) } : nil
+                            submit(op, choice: choice, amount: amount)
+                        }, edit: { editing = true })
+                        agreement
+                        Divider()
+                        Button { exploring.toggle() } label: {
+                            Label(PondProgress.title(pond), systemImage: "sailboat.fill")
+                                .frame(maxWidth: .infinity, minHeight: 34)
+                        }
+                    }
                 }
-                if sailing { controls } else {
-                    chapter
-                    Divider()
-                    agreement
-                    history
+                if exploring || sailing {
+                    #if os(iOS)
+                    Text(pond.boat ?? String(localized: "池塘摆渡"))
+                        .font(.title2.bold())
+                    #endif
+                    PondScene(pond: pond, look: .init(view.display), personality: view.display.personality,
+                              course: crossing, sailing: sailing)
+                    if !feedback.isEmpty {
+                        Text(feedback).font(.subheadline.bold()).foregroundStyle(.secondary)
+                    }
+                    if sailing { controls } else {
+                        chapter
+                        Divider()
+                        history
+                    }
                 }
-                if failed {
+                if failed && demo { Text(String(localized: "演示中仅供查看")).font(.footnote) }
+                else if failed {
                     Text("进度有变化或网络断开，请刷新后再试").font(.footnote).foregroundStyle(.orange)
                 }
                 if saving { ProgressView() }
             }
             .multilineTextAlignment(.center)
             .buttonStyle(.bordered)
-            .tint(Color(red: 0.07, green: 0.55, blue: 0.49))
+            .tint(Color(red: 0.07, green: 0.49, blue: 0.43))
             .padding(.horizontal, 12)
             .padding(.vertical, panelSpacing)
             .disabled(saving)
             .animation(reduced ? nil : .easeOut(duration: 0.18), value: sailing)
         }
         .onDisappear { stopPilot() }
+        .onAppear { if demo && UserDefaults.standard.string(forKey: "screen") == "pond" { exploring = true } }
+        .onChange(of: pond.report) { _, report in
+            if report?.won == true { Sound.win.play() }
+        }
         .sheet(isPresented: $editing) {
             PondEditor(plan: pond.plan, recordOnly: false) { plan, _ in
                 submit("plan", plan: plan)
@@ -165,35 +207,18 @@ struct PondPanel: View {
     }
 
     @ViewBuilder private var agreement: some View {
-        if view.rest != nil {
-            Text("在休息 · 小船会等你")
-        } else if let plan = pond.plan {
-            let scheduled = plan.weekdays.contains(PondProgress.weekday(.now))
-            if let record = pond.records.first(where: { $0.date == today }) {
-                Label(record.short ? "短版完成" : "约定完成", systemImage: "checkmark.seal.fill")
-                Text(PondProgress.activity(record.kind) + " · " + PondProgress.quantity(record.amount, record.kind))
-            } else if pond.skip == today {
-                Button("恢复今天的约定") { submit("resume") }
-            } else if scheduled {
-                Text(PondProgress.activity(plan.kind) + " · " + PondProgress.quantity(plan.target, plan.kind))
-                    .font(.headline.monospacedDigit())
-                if plan.minimum < plan.target {
-                    Text("短版 \(PondProgress.quantity(plan.minimum, plan.kind)) 也算一次").font(.footnote)
-                }
-                if let amount = PondProgress.amount(day, kind: plan.kind) {
-                    ProgressView(value: min(1, Double(amount) / Double(max(1, plan.target))))
-                    Text("已记录 " + PondProgress.quantity(amount, plan.kind))
-                    if amount >= plan.minimum {
-                        Button("用今天的记录") { submit("health", choice: plan.kind, amount: amount) }
-                    }
-                } else { Text("暂时没有匹配记录").font(.footnote) }
+        if let plan = pond.plan {
+            if view.rest == nil && pond.skip != today && plan.weekdays.contains(PondProgress.weekday(.now))
+                && !pond.records.contains(where: { $0.date == today }) {
                 Button("自己记录") { logging = true }
-                Button("今天休息") { submit("skip") }
-            } else { Text("今天自由活动") }
+            }
             if let nextVisit {
                 Text("下次 · \(nextVisit) · \(PondProgress.activity(plan.kind))").font(.footnote).foregroundStyle(.secondary)
             }
             Button("调整约定") { editing = true }
+            if let r = pond.records.first(where: { $0.date == today && $0.source == "manual" }) {
+                Text(String(localized: "自己记录") + " · " + PondProgress.quantity(r.amount, r.kind)).font(.caption)
+            }
             #if os(iOS)
             if !demo {
                 Toggle("在 \(plan.hour) 点提醒", isOn: $reminders)
@@ -210,8 +235,6 @@ struct PondPanel: View {
                 if denied { Text("请在系统设置中允许通知").font(.footnote) }
             }
             #endif
-        } else {
-            Button("和它约好下一次出门") { editing = true }.buttonStyle(.borderedProminent)
         }
     }
 
@@ -303,6 +326,10 @@ struct PondPanel: View {
 
     private func submit(_ op: String, choice: String? = nil, amount: Int? = nil, plan: PondPlan? = nil) {
         guard !saving else { return }
+        if demo && ["finish","spar","equip","unequip","health","manual","close"].contains(op) {
+            failed = true
+            return
+        }
         failed = false
         saving = true
         Task { @MainActor in

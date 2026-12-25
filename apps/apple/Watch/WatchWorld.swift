@@ -17,10 +17,14 @@ struct WatchWorldPage: View {
     @Environment(\.isLuminanceReduced) private var dimmed
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private var steps: Double? { model.stepsSoFar }
+    private var state: CompanionDay? {
+        model.view.map { CompanionDay(view: $0, row: model.today) }
+    }
+
+    private var steps: Double? { state?.steps.map(Double.init) ?? (model.demo ? model.stepsSoFar : nil) }
     private var bloom: Double {
         guard let steps else { return 0 }
-        let target = model.view?.wish.flatMap { $0.kind == "walk" ? $0.target : nil } ?? 8000
+        let target = Double(state?.goal ?? 7000)
         return min(1, steps / max(1, target))
     }
     private var waved: Bool { model.view?.waves.isEmpty == false && model.friends?.friends.isEmpty == false }
@@ -49,16 +53,20 @@ struct WatchWorldPage: View {
         .ignoresSafeArea()
         .overlay { if dimmed { Color.black.opacity(0.45).ignoresSafeArea().allowsHitTesting(false) } }
         .overlay(alignment: .bottom) {
-            if let steps {
-                Text(Int(steps), format: .number)
-                    .font(.system(.title3, design: .rounded).weight(.bold).monospacedDigit())
-                    .contentTransition(.numericText(value: steps))
-                    .foregroundStyle(.white)
-                    .shadow(color: .black.opacity(0.45), radius: 0, x: 0, y: 1.5)
-                    .padding(.bottom, 2)
-                    .opacity(dimmed ? 0.6 : 1)
-                    .animation(.smooth(duration: 0.4), value: steps)
-                    .accessibilityLabel(Text("今天 \(Int(steps)) 步"))
+            if !dimmed, let state, state.view.world != nil || model.demo {
+                Button { model.page = 9 } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: state.symbol)
+                        Text(state.pond?.plan == nil ? steps.map { Int($0).formatted() } ?? state.title : state.title)
+                            .monospacedDigit().lineLimit(2).minimumScaleFactor(0.78)
+                    }
+                    .font(.footnote.bold()).foregroundStyle(.white)
+                    .padding(.horizontal, 9).frame(minHeight: 34)
+                    .background(.black.opacity(0.62), in: Capsule())
+                }
+                .buttonStyle(.plain).padding(.leading, 44).padding(.trailing, 6)
+            } else if let steps {
+                Text(Int(steps), format: .number).font(.headline.monospacedDigit()).foregroundStyle(.white)
             }
         }
         // its level, small, in the bottom corner (docs/design/51 W1)
@@ -131,7 +139,8 @@ struct WatchWorldPage: View {
         .animation(.smooth(duration: 0.35), value: model.view?.world?.outing != nil)
         .sensoryFeedback(.impact(weight: .light), trigger: hopped)
         .onAppear(perform: setUp)
-        .onChange(of: model.view?.world) { _, _ in apply() }
+        .onChange(of: model.view) { _, _ in apply() }
+        .onChange(of: model.today) { _, _ in apply() }
         .onChange(of: steps) { _, _ in apply() }
         .onChange(of: model.view?.aura) { _, _ in apply() }
         .onChange(of: model.view?.snacks) { _, n in engine?.snacks = n ?? 0 }
@@ -171,6 +180,7 @@ struct WatchWorldPage: View {
     private func apply() {
         guard let engine else { return }
         engine.pondLanding = model.view?.world?.pond?.dock
+        engine.companion = state
         engine.bloom = bloom
         engine.goalMet = bloom >= 1
         // yesterday's motes round the pet, as on the phone (docs/design/49 §C1, 51 W1)
