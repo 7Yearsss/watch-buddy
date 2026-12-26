@@ -93,6 +93,7 @@ import { badges } from "./badges";
 import { landmarkOf, LANDMARKS, LANDMARK_BEANS, lit as landmarkLit, vaneGain, VANE_BEANS } from "./landmarks";
 import { checkMilestones, FREEZE_MAX, FREEZE_PRICE, seedMilestones, type Milestone } from "./streak";
 import { restingOn, restTouches, type Rest } from "./rest";
+import { duel, visit } from "./partnerDuel";
 import { canEquip, learn, newPond, settlePond, updatePond, type Pond, type PondCommand } from "./pond";
 import { beaconDay, snowDay } from "./season";
 import { plusMonth } from "./plus";
@@ -1712,7 +1713,13 @@ export function worldAct(prev: GameState, a: WorldAction, now = Date.now()): Gam
       if (date !== s.today && date !== addDays(s.today, 1)) throw new WorldRefusal("pond_stale");
       learn(pond);
       if (pond.revision !== a.command.revision) throw new WorldRefusal("pond_changed");
-      if (a.command.op === "spar") {
+      if (a.command.op === "care" || a.command.op === "duel") {
+        const ok = a.command.op === "care"
+          ? visit(pond, date, a.command.choice ?? "", s.pet.starter, !!s.rest || pond.skip === date)
+          : duel(pond, a.command.choice ?? "");
+        if (!ok) throw new WorldRefusal("pond_changed");
+        pond.revision++;
+      } else if (a.command.op === "spar") {
         if (!spar(s, pond, a.command.choice ?? "", date)) throw new WorldRefusal("pond_changed");
       } else if (!updatePond(pond, a.command, date, !!s.rest)) throw new WorldRefusal("pond_changed");
       break;

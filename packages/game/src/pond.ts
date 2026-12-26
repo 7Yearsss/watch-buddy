@@ -42,6 +42,8 @@ export interface SparReport {
 }
 
 export interface Pond {
+  bond?: import("./partnerDuel").Bond;
+  duel?: import("./partnerDuel").Duel;
   lessons?: Lesson[];
   equipped?: Signature;
   report?: SparReport;

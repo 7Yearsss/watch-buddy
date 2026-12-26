@@ -307,11 +307,13 @@ do_companion() {
   shot "$out" en dark companion
   shot "$out" zh-Hans light growth
   shot "$out" en light practice
+  shot "$out" zh-Hans light rival
+  shot "$out" en dark rival
   clip "$out" "$udid" "$bundle" companion 9 -screen companion -autoTap YES
   if has_watch; then
     only "$wudid"
     install "$wudid" "$watchapp"
-    for screen in companion practice; do
+    for screen in companion practice rival; do
       limit 20 xcrun simctl terminate "$wudid" "$bundle.watchkitapp" 2>/dev/null || true
       limit 60 xcrun simctl launch "$wudid" "$bundle.watchkitapp" -demo YES -screen "$screen" -AppleLanguages "(zh-Hans)" -AppleLocale zh-Hans
       sleep 6

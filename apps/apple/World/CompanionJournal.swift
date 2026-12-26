@@ -1,7 +1,7 @@
 import SwiftUI
 import PulselingKit
 
-/// The pet stays on the field while a tap changes its stance. Nothing is awarded for taps.
+/// A touch is always free. The pet remembers the first shared activity of the day.
 struct CompanionJournal: View {
     let state: CompanionDay
     let pond: PondState
@@ -13,6 +13,7 @@ struct CompanionJournal: View {
     @State private var phase = 0
     @State private var expanded = false
     @State private var practice = false
+    @State private var trick: String?
     @State private var photoDay: String?
 
     private var current: String { PondMove.localDay }
@@ -21,6 +22,11 @@ struct CompanionJournal: View {
     private var active: Bool { state.scheduled && !state.resting && !finished }
     private var taught: Bool { pond.lessons?.contains { $0.style == school && $0.learned != nil } == true }
     private var response: PetFigure.Action {
+        if phase > 0, let trick {
+            if trick == "nest" { return .sleepy }
+            if trick == "sing" { return .talk }
+            return phase == 1 ? .attack : .happy
+        }
         if state.resting { return phase > 0 ? .sleepy : .sleep }
         if phase == 1 { return .happy }
         if phase == 2 { return school == "force" ? .attack : .talk }
@@ -31,13 +37,45 @@ struct CompanionJournal: View {
         if let photoDay, let r = pond.records.first(where: { $0.date == photoDay }) {
             return r.date + " · " + PondProgress.quantity(r.amount, r.kind)
         }
+        if phase > 0, let trick { return SharedHabit.memory(trick) }
         if phase > 0 { return state.voice }
+        if pond.duel?.done == false { return RivalMatch.name(pond.duel?.foe ?? 0) + " · " + SharedHabit.form(pond.duel?.form ?? "nest") }
         return state.title
     }
 
     var body: some View {
         VStack(spacing: 12) {
-            Button { photoDay = nil; reaction += 1 } label: { field }
+            if let d = pond.duel, !d.done {
+                RivalMatch(pond: pond, look: .init(state.view.display), send: submit)
+            } else {
+                petAtHome
+            }
+        }
+        .task {
+            let screen = UserDefaults.standard.string(forKey: "screen")
+            if screen == "growth" { expanded = true }
+            if screen == "companion" && UserDefaults.standard.bool(forKey: "autoTap") {
+                for pause in [1300, 1860, 590, 1700] {
+                    do { try await Task.sleep(for: .milliseconds(pause)) } catch { return }
+                    reaction += 1
+                }
+            }
+        }
+        .animation(reduced ? nil : .easeOut(duration: 0.18), value: expanded)
+        .animation(reduced ? nil : .easeOut(duration: 0.18), value: practice)
+        .onChange(of: pond.report) { _, _ in practice = true }
+        .onChange(of: pond.records.first?.amount) { _, _ in
+            if finished { photoDay = nil; reaction += 1 }
+        }
+        .onChange(of: pond.bond?.days) { _, _ in
+            if pond.bond?.evolved == current { reaction += 1 }
+        }
+        .onChange(of: pond.equipped) { _, _ in trick = nil; reaction += 1 }
+    }
+
+    private var petAtHome: some View {
+        VStack(spacing: 9) {
+            Button { trick = nil; photoDay = nil; reaction += 1 } label: { field }
                 .buttonStyle(.plain)
                 .accessibilityLabel(String(localized: "摸摸它") + " · " + line)
                 .sensoryFeedback(.selection, trigger: reaction)
@@ -52,6 +90,17 @@ struct CompanionJournal: View {
                         photoDay = nil
                     } catch { return }
                 }
+            BondRoom(day: state, pond: pond, send: submit) { action in
+                trick = action
+                photoDay = nil
+                reaction += 1
+            }
+            routine
+        }
+    }
+
+    private var routine: some View {
+        VStack(spacing: 10) {
             if let plan = pond.plan {
                 summary(plan)
             } else if !state.resting {
@@ -83,22 +132,6 @@ struct CompanionJournal: View {
             }
             if practice { PracticeRoom(pond: pond, look: .init(state.view.display), submit: submit) }
         }
-        .task {
-            let screen = UserDefaults.standard.string(forKey: "screen")
-            if screen == "growth" { expanded = true }
-            if screen == "companion" && UserDefaults.standard.bool(forKey: "autoTap") {
-                for pause in [1300, 1860, 590, 1700] {
-                    do { try await Task.sleep(for: .milliseconds(pause)) } catch { return }
-                    reaction += 1
-                }
-            }
-        }
-        .animation(reduced ? nil : .easeOut(duration: 0.18), value: expanded)
-        .animation(reduced ? nil : .easeOut(duration: 0.18), value: practice)
-        .onChange(of: pond.report) { _, _ in practice = true }
-        .onChange(of: pond.records.first?.amount) { _, _ in
-            if finished { photoDay = nil; reaction += 1 }
-        }
     }
 
     private var field: some View {
@@ -109,7 +142,7 @@ struct CompanionJournal: View {
             GeometryReader { box in
                 let width = box.size.width
                 let tall = box.size.height
-                let delta: CGFloat = reduced || state.resting ? 0.0 : (phase == 1 ? (taught ? 0.20 : 0.30) : phase == 2 ? 0.09 : 0)
+                let delta: CGFloat = reduced || state.resting || trick == "nest" ? 0.0 : (phase == 1 ? (taught ? 0.20 : 0.30) : phase == 2 ? 0.09 : 0)
                 ZStack {
                     Capsule().fill(Color.black.opacity(0.2)).frame(height: 12)
                         .padding(.horizontal, 8)
@@ -122,8 +155,14 @@ struct CompanionJournal: View {
                     .position(x: width * 0.13, y: tall * 0.71)
                 PondArt(name: state.resting ? "world-lily" : "world-i-star").frame(width: tall * 0.25)
                     .position(x: width * 0.86, y: tall * 0.58)
+                if let form = pond.bond?.form ?? pond.bond?.favorite {
+                    Image(systemName: SharedHabit.icon(form))
+                        .font(.caption.bold()).foregroundStyle(.yellow)
+                        .position(x: width * 0.29, y: tall * 0.26)
+                        .accessibilityHidden(true)
+                }
                 PetFigure(look: .init(state.view.display), size: tall, action: response)
-                    .scaleEffect(x: phase == 2 && !taught ? -1 : 1, y: 1)
+                    .scaleEffect(x: phase == 2 && !taught && !reduced && !state.resting && trick != "nest" ? -1 : 1, y: 1)
                     .position(x: width * (0.45 + delta), y: tall * (phase == 1 && !reduced ? 0.39 : 0.5))
                     .animation(reduced ? nil : .spring(duration: 0.34, bounce: 0.19), value: phase)
             }
@@ -135,7 +174,7 @@ struct CompanionJournal: View {
                     .font(.footnote.weight(.semibold)).monospacedDigit().foregroundStyle(.white)
             }
         }
-        .padding(12)
+        .padding(10)
         .background(LinearGradient(colors: [Color(red: 0.09, green: 0.18, blue: 0.28),
                     Color(red: 0.10, green: scheme == .dark ? 0.32 : 0.42, blue: 0.42)], startPoint: .topLeading, endPoint: .bottomTrailing),
                     in: RoundedRectangle(cornerRadius: 20))
@@ -144,9 +183,9 @@ struct CompanionJournal: View {
 
     private var fieldHeight: CGFloat {
         #if os(watchOS)
-        74
+        64
         #else
-        116
+        124
         #endif
     }
 
@@ -159,7 +198,9 @@ struct CompanionJournal: View {
     @ViewBuilder private func summary(_ plan: PondPlan) -> some View {
         if let r = pond.records.first(where: { $0.date == current }) {
             if r.short {
-                Text(String(localized: "保留了这段练习") + " · " + PondProgress.quantity(r.amount, r.kind)).font(.footnote)
+                if r.source != "closed" {
+                    Text(String(localized: "离完整约定还差") + " " + PondProgress.quantity(r.target - r.amount, r.kind)).font(.footnote)
+                }
                 if r.source == "health" {
                     Button(String(localized: "今天到这")) { submit("close", nil) }
                 }
@@ -229,7 +270,7 @@ struct CompanionJournal: View {
                 }
                 if sleep >= 420 { Text(String(localized: "睡眠基础成长 · 防御与恢复各积累 1.5")) }
             } else { Text(String(localized: "这晚暂无记录")) }
-            if let prep = state.view.prep, !prep.counted.isEmpty {
+            if let prep = state.view.prep, !prep.counted.isEmpty, prep.counted.last == yesterday {
                 Divider()
                 Text(String(localized: "首领战备")).font(.subheadline.bold())
                 Text(prep.counted.map { String($0.suffix(5)) }.joined(separator: "  ")).font(.caption)

@@ -159,7 +159,23 @@ const PracticeReport = z.object({
   opening: z.string(), shields: z.number().int(), borrowed: z.boolean(), learned: z.string().optional(),
 }).openapi("PracticeReport");
 
+const PetBond = z.object({
+  answers: z.number().int().optional(), days: z.number().int(), last: z.string(), favorite: z.string(), wish: z.string(), first: z.string(),
+  form: z.string().optional(), evolved: z.string().optional(),
+  play: z.number().int(), nest: z.number().int(), sing: z.number().int(),
+  wins: z.number().int(), rivals: z.number().int(), streak: z.number().int(), bouts: z.number().int(), previous: z.string().optional(),
+}).openapi("PetBond");
+
+const PartnerDuel = z.object({
+  foe: z.number().int(), turn: z.number().int(), hp: z.number().int(), enemy: z.number().int(),
+  energy: z.number().int(), rage: z.number().int(), intent: z.string(), form: z.string(), move: z.string().optional(),
+  used: z.boolean(), done: z.boolean(), won: z.boolean(),
+  log: z.array(z.object({ order: z.string(), rival: z.string(), dealt: z.number().int(), taken: z.number().int(),
+    saved: z.number().int(), gift: z.boolean(), skill: z.boolean() })),
+}).openapi("PartnerDuel");
+
 const PondState = z.object({
+  bond: PetBond.optional(), duel: PartnerDuel.optional(),
   equipped: z.string().optional(), report: PracticeReport.optional(),
   lessons: z.array(z.object({ style: z.string(), first: z.string(), learned: z.string().optional(), days: z.number().int(), last: z.string() })).optional(),
   misses: z.array(z.object({ date: z.string(), kind: z.string(), amount: z.number().int(), target: z.number().int() })).optional(),

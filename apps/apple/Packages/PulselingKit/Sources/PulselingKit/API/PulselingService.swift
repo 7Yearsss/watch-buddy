@@ -6,6 +6,8 @@ import PulselingAPI
 
 public typealias PetView = Components.Schemas.PetView
 public typealias PracticeReport = Components.Schemas.PracticeReport
+public typealias PetBond = Components.Schemas.PetBond
+public typealias PartnerDuel = Components.Schemas.PartnerDuel
 public typealias PondState = Components.Schemas.PondState
 public typealias PondPlan = Components.Schemas.PondPlan
 

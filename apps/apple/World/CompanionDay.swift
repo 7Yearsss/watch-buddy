@@ -31,6 +31,7 @@ struct CompanionDay {
     }
     var title: String {
         if resting { return String(localized: "今天一起歇歇") }
+        if !shared { return SharedHabit.call(request) }
         if let r = pond?.records.first(where: { $0.date == date }) {
             if r.source == "closed" { return String(localized: "今天到这 · 击掌") }
             if r.source == "manual" { return String(localized: "已记下今天的出门") }
@@ -56,6 +57,9 @@ struct CompanionDay {
             if let l = pond?.lessons?.first(where: { $0.learned == date }) { return MoveBook.memory(l.style) }
             return String(localized: "刚才那段，再击个掌！") }
         if gentle { return String(localized: "给你留了个位置。") }
+        if let b = pond?.bond {
+                return SharedHabit.memory(b.form ?? b.favorite)
+        }
         if let l = pond?.lessons?.first(where: { $0.learned != nil }) { return MoveBook.memory(l.style) }
         return String(localized: "摸到啦！")
     }

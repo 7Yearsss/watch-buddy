@@ -4068,6 +4068,12 @@
       "PondState": {
         "type": "object",
         "properties": {
+          "bond": {
+            "$ref": "#/components/schemas/PetBond"
+          },
+          "duel": {
+            "$ref": "#/components/schemas/PartnerDuel"
+          },
           "equipped": {
             "type": "string"
           },
@@ -4199,6 +4205,166 @@
           "records",
           "outings",
           "deliveries"
+        ]
+      },
+      "PetBond": {
+        "type": "object",
+        "properties": {
+          "answers": {
+            "type": "integer"
+          },
+          "days": {
+            "type": "integer"
+          },
+          "last": {
+            "type": "string"
+          },
+          "favorite": {
+            "type": "string"
+          },
+          "wish": {
+            "type": "string"
+          },
+          "first": {
+            "type": "string"
+          },
+          "form": {
+            "type": "string"
+          },
+          "evolved": {
+            "type": "string"
+          },
+          "play": {
+            "type": "integer"
+          },
+          "nest": {
+            "type": "integer"
+          },
+          "sing": {
+            "type": "integer"
+          },
+          "wins": {
+            "type": "integer"
+          },
+          "rivals": {
+            "type": "integer"
+          },
+          "streak": {
+            "type": "integer"
+          },
+          "bouts": {
+            "type": "integer"
+          },
+          "previous": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "days",
+          "last",
+          "favorite",
+          "wish",
+          "first",
+          "play",
+          "nest",
+          "sing",
+          "wins",
+          "rivals",
+          "streak",
+          "bouts"
+        ]
+      },
+      "PartnerDuel": {
+        "type": "object",
+        "properties": {
+          "foe": {
+            "type": "integer"
+          },
+          "turn": {
+            "type": "integer"
+          },
+          "hp": {
+            "type": "integer"
+          },
+          "enemy": {
+            "type": "integer"
+          },
+          "energy": {
+            "type": "integer"
+          },
+          "rage": {
+            "type": "integer"
+          },
+          "intent": {
+            "type": "string"
+          },
+          "form": {
+            "type": "string"
+          },
+          "move": {
+            "type": "string"
+          },
+          "used": {
+            "type": "boolean"
+          },
+          "done": {
+            "type": "boolean"
+          },
+          "won": {
+            "type": "boolean"
+          },
+          "log": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "order": {
+                  "type": "string"
+                },
+                "rival": {
+                  "type": "string"
+                },
+                "dealt": {
+                  "type": "integer"
+                },
+                "taken": {
+                  "type": "integer"
+                },
+                "saved": {
+                  "type": "integer"
+                },
+                "gift": {
+                  "type": "boolean"
+                },
+                "skill": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "order",
+                "rival",
+                "dealt",
+                "taken",
+                "saved",
+                "gift",
+                "skill"
+              ]
+            }
+          }
+        },
+        "required": [
+          "foe",
+          "turn",
+          "hp",
+          "enemy",
+          "energy",
+          "rage",
+          "intent",
+          "form",
+          "used",
+          "done",
+          "won",
+          "log"
         ]
       },
       "PracticeReport": {

@@ -1,0 +1,210 @@
+import PulselingKit
+import SwiftUI
+
+struct RivalMatch: View {
+    let pond: PondState
+    let look: PetFigure.Look
+    let send: (String, String?) -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    @State private var impact = false
+    @State private var detail = false
+
+    private var match: PartnerDuel? { pond.duel }
+    private var badges: Int { pond.bond?.rivals ?? 0 }
+    private var next: Int { badges == 0 ? 0 : badges == 1 ? 1 : 2 }
+    private var moves: [String] { ["jab","guard","charge","burst"] }
+
+    static func name(_ id: Int) -> String {
+        switch id {
+        case 0: return String(localized: "尖爪")
+        case 1: return String(localized: "苔盾")
+        default: return String(localized: "镜尾")
+        }
+    }
+
+    private func action(_ id: String) -> String {
+        switch id {
+        case "jab": return String(localized: "轻击")
+        case "charge": return String(localized: "聚气")
+        case "guard": return String(localized: "格挡")
+        default: return String(localized: "重击")
+        }
+    }
+
+    private func tell(_ id: String) -> String {
+        switch id {
+        case "jab": return String(localized: "压低前爪 · 轻击 3")
+        case "charge": return String(localized: "尾巴发光 · 聚气 2")
+        case "guard": return String(localized: "竖起尾巴 · 反弹轻击")
+        default: return String(localized: "要扑过来了 · 重击 5")
+        }
+    }
+
+    private func tip(_ id: String) -> String {
+        switch id {
+        case "jab": return String(localized: "轻击 2，撞盾会弹回 2 点")
+        case "guard": return String(localized: "挡住攻击，反击 1 点，攒 1 格气")
+        case "charge": return String(localized: "攒 2 格气，这回合会挨打")
+        default: return String(localized: "消耗 3 格气，重击 5，穿盾打 3")
+        }
+    }
+
+    var body: some View {
+        VStack(spacing: 9) {
+            if let d = match {
+                if d.done {
+                    Text(d.won ? String(localized: "拿下这一局！") : d.hp == 0 ? String(localized: "扑空了") : String(localized: "八回合到了"))
+                        .font(.headline)
+                } else {
+                    Text(Self.name(d.foe) + "   \(d.turn) / 8").monospacedDigit().bold()
+                }
+                arena(d)
+                if d.done { results(d) }
+                else { nextTurn(d) }
+            } else {
+                rivals
+            }
+        }
+        .font(.footnote)
+        .animation(reduced ? nil : .easeOut(duration: 0.19), value: match?.log.count)
+        .onChange(of: match?.log.count) { _, _ in impact = true }
+        .task(id: match?.log.count) {
+            do { try await Task.sleep(for: .milliseconds(390)) } catch { return }
+            impact = false
+        }
+        .sensoryFeedback(.selection, trigger: match?.log.count)
+    }
+
+    private var rivals: some View {
+        VStack(spacing: 6) {
+            HStack {
+                Text(String(localized: "林间擂台")).font(.subheadline.bold())
+                Spacer(minLength: 3)
+                Text("\(badges.nonzeroBitCount)/3").monospacedDigit()
+            }
+            ForEach(0...next, id: \.self) { id in
+                Button { send("duel", String(id)) } label: {
+                    HStack(spacing: 6) {
+                        PetFigure(look: .wild(id: "leafcat", caught: true), size: 36, action: .idle)
+                            .hueRotation(.degrees(Double(id) * 98))
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(Self.name(id)).font(.subheadline.bold())
+                            Text(id == 0 ? String(localized: "喜欢先扑") : id == 1 ? String(localized: "躲在盾后蓄力") : String(localized: "记得你上一招"))
+                                .font(.caption)
+                        }
+                        Spacer(minLength: 1)
+                        Image(systemName: (badges & (1 << id)) == 0 ? "play.fill" : "crown.fill")
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 42)
+                }
+            }
+        }
+    }
+
+    private func arena(_ d: PartnerDuel) -> some View {
+        HStack(spacing: 5) {
+            fighter(d.hp, 9, d.energy, false, d)
+            Image(systemName: "bolt.fill").font(.caption).foregroundStyle(.yellow)
+            fighter(d.enemy, 8 + d.foe * 2, d.rage, true, d)
+        }
+        .padding(.vertical, 9).padding(.horizontal, 6)
+        .background(Color(red: 0.09, green: 0.19, blue: 0.26), in: RoundedRectangle(cornerRadius: 14))
+        .foregroundStyle(.white)
+    }
+
+    private func fighter(_ hp: Int, _ total: Int, _ power: Int, _ rival: Bool, _ d: PartnerDuel) -> some View {
+        let action: PetFigure.Action = hp == 0 ? .hit : d.done ? .happy : impact && !reduced ? .attack : .idle
+        return VStack(spacing: 3) {
+            HStack(spacing: 4) {
+                Image(systemName: "heart.fill").font(.caption2).foregroundStyle(.pink)
+                Text("\(hp)").font(.subheadline.bold()).monospacedDigit().contentTransition(.numericText())
+            }
+            ProgressView(value: Double(hp) / Double(total)).tint(rival ? .orange : .mint)
+            PetFigure(look: rival ? .wild(id: "leafcat", caught: true) : look, size: petSize, action: action)
+                .hueRotation(.degrees(rival ? Double(d.foe) * 98 : 0))
+                .scaleEffect(x: rival ? -1 : 1, y: 1)
+                .offset(x: impact && !reduced ? (rival ? -6 : 6) : 0)
+                .animation(reduced ? nil : .easeOut(duration: 0.14), value: impact)
+            HStack(spacing: 4) {
+                ForEach(0..<3, id: \.self) { i in
+                    Capsule().fill(i < power ? Color.yellow : Color.white.opacity(0.22)).frame(width: 11, height: 5)
+                }
+            }.accessibilityElement().accessibilityLabel(String(localized: "气") + " \(power)/3")
+        }.frame(maxWidth: .infinity)
+    }
+
+    private var petSize: CGFloat {
+        #if os(watchOS)
+        32
+        #else
+        78
+        #endif
+    }
+
+    private func nextTurn(_ d: PartnerDuel) -> some View {
+        VStack(spacing: 8) {
+            Text(tell(d.intent)).font(.subheadline.bold()).foregroundStyle(.primary)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 4) {
+                command("jab")
+                command("guard")
+                command(d.energy >= 3 ? "burst" : "charge")
+            }
+            if let last = d.log.last {
+                Text(action(last.order) + "  −\(last.dealt)  ·  " + action(last.rival) + "  −\(last.taken)")
+                    .monospacedDigit()
+                if last.gift { Text(SharedHabit.memory(d.form)).fontWeight(.bold) }
+                if last.skill, let move = d.move { Text(MoveBook.name(move)).bold() }
+            }
+            Button { detail.toggle() } label: {
+                Label(SharedHabit.form(d.form), systemImage: d.used ? "checkmark.circle.fill" : SharedHabit.icon(d.form))
+            }
+            if detail || d.turn == 1 {
+                Text(SharedHabit.talent(d.form))
+                if let move = d.move { Text(MoveBook.name(move) + " · " + effect(move)) }
+                ForEach(moves, id: \.self) { id in Text(tip(id)) }
+                Text(String(localized: "八回合内击倒对手，平局由擂主守住。"))
+            }
+        }
+    }
+
+    private func command(_ id: String) -> some View {
+        Button { send("duel", id) } label: {
+            VStack(spacing: 3) {
+                Image(systemName: id == "guard" ? "shield.fill" : id == "charge" ? "sparkles" : id == "burst" ? "bolt.fill" : "hare.fill")
+                Text(action(id)).font(.caption.bold()).fixedSize(horizontal: false, vertical: true)
+            }.frame(maxWidth: .infinity, minHeight: 46)
+        }.buttonStyle(.borderedProminent).tint(id == "burst" ? .orange : Color(red: 0.06, green: 0.40, blue: 0.36))
+    }
+
+    private func effect(_ move: String) -> String {
+        switch move {
+        case "dash": return String(localized: "第一回合轻击 +1")
+        case "brake": return String(localized: "第一回合格挡反击 +1")
+        case "break": return String(localized: "重击穿盾再加 2")
+        case "brace": return String(localized: "前两回合受伤各减 1")
+        case "rush": return String(localized: "前两回合有效轻击各加 1")
+        default: return String(localized: "第三回合重击 +2")
+        }
+    }
+
+    private func results(_ d: PartnerDuel) -> some View {
+        VStack(spacing: 7) {
+            if let b = pond.bond {
+                Text(String(localized: "胜场") + "  \(b.wins)/\(b.bouts)   " + String(localized: "连胜") + "  \(b.streak)").monospacedDigit()
+            }
+            if d.won && next > d.foe {
+                Button(Self.name(next) + "  →") { send("duel", String(next)) }.buttonStyle(.borderedProminent)
+            }
+            Button(String(localized: "再战") + " · " + Self.name(d.foe)) { send("duel", String(d.foe)) }
+            ForEach(d.log.indices, id: \.self) { i in
+                let hit = d.log[i]
+                VStack(spacing: 2) {
+                    Text("\(i + 1)   " + action(hit.order) + "  \(hit.dealt)  /  " + action(hit.rival) + "  \(hit.taken)")
+                    if hit.gift { Text(SharedHabit.form(d.form)).bold().foregroundStyle(.orange) }
+                    if hit.skill, let move = d.move { Text(MoveBook.name(move)).bold() }
+                }.font(.caption.monospacedDigit())
+            }
+        }
+    }
+}

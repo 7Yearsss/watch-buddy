@@ -1333,6 +1333,12 @@ final class WorldEngine {
                 emote("heart", 1.3)
                 return
             }
+            if let bond = companion.pond?.bond {
+                let form = bond.form ?? bond.favorite
+                if form == "play" { pet.dance = 0.45 }
+                if form == "nest" { emote("heart", 1.4); return }
+                if form == "sing" { emote("note", 1.4); sound.play("chirp", volume: 0.32); return }
+            }
             if let lesson = companion.pond?.lessons?.first(where: { $0.learned != nil }) {
                 let style = companion.pond?.equipped.map(MoveBook.school) ?? lesson.style
                 if style == "force" { pet.dance = 0.5 }
@@ -1363,6 +1369,15 @@ final class WorldEngine {
 
     /// Left alone for a bit, it finds something to do.
     private func idleAct() {
+        if let companion, time != .night, !away, !quiet, !low, !pet.unborn,
+           greetedDay != companion.date, speech == nil, speechQueue.isEmpty,
+           !companion.resting, !companion.shared,
+           Calendar.current.component(.hour, from: .now) == (companion.pond?.plan?.hour ?? 12) {
+            greetedDay = companion.date
+            murmur(SharedHabit.call(companion.request))
+            emote(companion.request == "sing" ? "note" : companion.request == "nest" ? "heart" : "star", 1.4)
+            return
+        }
         if let companion, time != .night, !away, !quiet, !low, !pet.unborn,
            greetedDay != companion.date, speech == nil, speechQueue.isEmpty,
            let plan = companion.pond?.plan, companion.scheduled, !companion.resting,

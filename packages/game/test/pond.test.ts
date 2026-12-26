@@ -8,6 +8,50 @@ const move = (s: GameState, op: string, options: Partial<PondCommand> = {}) => w
 });
 const walk = (minutes: number) => ({ worn: true, workouts: [{ kind: "walk" as const, activity: "walking", minutes }] });
 
+describe("raising a companion", () => {
+  it("shares one request between devices, remembers the third visit, and keeps the form after time away", () => {
+    const care = (s: GameState, choice: string) => move(s, "care", { choice });
+    let s = care(initial(), "nest");
+    expect(() => care(s, "play")).toThrow();
+    s = care(liveDay(s, { worn: false }), "play");
+    s = care(liveDay(s, { worn: false }), "nest");
+    expect(s.world.pond?.bond).toMatchObject({ form: "nest", days: 3, nest: 2, play: 1, evolved: "2026-03-04" });
+    for (let i = 0; i < 8; i++) s = liveDay(s, { worn: false });
+    s = care(s, "sing");
+    expect(s.world.pond?.bond).toMatchObject({ form: "nest", days: 4, first: "2026-03-02" });
+  });
+
+  it("guards a resting pet, reads a telegraphed move, and unlocks three distinct opponents without Health", () => {
+    let s = move(setRest(initial(), "away"), "care", { choice: "nest" });
+    expect(s.world.pond?.bond?.wish).toBe("nest");
+    const act = (value: string) => { s = move(s, "duel", { choice: value }); };
+    expect(() => act("2")).toThrow();
+    act("0");
+    expect(() => act("burst")).toThrow();
+    expect(() => act("1")).toThrow();
+    act("guard");
+    expect(s.world.pond?.duel?.log[0]).toMatchObject({ taken: 0, saved: 3, gift: true, dealt: 3 });
+    const before = s;
+    act("guard");
+    expect(() => move(s, "duel", { choice: "jab", revision: before.world.pond!.revision })).toThrow();
+    expect(s.world.pond?.duel?.log[1]?.gift).toBe(false);
+    act("burst");
+    expect(s.world.pond?.duel?.won).toBe(true);
+    expect(() => act("guard")).toThrow();
+    act("1");
+    act("charge");
+    act("jab");
+    act("guard");
+    act("burst");
+    expect(s.world.pond?.bond?.rivals).toBe(3);
+    act("2");
+    expect(s.world.pond?.duel?.intent).toBe("guard");
+    for (let i = 0; i < 8; i++) act("guard");
+    expect(s.world.pond?.duel).toMatchObject({ done: true, won: false });
+    expect(s.world.pond?.bond).toMatchObject({ rivals: 3, bouts: 3, wins: 2 });
+  });
+});
+
 describe("pond", () => {
   it.each([
     ["strength", "force", "break", "brace"],

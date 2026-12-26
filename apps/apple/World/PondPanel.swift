@@ -11,6 +11,7 @@ struct PondPanel: View {
     let send: (PondMove) async -> Bool
     var openPractice = false
     var readAt: Date? = nil
+    @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduced
     @Environment(\.dismiss) private var dismiss
     @State private var editing = false
@@ -35,7 +36,7 @@ struct PondPanel: View {
             let stage = UserDefaults.standard.integer(forKey: "pondStage")
             var sample = PondState(revision: 0, records: [], outings: stage, deliveries: 0)
             let screen = UserDefaults.standard.string(forKey: "screen")
-            if ["companion", "practice", "growth"].contains(screen ?? "") {
+            if ["practice", "growth", "rival"].contains(screen ?? "") {
                 sample.plan = PondPlan(kind: "walk", target: 10, minimum: 5, weekdays: [1,2,3,4,5,6,7], hour: 12)
                 let first = PondMove.dateKey(Calendar.current.date(byAdding: .day, value: -3, to: .now) ?? .now)
                 let second = CompanionDay.yesterday()
@@ -46,10 +47,20 @@ struct PondPanel: View {
                 ]
                 sample.lessons = [.init(style: "step", first: first, learned: second, days: 2, last: second)]
                 sample.equipped = "brake"
+                sample.bond = PetBond(days: 3, last: today, favorite: "nest", wish: "nest", first: first,
+                    form: "nest", evolved: second, play: 1, nest: 2, sing: 0, wins: 2, rivals: 3, streak: 1, bouts: 4)
                 sample.outings = 3
                 sample.report = PracticeReport(move: "brake", foe: "strike", date: today, won: true,
                     turns: 5, hp: 29, enemy: 0, blocked: 8, bonus: 7, opening: "attack",
                     shields: 0, borrowed: false, learned: second)
+            }
+            if screen == "companion" {
+                sample.plan = PondPlan(kind: "walk", target: 10, minimum: 5, weekdays: [1,2,3,4,5,6,7], hour: 12)
+                sample.records = [.init(date: today, kind: "walk", target: 10, amount: 8, source: "health", short: true)]
+            }
+            if screen == "rival" {
+                sample.duel = PartnerDuel(foe: 2, turn: 3, hp: 9, enemy: 9, energy: 3, rage: 2,
+                    intent: "guard", form: "nest", move: "brake", used: true, done: false, won: false, log: [])
             }
             if stage > 1 { sample.leaf = "wide" }
             if stage > 2 { sample.rope = "branch" }
@@ -84,11 +95,13 @@ struct PondPanel: View {
                             let amount = ["health","finish"].contains(op) ? choice.flatMap { PondProgress.amount(day, kind: $0) } : nil
                             submit(op, choice: choice, amount: amount)
                         }, edit: { editing = true })
-                        agreement
-                        Divider()
-                        Button { exploring.toggle() } label: {
-                            Label(PondProgress.title(pond), systemImage: "sailboat.fill")
-                                .frame(maxWidth: .infinity, minHeight: 34)
+                        if pond.duel?.done != false {
+                            if pond.plan != nil { agreement }
+                            Divider()
+                            Button { exploring.toggle() } label: {
+                                Label(PondProgress.title(pond), systemImage: "sailboat.fill")
+                                    .frame(maxWidth: .infinity, minHeight: 34)
+                            }
                         }
                     }
                 }
@@ -116,7 +129,7 @@ struct PondPanel: View {
             }
             .multilineTextAlignment(.center)
             .buttonStyle(.bordered)
-            .tint(Color(red: 0.07, green: 0.49, blue: 0.43))
+            .tint(scheme == .dark ? Color(red: 0.43, green: 0.91, blue: 0.78) : Color(red: 0.04, green: 0.38, blue: 0.34))
             .padding(.horizontal, 12)
             .padding(.vertical, panelSpacing)
             .disabled(saving)
@@ -326,7 +339,7 @@ struct PondPanel: View {
 
     private func submit(_ op: String, choice: String? = nil, amount: Int? = nil, plan: PondPlan? = nil) {
         guard !saving else { return }
-        if demo && ["finish","spar","equip","unequip","health","manual","close"].contains(op) {
+        if demo && ["care","duel","finish","spar","equip","unequip","health","manual","close"].contains(op) {
             failed = true
             return
         }
