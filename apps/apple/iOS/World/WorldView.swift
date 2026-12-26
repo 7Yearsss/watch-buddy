@@ -56,7 +56,7 @@ struct WorldView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    var body: some View {
+    private var islandView: some View {
         ZStack {
             Color(cgColor: WorldMap.Theme(island, season: WorldEngine.season(.now)).grass)
             if let engine {
@@ -114,6 +114,10 @@ struct WorldView: View {
             engine?.onVisitorSpeak = { text, species in Babble.speak(text, seed: "wild-\(species)", volume: 0.4) }
             apply(things)
         }
+    }
+
+    var body: some View {
+        islandView
         .onChange(of: things) { _, w in apply(w) }
         .onChange(of: todaySteps) { _, n in
             guard let w = things else { return }
@@ -142,17 +146,21 @@ struct WorldView: View {
         .onDisappear { engine?.rest() }
         // Back from a full-screen page: the journal's tune again if the book is open.
         .onAppear { engine?.resumeSound() }
-        .task(id: scenePhase) {
+        .task(id: scenePhase) { await followWeather() }
+    }
+
+    private func followWeather() async {
             // the real weather, now and every 20 minutes while it's open
             while scenePhase == .active && !Task.isCancelled {
                 if let kind = await SkyReader.shared.kind() {
-                    engine?.rainTarget = kind == "storm" ? 1 : kind == "rain" ? 0.4 : 0
+                    guard !Task.isCancelled else { return }
+                    let rain: Double = kind == "storm" ? 1 : kind == "rain" ? 0.4 : 0
+                    engine?.rainTarget = rain
                     engine?.snowing = kind == "snow"
                     engine?.overcast = kind != "clear"
                 }
-                try? await Task.sleep(for: .seconds(20 * 60))
+                do { try await Task.sleep(for: .seconds(1200)) } catch { return }
             }
-        }
     }
 
     private func apply(_ w: WorldThings?) {
