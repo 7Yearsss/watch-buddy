@@ -78,7 +78,7 @@ struct WorldHome: View {
 
     private var dayState: CompanionDay { CompanionDay(view: view, row: model.todayRow) }
 
-    var body: some View {
+    private var island: some View {
         ZStack {
             WorldView(
                 look: PetFigure.Look(view.display), bloom: bloom, goalMet: bloom >= 1,
@@ -113,6 +113,10 @@ struct WorldHome: View {
                 .transition(.opacity)
             }
         }
+    }
+
+    private var overlays: some View {
+        island
         .overlay { IrisShape(open: iris).fill(Color.black, style: FillStyle(eoFill: true)).ignoresSafeArea().opacity(iris < 1 ? 1 : 0).allowsHitTesting(iris < 1) }
         // Once the island has played last night's growth, it's seen for this morning.
         .task(id: health.grew) {
@@ -142,6 +146,10 @@ struct WorldHome: View {
         .overlay(alignment: .bottomTrailing) { if visit == nil { waterButton } }
         .overlay(alignment: .bottom) { if visit == nil { talkButton } }
         .overlay(alignment: .bottom) { if visit == nil { askCard } }
+    }
+
+    private var visits: some View {
+        overlays
         .onChange(of: view) { _, _ in engine?.companion = dayState }
         .onChange(of: model.todayRow) { _, _ in engine?.companion = dayState }
         .onChange(of: view.world?.pond?.dock) { _, landing in engine?.pondLanding = landing }
@@ -164,6 +172,10 @@ struct WorldHome: View {
             guard talkShown, new > old, let last = model.talk.lines.last, !last.mine else { return }
             engine?.answer(last.text)
         }
+    }
+
+    private var banners: some View {
+        visits
         .sheet(item: $lureSpot) { s in
             LureSheet(model: model, view: view, spot: s.id)
                 .presentationDetents([.medium, .large])
@@ -209,6 +221,10 @@ struct WorldHome: View {
                 withAnimation(Motion.base) { ceremony = first }
             }
         }
+    }
+
+    private var homeSheets: some View {
+        banners
         .modifier(TripMail(model: model, view: view))
         .modifier(RoomOverlay(
             shown: $roomShown, look: PetFigure.Look(view.display), away: view.world?.outing != nil || view.world?.trip != nil,
@@ -245,6 +261,10 @@ struct WorldHome: View {
             try? await Task.sleep(for: .seconds(3))
             if !Task.isCancelled, view.aiOk == nil, !pocketShown { aiAsk = true }
         }
+    }
+
+    private var inventory: some View {
+        homeSheets
         .sheet(isPresented: $pocketShown) {
             PocketSheet(items: pocketItems, canEat: (view.world?.bitesLeft ?? 0) > 0,
                         spots: (view.world?.spots ?? []).filter(\.open).map { .init(id: $0.spot, room: $0.items.count < 2) },
@@ -267,6 +287,10 @@ struct WorldHome: View {
                 }
             }
         }
+    }
+
+    private var book: some View {
+        inventory
             .overlay(alignment: .top) { if visit == nil { topBar.transition(.opacity) } }
             .overlay(alignment: .bottomLeading) { if visit == nil { bookButton.transition(.opacity) } }
             .chromeOverlapCheck()
@@ -283,6 +307,10 @@ struct WorldHome: View {
                     }
                 }
             }
+    }
+
+    var body: some View {
+        book
             .modifier(Moments(model: model, view: view, active: true))
             .onAppear { follow(model.tab); if model.showSettings { show(.settings) } }
             .onChange(of: model.tab) { _, t in follow(t) }

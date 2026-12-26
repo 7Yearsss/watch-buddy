@@ -225,7 +225,7 @@ private struct GiftUnwrap: View {
     private var glow: Color { rare ? GiftPaper.goldLight : tint }
     private var paper: AnyShapeStyle { rare ? AnyShapeStyle(GiftPaper.gold) : AnyShapeStyle(tint.gradient) }
 
-    var body: some View {
+    private var present: some View {
         VStack(spacing: 14) {
             scene
             VStack(spacing: 6) {
@@ -249,6 +249,10 @@ private struct GiftUnwrap: View {
             if rare && lidOff { ConfettiBurst().allowsHitTesting(false) }
         }
         .interactiveDismissDisabled(stage == .opening)
+    }
+
+    var body: some View {
+        present
         .sensoryFeedback(trigger: tugs) { old, new in
             new > old && new < Self.tugsToOpen ? .impact(weight: new == 1 ? .light : .medium, intensity: 0.55 + 0.2 * Double(new)) : nil
         }
