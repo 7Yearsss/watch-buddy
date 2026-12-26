@@ -101,7 +101,7 @@ struct JournalToday: View {
         }
         .scrollIndicators(.hidden)
         .sheet(isPresented: $pondShown) {
-            NavigationStack { PondPanel(view: model.view ?? view, day: model.todayRow, demo: model.demo, send: model.sendPond) , readAt: model.healthReadAt)
+            NavigationStack { PondPanel(view: model.view ?? view, day: model.todayRow, demo: model.demo, send: model.sendPond, readAt: model.healthReadAt) }
         }
         .alert("睡眠与恢复", isPresented: $sleepMissing) {
             Button("好", role: .cancel) {}
