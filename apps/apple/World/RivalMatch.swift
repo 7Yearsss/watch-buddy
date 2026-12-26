@@ -198,7 +198,9 @@ struct RivalMatch: View {
             if detail || d.turn == 1 {
                 Text(SharedHabit.talent(d.form))
                 if let move = d.move { Text(MoveBook.name(move) + " · " + effect(move)) }
+                #if os(watchOS)
                 ForEach(moves, id: \.self) { id in Text(tip(id)) }
+                #endif
                 Text(String(localized: "八回合内击倒对手，平局由擂主守住。"))
             }
         }
@@ -209,14 +211,23 @@ struct RivalMatch: View {
             VStack(spacing: 3) {
                 Image(systemName: id == "guard" ? "shield.fill" : id == "charge" ? "sparkles" : id == "burst" ? "bolt.fill" : "hare.fill")
                 Text(action(id)).font(.caption.bold()).fixedSize(horizontal: false, vertical: true)
-            }.frame(maxWidth: .infinity, minHeight: 46).padding(.vertical, 2).contentShape(Rectangle())
+                #if os(iOS)
+                Text(tip(id)).font(.caption).multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 5).padding(.bottom, 6)
+                #endif
+            }
+            .frame(maxWidth: .infinity, minHeight: 46)
+            .padding(.vertical, gap).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .foregroundStyle(.white)
         .background(id == "burst" ? Color(red: 0.72, green: 0.30, blue: 0.07) : Color(red: 0.05, green: 0.39, blue: 0.35),
                     in: RoundedRectangle(cornerRadius: 13))
         .accessibilityIdentifier("duel." + id)
+        #if os(watchOS)
         .accessibilityHint(tip(id))
+        #endif
     }
 
     private func effect(_ move: String) -> String {

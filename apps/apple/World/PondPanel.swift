@@ -65,8 +65,11 @@ struct PondPanel: View {
                 sample.records = [.init(date: today, kind: "walk", target: 10, amount: 8, source: "health", short: true)]
             }
             if screen == "rival" {
-                sample.duel = PartnerDuel(foe: 2, turn: 3, hp: 9, enemy: 9, energy: 3, rage: 2,
-                    intent: "guard", form: "nest", move: "brake", used: true, done: false, won: false, log: [])
+                sample.duel = PartnerDuel(foe: 2, turn: 3, hp: 6, enemy: 10, energy: 3, rage: 1,
+                    intent: "guard", form: "nest", move: "brake", used: false, done: false, won: false, log: [
+                        .init(order: "charge", rival: "guard", dealt: 0, taken: 0, saved: 0, gift: false, skill: false),
+                        .init(order: "jab", rival: "jab", dealt: 2, taken: 3, saved: 0, gift: false, skill: false)
+                    ])
             }
             if stage > 1 { sample.leaf = "wide" }
             if stage > 2 { sample.rope = "branch" }

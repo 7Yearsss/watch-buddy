@@ -310,7 +310,7 @@ do_companion() {
   shot "$out" zh-Hans light rival
   shot "$out" zh-Hans light form
   shot "$out" en dark rival
-  clip "$out" "$udid" "$bundle" companion 9 -screen companion -autoTap YES
+  clip "$out" "$udid" "$bundle" companion 11 -screen companion -autoTap YES
   if has_watch; then
     only "$wudid"
     install "$wudid" "$watchapp"

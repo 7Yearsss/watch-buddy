@@ -54,8 +54,9 @@ struct CompanionJournal: View {
             let screen = UserDefaults.standard.string(forKey: "screen")
             if screen == "growth" { expanded = true }
             if screen == "companion" && UserDefaults.standard.bool(forKey: "autoTap") {
-                for pause in [1300, 1860, 590, 1700] {
+                for (pause, gesture) in [(900, "play"), (1630, "nest"), (590, "sing"), (1750, "nest")] {
                     do { try await Task.sleep(for: .milliseconds(pause)) } catch { return }
+                    trick = gesture
                     reaction += 1
                 }
             }
@@ -164,7 +165,6 @@ struct CompanionJournal: View {
                         .accessibilityHidden(true)
                 }
                 PetFigure(look: .init(state.view.display), size: tall, action: response)
-                    .scaleEffect(x: phase == 2 && !taught && !reduced && !state.resting && trick != "nest" ? -1 : 1, y: 1)
                     .position(x: width * (0.45 + delta), y: tall * (phase == 1 && !reduced ? 0.39 : 0.5))
                     .animation(reduced ? nil : .spring(duration: 0.34, bounce: 0.19), value: phase)
             }
