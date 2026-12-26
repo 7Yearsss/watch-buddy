@@ -75,6 +75,7 @@ struct CompanionJournal: View {
     private var petAtHome: some View {
         VStack(spacing: 9) {
             Button { trick = nil; photoDay = nil; reaction += 1 } label: { field }
+                .accessibilityIdentifier("partner.pet")
                 .buttonStyle(.plain)
                 .accessibilityLabel(String(localized: "摸摸它") + " · " + line)
                 .sensoryFeedback(.selection, trigger: reaction)
@@ -142,14 +143,16 @@ struct CompanionJournal: View {
                 let width = box.size.width
                 let tall = box.size.height
                 let delta: CGFloat = reduced || state.resting || trick == "nest" ? 0.0 : (phase == 1 ? (taught ? 0.20 : 0.30) : phase == 2 ? 0.09 : 0)
-                ZStack {
-                    Capsule().fill(Color.black.opacity(0.2)).frame(height: 12)
-                        .padding(.horizontal, 8)
-                    ForEach(0..<9, id: \.self) { i in
-                        Rectangle().fill(i < marks ? Color(red: 1, green: 0.83, blue: 0.4) : Color.white.opacity(0.4))
-                            .frame(width: 5, height: 5).position(x: width * (0.1 + 0.1 * CGFloat(i)), y: tall * 0.5)
-                    }
-                }.offset(y: tall * 0.36)
+                if state.scheduled && !state.resting && !state.gentle {
+                    ZStack {
+                        Capsule().fill(Color.black.opacity(0.2)).frame(height: 12)
+                            .padding(.horizontal, 8)
+                        ForEach(0..<9, id: \.self) { i in
+                            Rectangle().fill(i < marks ? Color(red: 1, green: 0.83, blue: 0.4) : Color.white.opacity(0.4))
+                                .frame(width: 5, height: 5).position(x: width * (0.1 + 0.1 * CGFloat(i)), y: tall * 0.5)
+                        }
+                    }.offset(y: tall * 0.36)
+                }
                 PondArt(name: "world-lily")
                     .frame(width: tall * 0.32).position(x: width * 0.12, y: tall * 0.71)
                 KeepsakeSprite(activity: trick ?? pond.bond?.form ?? state.request, phase: phase, reduced: reduced || state.resting)

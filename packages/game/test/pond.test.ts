@@ -53,6 +53,26 @@ describe("raising a companion", () => {
     expect(s.world.pond?.bond).toMatchObject({ form: "nest", days: 4, first: "2026-03-02" });
   });
 
+  it("learns another form over separated days and locks it for the match", () => {
+    let s = initial();
+    for (const choice of ["nest","nest","play","sing","sing"]) {
+      s = liveDay(move(s, "care", { choice }), { worn: false });
+    }
+    expect(() => move(s, "duel", { choice: "0/sing" })).toThrow();
+    s = move(s, "care", { choice: "sing" });
+    expect(s.world.pond?.bond).toMatchObject({ form: "nest", favorite: "sing" });
+    for (const choice of ["0/play", "0/nest/jab", "1/sing", "0/__proto__"]) {
+      expect(() => move(s, "duel", { choice })).toThrow();
+    }
+    s = move(s, "duel", { choice: "0/sing" });
+    expect(() => move(s, "duel", { choice: "0/nest" })).toThrow();
+    s = move(s, "duel", { choice: "charge" });
+    expect(s.world.pond?.duel?.log[0]).toMatchObject({ gift: true, taken: 0 });
+    for (const choice of ["guard","burst","charge","jab"]) s = move(s, "duel", { choice });
+    expect(s.world.pond?.duel?.done).toBe(true);
+    expect(move(s, "duel", { choice: "0" }).world.pond?.duel?.form).toBe("nest");
+  });
+
   it("guards a resting pet, reads a telegraphed move, and unlocks three distinct opponents without Health", () => {
     let s = move(setRest(initial(), "away"), "care", { choice: "nest" });
     expect(s.world.pond?.bond?.wish).toBe("nest");

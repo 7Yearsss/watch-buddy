@@ -43,6 +43,7 @@ import {
   goodNight,
   readiness,
   REST_BELOW,
+  bodyWeather,
   VO2_STEP,
   VO2_BEANS,
   guideOf,
@@ -1714,9 +1715,15 @@ export function worldAct(prev: GameState, a: WorldAction, now = Date.now()): Gam
       learn(pond);
       if (pond.revision !== a.command.revision) throw new WorldRefusal("pond_changed");
       if (a.command.op === "care" || a.command.op === "duel") {
-        const ok = a.command.op === "care"
-          ? visit(pond, date, a.command.choice ?? "", s.pet.starter, !!s.rest || pond.skip === date)
-          : duel(pond, a.command.choice ?? "");
+        let ok: boolean;
+        if (a.command.op === "care") {
+          const ready = readiness(s.history.filter(day => day.date < s.today));
+          const quiet = !!s.rest || pond.skip === date || (ready && ready.score < REST_BELOW) ||
+            (bodyWeather(s.history, s.today)?.level ?? 0) >= 2;
+          ok = visit(pond, date, a.command.choice ?? "", s.pet.starter, !!quiet);
+        } else {
+          ok = duel(pond, a.command.choice ?? "");
+        }
         if (!ok) throw new WorldRefusal("pond_changed");
         pond.revision++;
       } else if (a.command.op === "spar") {

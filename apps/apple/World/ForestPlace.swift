@@ -8,10 +8,12 @@ struct ForestPlace: View {
         GeometryReader { g in
             ZStack {
                 Color(red: 0.06, green: 0.19, blue: 0.25)
-                Image("battle-field-\(1 + place % 3)")
-                    .interpolation(.none).resizable().scaledToFill()
-                    .frame(width: g.size.width, height: g.size.height)
-                    .clipped()
+                if let sheet = WorldArt.sheet("battle-field-\(1 + place % 3)") {
+                    Image(decorative: sheet, scale: 1)
+                        .interpolation(.none).resizable().scaledToFill()
+                        .frame(width: g.size.width, height: g.size.height)
+                        .clipped()
+                }
                 LinearGradient(colors: [.black.opacity(0.65), .black.opacity(0.2), .black.opacity(0.08), .black.opacity(0.72)],
                                startPoint: .top, endPoint: .bottom)
             }

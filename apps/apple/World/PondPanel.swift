@@ -55,7 +55,10 @@ struct PondPanel: View {
                     shields: 0, borrowed: false, learned: second)
             }
             if screen == "form" {
-                sample.bond?.evolved = today
+                sample.bond?.days = 6
+                sample.bond?.play = 3
+                sample.bond?.nest = 3
+                sample.bond?.first = PondMove.dateKey(Calendar.current.date(byAdding: .day, value: -6, to: .now) ?? .now)
             }
             if screen == "companion" {
                 sample.plan = PondPlan(kind: "walk", target: 10, minimum: 5, weekdays: [1,2,3,4,5,6,7], hour: 12)
@@ -231,7 +234,7 @@ struct PondPanel: View {
             if let nextVisit {
                 Text(String(localized: "下次") + " · " + nextVisit + " · " + PondProgress.activity(plan.kind)).font(.footnote).foregroundStyle(.secondary)
             }
-            Button("调整约定") { editing = true }
+            Button(String(localized: "调整约定")) { editing = true }
             if let r = pond.records.first(where: { $0.date == today && $0.source == "manual" }) {
                 Text(String(localized: "自己记录") + " · " + PondProgress.quantity(r.amount, r.kind)).font(.caption)
             }

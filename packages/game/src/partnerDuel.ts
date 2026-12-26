@@ -91,13 +91,17 @@ function intention(d: Duel, b: Bond): Order {
 export function duel(pond: Pond, choice: string) {
   const b = pond.bond;
   if (!b) return false;
-  if (["0","1","2"].includes(choice)) {
-    const foe = Number(choice);
+  const start = /^([0-2])(?:\/(play|nest|sing))?$/.exec(choice);
+  if (start) {
+    const foe = Number(start[1]);
+    const form = (start[2] as Care | undefined) ?? b.form ?? b.favorite;
+    // The first form always stays available. Three shared days of another gesture teach it too.
+    if (form !== (b.form ?? b.favorite) && b[form] < 3) return false;
     if ((foe === 1 && !(b.rivals & 1)) || (foe === 2 && (b.rivals & 3) !== 3)) return false;
     if (pond.duel && !pond.duel.done) return false;
     const d: Duel = {
       foe, turn: 1, hp: 9, enemy: 8 + foe * 2, energy: 1, rage: 0,
-      form: b.form ?? b.favorite, move: pond.equipped,
+      form, move: pond.equipped,
       intent: "jab", used: false, done: false, won: false, log: [],
     };
     d.intent = intention(d, b);

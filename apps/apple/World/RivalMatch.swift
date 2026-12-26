@@ -5,6 +5,7 @@ struct RivalMatch: View {
     let pond: PondState
     let look: PetFigure.Look
     let send: (String, String?) -> Void
+    var selected: String? = nil
     @Environment(\.accessibilityReduceMotion) private var reduced
     @State private var impact = false
     @State private var detail = false
@@ -53,14 +54,24 @@ struct RivalMatch: View {
         }
     }
 
+    private var gap: CGFloat {
+        #if os(watchOS)
+        3
+        #else
+        12
+        #endif
+    }
+
     var body: some View {
-        VStack(spacing: 9) {
+        VStack(spacing: gap) {
             if let d = match {
                 if d.done {
                     Text(d.won ? String(localized: "拿下这一局！") : d.hp == 0 ? String(localized: "扑空了") : String(localized: "八回合到了"))
                         .font(.headline)
                 } else {
+                    #if os(iOS)
                     Text(Self.name(d.foe) + "   \(d.turn) / 8").monospacedDigit().bold()
+                    #endif
                 }
                 arena(d)
                 if d.done { results(d) }
@@ -79,6 +90,11 @@ struct RivalMatch: View {
         .sensoryFeedback(.selection, trigger: match?.log.count)
     }
 
+    private func challenge(_ id: Int) {
+        let choice = String(id) + (selected.map { "/" + $0 } ?? "")
+        send("duel", choice)
+    }
+
     private var rivals: some View {
         VStack(spacing: 6) {
             HStack {
@@ -87,7 +103,7 @@ struct RivalMatch: View {
                 Text("\(badges.nonzeroBitCount)/3").monospacedDigit()
             }
             ForEach(0...next, id: \.self) { id in
-                Button { send("duel", String(id)) } label: {
+                Button { challenge(id) } label: {
                     HStack(spacing: 6) {
                         PetFigure(look: opponent(id), size: 44, action: .idle)
                             .accessibilityHidden(true)
@@ -100,7 +116,7 @@ struct RivalMatch: View {
                         Image(systemName: (badges & (1 << id)) == 0 ? "play.fill" : "crown.fill")
                     }
                     .frame(maxWidth: .infinity, minHeight: 42)
-                }
+                }.accessibilityIdentifier("rival.\(id)")
             }
         }
     }
@@ -111,7 +127,7 @@ struct RivalMatch: View {
             Image(systemName: "bolt.fill").font(.caption).foregroundStyle(.yellow)
             fighter(d.enemy, 8 + d.foe * 2, d.rage, true, d)
         }
-        .padding(.vertical, 5).padding(.horizontal, 7)
+        .padding(.vertical, gap).padding(.horizontal, 7)
         .background { ForestPlace(place: d.foe) }
         .clipShape(RoundedRectangle(cornerRadius: 14))
         .foregroundStyle(.white)
@@ -119,7 +135,7 @@ struct RivalMatch: View {
 
     private func fighter(_ hp: Int, _ total: Int, _ power: Int, _ rival: Bool, _ d: PartnerDuel) -> some View {
         let action: PetFigure.Action = hp == 0 ? .hit : d.done ? .happy : impact && !reduced ? .attack : .idle
-        return VStack(spacing: 3) {
+        return VStack(spacing: 2) {
             HStack(spacing: 4) {
                 Image(systemName: "heart.fill").font(.caption2).foregroundStyle(.pink)
                 Text("\(hp)").font(.subheadline.bold()).monospacedDigit().contentTransition(.numericText())
@@ -130,7 +146,7 @@ struct RivalMatch: View {
                     Capsule().fill(rival ? Color.orange : Color.mint)
                         .frame(width: max(0, g.size.width * CGFloat(hp) / CGFloat(total)))
                 }
-            }.frame(height: 6).accessibilityHidden(true)
+            }.frame(height: 5).clipped().accessibilityHidden(true)
             PetFigure(look: rival ? opponent(d.foe) : look, size: petSize, action: action)
                 .hueRotation(.degrees(rival && d.foe == 2 ? 94 : 0))
                 .scaleEffect(x: rival ? -1 : 1, y: 1)
@@ -146,21 +162,29 @@ struct RivalMatch: View {
 
     private var petSize: CGFloat {
         #if os(watchOS)
-        34
+        38
         #else
-        118
+        150
         #endif
     }
 
     private func nextTurn(_ d: PartnerDuel) -> some View {
         VStack(spacing: 5) {
-            Text(tell(d.intent)).font(.subheadline.bold()).foregroundStyle(.primary)
+            #if os(watchOS)
+            Text(tell(d.intent)).font(.caption.bold()).multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
+            #else
+            Text(tell(d.intent)).font(.headline).foregroundStyle(.primary)
+                .fixedSize(horizontal: false, vertical: true)
+            #endif
             HStack(spacing: 4) {
                 command("jab")
                 command("guard")
                 command(d.energy >= 3 ? "burst" : "charge")
             }
+            #if os(watchOS)
+            Text(Self.name(d.foe) + "   \(d.turn) / 8").monospacedDigit().bold()
+            #endif
             if let last = d.log.last {
                 Text(action(last.order) + "  −\(last.dealt)  ·  " + action(last.rival) + "  −\(last.taken)")
                     .monospacedDigit()
@@ -170,6 +194,7 @@ struct RivalMatch: View {
             Button { detail.toggle() } label: {
                 Label(SharedHabit.form(d.form), systemImage: d.used ? "checkmark.circle.fill" : SharedHabit.icon(d.form))
             }
+            .accessibilityIdentifier("duel.detail")
             if detail || d.turn == 1 {
                 Text(SharedHabit.talent(d.form))
                 if let move = d.move { Text(MoveBook.name(move) + " · " + effect(move)) }
@@ -190,6 +215,7 @@ struct RivalMatch: View {
         .foregroundStyle(.white)
         .background(id == "burst" ? Color(red: 0.72, green: 0.30, blue: 0.07) : Color(red: 0.05, green: 0.39, blue: 0.35),
                     in: RoundedRectangle(cornerRadius: 13))
+        .accessibilityIdentifier("duel." + id)
         .accessibilityHint(tip(id))
     }
 
@@ -209,10 +235,7 @@ struct RivalMatch: View {
             if let b = pond.bond {
                 Text(String(localized: "胜场") + "  \(b.wins)/\(b.bouts)   " + String(localized: "连胜") + "  \(b.streak)").monospacedDigit()
             }
-            if d.won && next > d.foe {
-                Button(Self.name(next) + "  →") { send("duel", String(next)) }.buttonStyle(.borderedProminent)
-            }
-            Button(String(localized: "再战") + " · " + Self.name(d.foe)) { send("duel", String(d.foe)) }
+            rivals
             ForEach(d.log.indices, id: \.self) { i in
                 let hit = d.log[i]
                 VStack(spacing: 2) {
