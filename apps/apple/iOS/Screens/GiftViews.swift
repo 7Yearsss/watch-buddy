@@ -257,11 +257,13 @@ private struct GiftUnwrap: View {
         .sensoryFeedback(.impact(weight: .heavy, intensity: 1), trigger: goldBeat)
         .sensoryFeedback(.error, trigger: failed)
         .sensoryFeedback(trigger: pocketed) { _, new in new ? .impact(weight: .light) : nil }
-        .task {
-            guard auto else { return }
-            try? await Task.sleep(for: .seconds(0.45))
-            snap()
-        }
+        .task { await openInDemo() }
+    }
+
+    private func openInDemo() async {
+        guard auto else { return }
+        do { try await Task.sleep(for: .milliseconds(450)) } catch { return }
+        snap()
     }
 
     // MARK: The scene

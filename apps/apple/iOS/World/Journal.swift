@@ -318,13 +318,15 @@ struct WorldHome: View {
                     try? await Task.sleep(for: .seconds(60))
                 }
             }
-            .task {
-                // Evening (or night): the morning's reveal is next, so now the ask makes sense.
-                let hour = Calendar.current.component(.hour, from: .now)
-                guard !model.tour, model.fixedScreen == nil, hour >= 18 || hour < 5, await DaySync.shared.notificationsUndecided() else { return }
-                try? await Task.sleep(for: .seconds(1.5))
-                withAnimation(Motion.pop) { bell = true }
-            }
+            .task { await showNightReminder() }
+    }
+
+    private func showNightReminder() async {
+        let hour = Calendar.current.component(.hour, from: Date.now)
+        guard !model.tour, model.fixedScreen == nil, hour >= 18 || hour < 5 else { return }
+        guard await DaySync.shared.notificationsUndecided() else { return }
+        do { try await Task.sleep(for: .milliseconds(1500)) } catch { return }
+        withAnimation(reduceMotion ? Motion.base : Motion.pop) { bell = true }
     }
 
     /// Into a friend's island (nil: home): the iris closes on this one and opens on the other.
