@@ -9,6 +9,38 @@ const move = (s: GameState, op: string, options: Partial<PondCommand> = {}) => w
 const walk = (minutes: number) => ({ worn: true, workouts: [{ kind: "walk" as const, activity: "walking", minutes }] });
 
 describe("raising a companion", () => {
+  it.each(["play", "nest", "sing"])("can clear the ring as %s without a step target, and each attack resolves exactly once", care => {
+    let s = move(initial(), "care", { choice: care });
+    for (const id of ["0", "1", "2"]) {
+      s = move(s, "duel", { choice: id });
+      const seen = new Set<string>();
+      function win(state: GameState): GameState | undefined {
+        const d = state.world.pond!.duel!;
+        if (d.done) return d.won ? state : undefined;
+        const key = [d.turn, d.hp, d.enemy, d.energy, d.rage, d.intent, d.used].join("/");
+        if (seen.has(key)) return;
+        seen.add(key);
+        const actions = d.intent === "burst" ? ["guard", "jab", "charge"] : ["jab", "charge", "guard"];
+        if (d.energy === 3) actions.unshift("burst");
+        for (const order of actions) {
+          const next = move(state, "duel", { choice: order });
+          const hit = next.world.pond!.duel!.log.at(-1)!;
+          expect(hit.rival).toBe(d.intent);
+          const result = win(next);
+          if (result) return result;
+        }
+      }
+      const result = win(s);
+      expect(result, id).toBeDefined();
+      s = result!;
+      const log = s.world.pond!.duel!.log;
+      expect(log.filter(e => e.gift).length).toBeLessThanOrEqual(1);
+      expect(log.length).toBeLessThanOrEqual(8);
+      expect(s.world.pond!.duel!.hp).toBe(9 - log.reduce((n,e) => n + e.taken, 0));
+    }
+    expect(s.world.pond?.bond?.rivals).toBe(7);
+  });
+
   it("shares one request between devices, remembers the third visit, and keeps the form after time away", () => {
     const care = (s: GameState, choice: string) => move(s, "care", { choice });
     let s = care(initial(), "nest");

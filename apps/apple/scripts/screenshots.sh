@@ -308,6 +308,7 @@ do_companion() {
   shot "$out" zh-Hans light growth
   shot "$out" en light practice
   shot "$out" zh-Hans light rival
+  shot "$out" zh-Hans light form
   shot "$out" en dark rival
   clip "$out" "$udid" "$bundle" companion 9 -screen companion -autoTap YES
   if has_watch; then

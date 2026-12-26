@@ -149,7 +149,7 @@ struct BondRoom: View {
                         Text(SharedHabit.title(key)).font(.caption.bold())
                             .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
                     }
-                    .padding(.vertical, 6)
+                    .padding(.vertical, 5)
                     .frame(maxWidth: .infinity, minHeight: 46)
                     .background(key == day.request ? Color.orange.opacity(0.20) : Color.secondary.opacity(0.09),
                                 in: RoundedRectangle(cornerRadius: 14))

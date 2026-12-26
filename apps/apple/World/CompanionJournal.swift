@@ -8,7 +8,6 @@ struct CompanionJournal: View {
     let submit: (String, String?) -> Void
     let edit: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduced
-    @Environment(\.colorScheme) private var scheme
     @State private var reaction = 0
     @State private var phase = 0
     @State private var expanded = false
@@ -136,7 +135,7 @@ struct CompanionJournal: View {
 
     private var field: some View {
         VStack(spacing: 4) {
-            Text(line).font(.subheadline.bold()).monospacedDigit()
+            Text(line).font(.subheadline.bold()).monospacedDigit().shadow(color: .black.opacity(0.8), radius: 1, y: 1)
                 .multilineTextAlignment(.center).foregroundStyle(.white)
                 .contentTransition(.opacity).fixedSize(horizontal: false, vertical: true)
             GeometryReader { box in
@@ -151,14 +150,14 @@ struct CompanionJournal: View {
                             .frame(width: 5, height: 5).position(x: width * (0.1 + 0.1 * CGFloat(i)), y: tall * 0.5)
                     }
                 }.offset(y: tall * 0.36)
-                PondArt(name: "world-lily").frame(width: tall * 0.32)
-                    .position(x: width * 0.13, y: tall * 0.71)
-                PondArt(name: state.resting ? "world-lily" : "world-i-star").frame(width: tall * 0.25)
-                    .position(x: width * 0.86, y: tall * 0.58)
+                PondArt(name: "world-lily")
+                    .frame(width: tall * 0.32).position(x: width * 0.12, y: tall * 0.71)
+                KeepsakeSprite(activity: trick ?? pond.bond?.form ?? state.request, phase: phase, reduced: reduced || state.resting)
+                    .frame(width: width, height: tall)
                 if let form = pond.bond?.form ?? pond.bond?.favorite {
                     Image(systemName: SharedHabit.icon(form))
                         .font(.caption.bold()).foregroundStyle(.yellow)
-                        .position(x: width * 0.29, y: tall * 0.26)
+                        .position(x: width * 0.29, y: tall * 0.22)
                         .accessibilityHidden(true)
                 }
                 PetFigure(look: .init(state.view.display), size: tall, action: response)
@@ -175,9 +174,8 @@ struct CompanionJournal: View {
             }
         }
         .padding(10)
-        .background(LinearGradient(colors: [Color(red: 0.09, green: 0.18, blue: 0.28),
-                    Color(red: 0.10, green: scheme == .dark ? 0.32 : 0.42, blue: 0.42)], startPoint: .topLeading, endPoint: .bottomTrailing),
-                    in: RoundedRectangle(cornerRadius: 20))
+        .background { ForestPlace(place: state.resting ? 2 : 0) }
+        .clipShape(RoundedRectangle(cornerRadius: 20))
         .contentShape(Rectangle())
     }
 
@@ -185,7 +183,7 @@ struct CompanionJournal: View {
         #if os(watchOS)
         64
         #else
-        124
+        154
         #endif
     }
 
@@ -198,7 +196,7 @@ struct CompanionJournal: View {
     @ViewBuilder private func summary(_ plan: PondPlan) -> some View {
         if let r = pond.records.first(where: { $0.date == current }) {
             if r.short {
-                if r.source != "closed" {
+                if r.source != "closed" && !state.resting && !state.gentle {
                     Text(String(localized: "离完整约定还差") + " " + PondProgress.quantity(r.target - r.amount, r.kind)).font(.footnote)
                 }
                 if r.source == "health" {

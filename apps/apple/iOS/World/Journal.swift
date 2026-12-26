@@ -154,7 +154,7 @@ struct WorldHome: View {
         .onChange(of: model.todayRow) { _, _ in engine?.companion = dayState }
         .onChange(of: view.world?.pond?.dock) { _, landing in engine?.pondLanding = landing }
         .task(id: view.world?.board?.pick?.id) {
-            if model.demo && ["pond","companion","practice","growth","rival"].contains(model.fixedScreen ?? "") { pondShown = true }
+            if model.demo && ["pond","companion","practice","growth","rival","form"].contains(model.fixedScreen ?? "") { pondShown = true }
             if view.world?.pond == nil && !model.demo { await offerPick() }
         }
         .sheet(isPresented: $pondShown) {

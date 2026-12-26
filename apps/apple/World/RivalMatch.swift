@@ -14,6 +14,10 @@ struct RivalMatch: View {
     private var next: Int { badges == 0 ? 0 : badges == 1 ? 1 : 2 }
     private var moves: [String] { ["jab","guard","charge","burst"] }
 
+    private func opponent(_ id: Int) -> PetFigure.Look {
+        .wild(id: ["cinderfox","thornback","leafcat"][min(2, max(0, id))], caught: true)
+    }
+
     static func name(_ id: Int) -> String {
         switch id {
         case 0: return String(localized: "尖爪")
@@ -85,8 +89,8 @@ struct RivalMatch: View {
             ForEach(0...next, id: \.self) { id in
                 Button { send("duel", String(id)) } label: {
                     HStack(spacing: 6) {
-                        PetFigure(look: .wild(id: "leafcat", caught: true), size: 36, action: .idle)
-                            .hueRotation(.degrees(Double(id) * 98))
+                        PetFigure(look: opponent(id), size: 44, action: .idle)
+                            .accessibilityHidden(true)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(Self.name(id)).font(.subheadline.bold())
                             Text(id == 0 ? String(localized: "喜欢先扑") : id == 1 ? String(localized: "躲在盾后蓄力") : String(localized: "记得你上一招"))
@@ -107,8 +111,9 @@ struct RivalMatch: View {
             Image(systemName: "bolt.fill").font(.caption).foregroundStyle(.yellow)
             fighter(d.enemy, 8 + d.foe * 2, d.rage, true, d)
         }
-        .padding(.vertical, 9).padding(.horizontal, 6)
-        .background(Color(red: 0.09, green: 0.19, blue: 0.26), in: RoundedRectangle(cornerRadius: 14))
+        .padding(.vertical, 5).padding(.horizontal, 7)
+        .background { ForestPlace(place: d.foe) }
+        .clipShape(RoundedRectangle(cornerRadius: 14))
         .foregroundStyle(.white)
     }
 
@@ -119,9 +124,15 @@ struct RivalMatch: View {
                 Image(systemName: "heart.fill").font(.caption2).foregroundStyle(.pink)
                 Text("\(hp)").font(.subheadline.bold()).monospacedDigit().contentTransition(.numericText())
             }
-            ProgressView(value: Double(hp) / Double(total)).tint(rival ? .orange : .mint)
-            PetFigure(look: rival ? .wild(id: "leafcat", caught: true) : look, size: petSize, action: action)
-                .hueRotation(.degrees(rival ? Double(d.foe) * 98 : 0))
+            GeometryReader { g in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(Color.black.opacity(0.42))
+                    Capsule().fill(rival ? Color.orange : Color.mint)
+                        .frame(width: max(0, g.size.width * CGFloat(hp) / CGFloat(total)))
+                }
+            }.frame(height: 6).accessibilityHidden(true)
+            PetFigure(look: rival ? opponent(d.foe) : look, size: petSize, action: action)
+                .hueRotation(.degrees(rival && d.foe == 2 ? 94 : 0))
                 .scaleEffect(x: rival ? -1 : 1, y: 1)
                 .offset(x: impact && !reduced ? (rival ? -6 : 6) : 0)
                 .animation(reduced ? nil : .easeOut(duration: 0.14), value: impact)
@@ -135,14 +146,14 @@ struct RivalMatch: View {
 
     private var petSize: CGFloat {
         #if os(watchOS)
-        32
+        34
         #else
-        78
+        118
         #endif
     }
 
     private func nextTurn(_ d: PartnerDuel) -> some View {
-        VStack(spacing: 8) {
+        VStack(spacing: 5) {
             Text(tell(d.intent)).font(.subheadline.bold()).foregroundStyle(.primary)
                 .fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 4) {
@@ -173,8 +184,13 @@ struct RivalMatch: View {
             VStack(spacing: 3) {
                 Image(systemName: id == "guard" ? "shield.fill" : id == "charge" ? "sparkles" : id == "burst" ? "bolt.fill" : "hare.fill")
                 Text(action(id)).font(.caption.bold()).fixedSize(horizontal: false, vertical: true)
-            }.frame(maxWidth: .infinity, minHeight: 46)
-        }.buttonStyle(.borderedProminent).tint(id == "burst" ? .orange : Color(red: 0.06, green: 0.40, blue: 0.36))
+            }.frame(maxWidth: .infinity, minHeight: 46).padding(.vertical, 2).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(.white)
+        .background(id == "burst" ? Color(red: 0.72, green: 0.30, blue: 0.07) : Color(red: 0.05, green: 0.39, blue: 0.35),
+                    in: RoundedRectangle(cornerRadius: 13))
+        .accessibilityHint(tip(id))
     }
 
     private func effect(_ move: String) -> String {

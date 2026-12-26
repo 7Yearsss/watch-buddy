@@ -36,7 +36,7 @@ struct PondPanel: View {
             let stage = UserDefaults.standard.integer(forKey: "pondStage")
             var sample = PondState(revision: 0, records: [], outings: stage, deliveries: 0)
             let screen = UserDefaults.standard.string(forKey: "screen")
-            if ["practice", "growth", "rival"].contains(screen ?? "") {
+            if ["practice", "growth", "rival", "form"].contains(screen ?? "") {
                 sample.plan = PondPlan(kind: "walk", target: 10, minimum: 5, weekdays: [1,2,3,4,5,6,7], hour: 12)
                 let first = PondMove.dateKey(Calendar.current.date(byAdding: .day, value: -3, to: .now) ?? .now)
                 let second = CompanionDay.yesterday()
@@ -53,6 +53,9 @@ struct PondPanel: View {
                 sample.report = PracticeReport(move: "brake", foe: "strike", date: today, won: true,
                     turns: 5, hp: 29, enemy: 0, blocked: 8, bonus: 7, opening: "attack",
                     shields: 0, borrowed: false, learned: second)
+            }
+            if screen == "form" {
+                sample.bond?.evolved = today
             }
             if screen == "companion" {
                 sample.plan = PondPlan(kind: "walk", target: 10, minimum: 5, weekdays: [1,2,3,4,5,6,7], hour: 12)
@@ -79,7 +82,7 @@ struct PondPanel: View {
         for offset in 1...7 {
             guard let date = calendar.date(byAdding: .day, value: offset, to: .now),
                   plan.weekdays.contains(PondProgress.weekday(date)) else { continue }
-            return calendar.weekdaySymbols[calendar.component(.weekday, from: date) - 1] + " " + String(format: "%02d:00", plan.hour)
+            return date.formatted(.dateTime.weekday(.wide)) + " " + String(format: "%02d:00", plan.hour)
         }
         return nil
     }
@@ -160,9 +163,9 @@ struct PondPanel: View {
 
     private var panelSpacing: CGFloat {
         #if os(watchOS)
-        6
+        4
         #else
-        14
+        12
         #endif
     }
 
@@ -226,7 +229,7 @@ struct PondPanel: View {
                 Button("自己记录") { logging = true }
             }
             if let nextVisit {
-                Text("下次 · \(nextVisit) · \(PondProgress.activity(plan.kind))").font(.footnote).foregroundStyle(.secondary)
+                Text(String(localized: "下次") + " · " + nextVisit + " · " + PondProgress.activity(plan.kind)).font(.footnote).foregroundStyle(.secondary)
             }
             Button("调整约定") { editing = true }
             if let r = pond.records.first(where: { $0.date == today && $0.source == "manual" }) {
