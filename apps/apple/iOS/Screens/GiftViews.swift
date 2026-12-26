@@ -253,15 +253,18 @@ private struct GiftUnwrap: View {
 
     var body: some View {
         present
-        .sensoryFeedback(trigger: tugs) { old, new in
-            new > old && new < Self.tugsToOpen ? .impact(weight: new == 1 ? .light : .medium, intensity: 0.55 + 0.2 * Double(new)) : nil
-        }
-        .sensoryFeedback(trigger: snapped) { _, new in new ? .impact(flexibility: .rigid, intensity: 1) : nil }
-        .sensoryFeedback(trigger: lidOff) { _, new in new ? .success : nil }
-        .sensoryFeedback(.impact(weight: .heavy, intensity: 1), trigger: goldBeat)
-        .sensoryFeedback(.error, trigger: failed)
-        .sensoryFeedback(trigger: pocketed) { _, new in new ? .impact(weight: .light) : nil }
-        .task { await openInDemo() }
+            .sensoryFeedback(trigger: tugs) { (old: Int, new: Int) -> SensoryFeedback? in
+                guard new > old, new < Self.tugsToOpen else { return nil }
+                let weight: SensoryFeedback.Weight = new == 1 ? .light : .medium
+                let strength: Double = 0.55 + 0.2 * Double(new)
+                return SensoryFeedback.impact(weight: weight, intensity: strength)
+            }
+            .sensoryFeedback(.impact(flexibility: .rigid, intensity: 1), trigger: snapped) { _, on in on }
+            .sensoryFeedback(.success, trigger: lidOff) { _, on in on }
+            .sensoryFeedback(.impact(weight: .heavy, intensity: 1), trigger: goldBeat)
+            .sensoryFeedback(.error, trigger: failed)
+            .sensoryFeedback(.impact(weight: .light), trigger: pocketed) { _, on in on }
+            .task { await openInDemo() }
     }
 
     private func openInDemo() async {
