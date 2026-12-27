@@ -61,6 +61,13 @@ struct PracticeRoom: View {
     private var move: String { selected.isEmpty ? (pond.equipped ?? "brake") : selected }
     private var family: String { MoveBook.school(move) }
     private var ready: Bool { pond.lessons?.contains(where: { $0.style == family && $0.learned != nil }) == true }
+    private var lessonSize: CGFloat {
+        #if os(iOS)
+        98
+        #else
+        42
+        #endif
+    }
     private var moves: [String] { MoveBook.pairs[MoveBook.styles.firstIndex(of: family) ?? 0] }
 
     var body: some View {
@@ -85,18 +92,19 @@ struct PracticeRoom: View {
                     }.buttonStyle(BookSlot(marked: move == id)).accessibilityAddTraits(move == id ? .isSelected : [])
                 }
             }
-            Text(MoveBook.rule(move)).font(.footnote).fixedSize(horizontal: false, vertical: true)
+            Text(MoveBook.rule(move)).font(FieldInk.type(15)).fixedSize(horizontal: false, vertical: true)
                 .id(move).transition(.opacity)
             HStack(spacing: 4) {
-                PetFigure(look: look, size: 46, action: ["brace", "brake", "pace"].contains(move) ? .talk : .attack)
-                Image(systemName: "bolt.horizontal.fill").foregroundStyle(.orange)
-                PetFigure(look: .wild(id: "leafcat", caught: true), size: 44, action: opponent == "shell" ? .idle : .attack)
+                PetFigure(look: look, size: lessonSize, action: ["brace", "brake", "pace"].contains(move) ? .talk : .attack)
+                PondArt(name: "world-i-star").frame(width: 22, height: 22)
+                PetFigure(look: .wild(id: "leafcat", caught: true), size: lessonSize, action: opponent == "shell" ? .idle : .attack)
                     .scaleEffect(x: -1, y: 1)
             }
             .padding(.vertical, 8)
             .frame(maxWidth: .infinity)
             .background { ForestPlace(place: MoveBook.styles.firstIndex(of: family) ?? 0) }
             .clipShape(FieldCut()).accessibilityHidden(true)
+            .id(move + "/" + opponent).transition(.opacity)
             HStack(spacing: 6) {
                 ForEach(["strike", "shell"], id: \.self) { choice in
                     Button { opponent = choice } label: {
@@ -124,6 +132,7 @@ struct PracticeRoom: View {
 
         }
         .animation(reduced ? nil : .smooth(duration: 0.22), value: move)
+        .animation(reduced ? nil : .easeOut(duration: 0.20), value: opponent)
         .onAppear {
             if selected.isEmpty { selected = pond.equipped ?? pond.report?.move ?? pond.lessons?.first.map { MoveBook.pairs[MoveBook.styles.firstIndex(of: $0.style) ?? 0][0] } ?? "brake" }
             if pond.report?.foe == "shell" { opponent = "shell" }

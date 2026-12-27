@@ -11,6 +11,7 @@ struct RivalMatch: View {
     @State private var detail = false
     @State private var sequence = 0
     @State private var flash = false
+    @State private var reviewing = false
 
     private var match: PartnerDuel? { pond.duel }
     private var badges: Int { pond.bond?.rivals ?? 0 }
@@ -96,8 +97,10 @@ struct RivalMatch: View {
         .animation(reduced ? nil : .easeOut(duration: 0.19), value: match?.log.count)
         .animation(reduced ? nil : .easeOut(duration: 0.14), value: flash)
         .animation(reduced ? nil : .easeOut(duration: 0.18), value: detail)
+        .animation(reduced ? nil : .easeOut(duration: 0.18), value: reviewing)
         .onChange(of: match?.log.count) { _, n in
             guard let n, n > 0 else { return }
+            reviewing = false
             sequence += 1
         }
         .task(id: sequence) {
@@ -184,8 +187,8 @@ struct RivalMatch: View {
             }
             GeometryReader { g in
                 ZStack(alignment: .leading) {
-                    Capsule().fill(Color.black.opacity(0.42))
-                    Capsule().fill(rival ? Color.orange : Color.mint)
+                    Rectangle().fill(Color.black.opacity(0.52))
+                    Rectangle().fill(rival ? Color.orange : Color.mint)
                         .frame(width: max(0, g.size.width * CGFloat(hp) / CGFloat(total)))
                 }
             }.frame(height: 5).clipped().accessibilityHidden(true)
@@ -196,7 +199,7 @@ struct RivalMatch: View {
                 .animation(reduced ? nil : .easeOut(duration: 0.14), value: impact)
             HStack(spacing: 4) {
                 ForEach(0..<3, id: \.self) { i in
-                    Capsule().fill(i < power ? Color.yellow : Color.white.opacity(0.22)).frame(width: 11, height: 5)
+                    Rectangle().fill(i < power ? Color.yellow : Color.black.opacity(0.40)).frame(width: 11, height: 5)
                 }
             }.accessibilityElement().accessibilityLabel(String(localized: "气") + " \(power)/3")
         }.frame(maxWidth: .infinity)
@@ -229,13 +232,53 @@ struct RivalMatch: View {
             Text(Self.name(d.foe) + "   \(d.turn) / 8").monospacedDigit().bold()
             #endif
             if let last = d.log.last {
+                #if os(iOS)
+                FieldRule().padding(.top, 7)
+                Button { reviewing.toggle() } label: {
+                    HStack {
+                        Text(String(localized: "上回合")).font(FieldInk.type(16))
+                        Spacer(minLength: 6)
+                        Text(String(localized: "我方") + " −\(last.taken)").font(FieldInk.type(17))
+                        Text(Self.name(d.foe) + " −\(last.dealt)").font(FieldInk.type(17))
+                        Text(reviewing ? "−" : "+").font(FieldInk.type(19))
+                    }.monospacedDigit().frame(minHeight: 44).contentShape(Rectangle())
+                }.buttonStyle(.plain)
+                .accessibilityIdentifier("duel.history")
+                if reviewing {
+                    ForEach(d.log.indices, id: \.self) { i in
+                        let hit = d.log[i]
+                        HStack {
+                            Text(String(i + 1)).foregroundStyle(FieldInk.quiet)
+                            Text(action(hit.order))
+                            Spacer()
+                            Text(String(hit.dealt))
+                            Text(" / ").foregroundStyle(FieldInk.quiet)
+                            Text(String(hit.taken))
+                            Spacer()
+                            Text(action(hit.rival))
+                        }
+                        .font(FieldInk.type(15)).monospacedDigit()
+                    }
+                    FieldRule()
+                }
+                #else
                 Text(action(last.order) + "  −\(last.dealt)  ·  " + action(last.rival) + "  −\(last.taken)")
                     .monospacedDigit()
+                #endif
                 if last.gift { Text(SharedHabit.memory(d.form)).fontWeight(.bold) }
                 if last.skill, let move = d.move { Text(MoveBook.name(move)).bold() }
             }
             Button { detail.toggle() } label: {
-                Label(SharedHabit.form(d.form), systemImage: d.used ? "checkmark.circle.fill" : SharedHabit.icon(d.form))
+                HStack(spacing: 6) {
+                    HabitItem(key: d.form, size: 21)
+                    Text(SharedHabit.form(d.form))
+                    if let move = d.move {
+                        Text("·").foregroundStyle(FieldInk.quiet)
+                        Text(MoveBook.name(move))
+                    }
+                    Spacer(minLength: 1)
+                    Text(detail ? "−" : "+")
+                }.frame(maxWidth: .infinity, minHeight: 38)
             }
             .accessibilityIdentifier("duel.detail")
             if detail {

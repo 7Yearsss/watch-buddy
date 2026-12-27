@@ -199,6 +199,14 @@ struct BondRoom: View {
                     touch(key)
                     send("care", key)
                 } label: {
+                    #if os(watchOS)
+                    HStack(spacing: 3) {
+                        HabitItem(key: key, size: 17)
+                        Text(SharedHabit.title(key)).font(.caption2.bold())
+                            .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 40)
+                    #else
                     VStack(spacing: 4) {
                         HabitItem(key: key, size: 32)
                             .offset(y: key == day.request && !reduced ? -3 : 0)
@@ -207,6 +215,7 @@ struct BondRoom: View {
                     }
                     .padding(.vertical, 6)
                     .frame(maxWidth: .infinity, minHeight: 46)
+                    #endif
                 }.buttonStyle(BookSlot(marked: key == day.request))
                 .accessibilityIdentifier("partner.care." + key)
             }

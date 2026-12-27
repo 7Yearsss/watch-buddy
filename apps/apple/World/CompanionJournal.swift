@@ -15,6 +15,7 @@ struct CompanionJournal: View {
     @State private var practice = false
     @State private var trick: String?
     @State private var photoDay: String?
+    @State private var pickedDate: String?
 
     private var current: String { PondMove.localDay }
     private var school: String { pond.equipped.map(MoveBook.school) ?? state.style }
@@ -72,6 +73,7 @@ struct CompanionJournal: View {
                 }
             }
         }
+        .animation(reduced ? nil : .easeOut(duration: 0.18), value: pickedDate)
         .animation(reduced ? nil : .easeOut(duration: 0.18), value: expanded)
         .animation(reduced ? nil : .easeOut(duration: 0.18), value: practice)
         .onChange(of: pond.report) { _, _ in practice = true }
@@ -113,17 +115,77 @@ struct CompanionJournal: View {
             routine
             #else
             if section == .home && (active || pond.plan == nil || state.resting) { routine }
-            if section == .home, let record = pond.records.first(where: { $0.date == current }) {
-                HStack {
-                    Text(PondProgress.activity(record.kind)).font(FieldInk.type(16))
-                    Spacer()
-                    Text(PondProgress.quantity(record.amount, record.kind)).font(FieldInk.type(20))
-                    Text("/ " + PondProgress.quantity(record.target, record.kind)).font(.footnote)
-                }
+            if section == .home {
+                if finished { todayEntry }
+                if !pond.records.isEmpty { keepsakes }
             }
             #endif
         }
     }
+
+    #if os(iOS)
+    @ViewBuilder private var todayEntry: some View {
+        if let r = pond.records.first(where: { $0.date == current }) {
+            HStack(spacing: 10) {
+                PondArt(name: "world-i-scroll").frame(width: 32, height: 32)
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack {
+                        Text(PondProgress.activity(r.kind)).font(FieldInk.type(17))
+                        Spacer(minLength: 1)
+                        Text(PondProgress.quantity(r.amount, r.kind)).font(FieldInk.type(20))
+                        Text("/ " + PondProgress.quantity(r.target, r.kind)).font(.footnote)
+                    }
+                    if !state.resting && !state.gentle {
+                        PixelBar(value: min(1, Double(r.amount) / Double(max(1, r.target))),
+                                 color: r.short ? Paper.fire : Paper.good, segments: 18, height: 10)
+                    }
+                }
+            }
+            if let lesson = pond.lessons?.first(where: { $0.style == school }) {
+                HStack {
+                    Text(MoveBook.family(lesson.style)).font(FieldInk.type(16))
+                    Spacer()
+                    Text(lesson.learned == nil ? "1 / 2" : MoveBook.memory(lesson.style)).font(.footnote.bold())
+                }
+            }
+        }
+    }
+
+    private var keepsakes: some View {
+        VStack(alignment: .leading, spacing: 7) {
+            HStack {
+                Text(String(localized: "一起出门")).font(FieldInk.type(17))
+                FieldRule()
+                Text("×" + String(pond.outings)).monospacedDigit()
+            }
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 6) {
+                    ForEach(pond.records.prefix(7), id: \.date) { item in
+                        Button {
+                            pickedDate = item.date
+                            photoDay = item.date
+                            trick = nil
+                            reaction += 1
+                        } label: {
+                            VStack(spacing: 4) {
+                                Text(String(item.date.suffix(5))).font(FieldInk.type(14))
+                                PetFigure(look: .init(state.view.display), size: 55, action: item.short ? .talk : .happy)
+                                    .frame(width: 80, height: 54)
+                                    .background { ForestPlace(place: item.kind == "strength" ? 1 : item.kind == "walk" ? 0 : 2) }
+                                    .clipShape(FieldCut())
+                                Text(PondProgress.quantity(item.amount, item.kind)).font(FieldInk.type(14))
+                            }
+                            .padding(.vertical, 6)
+                        }.buttonStyle(BookSlot(marked: pickedDate == item.date))
+                        .accessibilityLabel(item.date + " · " + PondProgress.activity(item.kind) + " · " + PondProgress.quantity(item.amount, item.kind))
+                        .accessibilityIdentifier("memory." + item.date)
+                    }
+                }
+            }
+        }
+        .padding(.top, 6)
+    }
+    #endif
 
     private var routine: some View {
         VStack(spacing: 10) {
@@ -164,12 +226,17 @@ struct CompanionJournal: View {
 
     private var field: some View {
         VStack(spacing: 4) {
+            #if os(watchOS)
+            Text(line).font(.caption2.bold()).fixedSize(horizontal: false, vertical: true)
+                .foregroundStyle(.white).shadow(color: .black, radius: 1, y: 1)
+            #else
             Text(line).font(FieldInk.type(17)).monospacedDigit()
                 .padding(.horizontal, 13).padding(.vertical, 5)
                 .background(FieldCut().fill(Color.black.opacity(0.64)))
                 .id(line).transition(.opacity)
                 .multilineTextAlignment(.center).foregroundStyle(.white)
                 .contentTransition(.opacity).fixedSize(horizontal: false, vertical: true)
+            #endif
             GeometryReader { box in
                 let width = box.size.width
                 let tall = box.size.height
@@ -216,7 +283,7 @@ struct CompanionJournal: View {
 
     private var fieldHeight: CGFloat {
         #if os(watchOS)
-        64
+        58
         #else
         198
         #endif
@@ -271,7 +338,12 @@ struct CompanionJournal: View {
             let last = state.view.calendar.first { $0.date == yesterday }
             let sleep = last?.sleep
             let steps = state.steps
-            Text(current + " · " + String(localized: "健康记录")).font(.caption).foregroundStyle(.secondary)
+            HStack {
+                PondArt(name: "world-i-book").frame(width: 26, height: 26)
+                Text(String(localized: "健康记录")).font(FieldInk.type(18))
+                Spacer(minLength: 2)
+                Text(String(current.suffix(5))).font(FieldInk.type(15)).foregroundStyle(FieldInk.quiet)
+            }
             if let checked = state.readAt, state.latest != nil {
                 Text(checked, style: .time).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
             }
@@ -281,7 +353,13 @@ struct CompanionJournal: View {
                     let normal = sample.reduce(0,+) / sample.count
                     Text(String(localized: "最近完整日平均") + " (\(sample.count)) · " + PondProgress.quantity(normal, "steps"))
                 }
-                Text(PondProgress.quantity(steps, "steps")).font(.title3.bold())
+                Text(PondProgress.quantity(steps, "steps")).font(FieldInk.type(24))
+                    .contentTransition(.numericText())
+                #if os(iOS)
+                if !state.resting, !state.gentle, let goal = state.goal, goal > 0 {
+                    PixelBar(value: min(1, Double(steps) / Double(goal)), color: Paper.good, height: 12)
+                }
+                #endif
                 if !state.resting, !state.gentle, let goal = state.goal {
                     Text((steps >= goal ? String(localized: "超过目标") : String(localized: "离目标还差")) + "  " + PondProgress.quantity(abs(steps - goal), "steps"))
                         .foregroundStyle(steps >= goal ? Color.green : Color.primary)
@@ -292,9 +370,16 @@ struct CompanionJournal: View {
                 }
             } else { Text(String(localized: "今天暂无步数")) }
             Divider()
-            Text(yesterday + " · " + String(localized: "睡眠")).font(.caption).foregroundStyle(.secondary)
+            HStack {
+                Text(String(localized: "睡眠")).font(FieldInk.type(18))
+                Spacer(minLength: 2)
+                Text(String(yesterday.suffix(5))).font(FieldInk.type(15)).foregroundStyle(FieldInk.quiet)
+            }
             if let sleep {
-                Text("\(sleep / 60)h \(sleep % 60)m").font(.headline)
+                HStack {
+                    PondArt(name: "world-i-blanket").frame(width: 30, height: 30)
+                    Text("\(sleep / 60)h \(sleep % 60)m").font(FieldInk.type(21))
+                }
                 let previous = state.view.calendar.filter { $0.date < yesterday }.suffix(7).compactMap { $0.sleep }
                 if previous.count >= 3 {
                     let delta = sleep - previous.reduce(0,+) / previous.count
@@ -323,6 +408,7 @@ struct CompanionJournal: View {
                 }
                 ForEach(pond.records.prefix(7), id: \.date) { item in
                     Button {
+                        pickedDate = pickedDate == item.date ? nil : item.date
                         photoDay = item.date
                         reaction += 1
                     } label: {
@@ -333,6 +419,21 @@ struct CompanionJournal: View {
                             Text(PondProgress.quantity(item.amount, item.kind))
                         }.font(.footnote.monospacedDigit())
                     }.buttonStyle(.plain)
+                    .accessibilityIdentifier("reading." + item.date)
+                    #if os(iOS)
+                    if pickedDate == item.date {
+                        HStack(spacing: 10) {
+                            PetFigure(look: .init(state.view.display), size: 48, action: item.short ? .talk : .happy)
+                            VStack(alignment: .leading) {
+                                Text(PondProgress.quantity(item.amount, item.kind) + " / " + PondProgress.quantity(item.target, item.kind))
+                                    .font(FieldInk.type(17))
+                                Text(item.source == "manual" ? String(localized: "自己记录") : item.source == "health" ? String(localized: "健康记录") : String(localized: "今天到这"))
+                                    .foregroundStyle(FieldInk.quiet)
+                            }
+                        }
+                        .transition(.opacity)
+                    }
+                    #endif
                 }
             }
         }

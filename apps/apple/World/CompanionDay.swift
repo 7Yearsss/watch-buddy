@@ -83,7 +83,11 @@ struct CompanionRibbon: View {
                     Text(PondProgress.activity(plan.kind) + "   " + (value.map { String($0) } ?? "—") + " / " + PondProgress.quantity(plan.target, plan.kind))
                         .font(.caption.weight(.medium)).monospacedDigit()
                     if let value {
+                        #if os(iOS)
+                        PixelBar(value: min(1, Double(value) / Double(max(1, plan.target))), color: Paper.good, segments: 20, height: 8)
+                        #else
                         ProgressView(value: min(1, Double(value) / Double(max(1, plan.target)))).tint(FieldInk.leaf)
+                        #endif
                     }
                 }
             }

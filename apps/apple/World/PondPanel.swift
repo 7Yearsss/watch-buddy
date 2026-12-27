@@ -67,7 +67,14 @@ struct PondPanel: View {
             }
             if screen == "companion" {
                 sample.plan = PondPlan(kind: "walk", target: 10, minimum: 5, weekdays: [1,2,3,4,5,6,7], hour: 12)
-                sample.records = [.init(date: today, kind: "walk", target: 10, amount: 8, source: "health", short: true)]
+                sample.records = [
+                    .init(date: today, kind: "walk", target: 10, amount: 8, source: "health", short: true),
+                    .init(date: CompanionDay.yesterday(), kind: "walk", target: 10, amount: 10, source: "health", short: false)
+                ]
+                let before = PondMove.dateKey(Calendar.current.date(byAdding: .day, value: -4, to: .now) ?? .now)
+                sample.records.append(.init(date: before, kind: "strength", target: 8, amount: 8, source: "health", short: false))
+                sample.outings = 3
+                sample.lessons = [.init(style: "step", first: CompanionDay.yesterday(), days: 1, last: CompanionDay.yesterday())]
             }
             if screen == "rival" {
                 sample.duel = PartnerDuel(foe: 2, turn: 3, hp: 6, enemy: 10, energy: 3, rage: 1,

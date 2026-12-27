@@ -111,7 +111,7 @@ struct BookSlot: ButtonStyle {
         let edge = marked ? FieldInk.red : Paper.well
         #else
         let fill = leather ? Color(red: 0.48, green: 0.22, blue: 0.13) : Color(white: 0.14)
-        let edge = marked ? Color.yellow : Color(white: 0.35)
+        let edge = marked ? Color(red: 0.91, green: 0.67, blue: 0.29) : Color(white: 0.30)
         #endif
         return FieldCut().fill(edge)
             .overlay { FieldCut().fill(fill).padding(2).padding(.bottom, down ? 0 : 2) }
