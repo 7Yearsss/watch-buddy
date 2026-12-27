@@ -77,7 +77,15 @@ struct BondRoom: View {
     let day: CompanionDay
     let pond: PondState
     let send: (String, String?) -> Void
+    var arenaOpen = false
     let touch: (String) -> Void
+    private var atRing: Bool {
+        #if os(watchOS)
+        true
+        #else
+        arenaOpen
+        #endif
+    }
     @State private var memories = false
     @State private var selected: String?
     @Environment(\.accessibilityReduceMotion) private var reduced
@@ -92,62 +100,69 @@ struct BondRoom: View {
 
     var body: some View {
         VStack(spacing: 9) {
-            if !shared {
+            if !shared && (!arenaOpen || partner == nil) {
                 actions
-            } else if let b = partner {
+            } else if let b = partner, !arenaOpen {
                 Button { touch(b.favorite) } label: {
-                    Label(SharedHabit.memory(b.favorite), systemImage: SharedHabit.icon(b.favorite))
+                    HStack(spacing: 6) {
+                        HabitItem(key: b.favorite)
+                        Text(SharedHabit.memory(b.favorite)).font(FieldInk.type(15))
+                    }
                         .frame(maxWidth: .infinity, minHeight: 32)
                 }.buttonStyle(.plain).accessibilityIdentifier("partner.replay")
             }
             if let b = partner {
-                Button { memories.toggle() } label: {
-                    HStack(spacing: 6) {
-                        Image(systemName: SharedHabit.icon(path)).foregroundStyle(.orange)
-                        if b.form == nil {
-                            Text(String(localized: "初次蜕变") + "   \(min(3,b.days)) / 3")
-                        } else {
-                            Text(SharedHabit.form(path))
+                if !arenaOpen {
+                    Button { memories.toggle() } label: {
+                        HStack(spacing: 6) {
+                            HabitItem(key: path, size: 20)
+                            if b.form == nil {
+                                Text(String(localized: "初次蜕变") + "   \(min(3,b.days)) / 3")
+                            } else {
+                                Text(SharedHabit.form(path))
+                            }
+                            Spacer(minLength: 0)
+                            Image(systemName: memories ? "chevron.up" : "chevron.down")
                         }
-                        Spacer(minLength: 0)
-                        Image(systemName: memories ? "chevron.up" : "chevron.down")
+                        .font(.footnote.bold()).frame(minHeight: 32)
                     }
-                    .font(.footnote.bold()).frame(minHeight: 32)
-                }
-                .accessibilityIdentifier("partner.memories")
-                if b.evolved == day.date { Text(String(localized: "今天长大了") + " · " + SharedHabit.form(path)).font(.headline) }
-                if memories {
-                    Text(b.first + "  →  " + (b.evolved ?? "…")).monospacedDigit()
-                    Text(String(localized: "一起玩过的日子") + "  ×\(b.days)")
-                    Text(String(localized: "猜中心愿") + "  ×\(b.answers ?? 0)")
-                    ForEach(SharedHabit.keys, id: \.self) { key in
-                        Button { touch(key) } label: {
-                            HStack {
-                                Label(SharedHabit.title(key), systemImage: SharedHabit.icon(key))
-                                Spacer(minLength: 4)
-                                if SharedHabit.unlocked(b).contains(key) {
-                                    Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
-                                }
-                                Text("×\(SharedHabit.count(b, key))").monospacedDigit()
-                            }.frame(minHeight: 34)
-                        }.buttonStyle(.plain)
-                    }
-                    if b.form == nil { Text(String(localized: "陪伴三天，最常玩的动作会留下来。平手看最后一天。")) }
-                    if b.form != nil {
-                        Text(String(localized: "同一个动作陪它玩三天，学会另一种形态。"))
-                    }
-                    Text(SharedHabit.talent(path)).bold()
-                    if let last = pond.records.first(where: { !$0.short && $0.source == "health" }) {
-                        Text(last.date + " · " + PondProgress.activity(last.kind) + " · " + PondProgress.quantity(last.amount, last.kind))
+                    .accessibilityIdentifier("partner.memories")
+                    if b.evolved == day.date { Text(String(localized: "今天长大了") + " · " + SharedHabit.form(path)).font(.headline) }
+                    if memories {
+                        Text(b.first + "  →  " + (b.evolved ?? "…")).monospacedDigit()
+                        Text(String(localized: "一起玩过的日子") + "  ×\(b.days)")
+                        Text(String(localized: "猜中心愿") + "  ×\(b.answers ?? 0)")
+                        ForEach(SharedHabit.keys, id: \.self) { key in
+                            Button { touch(key) } label: {
+                                HStack {
+                                    Label(SharedHabit.title(key), systemImage: SharedHabit.icon(key))
+                                    Spacer(minLength: 4)
+                                    if SharedHabit.unlocked(b).contains(key) {
+                                        Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+                                    }
+                                    Text("×\(SharedHabit.count(b, key))").monospacedDigit()
+                                }.frame(minHeight: 34)
+                            }.buttonStyle(.plain)
+                        }
+                        if b.form == nil { Text(String(localized: "陪伴三天，最常玩的动作会留下来。平手看最后一天。")) }
+                        if b.form != nil {
+                            Text(String(localized: "同一个动作陪它玩三天，学会另一种形态。"))
+                        }
+                        Text(SharedHabit.talent(path)).bold()
+                        if let last = pond.records.first(where: { !$0.short && $0.source == "health" }) {
+                            Text(last.date + " · " + PondProgress.activity(last.kind) + " · " + PondProgress.quantity(last.amount, last.kind))
+                        }
                     }
                 }
-                if pond.duel?.done != false {
+                if atRing && pond.duel?.done != false {
                     lineup(b)
                     RivalMatch(pond: pond, look: .init(day.view.display), send: send, selected: selected)
                 }
             }
         }
         .font(.footnote)
+        .animation(reduced ? nil : .snappy(duration: 0.25), value: selected)
+        .animation(reduced ? nil : .snappy(duration: 0.25), value: shared)
         .animation(reduced ? nil : .easeOut(duration: 0.18), value: memories)
     }
 
@@ -161,14 +176,12 @@ struct BondRoom: View {
                         touch(key)
                     } label: {
                         VStack(spacing: 3) {
-                            Image(systemName: key == active ? "checkmark.circle.fill" : SharedHabit.icon(key))
+                            HabitItem(key: key)
                             Text(SharedHabit.form(key)).font(.caption.bold())
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                         .frame(maxWidth: .infinity, minHeight: 48)
-                        .background(key == active ? Color.orange.opacity(0.23) : Color.secondary.opacity(0.09),
-                                    in: RoundedRectangle(cornerRadius: 12))
-                    }.buttonStyle(.plain)
+                    }.buttonStyle(BookSlot(marked: key == active))
                     .accessibilityIdentifier("partner.form." + key)
                     .accessibilityAddTraits(key == active ? .isSelected : [])
                 }
@@ -185,15 +198,14 @@ struct BondRoom: View {
                     send("care", key)
                 } label: {
                     VStack(spacing: 4) {
-                        Image(systemName: SharedHabit.icon(key)).font(.title3)
-                        Text(SharedHabit.title(key)).font(.caption.bold())
-                            .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                        HabitItem(key: key, size: 32)
+                            .offset(y: key == day.request && !reduced ? -3 : 0)
+                        Text(SharedHabit.title(key)).font(FieldInk.type(15))
+                            .fixedSize(horizontal: false, vertical: true)
                     }
-                    .padding(.vertical, 5)
+                    .padding(.vertical, 6)
                     .frame(maxWidth: .infinity, minHeight: 46)
-                    .background(key == day.request ? Color.orange.opacity(0.20) : Color.secondary.opacity(0.09),
-                                in: RoundedRectangle(cornerRadius: 14))
-                }.buttonStyle(.plain)
+                }.buttonStyle(BookSlot(marked: key == day.request))
                 .accessibilityIdentifier("partner.care." + key)
             }
         }

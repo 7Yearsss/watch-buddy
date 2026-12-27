@@ -65,52 +65,54 @@ struct PracticeRoom: View {
 
     var body: some View {
         VStack(spacing: 12) {
-            Label(String(localized: "一起练招"), systemImage: "figure.martial.arts").font(.headline)
-            if let equipped = pond.equipped {
-                Text(String(localized: "下场出战") + " · " + MoveBook.name(equipped)).font(.subheadline.bold())
-            }
-            #if os(iOS)
-            Picker(String(localized: "练习"), selection: Binding(get: { family }, set: { style in
-                selected = MoveBook.pairs[MoveBook.styles.firstIndex(of: style) ?? 0][0]
-            })) {
+            HStack(spacing: 5) {
                 ForEach(MoveBook.styles, id: \.self) { style in
-                    Text(MoveBook.family(style)).tag(style)
+                    Button {
+                        selected = MoveBook.pairs[MoveBook.styles.firstIndex(of: style) ?? 0][0]
+                    } label: {
+                        Text(MoveBook.family(style)).font(FieldInk.type(14))
+                            .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity)
+                    }.buttonStyle(BookSlot(marked: family == style))
+                    .accessibilityAddTraits(family == style ? .isSelected : [])
                 }
-            }.pickerStyle(.menu)
-            #else
-            Button(MoveBook.family(family)) {
-                selected = MoveBook.pairs[((MoveBook.styles.firstIndex(of: family) ?? 0) + 1) % 3][0]
             }
-            #endif
             lesson
             HStack(spacing: 6) {
                 ForEach(moves, id: \.self) { id in
                     Button { selected = id } label: {
                         Text(MoveBook.name(id)).font(.subheadline.bold())
                             .frame(maxWidth: .infinity, minHeight: 36)
-                            .foregroundStyle(move == id ? Color.white : Color.primary)
-                            .background(move == id ? Color(red: 0.11, green: 0.36, blue: 0.34) : Color.secondary.opacity(0.12), in: Capsule())
-                    }.buttonStyle(.plain).accessibilityAddTraits(move == id ? .isSelected : [])
+                    }.buttonStyle(BookSlot(marked: move == id)).accessibilityAddTraits(move == id ? .isSelected : [])
                 }
             }
             Text(MoveBook.rule(move)).font(.footnote).fixedSize(horizontal: false, vertical: true)
+                .id(move).transition(.opacity)
             HStack(spacing: 4) {
                 PetFigure(look: look, size: 46, action: ["brace", "brake", "pace"].contains(move) ? .talk : .attack)
                 Image(systemName: "bolt.horizontal.fill").foregroundStyle(.orange)
                 PetFigure(look: .wild(id: "leafcat", caught: true), size: 44, action: opponent == "shell" ? .idle : .attack)
                     .scaleEffect(x: -1, y: 1)
-            }.accessibilityHidden(true)
-            Picker(String(localized: "陪练"), selection: $opponent) {
-                Text(String(localized: "先攻")).tag("strike")
-                Text(String(localized: "先盾")).tag("shell")
-            }.pickerStyle(.automatic)
+            }
+            .padding(.vertical, 8)
+            .frame(maxWidth: .infinity)
+            .background { ForestPlace(place: MoveBook.styles.firstIndex(of: family) ?? 0) }
+            .clipShape(FieldCut()).accessibilityHidden(true)
+            HStack(spacing: 6) {
+                ForEach(["strike", "shell"], id: \.self) { choice in
+                    Button { opponent = choice } label: {
+                        Text(choice == "strike" ? String(localized: "先攻") : String(localized: "先盾"))
+                            .frame(maxWidth: .infinity)
+                    }.buttonStyle(BookSlot(marked: opponent == choice))
+                    .accessibilityAddTraits(opponent == choice ? .isSelected : [])
+                }
+            }
             Button {
                 previous = pond.report
                 submit("spar", opponent + "/" + move)
             } label: {
                 Label(ready ? String(localized: "试一局") : String(localized: "借招试练"), systemImage: "play.fill")
                     .frame(maxWidth: .infinity, minHeight: 32)
-            }.buttonStyle(.borderedProminent)
+            }.buttonStyle(BookSlot(leather: true))
             if let report = pond.report { recap(report) }
             if ready {
                 if pond.equipped == move {
@@ -166,6 +168,6 @@ struct PracticeRoom: View {
         .font(.footnote)
         .monospacedDigit()
         .padding(10).frame(maxWidth: .infinity)
-        .background(Color.secondary.opacity(0.09), in: RoundedRectangle(cornerRadius: 14))
+        .background { FieldCut().fill(FieldInk.quiet.opacity(0.11)) }
     }
 }

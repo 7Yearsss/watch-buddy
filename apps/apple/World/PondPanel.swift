@@ -15,7 +15,12 @@ struct PondPanel: View {
     @Environment(\.accessibilityReduceMotion) private var reduced
     @Environment(\.dismiss) private var dismiss
     @State private var editing = false
-    @State private var exploring = false
+    @State private var tab: FieldTab = .home
+
+    private var section: FieldTab {
+        if pond.duel?.done == false { return .rivals }
+        return tab
+    }
     @State private var logging = false
     @State private var saving = false
     @State private var failed = false
@@ -94,31 +99,95 @@ struct PondPanel: View {
     }
 
     var body: some View {
+        #if os(iOS)
+        VStack(spacing: 0) {
+            header
+            FieldRule()
+            if !sailing && pond.duel?.done != false {
+                FieldIndex(tab: $tab)
+                FieldRule()
+            }
+            pages
+        }
+        .padding(.leading, 23).padding(.trailing, 21)
+        .padding(.top, 5).padding(.bottom, 14)
+        .background { FieldPaper().ignoresSafeArea() }
+        .foregroundStyle(Paper.ink)
+        .environment(\.inJournal, true)
+        .environment(\.closeJournal, JournalCloser(close: { dismiss() }))
+        .environment(\.colorScheme, .light)
+        .toggleStyle(SealToggleStyle())
+        .toolbar(.hidden, for: .navigationBar)
+        .presentationDragIndicator(.hidden)
+        .presentationCornerRadius(8)
+        .onAppear {
+            guard demo else {
+                if openPractice { tab = .practice }
+                return
+            }
+            switch UserDefaults.standard.string(forKey: "screen") {
+            case "practice": tab = .practice
+            case "growth": tab = .growth
+            case "pond": tab = .pond
+            default: tab = openPractice ? .practice : .home
+            }
+        }
+        #else
+        pages.onAppear {
+            if demo && UserDefaults.standard.string(forKey: "screen") == "pond" { tab = .pond }
+        }
+        #endif
+    }
+
+    #if os(iOS)
+    private var header: some View {
+        HStack(spacing: 7) {
+            JournalCloseButton()
+            Text(section.label).font(FieldInk.type(23)).foregroundStyle(Paper.ink)
+            Spacer(minLength: 1)
+            Text(Date.now.formatted(.dateTime.month(.abbreviated).day().weekday(.abbreviated)))
+                .font(FieldInk.type(14)).foregroundStyle(Paper.soft)
+        }
+    }
+    #endif
+
+    private var wristPractice: Bool {
+        #if os(watchOS)
+        openPractice || (demo && UserDefaults.standard.string(forKey: "screen") == "practice")
+        #else
+        false
+        #endif
+    }
+
+    private var pages: some View {
         ScrollView {
             VStack(spacing: panelSpacing) {
-                if !sailing {
-                    if openPractice || (demo && UserDefaults.standard.string(forKey: "screen") == "practice") {
+                if !sailing && section != .pond {
+                    if section == .practice || wristPractice {
                         PracticeRoom(pond: pond, look: .init(view.display), submit: { op, choice in submit(op, choice: choice) })
                     } else {
                         CompanionJournal(state: CompanionDay(view: view, row: day, sample: pond, readAt: readAt), pond: pond, submit: { op, choice in
                             let amount = ["health","finish"].contains(op) ? choice.flatMap { PondProgress.amount(day, kind: $0) } : nil
                             submit(op, choice: choice, amount: amount)
-                        }, edit: { editing = true })
+                        }, edit: { editing = true }, section: section)
                         if pond.duel?.done != false {
+                            #if os(iOS)
+                            if section == .growth { agreement }
+                            #else
                             if pond.plan != nil { agreement }
-                            Divider()
-                            Button { exploring.toggle() } label: {
+                            Button { tab = .pond } label: {
                                 Label(PondProgress.title(pond), systemImage: "sailboat.fill")
                                     .frame(maxWidth: .infinity, minHeight: 34)
                             }
+                            #endif
                         }
                     }
                 }
-                if exploring || sailing {
-                    #if os(iOS)
-                    Text(pond.boat ?? String(localized: "池塘摆渡"))
-                        .font(.title2.bold())
+                if section == .pond || sailing {
+                    #if os(watchOS)
+                    if !sailing { Button(String(localized: "返回")) { tab = .home } }
                     #endif
+                    if let boat = pond.boat { Text(boat).font(FieldInk.type(18)) }
                     PondScene(pond: pond, look: .init(view.display), personality: view.display.personality,
                               course: crossing, sailing: sailing)
                     if !feedback.isEmpty {
@@ -137,15 +206,25 @@ struct PondPanel: View {
                 if saving { ProgressView() }
             }
             .multilineTextAlignment(.center)
-            .buttonStyle(.bordered)
-            .tint(scheme == .dark ? Color(red: 0.43, green: 0.91, blue: 0.78) : Color(red: 0.04, green: 0.38, blue: 0.34))
-            .padding(.horizontal, 12)
+            .buttonStyle(BookSlot())
+            .tint(FieldInk.red)
+            #if os(watchOS)
+            .padding(.horizontal, 10)
+            #else
+            .padding(.horizontal, 4)
+            .foregroundStyle(Paper.ink)
+            .transition(reduced ? .opacity : .opacity.combined(with: .offset(y: 6)))
+            #endif
             .padding(.vertical, panelSpacing)
             .disabled(saving)
             .animation(reduced ? nil : .easeOut(duration: 0.18), value: sailing)
         }
         .onDisappear { stopPilot() }
-        .onAppear { if demo && UserDefaults.standard.string(forKey: "screen") == "pond" { exploring = true } }
+        .onChange(of: pond.duel?.done) { _, done in
+            if done != nil { tab = .rivals }
+        }
+        .id(section)
+        .animation(reduced ? nil : .easeOut(duration: 0.21), value: section)
         .onChange(of: pond.report) { _, report in
             if report?.won == true { Sound.win.play() }
         }
@@ -159,12 +238,6 @@ struct PondPanel: View {
                 submit("manual", choice: plan.kind, amount: amount)
             }
         }
-        #if os(iOS)
-        .background(Color(uiColor: .secondarySystemBackground))
-        .toolbar {
-            ToolbarItem(placement: .cancellationAction) { Button("关闭") { dismiss() } }
-        }
-        #endif
     }
 
     private var panelSpacing: CGFloat {

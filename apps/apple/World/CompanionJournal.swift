@@ -7,6 +7,7 @@ struct CompanionJournal: View {
     let pond: PondState
     let submit: (String, String?) -> Void
     let edit: () -> Void
+    let section: FieldTab
     @Environment(\.accessibilityReduceMotion) private var reduced
     @State private var reaction = 0
     @State private var phase = 0
@@ -46,13 +47,23 @@ struct CompanionJournal: View {
         VStack(spacing: 12) {
             if let d = pond.duel, !d.done {
                 RivalMatch(pond: pond, look: .init(state.view.display), send: submit)
+            } else if section == .growth {
+                #if os(iOS)
+                routine
+                FieldRule()
+                readings
+                #else
+                petAtHome
+                #endif
             } else {
                 petAtHome
             }
         }
         .task {
             let screen = UserDefaults.standard.string(forKey: "screen")
+            #if os(watchOS)
             if screen == "growth" { expanded = true }
+            #endif
             if screen == "companion" && UserDefaults.standard.bool(forKey: "autoTap") {
                 for (pause, gesture) in [(900, "play"), (1630, "nest"), (590, "sing"), (1750, "nest")] {
                     do { try await Task.sleep(for: .milliseconds(pause)) } catch { return }
@@ -75,28 +86,42 @@ struct CompanionJournal: View {
 
     private var petAtHome: some View {
         VStack(spacing: 9) {
-            Button { trick = nil; photoDay = nil; reaction += 1 } label: { field }
-                .accessibilityIdentifier("partner.pet")
-                .buttonStyle(.plain)
-                .accessibilityLabel(String(localized: "摸摸它") + " · " + line)
-                .sensoryFeedback(.selection, trigger: reaction)
-                .task(id: reaction) {
-                    guard reaction > 0 else { return }
-                    phase = 1
-                    do {
-                        try await Task.sleep(for: .milliseconds(380))
-                        phase = 2
-                        try await Task.sleep(for: .milliseconds(860))
-                        phase = 0
-                        photoDay = nil
-                    } catch { return }
-                }
-            BondRoom(day: state, pond: pond, send: submit) { action in
+            if section == .home || pond.bond == nil {
+                Button { trick = nil; photoDay = nil; reaction += 1 } label: { field }
+                    .accessibilityIdentifier("partner.pet")
+                    .buttonStyle(PetPress())
+                    .accessibilityLabel(String(localized: "摸摸它") + " · " + line)
+                    .sensoryFeedback(.selection, trigger: reaction)
+                    .task(id: reaction) {
+                        guard reaction > 0 else { return }
+                        phase = 1
+                        do {
+                            try await Task.sleep(for: .milliseconds(380))
+                            phase = 2
+                            try await Task.sleep(for: .milliseconds(860))
+                            phase = 0
+                            photoDay = nil
+                        } catch { return }
+                    }
+            }
+            BondRoom(day: state, pond: pond, send: submit, arenaOpen: section == .rivals) { action in
                 trick = action
                 photoDay = nil
                 reaction += 1
             }
+            #if os(watchOS)
             routine
+            #else
+            if section == .home && (active || pond.plan == nil || state.resting) { routine }
+            if section == .home, let record = pond.records.first(where: { $0.date == current }) {
+                HStack {
+                    Text(PondProgress.activity(record.kind)).font(FieldInk.type(16))
+                    Spacer()
+                    Text(PondProgress.quantity(record.amount, record.kind)).font(FieldInk.type(20))
+                    Text("/ " + PondProgress.quantity(record.target, record.kind)).font(.footnote)
+                }
+            }
+            #endif
         }
     }
 
@@ -108,12 +133,13 @@ struct CompanionJournal: View {
                 Button { edit() } label: {
                     Label(String(localized: "约好第一次出门"), systemImage: "shoeprints.fill")
                         .frame(maxWidth: .infinity, minHeight: 32)
-                }.buttonStyle(.borderedProminent)
+                }.buttonStyle(BookSlot(leather: true))
             }
             if let plan = pond.plan, active, let amount = PondProgress.amount(state.latest, kind: plan.kind),
                amount > 0, amount < plan.minimum {
                 Button(String(localized: "今天到这")) { submit("finish", plan.kind) }
             }
+            #if os(watchOS)
             Button { expanded.toggle() } label: {
                 HStack {
                     Label(String(localized: "身体与成长"), systemImage: "heart.text.square.fill")
@@ -132,12 +158,16 @@ struct CompanionJournal: View {
                 }.frame(maxWidth: .infinity, minHeight: 36)
             }
             if practice { PracticeRoom(pond: pond, look: .init(state.view.display), submit: submit) }
+            #endif
         }
     }
 
     private var field: some View {
         VStack(spacing: 4) {
-            Text(line).font(.subheadline.bold()).monospacedDigit().shadow(color: .black.opacity(0.8), radius: 1, y: 1)
+            Text(line).font(FieldInk.type(17)).monospacedDigit()
+                .padding(.horizontal, 13).padding(.vertical, 5)
+                .background(FieldCut().fill(Color.black.opacity(0.64)))
+                .id(line).transition(.opacity)
                 .multilineTextAlignment(.center).foregroundStyle(.white)
                 .contentTransition(.opacity).fixedSize(horizontal: false, vertical: true)
             GeometryReader { box in
@@ -165,6 +195,7 @@ struct CompanionJournal: View {
                         .accessibilityHidden(true)
                 }
                 PetFigure(look: .init(state.view.display), size: tall, action: response)
+                    .shadow(color: Color.black.opacity(0.22), radius: 0, y: 2)
                     .position(x: width * (0.45 + delta), y: tall * (phase == 1 && !reduced ? 0.39 : 0.5))
                     .animation(reduced ? nil : .spring(duration: 0.34, bounce: 0.19), value: phase)
             }
@@ -178,7 +209,8 @@ struct CompanionJournal: View {
         }
         .padding(10)
         .background { ForestPlace(place: state.resting ? 2 : 0) }
-        .clipShape(RoundedRectangle(cornerRadius: 20))
+        .clipShape(FieldCut())
+        .overlay { FieldCut().stroke(FieldInk.text.opacity(0.65), lineWidth: 2) .allowsHitTesting(false) }
         .contentShape(Rectangle())
     }
 
@@ -186,7 +218,7 @@ struct CompanionJournal: View {
         #if os(watchOS)
         64
         #else
-        154
+        198
         #endif
     }
 
@@ -199,7 +231,7 @@ struct CompanionJournal: View {
     @ViewBuilder private func summary(_ plan: PondPlan) -> some View {
         if let r = pond.records.first(where: { $0.date == current }) {
             if r.short {
-                if r.source != "closed" && !state.resting && !state.gentle {
+                if section == .growth && r.source != "closed" && !state.resting && !state.gentle {
                     Text(String(localized: "离完整约定还差") + " " + PondProgress.quantity(r.target - r.amount, r.kind)).font(.footnote)
                 }
                 if r.source == "health" {

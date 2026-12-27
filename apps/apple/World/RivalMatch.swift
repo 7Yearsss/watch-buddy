@@ -9,6 +9,8 @@ struct RivalMatch: View {
     @Environment(\.accessibilityReduceMotion) private var reduced
     @State private var impact = false
     @State private var detail = false
+    @State private var sequence = 0
+    @State private var flash = false
 
     private var match: PartnerDuel? { pond.duel }
     private var badges: Int { pond.bond?.rivals ?? 0 }
@@ -74,6 +76,16 @@ struct RivalMatch: View {
                     #endif
                 }
                 arena(d)
+                    .overlay {
+                        if flash, let hit = d.log.last {
+                            HStack {
+                                hitValue(hit.taken, hit.order == "guard")
+                                hitValue(hit.dealt, hit.rival == "guard")
+                            }
+                            .allowsHitTesting(false)
+                            .accessibilityHidden(true)
+                        }
+                    }
                 if d.done { results(d) }
                 else { nextTurn(d) }
             } else {
@@ -82,12 +94,39 @@ struct RivalMatch: View {
         }
         .font(.footnote)
         .animation(reduced ? nil : .easeOut(duration: 0.19), value: match?.log.count)
-        .onChange(of: match?.log.count) { _, _ in impact = true }
-        .task(id: match?.log.count) {
-            do { try await Task.sleep(for: .milliseconds(390)) } catch { return }
-            impact = false
+        .animation(reduced ? nil : .easeOut(duration: 0.14), value: flash)
+        .animation(reduced ? nil : .easeOut(duration: 0.18), value: detail)
+        .onChange(of: match?.log.count) { _, n in
+            guard let n, n > 0 else { return }
+            sequence += 1
+        }
+        .task(id: sequence) {
+            guard sequence > 0 else { return }
+            impact = true
+            do {
+                try await Task.sleep(for: .milliseconds(135))
+                flash = true
+                try await Task.sleep(for: .milliseconds(155))
+                impact = false
+                try await Task.sleep(for: .milliseconds(390))
+                flash = false
+            } catch { return }
         }
         .sensoryFeedback(.selection, trigger: match?.log.count)
+    }
+
+    private func hitValue(_ damage: Int, _ guarded: Bool) -> some View {
+        Group {
+            if damage > 0 {
+                Text("−" + String(damage)).font(FieldInk.type(21))
+                    .foregroundStyle(.white).shadow(color: .black, radius: 1, y: 2)
+            } else if guarded {
+                Image(systemName: "shield.fill").foregroundStyle(.yellow).font(.title3)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .offset(y: reduced ? 0 : -12)
+        .transition(reduced ? .opacity : .offset(y: 12).combined(with: .opacity))
     }
 
     private func challenge(_ id: Int) {
@@ -113,7 +152,9 @@ struct RivalMatch: View {
                                 .font(.caption)
                         }
                         Spacer(minLength: 1)
-                        Image(systemName: (badges & (1 << id)) == 0 ? "play.fill" : "crown.fill")
+                        if badges & (1 << id) != 0 {
+                            PondArt(name: "world-i-star").frame(width: 26, height: 26)
+                        } else { Text("→").font(FieldInk.type(18)) }
                     }
                     .frame(maxWidth: .infinity, minHeight: 42)
                 }.accessibilityIdentifier("rival.\(id)")
@@ -129,7 +170,7 @@ struct RivalMatch: View {
         }
         .padding(.vertical, gap).padding(.horizontal, 7)
         .background { ForestPlace(place: d.foe) }
-        .clipShape(RoundedRectangle(cornerRadius: 14))
+        .clipShape(FieldCut())
         .foregroundStyle(.white)
     }
 
@@ -174,7 +215,8 @@ struct RivalMatch: View {
             Text(tell(d.intent)).font(.caption.bold()).multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
             #else
-            Text(tell(d.intent)).font(.headline).foregroundStyle(.primary)
+            Text(tell(d.intent)).font(FieldInk.type(19)).foregroundStyle(FieldInk.red)
+                .id(d.turn).transition(.opacity)
                 .fixedSize(horizontal: false, vertical: true)
             #endif
             HStack(spacing: 4) {
@@ -195,12 +237,10 @@ struct RivalMatch: View {
                 Label(SharedHabit.form(d.form), systemImage: d.used ? "checkmark.circle.fill" : SharedHabit.icon(d.form))
             }
             .accessibilityIdentifier("duel.detail")
-            if detail || d.turn == 1 {
+            if detail {
                 Text(SharedHabit.talent(d.form))
                 if let move = d.move { Text(MoveBook.name(move) + " · " + effect(move)) }
-                #if os(watchOS)
                 ForEach(moves, id: \.self) { id in Text(tip(id)) }
-                #endif
                 Text(String(localized: "八回合内击倒对手，平局由擂主守住。"))
             }
         }
@@ -209,25 +249,20 @@ struct RivalMatch: View {
     private func command(_ id: String) -> some View {
         Button { send("duel", id) } label: {
             VStack(spacing: 3) {
+                #if os(watchOS)
                 Image(systemName: id == "guard" ? "shield.fill" : id == "charge" ? "sparkles" : id == "burst" ? "bolt.fill" : "hare.fill")
-                Text(action(id)).font(.caption.bold()).fixedSize(horizontal: false, vertical: true)
-                #if os(iOS)
-                Text(tip(id)).font(.caption).multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, 5).padding(.bottom, 6)
+                #else
+                Text(id == "guard" ? "◆ +1" : id == "charge" ? "◆ +2" : id == "burst" ? "◆ −3" : "−2")
+                    .font(FieldInk.type(16)).accessibilityHidden(true)
                 #endif
+                Text(action(id)).font(FieldInk.type(16)).fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity, minHeight: 46)
             .padding(.vertical, gap).contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
-        .foregroundStyle(.white)
-        .background(id == "burst" ? Color(red: 0.72, green: 0.30, blue: 0.07) : Color(red: 0.05, green: 0.39, blue: 0.35),
-                    in: RoundedRectangle(cornerRadius: 13))
+        .buttonStyle(BookSlot(marked: id == "burst", leather: id == "burst"))
         .accessibilityIdentifier("duel." + id)
-        #if os(watchOS)
         .accessibilityHint(tip(id))
-        #endif
     }
 
     private func effect(_ move: String) -> String {

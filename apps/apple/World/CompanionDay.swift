@@ -74,30 +74,31 @@ struct CompanionRibbon: View {
     let state: CompanionDay
     var body: some View {
         HStack(spacing: 10) {
-            Image(systemName: state.resting ? "moon.stars.fill" : state.symbol)
-                .font(.title3.bold())
-                .frame(width: 36, height: 36)
-                .background(.white.opacity(0.17), in: Circle())
+            PondArt(name: state.resting ? "world-i-blanket" : "world-i-scroll")
+                .frame(width: 34, height: 34)
             VStack(alignment: .leading, spacing: 3) {
-                Text(state.title).font(.subheadline.bold()).monospacedDigit()
+                Text(state.title).font(FieldInk.type(17)).monospacedDigit()
                 if let plan = state.pond?.plan, state.scheduled, !state.resting, !state.gentle {
                     let value = state.pond?.records.first(where: { $0.date == state.date })?.amount ?? PondProgress.amount(state.latest, kind: plan.kind)
                     Text(PondProgress.activity(plan.kind) + "   " + (value.map { String($0) } ?? "—") + " / " + PondProgress.quantity(plan.target, plan.kind))
                         .font(.caption.weight(.medium)).monospacedDigit()
                     if let value {
-                        ProgressView(value: min(1, Double(value) / Double(max(1, plan.target)))).tint(.white)
+                        ProgressView(value: min(1, Double(value) / Double(max(1, plan.target)))).tint(FieldInk.leaf)
                     }
                 }
             }
             .multilineTextAlignment(.leading)
             Spacer(minLength: 2)
-            Image(systemName: "chevron.right").font(.caption.bold())
+            Text("›").font(FieldInk.type(21))
         }
-        .foregroundStyle(.white)
-        .padding(.horizontal, 14).padding(.vertical, 10)
-        .background(LinearGradient(colors: [Color(red: 0.09, green: 0.25, blue: 0.26),
-                                           Color(red: 0.09, green: 0.41, blue: 0.36)], startPoint: .leading, endPoint: .trailing),
-                    in: RoundedRectangle(cornerRadius: 18))
+        .foregroundStyle(FieldInk.text)
+        .padding(.horizontal, 12).padding(.vertical, 9)
+        #if os(iOS)
+        .background { FieldCut().fill(Paper.card) }
+        .overlay { FieldCut().stroke(Paper.well, lineWidth: 2) }
+        #else
+        .background(FieldCut().fill(Color(white: 0.13)))
+        #endif
     }
 }
 
