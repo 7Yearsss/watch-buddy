@@ -160,30 +160,33 @@ struct CompanionJournal: View {
             }
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 6) {
-                    ForEach(pond.records.prefix(7), id: \.date) { item in
-                        Button {
-                            pickedDate = item.date
-                            photoDay = item.date
-                            trick = nil
-                            reaction += 1
-                        } label: {
-                            VStack(spacing: 4) {
-                                Text(String(item.date.suffix(5))).font(FieldInk.type(14))
-                                PetFigure(look: .init(state.view.display), size: 55, action: item.short ? .talk : .happy)
-                                    .frame(width: 80, height: 54)
-                                    .background { ForestPlace(place: item.kind == "strength" ? 1 : item.kind == "walk" ? 0 : 2) }
-                                    .clipShape(FieldCut())
-                                Text(PondProgress.quantity(item.amount, item.kind)).font(FieldInk.type(14))
-                            }
-                            .padding(.vertical, 6)
-                        }.buttonStyle(BookSlot(marked: pickedDate == item.date))
-                        .accessibilityLabel(item.date + " · " + PondProgress.activity(item.kind) + " · " + PondProgress.quantity(item.amount, item.kind))
-                        .accessibilityIdentifier("memory." + item.date)
+                    ForEach(Array(pond.records.prefix(7)), id: \.date) { item in
+                        stamp(item.date, item.kind, item.amount, item.short)
                     }
                 }
             }
         }
         .padding(.top, 6)
+    }
+    private func stamp(_ date: String, _ kind: String, _ amount: Int, _ short: Bool) -> some View {
+        Button {
+            pickedDate = date
+            photoDay = date
+            trick = nil
+            reaction += 1
+        } label: {
+            VStack(spacing: 4) {
+                Text(String(date.suffix(5))).font(FieldInk.type(14))
+                PetFigure(look: .init(state.view.display), size: 55, action: short ? .talk : .happy)
+                    .frame(width: 80, height: 54)
+                    .background { ForestPlace(place: kind == "strength" ? 1 : kind == "walk" ? 0 : 2) }
+                    .clipShape(FieldCut())
+                Text(PondProgress.quantity(amount, kind)).font(FieldInk.type(14))
+            }
+            .padding(.vertical, 6)
+        }.buttonStyle(BookSlot(marked: pickedDate == date))
+        .accessibilityLabel(date + " · " + PondProgress.activity(kind) + " · " + PondProgress.quantity(amount, kind))
+        .accessibilityIdentifier("memory." + date)
     }
     #endif
 
