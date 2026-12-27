@@ -72,7 +72,7 @@ struct PetScreen: View {
     private var meBody: some View {
         ScrollViewReader { proxy in
             ScrollView {
-                LazyVStack(spacing: 28, pinnedViews: [.sectionHeaders]) {
+                LazyVStack(spacing: 0, pinnedViews: [.sectionHeaders]) {
                     hero
                     Section {
                         facetBlock(.look)
@@ -82,18 +82,12 @@ struct PetScreen: View {
                         FacetPicker(facet: $facet) { f in
                             withAnimation(reduceMotion ? nil : Motion.slow) { proxy.scrollTo(f, anchor: UnitPoint(x: 0.5, y: 0.09)) }
                         }
-                        // in the journal, clear of the strap that closes it (it hangs over the page's top corner)
-                        .padding(.leading, inJournal ? JournalCloseButton.width + 6 : 16).padding(.trailing, 16).padding(.vertical, 8)
+                        .padding(.leading, inJournal ? 14 + JournalCloseButton.width : 16)
+                        .padding(.trailing, 16)
+                        .padding(.vertical, 8)
                         .background {
-                            // The page scrolls under the chips: covered solid (up to the page's top) all the way down
-                            // past the chips, then a short fade, so nothing shows between or under them.
                             if inJournal {
-                                VStack(spacing: 0) {
-                                    Paper.sheet
-                                    LinearGradient(colors: [Paper.sheet, Paper.sheet.opacity(0)], startPoint: .top, endPoint: .bottom)
-                                        .frame(height: 14)
-                                }
-                                .padding(.top, -80).padding(.bottom, -14)
+                                (JournalArt.page == nil ? Color(red: 0.97, green: 0.95, blue: 0.91) : Paper.sheet)
                             } else {
                                 Rectangle().fill(Tone.bg)
                             }
@@ -111,7 +105,7 @@ struct PetScreen: View {
             .background(Tone.bg)
             .ignoresSafeArea(.container, edges: inJournal ? [] : .top)
             .toolbar(.hidden, for: .navigationBar)
-            .onAppear { withAnimation(.smooth(duration: 0.9).delay(0.15)) { statsShown = true } }
+            .onAppear { withAnimation(reduceMotion ? nil : .smooth(duration: 0.5).delay(0.08)) { statsShown = true } }
         }
     }
 
@@ -143,7 +137,7 @@ struct PetScreen: View {
 
     @ViewBuilder
     private func facetBlock(_ f: Facet) -> some View {
-        VStack(spacing: 28) {
+        VStack(spacing: 20) {
             switch f {
             case .look:
                 evolution.padding(.horizontal, 16)
@@ -173,6 +167,7 @@ struct PetScreen: View {
                 restRow.padding(.horizontal, 16)
             }
         }
+        .padding(.top, f == .look ? 10 : 24)
         .id(f)
         .background {
             GeometryReader { g in
@@ -219,7 +214,7 @@ struct PetScreen: View {
         // Out of the journal the sky runs up under the status bar; on the page it stays inside the paper's frame.
         .ignoresSafeArea(.container, edges: inJournal ? [] : .top)
         .toolbar(part == .keepsakes ? .automatic : .hidden, for: .navigationBar)
-        .onAppear { withAnimation(.smooth(duration: 0.9).delay(0.15)) { statsShown = true } }
+        .onAppear { withAnimation(reduceMotion ? nil : .smooth(duration: 0.5).delay(0.08)) { statsShown = true } }
     }
 
     /// What the last two weeks grew it by (moved here from the data page: it's the pet's story, not the phone's).
@@ -241,7 +236,7 @@ struct PetScreen: View {
                 SkyMesh(type: d.starter.rawValue).accessibilityHidden(true)
                 Hill().fill(Tone.bg).frame(height: 90).accessibilityHidden(true)
             }
-            VStack(spacing: 10) {
+            VStack(spacing: 8) {
                 HStack(alignment: .bottom, spacing: -24) {
                     LivePet(look: .init(d), size: 180, moves: view.moves)
                         .topper(view.topper, size: 180)
@@ -261,29 +256,70 @@ struct PetScreen: View {
                         .transition(.movingParts.pop(Palette.type(p.starter)))
                     }
                 }
-                .animation(.spring(duration: 0.55, bounce: 0.3), value: d.starter)
+                .animation(reduceMotion ? nil : .spring(duration: 0.55, bounce: 0.3), value: d.starter)
                 .sensoryFeedback(.impact(weight: .medium), trigger: d.starter)
                 Text(view.petName ?? title).font(inJournal ? PixelFont.font(32) : .largeTitle.weight(.bold))
-                HStack(spacing: 6) {
-                    ForEach(Array(d.typeNames.enumerated()), id: \.offset) { i, name in
-                        PixelPill(text: name, color: Palette.type(d.types[i]))
-                    }
-                    if view.petName != nil { PixelPill(text: title) }
-                    PixelPill(text: d.personalityName.localizedCapitalized)
-                    PixelPill(text: String(localized: "第 \(d.activeDays) 天"))
-                    if d.shiny { PixelPill(text: String(localized: "闪光"), color: ItemLook.gold) }
-                }
+                attributes
+                levelLine
             }
-            .padding(.bottom, 4)
+            .padding(.horizontal, 16)
+            .padding(.top, inJournal ? 6 : 54)
+            .padding(.bottom, 8)
         }
-        // On the page there's no sky to fill: just the pet, so the growth road comes up on the first screen.
-        .frame(height: inJournal ? 290 : 420)
+        .frame(maxWidth: .infinity, minHeight: inJournal ? nil : 420, alignment: .bottom)
         .overlay(alignment: .topTrailing) {
             ShareCardButton(view: view, kind: .pet)
                 .glassCircle()
                 .padding(.trailing, 16)
-                .padding(.top, inJournal ? 4 : 58) // out of the journal, below the status bar: the page runs under it
+                .padding(.top, inJournal ? 4 : 58)
         }
+    }
+
+    @ViewBuilder private var levelLine: some View {
+        if let lv = d.level {
+            HStack(spacing: 10) {
+                Text(verbatim: "Lv \(lv.value)")
+                    .font(PixelFont.font(20)).monospacedDigit()
+                    .contentTransition(.numericText(value: Double(lv.value)))
+                PixelBar(value: statsShown || reduceMotion ? (lv.need > 0 ? Double(lv.into) / Double(lv.need) : 1) : 0,
+                         color: lv.need > 0 ? Paper.good : ItemLook.gold, segments: 10, height: 10)
+                if lv.need > 0 {
+                    Text(verbatim: "\(lv.into) / \(lv.need)")
+                        .font(PixelFont.font(14)).monospacedDigit()
+                        .foregroundStyle(Paper.soft)
+                }
+            }
+            .frame(maxWidth: 320)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(verbatim: "Lv \(lv.value)"))
+            .accessibilityValue(Text(verbatim: "\(lv.into) / \(lv.need)"))
+        }
+    }
+
+    private var attributes: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 6) {
+                types
+                traits
+             }.fixedSize(horizontal: true, vertical: false)
+            VStack(spacing: 5) {
+                HStack(spacing: 5) { types }
+                HStack(spacing: 5) { traits }
+            }
+        }
+    }
+
+    @ViewBuilder private var types: some View {
+        ForEach(Array(d.typeNames.enumerated()), id: \.offset) { i, name in
+            PixelPill(text: name, color: Palette.type(d.types[i]))
+        }
+        if view.petName != nil { PixelPill(text: title) }
+    }
+
+    @ViewBuilder private var traits: some View {
+        PixelPill(text: d.personalityName.localizedCapitalized)
+        PixelPill(text: String(localized: "第 \(d.activeDays) 天"))
+        if d.shiny { PixelPill(text: String(localized: "闪光"), color: ItemLook.gold) }
     }
 
     /// 30 active days in: the other two eggs, wobbling. Tap one and it hatches.
@@ -613,63 +649,36 @@ struct PetScreen: View {
         let e = d.evolution
         // The form being aimed at (juvenile only): its silhouette waits at the end of the bar.
         let goal = d.stage == .juvenile ? e.options.first(where: { $0.variant == e.target }) : nil
-        VStack(alignment: .leading, spacing: 14) {
-            PixelHead(icon: "Upgrade", title: Text("进化"), right: e.nextStageName.map { "→ \($0.localizedCapitalized)" })
-            // The level (docs/design/49 §A): it keeps climbing after the last evolution, so there's always a next step.
-            if let lv = d.level {
-                HStack(spacing: 10) {
-                    Text(verbatim: "Lv \(lv.value)")
-                        .font(PixelFont.font(20)).monospacedDigit()
-                        .contentTransition(.numericText(value: Double(lv.value)))
-                    PixelBar(value: statsShown ? (lv.need > 0 ? Double(lv.into) / Double(lv.need) : 1) : 0,
-                             color: lv.need > 0 ? Paper.good : ItemLook.gold, segments: 10, height: 10)
-                    if lv.need > 0 {
-                        Text(verbatim: "\(lv.into) / \(lv.need)")
-                            .font(PixelFont.font(12)).monospacedDigit()
-                            .foregroundStyle(Paper.soft)
-                    }
-                }
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(Text(verbatim: "Lv \(lv.value)"))
-                .accessibilityValue(Text(verbatim: "\(lv.into) / \(lv.need)"))
-            }
-            if let eta = e.eta, e.nextStage != nil {
-                GrowthRoad(starter: d.starter.rawValue, stage: d.stage.rawValue, look: .init(d), adultForm: e.paths.first?.forms.first?.id, next: eta.days, adult: e.adultEta, shown: statsShown)
-            }
+        VStack(alignment: .leading, spacing: 10) {
             if e.nextStage != nil {
-                // Two things to fill, each named: the bar (growth) and one dot per day it has to spend in this stage.
-                HStack(spacing: 14) {
-                    VStack(alignment: .leading, spacing: 10) {
-                        PixelBar(value: statsShown ? e.progress : 0, color: Paper.good, segments: 20, height: 14)
-                            .conditionalEffect(.repeat(.glow(color: Palette.good, radius: 12), every: 1.8), condition: e.ready)
-                        DayDots(days: e.daysInStage, needed: e.minDays, shown: statsShown)
-                        HStack(spacing: 6) {
-                            Text("成长")
-                            Text(verbatim: "\(e.points) / \(e.threshold)").contentTransition(.numericText())
-                            Spacer(minLength: 0)
-                            PixelIcon(name: "Sun", size: 16)
-                            Text("天")
-                            Text(verbatim: "\(e.daysInStage) / \(e.minDays)")
-                        }
-                        .font(PixelFont.font(12)).monospacedDigit()
-                        .foregroundStyle(Paper.soft)
+                PixelHead(icon: "Upgrade", title: Text("进化"), right: e.nextStageName.map { "→ \($0.localizedCapitalized)" })
+                VStack(alignment: .leading, spacing: 12) {
+                    if let eta = e.eta {
+                        GrowthRoad(starter: d.starter.rawValue, stage: d.stage.rawValue, look: .init(d),
+                                   adultForm: goal?.forms.first?.id ?? e.paths.first?.forms.first?.id,
+                                   next: eta.days, adult: e.adultEta, shown: statsShown)
+                        DottedRule()
                     }
-                    if let goal {
-                        GoalMark(starter: d.starter.rawValue, variant: goal.variant, met: goal.met)
-                            .id(goal.variant)
-                            .transition(reduceMotion ? AnyTransition.opacity : AnyTransition.scale(scale: 0.4).combined(with: .opacity))
+                    HStack(spacing: 12) {
+                        VStack(spacing: 10) {
+                            EvolutionMeasure(label: String(localized: "成长"), amount: e.points, need: e.threshold,
+                                             value: e.progress, shown: statsShown, ready: e.ready)
+                            if e.minDays > 0 {
+                                EvolutionMeasure(label: String(localized: "天"), amount: e.daysInStage, need: e.minDays,
+                                                 value: Double(e.daysInStage) / Double(e.minDays), shown: statsShown)
+                            }
+                        }
+                        if let goal {
+                            GoalMark(starter: d.starter.rawValue, variant: goal.variant, met: goal.met)
+                                .id(goal.variant)
+                                .accessibilityLabel(Text(verbatim: goal.name))
+                                .transition(reduceMotion ? .opacity : .scale(scale: 0.8).combined(with: .opacity))
+                        }
                     }
                 }
-                .animation(reduceMotion ? Motion.base : .spring(duration: 0.5, bounce: 0.3), value: goal?.variant)
+                .animation(reduceMotion ? nil : .spring(duration: 0.31, bounce: 0.1), value: goal?.variant)
                 .surface()
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(Text("\(Int((e.progress * 100).rounded()))%，\(e.daysInStage)/\(e.minDays) 天"))
-                .accessibilityValue(Text(verbatim: goal?.name ?? ""))
-            } else {
-                PixelBar(value: statsShown ? 1 : 0, color: ItemLook.gold, segments: 20, height: 14)
-                    .surface()
             }
-            StepRow(blocks: Int(view.steps.blocks), pity: view.steps.pity, shown: statsShown)
             if d.stage == .juvenile {
                 EvolutionPaths(
                     starter: d.starter.rawValue,
@@ -693,6 +702,8 @@ struct PetScreen: View {
             } else if d.stage != .adult, !e.paths.isEmpty {
                 futures(e.paths.map { p in (name: p.name, forms: p.forms.map(\.id)) })
             }
+            StepRow(blocks: Int(view.steps.blocks), remaining: view.steps.togo, pity: view.steps.pity, shown: statsShown)
+                .padding(.top, 6)
         }
     }
 
@@ -1102,7 +1113,8 @@ private struct FormPicker: View {
                         .scaleEffect(on && !reduceMotion ? 1.04 : 1)
                     }
                     .buttonStyle(.plain)
-                    .accessibilityAddTraits(on ? .isSelected : [])
+                    .accessibilityIdentifier("pet.page." + String(describing: f))
+                .accessibilityAddTraits(on ? .isSelected : [])
                 }
             }
             .sensoryFeedback(.selection, trigger: picked)
@@ -1169,22 +1181,33 @@ extension View {
     }
 }
 
-/// One segment per day the stage needs, sharing the width (so any number fits); the days spent fill in one by one.
-private struct DayDots: View {
-    let days: Int
-    let needed: Int
+/// Label, count and meter always travel together, including when a large font wraps.
+private struct EvolutionMeasure: View {
+    let label: String
+    let amount: Int
+    let need: Int
+    let value: Double
     let shown: Bool
+    var ready = false
+    @Environment(\.accessibilityReduceMotion) private var reduced
 
     var body: some View {
-        HStack(spacing: needed > 20 ? 2 : 4) {
-            ForEach(0..<max(1, needed), id: \.self) { i in
-                Rectangle()
-                    .fill(shown && i < days ? Paper.good : Paper.well.opacity(0.55))
-                    .frame(maxWidth: 14, minHeight: 6, maxHeight: 6)
-                    .animation(.smooth(duration: 0.3).delay(Double(i) * 0.02), value: shown)
+        VStack(spacing: 5) {
+            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                Text(label).font(PixelFont.font(15))
+                Spacer(minLength: 0)
+                Text(verbatim: "\(amount) / \(need)").font(PixelFont.font(15)).monospacedDigit()
+                    .contentTransition(reduced ? .identity : .numericText())
             }
+            .foregroundStyle(Paper.ink)
+            PixelBar(value: shown || reduced ? min(1, max(0, value)) : 0,
+                     color: Paper.good, segments: 16, height: 10)
+                .animation(reduced ? nil : Motion.slow, value: value)
+                .conditionalEffect(.repeat(.glow(color: Palette.good, radius: 12), every: 1.8), condition: ready && !reduced)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(label))
+        .accessibilityValue(Text(verbatim: "\(amount) / \(need)"))
     }
 }
 
@@ -1240,12 +1263,15 @@ private struct FacetPicker: View {
                     withAnimation(reduceMotion ? nil : Motion.base) { facet = f }
                     onPick(f)
                 } label: {
-                    HStack(spacing: 6) {
-                        PixelIcon(name: f.pixel, size: 20).opacity(on ? 1 : 0.55)
-                        Text(f.name).font(PixelFont.font(14))
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 5) {
+                            PixelIcon(name: f.pixel, size: 18).opacity(on ? 1 : 0.55)
+                            Text(f.name).font(PixelFont.font(15))
+                        }.fixedSize(horizontal: true, vertical: false)
+                        Text(f.name).font(PixelFont.font(15)).fixedSize(horizontal: false, vertical: true)
                     }
                     .foregroundStyle(on ? Paper.ink : Paper.soft)
-                    .frame(maxWidth: .infinity, minHeight: 40)
+                    .frame(maxWidth: .infinity, minHeight: 44)
                     .pixelBox(fill: on ? Paper.well.opacity(0.55) : Paper.card.opacity(0.5), border: on ? Paper.ink : Paper.soft.opacity(0.35), notch: 4)
                     .contentShape(.rect)
                 }
@@ -1268,6 +1294,7 @@ private struct GrowthRoad: View {
     let next: Int
     let adult: Int?
     let shown: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduced
 
     var body: some View {
         HStack(alignment: .bottom, spacing: 6) {
@@ -1282,9 +1309,8 @@ private struct GrowthRoad: View {
             }
         }
         .frame(maxWidth: .infinity)
-        .surface()
-        .opacity(shown ? 1 : 0)
-        .animation(Motion.slow, value: shown)
+        .opacity(shown || reduced ? 1 : 0)
+        .animation(reduced ? nil : Motion.slow, value: shown)
     }
 
     private var adultShadow: some View {
@@ -1305,7 +1331,7 @@ private struct GrowthRoad: View {
             }
             .font(PixelFont.font(12)).monospacedDigit()
             .foregroundStyle(days == nil ? Paper.ink : Paper.soft)
-            .lineLimit(1).minimumScaleFactor(0.7)
+            .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity)
     }

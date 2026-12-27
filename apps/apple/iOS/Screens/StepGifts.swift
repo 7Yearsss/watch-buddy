@@ -75,27 +75,35 @@ struct GiftOption: Identifiable, Equatable {
 /// (the next one is a sure skill).
 struct StepRow: View {
     let blocks: Int
+    let remaining: Int
     let pity: Bool
     let shown: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        HStack(spacing: 12) {
-            PixelIcon(name: "Potion", size: 24)
-            PixelBar(value: shown ? Double(blocks) / 10 : 0, color: ItemLook.gold, segments: 10, height: 12)
+        VStack(alignment: .leading, spacing: 7) {
+            HStack(spacing: 7) {
+                PixelIcon(name: "Potion", size: 22)
+                Text("下份礼物").font(PixelFont.font(16))
+                Spacer(minLength: 2)
+                Text(String(localized: "还差") + " " + String(remaining) + " " + String(localized: "成长"))
+                    .font(PixelFont.font(14)).monospacedDigit()
+                    .foregroundStyle(Paper.soft)
+            }
+            PixelBar(value: shown || reduceMotion ? Double(blocks) / 10 : 0,
+                     color: ItemLook.gold, segments: 10, height: 10)
                 .animation(reduceMotion ? nil : Motion.slow, value: blocks)
+                .accessibilityHidden(true)
             if pity {
-                PixelIcon(name: "Camouflage", size: 24)
-                    .padding(6)
-                    .pixelBox(fill: Color(red: 0.9, green: 0.85, blue: 0.95), border: Paper.ink, notch: 3)
-                    .transition(reduceMotion ? .opacity : .scale(scale: 0.5).combined(with: .opacity))
+                HStack(spacing: 6) {
+                    PixelIcon(name: "Camouflage", size: 18)
+                    Text("下次必得技能").font(PixelFont.font(14))
+                }.transition(.opacity)
             }
         }
-        .animation(reduceMotion ? nil : Motion.pop, value: pity)
-        .surface()
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text("下一格"))
-        .accessibilityValue(Text(verbatim: "\(blocks)/10"))
+        .foregroundStyle(Paper.ink)
+        .animation(reduceMotion ? nil : Motion.fast, value: pity)
+        .accessibilityElement(children: .combine)
     }
 }
 
