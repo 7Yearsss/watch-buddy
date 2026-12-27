@@ -187,7 +187,9 @@ struct BondRoom: View {
                 }
             }
         }
-        Text(SharedHabit.talent(active)).font(.caption)
+        if available.count > 1 {
+            Text(SharedHabit.talent(active)).font(.caption).id(active).transition(.opacity)
+        }
     }
 
     private var actions: some View {

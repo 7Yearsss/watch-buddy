@@ -37,7 +37,7 @@ enum FieldInk {
     static let leaf = Color.mint
     #endif
 
-    static func type(_ size: CGFloat) -> Font {
+    @MainActor static func type(_ size: CGFloat) -> Font {
         #if os(iOS)
         PixelFont.font(size)
         #else
@@ -76,7 +76,11 @@ struct BookSlot: ButtonStyle {
             .font(FieldInk.type(16))
             .foregroundStyle(leather ? Color(red: 1, green: 0.93, blue: 0.78) : FieldInk.text)
             .padding(.horizontal, 5)
+            #if os(watchOS)
+            .frame(minHeight: 38)
+            #else
             .frame(minHeight: 44)
+            #endif
             .background { plate(down) }
             .opacity(enabled ? 1 : 0.55)
             .offset(y: down && !reduced ? 2 : 0)

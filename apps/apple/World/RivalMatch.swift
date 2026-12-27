@@ -157,7 +157,8 @@ struct RivalMatch: View {
                         } else { Text("→").font(FieldInk.type(18)) }
                     }
                     .frame(maxWidth: .infinity, minHeight: 42)
-                }.accessibilityIdentifier("rival.\(id)")
+                }.buttonStyle(BookSlot(marked: id == next))
+                .accessibilityIdentifier("rival.\(id)")
             }
         }
     }
